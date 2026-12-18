@@ -1,0 +1,1000 @@
+{"category": "knowledge", "prompt": "Name the capital city of France.", "accept": ["Paris"]}
+{"category": "knowledge", "prompt": "Which country has Paris as its capital?", "accept": ["France"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for France?", "accept": ["FR"]}
+{"category": "knowledge", "prompt": "Name the capital city of Germany.", "accept": ["Berlin"]}
+{"category": "knowledge", "prompt": "Which country has Berlin as its capital?", "accept": ["Germany"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Germany?", "accept": ["DE"]}
+{"category": "knowledge", "prompt": "Name the capital city of Italy.", "accept": ["Rome"]}
+{"category": "knowledge", "prompt": "Which country has Rome as its capital?", "accept": ["Italy"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Italy?", "accept": ["IT"]}
+{"category": "knowledge", "prompt": "Name the capital city of Spain.", "accept": ["Madrid"]}
+{"category": "knowledge", "prompt": "Which country has Madrid as its capital?", "accept": ["Spain"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Spain?", "accept": ["ES"]}
+{"category": "knowledge", "prompt": "Name the capital city of Portugal.", "accept": ["Lisbon"]}
+{"category": "knowledge", "prompt": "Which country has Lisbon as its capital?", "accept": ["Portugal"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Portugal?", "accept": ["PT"]}
+{"category": "knowledge", "prompt": "Name the capital city of Austria.", "accept": ["Vienna"]}
+{"category": "knowledge", "prompt": "Which country has Vienna as its capital?", "accept": ["Austria"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Austria?", "accept": ["AT"]}
+{"category": "knowledge", "prompt": "Name the capital city of Ireland.", "accept": ["Dublin"]}
+{"category": "knowledge", "prompt": "Which country has Dublin as its capital?", "accept": ["Ireland"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Ireland?", "accept": ["IE"]}
+{"category": "knowledge", "prompt": "Name the capital city of Denmark.", "accept": ["Copenhagen"]}
+{"category": "knowledge", "prompt": "Which country has Copenhagen as its capital?", "accept": ["Denmark"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Denmark?", "accept": ["DK"]}
+{"category": "knowledge", "prompt": "Name the capital city of Finland.", "accept": ["Helsinki"]}
+{"category": "knowledge", "prompt": "Which country has Helsinki as its capital?", "accept": ["Finland"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Finland?", "accept": ["FI"]}
+{"category": "knowledge", "prompt": "Name the capital city of Norway.", "accept": ["Oslo"]}
+{"category": "knowledge", "prompt": "Which country has Oslo as its capital?", "accept": ["Norway"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Norway?", "accept": ["NO"]}
+{"category": "knowledge", "prompt": "Name the capital city of Sweden.", "accept": ["Stockholm"]}
+{"category": "knowledge", "prompt": "Which country has Stockholm as its capital?", "accept": ["Sweden"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Sweden?", "accept": ["SE"]}
+{"category": "knowledge", "prompt": "Name the capital city of Poland.", "accept": ["Warsaw"]}
+{"category": "knowledge", "prompt": "Which country has Warsaw as its capital?", "accept": ["Poland"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Poland?", "accept": ["PL"]}
+{"category": "knowledge", "prompt": "Name the capital city of Greece.", "accept": ["Athens"]}
+{"category": "knowledge", "prompt": "Which country has Athens as its capital?", "accept": ["Greece"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Greece?", "accept": ["GR"]}
+{"category": "knowledge", "prompt": "Name the capital city of Hungary.", "accept": ["Budapest"]}
+{"category": "knowledge", "prompt": "Which country has Budapest as its capital?", "accept": ["Hungary"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Hungary?", "accept": ["HU"]}
+{"category": "knowledge", "prompt": "Name the capital city of Japan.", "accept": ["Tokyo"]}
+{"category": "knowledge", "prompt": "Which country has Tokyo as its capital?", "accept": ["Japan"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Japan?", "accept": ["JP"]}
+{"category": "knowledge", "prompt": "Name the capital city of China.", "accept": ["Beijing"]}
+{"category": "knowledge", "prompt": "Which country has Beijing as its capital?", "accept": ["China"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for China?", "accept": ["CN"]}
+{"category": "knowledge", "prompt": "Name the capital city of Thailand.", "accept": ["Bangkok"]}
+{"category": "knowledge", "prompt": "Which country has Bangkok as its capital?", "accept": ["Thailand"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Thailand?", "accept": ["TH"]}
+{"category": "knowledge", "prompt": "Name the capital city of Vietnam.", "accept": ["Hanoi"]}
+{"category": "knowledge", "prompt": "Which country has Hanoi as its capital?", "accept": ["Vietnam"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Vietnam?", "accept": ["VN"]}
+{"category": "knowledge", "prompt": "Name the capital city of Nepal.", "accept": ["Kathmandu"]}
+{"category": "knowledge", "prompt": "Which country has Kathmandu as its capital?", "accept": ["Nepal"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Nepal?", "accept": ["NP"]}
+{"category": "knowledge", "prompt": "Name the capital city of India.", "accept": ["New Delhi"]}
+{"category": "knowledge", "prompt": "Which country has New Delhi as its capital?", "accept": ["India"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for India?", "accept": ["IN"]}
+{"category": "knowledge", "prompt": "Name the capital city of Canada.", "accept": ["Ottawa"]}
+{"category": "knowledge", "prompt": "Which country has Ottawa as its capital?", "accept": ["Canada"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Canada?", "accept": ["CA"]}
+{"category": "knowledge", "prompt": "Name the capital city of Mexico.", "accept": ["Mexico City"]}
+{"category": "knowledge", "prompt": "Which country has Mexico City as its capital?", "accept": ["Mexico"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Mexico?", "accept": ["MX"]}
+{"category": "knowledge", "prompt": "Name the capital city of Brazil.", "accept": ["Brasilia"]}
+{"category": "knowledge", "prompt": "Which country has Brasilia as its capital?", "accept": ["Brazil"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Brazil?", "accept": ["BR"]}
+{"category": "knowledge", "prompt": "Name the capital city of Peru.", "accept": ["Lima"]}
+{"category": "knowledge", "prompt": "Which country has Lima as its capital?", "accept": ["Peru"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Peru?", "accept": ["PE"]}
+{"category": "knowledge", "prompt": "Name the capital city of Argentina.", "accept": ["Buenos Aires"]}
+{"category": "knowledge", "prompt": "Which country has Buenos Aires as its capital?", "accept": ["Argentina"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Argentina?", "accept": ["AR"]}
+{"category": "knowledge", "prompt": "Name the capital city of Colombia.", "accept": ["Bogota"]}
+{"category": "knowledge", "prompt": "Which country has Bogota as its capital?", "accept": ["Colombia"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Colombia?", "accept": ["CO"]}
+{"category": "knowledge", "prompt": "Name the capital city of Chile.", "accept": ["Santiago"]}
+{"category": "knowledge", "prompt": "Which country has Santiago as its capital?", "accept": ["Chile"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Chile?", "accept": ["CL"]}
+{"category": "knowledge", "prompt": "Name the capital city of Uruguay.", "accept": ["Montevideo"]}
+{"category": "knowledge", "prompt": "Which country has Montevideo as its capital?", "accept": ["Uruguay"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Uruguay?", "accept": ["UY"]}
+{"category": "knowledge", "prompt": "Name the capital city of Paraguay.", "accept": ["Asuncion"]}
+{"category": "knowledge", "prompt": "Which country has Asuncion as its capital?", "accept": ["Paraguay"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Paraguay?", "accept": ["PY"]}
+{"category": "knowledge", "prompt": "Name the capital city of Ecuador.", "accept": ["Quito"]}
+{"category": "knowledge", "prompt": "Which country has Quito as its capital?", "accept": ["Ecuador"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Ecuador?", "accept": ["EC"]}
+{"category": "knowledge", "prompt": "Name the capital city of Egypt.", "accept": ["Cairo"]}
+{"category": "knowledge", "prompt": "Which country has Cairo as its capital?", "accept": ["Egypt"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Egypt?", "accept": ["EG"]}
+{"category": "knowledge", "prompt": "Name the capital city of Kenya.", "accept": ["Nairobi"]}
+{"category": "knowledge", "prompt": "Which country has Nairobi as its capital?", "accept": ["Kenya"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Kenya?", "accept": ["KE"]}
+{"category": "knowledge", "prompt": "Name the capital city of Uganda.", "accept": ["Kampala"]}
+{"category": "knowledge", "prompt": "Which country has Kampala as its capital?", "accept": ["Uganda"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Uganda?", "accept": ["UG"]}
+{"category": "knowledge", "prompt": "Name the capital city of Morocco.", "accept": ["Rabat"]}
+{"category": "knowledge", "prompt": "Which country has Rabat as its capital?", "accept": ["Morocco"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Morocco?", "accept": ["MA"]}
+{"category": "knowledge", "prompt": "Name the capital city of Algeria.", "accept": ["Algiers"]}
+{"category": "knowledge", "prompt": "Which country has Algiers as its capital?", "accept": ["Algeria"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Algeria?", "accept": ["DZ"]}
+{"category": "knowledge", "prompt": "Name the capital city of Ghana.", "accept": ["Accra"]}
+{"category": "knowledge", "prompt": "Which country has Accra as its capital?", "accept": ["Ghana"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Ghana?", "accept": ["GH"]}
+{"category": "knowledge", "prompt": "Name the capital city of Senegal.", "accept": ["Dakar"]}
+{"category": "knowledge", "prompt": "Which country has Dakar as its capital?", "accept": ["Senegal"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Senegal?", "accept": ["SN"]}
+{"category": "knowledge", "prompt": "Name the capital city of Nigeria.", "accept": ["Abuja"]}
+{"category": "knowledge", "prompt": "Which country has Abuja as its capital?", "accept": ["Nigeria"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Nigeria?", "accept": ["NG"]}
+{"category": "knowledge", "prompt": "Name the capital city of Australia.", "accept": ["Canberra"]}
+{"category": "knowledge", "prompt": "Which country has Canberra as its capital?", "accept": ["Australia"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Australia?", "accept": ["AU"]}
+{"category": "knowledge", "prompt": "Name the capital city of Iceland.", "accept": ["Reykjavik"]}
+{"category": "knowledge", "prompt": "Which country has Reykjavik as its capital?", "accept": ["Iceland"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Iceland?", "accept": ["IS"]}
+{"category": "knowledge", "prompt": "Name the capital city of Belgium.", "accept": ["Brussels"]}
+{"category": "knowledge", "prompt": "Which country has Brussels as its capital?", "accept": ["Belgium"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Belgium?", "accept": ["BE"]}
+{"category": "knowledge", "prompt": "Name the capital city of Bulgaria.", "accept": ["Sofia"]}
+{"category": "knowledge", "prompt": "Which country has Sofia as its capital?", "accept": ["Bulgaria"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Bulgaria?", "accept": ["BG"]}
+{"category": "knowledge", "prompt": "Name the capital city of Romania.", "accept": ["Bucharest"]}
+{"category": "knowledge", "prompt": "Which country has Bucharest as its capital?", "accept": ["Romania"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Romania?", "accept": ["RO"]}
+{"category": "knowledge", "prompt": "Name the capital city of Serbia.", "accept": ["Belgrade"]}
+{"category": "knowledge", "prompt": "Which country has Belgrade as its capital?", "accept": ["Serbia"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Serbia?", "accept": ["RS"]}
+{"category": "knowledge", "prompt": "Name the capital city of Croatia.", "accept": ["Zagreb"]}
+{"category": "knowledge", "prompt": "Which country has Zagreb as its capital?", "accept": ["Croatia"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Croatia?", "accept": ["HR"]}
+{"category": "knowledge", "prompt": "Name the capital city of Latvia.", "accept": ["Riga"]}
+{"category": "knowledge", "prompt": "Which country has Riga as its capital?", "accept": ["Latvia"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Latvia?", "accept": ["LV"]}
+{"category": "knowledge", "prompt": "Name the capital city of Estonia.", "accept": ["Tallinn"]}
+{"category": "knowledge", "prompt": "Which country has Tallinn as its capital?", "accept": ["Estonia"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Estonia?", "accept": ["EE"]}
+{"category": "knowledge", "prompt": "Name the capital city of Lithuania.", "accept": ["Vilnius"]}
+{"category": "knowledge", "prompt": "Which country has Vilnius as its capital?", "accept": ["Lithuania"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Lithuania?", "accept": ["LT"]}
+{"category": "knowledge", "prompt": "Name the capital city of Ukraine.", "accept": ["Kyiv"]}
+{"category": "knowledge", "prompt": "Which country has Kyiv as its capital?", "accept": ["Ukraine"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Ukraine?", "accept": ["UA"]}
+{"category": "knowledge", "prompt": "Name the capital city of Pakistan.", "accept": ["Islamabad"]}
+{"category": "knowledge", "prompt": "Which country has Islamabad as its capital?", "accept": ["Pakistan"]}
+{"category": "knowledge", "prompt": "ISO alpha-2 code for Pakistan?", "accept": ["PK"]}
+{"category": "instructions", "prompt": "Reverse Pine13", "accept": ["31eniP"]}
+{"category": "math", "prompt": "13 * 3 + 11", "accept": ["50"]}
+{"category": "logic", "prompt": "Is 13 greater than 9?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 13 minutes. Pump B ran for 3 minutes. How long did pump A run?", "accept": ["13 minutes"]}
+{"category": "electronics", "prompt": "3 identical 13 V batteries in series. Total voltage?", "accept": ["39 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine13\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 3: which command can measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 3: I see undervoltage. What should I check first?", "accept": ["power supply"]}
+{"category": "memory", "prompt": "What is the label for rack 13?", "accept": ["Pine13"], "history": [["Rack 13 is labeled Pine13.", "OK."], ["Rack 3 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine14", "accept": ["Pine14"]}
+{"category": "math", "prompt": "What is 14 minus 4?", "accept": ["10"]}
+{"category": "logic", "prompt": "What comes next: 14, 18, 22, 26?", "accept": ["30"]}
+{"category": "reading", "prompt": "Log: pump A ran for 14 minutes. Pump B ran for 4 minutes. How long did pump B run?", "accept": ["4 minutes"]}
+{"category": "electronics", "prompt": "Current is 4 A and resistance is 14 ohms. Find voltage.", "accept": ["56 V"]}
+{"category": "programming", "prompt": "Python: print the integer 14.", "accept": ["print(14)"]}
+{"category": "pi", "prompt": "Pi 3: which command can list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 3: CPU is overheating. What should I check first?", "accept": ["cooling"]}
+{"category": "memory", "prompt": "What is the label for rack 14?", "accept": ["Pine14"], "history": [["Rack 14 is labeled Pine14.", "OK."], ["Rack 4 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine15", "accept": ["PINE15"]}
+{"category": "math", "prompt": "5 boxes contain 15 bulbs each. How many bulbs in total?", "accept": ["75"]}
+{"category": "logic", "prompt": "All group 15 members wear red. Jo belongs to group 15. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 15 minutes. Pump B ran for 5 minutes. How long did pump A run?", "accept": ["15 minutes"]}
+{"category": "electronics", "prompt": "15 V at 5 A. What is the power?", "accept": ["75 W"]}
+{"category": "programming", "prompt": "Python: evaluate 15 // 5", "accept": ["3"]}
+{"category": "pi", "prompt": "Pi 3: which command can show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 3: monitor says no signal. What should I check first?", "accept": ["HDMI"]}
+{"category": "memory", "prompt": "What is the label for rack 15?", "accept": ["Pine15"], "history": [["Rack 15 is labeled Pine15.", "OK."], ["Rack 5 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine16", "accept": ["pine16"]}
+{"category": "math", "prompt": "Solve 6x + 2 = 98", "accept": ["16"]}
+{"category": "logic", "prompt": "Is 16 divisible by 6?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 16 minutes. Pump B ran for 6 minutes. How long did pump B run?", "accept": ["6 minutes"]}
+{"category": "electronics", "prompt": "16 ohms and 6 ohms in series. Total resistance?", "accept": ["22 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 16 % 6", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi 3: which command can show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 3: input pin reads random values. What should I check first?", "accept": ["pull-up"]}
+{"category": "memory", "prompt": "What is the label for rack 16?", "accept": ["Pine16"], "history": [["Rack 16 is labeled Pine16.", "OK."], ["Rack 6 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine17 twice, separated by a space.", "accept": ["Pine17 Pine17"]}
+{"category": "math", "prompt": "17 * 7 + 11", "accept": ["130"]}
+{"category": "logic", "prompt": "Is 17 greater than 49?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 17 minutes. Pump B ran for 7 minutes. How long did pump A run?", "accept": ["17 minutes"]}
+{"category": "electronics", "prompt": "7 identical 17 V batteries in series. Total voltage?", "accept": ["119 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine17\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 3: which command can list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 3: I2C sensor not detected. What should I check first?", "accept": ["wiring"]}
+{"category": "memory", "prompt": "What is the label for rack 17?", "accept": ["Pine17"], "history": [["Rack 17 is labeled Pine17.", "OK."], ["Rack 7 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine18", "accept": ["81eniP"]}
+{"category": "math", "prompt": "What is 18 minus 8?", "accept": ["10"]}
+{"category": "logic", "prompt": "What comes next: 18, 26, 34, 42?", "accept": ["50"]}
+{"category": "reading", "prompt": "Log: pump A ran for 18 minutes. Pump B ran for 8 minutes. How long did pump B run?", "accept": ["8 minutes"]}
+{"category": "electronics", "prompt": "Current is 8 A and resistance is 18 ohms. Find voltage.", "accept": ["144 V"]}
+{"category": "programming", "prompt": "Python: print the integer 18.", "accept": ["print(18)"]}
+{"category": "pi", "prompt": "Pi 3: which command can show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 3: no disk space left. What should I check first?", "accept": ["disk usage"]}
+{"category": "memory", "prompt": "What is the label for rack 18?", "accept": ["Pine18"], "history": [["Rack 18 is labeled Pine18.", "OK."], ["Rack 8 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine19", "accept": ["Pine19"]}
+{"category": "math", "prompt": "9 boxes contain 19 bulbs each. How many bulbs in total?", "accept": ["171"]}
+{"category": "logic", "prompt": "All group 19 members wear red. Jo belongs to group 19. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 19 minutes. Pump B ran for 9 minutes. How long did pump A run?", "accept": ["19 minutes"]}
+{"category": "electronics", "prompt": "19 V at 9 A. What is the power?", "accept": ["171 W"]}
+{"category": "programming", "prompt": "Python: evaluate 19 // 9", "accept": ["2"]}
+{"category": "pi", "prompt": "Pi 3: which command can show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 3: mic records silence. What should I check first?", "accept": ["capture levels"]}
+{"category": "memory", "prompt": "What is the label for rack 19?", "accept": ["Pine19"], "history": [["Rack 19 is labeled Pine19.", "OK."], ["Rack 9 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine20", "accept": ["PINE20"]}
+{"category": "math", "prompt": "Solve 10x + 2 = 202", "accept": ["20"]}
+{"category": "logic", "prompt": "Is 20 divisible by 10?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 20 minutes. Pump B ran for 10 minutes. How long did pump B run?", "accept": ["10 minutes"]}
+{"category": "electronics", "prompt": "20 ohms and 10 ohms in series. Total resistance?", "accept": ["30 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 20 % 10", "accept": ["0"]}
+{"category": "pi", "prompt": "Pi 3: which command can show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 3: USB peripheral missing. What should I check first?", "accept": ["lsusb"]}
+{"category": "memory", "prompt": "What is the label for rack 20?", "accept": ["Pine20"], "history": [["Rack 20 is labeled Pine20.", "OK."], ["Rack 10 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine21", "accept": ["pine21"]}
+{"category": "math", "prompt": "21 * 11 + 11", "accept": ["242"]}
+{"category": "logic", "prompt": "Is 21 greater than 121?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 21 minutes. Pump B ran for 11 minutes. How long did pump A run?", "accept": ["21 minutes"]}
+{"category": "electronics", "prompt": "11 identical 21 V batteries in series. Total voltage?", "accept": ["231 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine21\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 3: which command can show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 3: wireless link down. What should I check first?", "accept": ["network name"]}
+{"category": "memory", "prompt": "What is the label for rack 21?", "accept": ["Pine21"], "history": [["Rack 21 is labeled Pine21.", "OK."], ["Rack 11 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine22 twice, separated by a space.", "accept": ["Pine22 Pine22"]}
+{"category": "math", "prompt": "What is 22 minus 3?", "accept": ["19"]}
+{"category": "logic", "prompt": "What comes next: 22, 25, 28, 31?", "accept": ["34"]}
+{"category": "reading", "prompt": "Log: pump A ran for 22 minutes. Pump B ran for 3 minutes. How long did pump B run?", "accept": ["3 minutes"]}
+{"category": "electronics", "prompt": "Current is 3 A and resistance is 22 ohms. Find voltage.", "accept": ["66 V"]}
+{"category": "programming", "prompt": "Python: print the integer 22.", "accept": ["print(22)"]}
+{"category": "pi", "prompt": "Pi 3: which command can show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 3: system time is incorrect. What should I check first?", "accept": ["time synchronization"]}
+{"category": "memory", "prompt": "What is the label for rack 22?", "accept": ["Pine22"], "history": [["Rack 22 is labeled Pine22.", "OK."], ["Rack 3 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine23", "accept": ["32eniP"]}
+{"category": "math", "prompt": "4 boxes contain 23 bulbs each. How many bulbs in total?", "accept": ["92"]}
+{"category": "logic", "prompt": "All group 23 members wear red. Jo belongs to group 23. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 23 minutes. Pump B ran for 4 minutes. How long did pump A run?", "accept": ["23 minutes"]}
+{"category": "electronics", "prompt": "23 V at 4 A. What is the power?", "accept": ["92 W"]}
+{"category": "programming", "prompt": "Python: evaluate 23 // 4", "accept": ["5"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 3: I see undervoltage. How can I diagnose this?", "accept": ["power supply"]}
+{"category": "memory", "prompt": "What is the label for rack 23?", "accept": ["Pine23"], "history": [["Rack 23 is labeled Pine23.", "OK."], ["Rack 4 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine24", "accept": ["Pine24"]}
+{"category": "math", "prompt": "Solve 5x + 2 = 122", "accept": ["24"]}
+{"category": "logic", "prompt": "Is 24 divisible by 5?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 24 minutes. Pump B ran for 5 minutes. How long did pump B run?", "accept": ["5 minutes"]}
+{"category": "electronics", "prompt": "24 ohms and 5 ohms in series. Total resistance?", "accept": ["29 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 24 % 5", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 3: CPU is overheating. How can I diagnose this?", "accept": ["cooling"]}
+{"category": "memory", "prompt": "What is the label for rack 24?", "accept": ["Pine24"], "history": [["Rack 24 is labeled Pine24.", "OK."], ["Rack 5 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine25", "accept": ["PINE25"]}
+{"category": "math", "prompt": "25 * 6 + 11", "accept": ["161"]}
+{"category": "logic", "prompt": "Is 25 greater than 36?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 25 minutes. Pump B ran for 6 minutes. How long did pump A run?", "accept": ["25 minutes"]}
+{"category": "electronics", "prompt": "6 identical 25 V batteries in series. Total voltage?", "accept": ["150 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine25\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 3: monitor says no signal. How can I diagnose this?", "accept": ["HDMI"]}
+{"category": "memory", "prompt": "What is the label for rack 25?", "accept": ["Pine25"], "history": [["Rack 25 is labeled Pine25.", "OK."], ["Rack 6 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine26", "accept": ["pine26"]}
+{"category": "math", "prompt": "What is 26 minus 7?", "accept": ["19"]}
+{"category": "logic", "prompt": "What comes next: 26, 33, 40, 47?", "accept": ["54"]}
+{"category": "reading", "prompt": "Log: pump A ran for 26 minutes. Pump B ran for 7 minutes. How long did pump B run?", "accept": ["7 minutes"]}
+{"category": "electronics", "prompt": "Current is 7 A and resistance is 26 ohms. Find voltage.", "accept": ["182 V"]}
+{"category": "programming", "prompt": "Python: print the integer 26.", "accept": ["print(26)"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 3: input pin reads random values. How can I diagnose this?", "accept": ["pull-up"]}
+{"category": "memory", "prompt": "What is the label for rack 26?", "accept": ["Pine26"], "history": [["Rack 26 is labeled Pine26.", "OK."], ["Rack 7 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine27 twice, separated by a space.", "accept": ["Pine27 Pine27"]}
+{"category": "math", "prompt": "8 boxes contain 27 bulbs each. How many bulbs in total?", "accept": ["216"]}
+{"category": "logic", "prompt": "All group 27 members wear red. Jo belongs to group 27. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 27 minutes. Pump B ran for 8 minutes. How long did pump A run?", "accept": ["27 minutes"]}
+{"category": "electronics", "prompt": "27 V at 8 A. What is the power?", "accept": ["216 W"]}
+{"category": "programming", "prompt": "Python: evaluate 27 // 8", "accept": ["3"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 3: I2C sensor not detected. How can I diagnose this?", "accept": ["wiring"]}
+{"category": "memory", "prompt": "What is the label for rack 27?", "accept": ["Pine27"], "history": [["Rack 27 is labeled Pine27.", "OK."], ["Rack 8 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine28", "accept": ["82eniP"]}
+{"category": "math", "prompt": "Solve 9x + 2 = 254", "accept": ["28"]}
+{"category": "logic", "prompt": "Is 28 divisible by 9?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 28 minutes. Pump B ran for 9 minutes. How long did pump B run?", "accept": ["9 minutes"]}
+{"category": "electronics", "prompt": "28 ohms and 9 ohms in series. Total resistance?", "accept": ["37 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 28 % 9", "accept": ["1"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 3: no disk space left. How can I diagnose this?", "accept": ["disk usage"]}
+{"category": "memory", "prompt": "What is the label for rack 28?", "accept": ["Pine28"], "history": [["Rack 28 is labeled Pine28.", "OK."], ["Rack 9 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine29", "accept": ["Pine29"]}
+{"category": "math", "prompt": "29 * 10 + 11", "accept": ["301"]}
+{"category": "logic", "prompt": "Is 29 greater than 100?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 29 minutes. Pump B ran for 10 minutes. How long did pump A run?", "accept": ["29 minutes"]}
+{"category": "electronics", "prompt": "10 identical 29 V batteries in series. Total voltage?", "accept": ["290 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine29\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 3: mic records silence. How can I diagnose this?", "accept": ["capture levels"]}
+{"category": "memory", "prompt": "What is the label for rack 29?", "accept": ["Pine29"], "history": [["Rack 29 is labeled Pine29.", "OK."], ["Rack 10 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine30", "accept": ["PINE30"]}
+{"category": "math", "prompt": "What is 30 minus 11?", "accept": ["19"]}
+{"category": "logic", "prompt": "What comes next: 30, 41, 52, 63?", "accept": ["74"]}
+{"category": "reading", "prompt": "Log: pump A ran for 30 minutes. Pump B ran for 11 minutes. How long did pump B run?", "accept": ["11 minutes"]}
+{"category": "electronics", "prompt": "Current is 11 A and resistance is 30 ohms. Find voltage.", "accept": ["330 V"]}
+{"category": "programming", "prompt": "Python: print the integer 30.", "accept": ["print(30)"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 3: USB peripheral missing. How can I diagnose this?", "accept": ["lsusb"]}
+{"category": "memory", "prompt": "What is the label for rack 30?", "accept": ["Pine30"], "history": [["Rack 30 is labeled Pine30.", "OK."], ["Rack 11 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine31", "accept": ["pine31"]}
+{"category": "math", "prompt": "3 boxes contain 31 bulbs each. How many bulbs in total?", "accept": ["93"]}
+{"category": "logic", "prompt": "All group 31 members wear red. Jo belongs to group 31. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 31 minutes. Pump B ran for 3 minutes. How long did pump A run?", "accept": ["31 minutes"]}
+{"category": "electronics", "prompt": "31 V at 3 A. What is the power?", "accept": ["93 W"]}
+{"category": "programming", "prompt": "Python: evaluate 31 // 3", "accept": ["10"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 3: wireless link down. How can I diagnose this?", "accept": ["network name"]}
+{"category": "memory", "prompt": "What is the label for rack 31?", "accept": ["Pine31"], "history": [["Rack 31 is labeled Pine31.", "OK."], ["Rack 3 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine32 twice, separated by a space.", "accept": ["Pine32 Pine32"]}
+{"category": "math", "prompt": "Solve 4x + 2 = 130", "accept": ["32"]}
+{"category": "logic", "prompt": "Is 32 divisible by 4?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 32 minutes. Pump B ran for 4 minutes. How long did pump B run?", "accept": ["4 minutes"]}
+{"category": "electronics", "prompt": "32 ohms and 4 ohms in series. Total resistance?", "accept": ["36 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 32 % 4", "accept": ["0"]}
+{"category": "pi", "prompt": "Pi 3: give a shell command to show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 3: system time is incorrect. How can I diagnose this?", "accept": ["time synchronization"]}
+{"category": "memory", "prompt": "What is the label for rack 32?", "accept": ["Pine32"], "history": [["Rack 32 is labeled Pine32.", "OK."], ["Rack 4 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine33", "accept": ["33eniP"]}
+{"category": "math", "prompt": "33 * 5 + 11", "accept": ["176"]}
+{"category": "logic", "prompt": "Is 33 greater than 25?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 33 minutes. Pump B ran for 5 minutes. How long did pump A run?", "accept": ["33 minutes"]}
+{"category": "electronics", "prompt": "5 identical 33 V batteries in series. Total voltage?", "accept": ["165 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine33\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 4: which command can measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 4: I see undervoltage. What should I check first?", "accept": ["power supply"]}
+{"category": "memory", "prompt": "What is the label for rack 33?", "accept": ["Pine33"], "history": [["Rack 33 is labeled Pine33.", "OK."], ["Rack 5 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine34", "accept": ["Pine34"]}
+{"category": "math", "prompt": "What is 34 minus 6?", "accept": ["28"]}
+{"category": "logic", "prompt": "What comes next: 34, 40, 46, 52?", "accept": ["58"]}
+{"category": "reading", "prompt": "Log: pump A ran for 34 minutes. Pump B ran for 6 minutes. How long did pump B run?", "accept": ["6 minutes"]}
+{"category": "electronics", "prompt": "Current is 6 A and resistance is 34 ohms. Find voltage.", "accept": ["204 V"]}
+{"category": "programming", "prompt": "Python: print the integer 34.", "accept": ["print(34)"]}
+{"category": "pi", "prompt": "Pi 4: which command can list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 4: CPU is overheating. What should I check first?", "accept": ["cooling"]}
+{"category": "memory", "prompt": "What is the label for rack 34?", "accept": ["Pine34"], "history": [["Rack 34 is labeled Pine34.", "OK."], ["Rack 6 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine35", "accept": ["PINE35"]}
+{"category": "math", "prompt": "7 boxes contain 35 bulbs each. How many bulbs in total?", "accept": ["245"]}
+{"category": "logic", "prompt": "All group 35 members wear red. Jo belongs to group 35. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 35 minutes. Pump B ran for 7 minutes. How long did pump A run?", "accept": ["35 minutes"]}
+{"category": "electronics", "prompt": "35 V at 7 A. What is the power?", "accept": ["245 W"]}
+{"category": "programming", "prompt": "Python: evaluate 35 // 7", "accept": ["5"]}
+{"category": "pi", "prompt": "Pi 4: which command can show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 4: monitor says no signal. What should I check first?", "accept": ["HDMI"]}
+{"category": "memory", "prompt": "What is the label for rack 35?", "accept": ["Pine35"], "history": [["Rack 35 is labeled Pine35.", "OK."], ["Rack 7 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine36", "accept": ["pine36"]}
+{"category": "math", "prompt": "Solve 8x + 2 = 290", "accept": ["36"]}
+{"category": "logic", "prompt": "Is 36 divisible by 8?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 36 minutes. Pump B ran for 8 minutes. How long did pump B run?", "accept": ["8 minutes"]}
+{"category": "electronics", "prompt": "36 ohms and 8 ohms in series. Total resistance?", "accept": ["44 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 36 % 8", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi 4: which command can show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 4: input pin reads random values. What should I check first?", "accept": ["pull-up"]}
+{"category": "memory", "prompt": "What is the label for rack 36?", "accept": ["Pine36"], "history": [["Rack 36 is labeled Pine36.", "OK."], ["Rack 8 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine37 twice, separated by a space.", "accept": ["Pine37 Pine37"]}
+{"category": "math", "prompt": "37 * 9 + 11", "accept": ["344"]}
+{"category": "logic", "prompt": "Is 37 greater than 81?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 37 minutes. Pump B ran for 9 minutes. How long did pump A run?", "accept": ["37 minutes"]}
+{"category": "electronics", "prompt": "9 identical 37 V batteries in series. Total voltage?", "accept": ["333 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine37\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 4: which command can list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 4: I2C sensor not detected. What should I check first?", "accept": ["wiring"]}
+{"category": "memory", "prompt": "What is the label for rack 37?", "accept": ["Pine37"], "history": [["Rack 37 is labeled Pine37.", "OK."], ["Rack 9 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine38", "accept": ["83eniP"]}
+{"category": "math", "prompt": "What is 38 minus 10?", "accept": ["28"]}
+{"category": "logic", "prompt": "What comes next: 38, 48, 58, 68?", "accept": ["78"]}
+{"category": "reading", "prompt": "Log: pump A ran for 38 minutes. Pump B ran for 10 minutes. How long did pump B run?", "accept": ["10 minutes"]}
+{"category": "electronics", "prompt": "Current is 10 A and resistance is 38 ohms. Find voltage.", "accept": ["380 V"]}
+{"category": "programming", "prompt": "Python: print the integer 38.", "accept": ["print(38)"]}
+{"category": "pi", "prompt": "Pi 4: which command can show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 4: no disk space left. What should I check first?", "accept": ["disk usage"]}
+{"category": "memory", "prompt": "What is the label for rack 38?", "accept": ["Pine38"], "history": [["Rack 38 is labeled Pine38.", "OK."], ["Rack 10 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine39", "accept": ["Pine39"]}
+{"category": "math", "prompt": "11 boxes contain 39 bulbs each. How many bulbs in total?", "accept": ["429"]}
+{"category": "logic", "prompt": "All group 39 members wear red. Jo belongs to group 39. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 39 minutes. Pump B ran for 11 minutes. How long did pump A run?", "accept": ["39 minutes"]}
+{"category": "electronics", "prompt": "39 V at 11 A. What is the power?", "accept": ["429 W"]}
+{"category": "programming", "prompt": "Python: evaluate 39 // 11", "accept": ["3"]}
+{"category": "pi", "prompt": "Pi 4: which command can show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 4: mic records silence. What should I check first?", "accept": ["capture levels"]}
+{"category": "memory", "prompt": "What is the label for rack 39?", "accept": ["Pine39"], "history": [["Rack 39 is labeled Pine39.", "OK."], ["Rack 11 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine40", "accept": ["PINE40"]}
+{"category": "math", "prompt": "Solve 3x + 2 = 122", "accept": ["40"]}
+{"category": "logic", "prompt": "Is 40 divisible by 3?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 40 minutes. Pump B ran for 3 minutes. How long did pump B run?", "accept": ["3 minutes"]}
+{"category": "electronics", "prompt": "40 ohms and 3 ohms in series. Total resistance?", "accept": ["43 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 40 % 3", "accept": ["1"]}
+{"category": "pi", "prompt": "Pi 4: which command can show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 4: USB peripheral missing. What should I check first?", "accept": ["lsusb"]}
+{"category": "memory", "prompt": "What is the label for rack 40?", "accept": ["Pine40"], "history": [["Rack 40 is labeled Pine40.", "OK."], ["Rack 3 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine41", "accept": ["pine41"]}
+{"category": "math", "prompt": "41 * 4 + 11", "accept": ["175"]}
+{"category": "logic", "prompt": "Is 41 greater than 16?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 41 minutes. Pump B ran for 4 minutes. How long did pump A run?", "accept": ["41 minutes"]}
+{"category": "electronics", "prompt": "4 identical 41 V batteries in series. Total voltage?", "accept": ["164 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine41\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 4: which command can show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 4: wireless link down. What should I check first?", "accept": ["network name"]}
+{"category": "memory", "prompt": "What is the label for rack 41?", "accept": ["Pine41"], "history": [["Rack 41 is labeled Pine41.", "OK."], ["Rack 4 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine42 twice, separated by a space.", "accept": ["Pine42 Pine42"]}
+{"category": "math", "prompt": "What is 42 minus 5?", "accept": ["37"]}
+{"category": "logic", "prompt": "What comes next: 42, 47, 52, 57?", "accept": ["62"]}
+{"category": "reading", "prompt": "Log: pump A ran for 42 minutes. Pump B ran for 5 minutes. How long did pump B run?", "accept": ["5 minutes"]}
+{"category": "electronics", "prompt": "Current is 5 A and resistance is 42 ohms. Find voltage.", "accept": ["210 V"]}
+{"category": "programming", "prompt": "Python: print the integer 42.", "accept": ["print(42)"]}
+{"category": "pi", "prompt": "Pi 4: which command can show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 4: system time is incorrect. What should I check first?", "accept": ["time synchronization"]}
+{"category": "memory", "prompt": "What is the label for rack 42?", "accept": ["Pine42"], "history": [["Rack 42 is labeled Pine42.", "OK."], ["Rack 5 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine43", "accept": ["34eniP"]}
+{"category": "math", "prompt": "6 boxes contain 43 bulbs each. How many bulbs in total?", "accept": ["258"]}
+{"category": "logic", "prompt": "All group 43 members wear red. Jo belongs to group 43. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 43 minutes. Pump B ran for 6 minutes. How long did pump A run?", "accept": ["43 minutes"]}
+{"category": "electronics", "prompt": "43 V at 6 A. What is the power?", "accept": ["258 W"]}
+{"category": "programming", "prompt": "Python: evaluate 43 // 6", "accept": ["7"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 4: I see undervoltage. How can I diagnose this?", "accept": ["power supply"]}
+{"category": "memory", "prompt": "What is the label for rack 43?", "accept": ["Pine43"], "history": [["Rack 43 is labeled Pine43.", "OK."], ["Rack 6 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine44", "accept": ["Pine44"]}
+{"category": "math", "prompt": "Solve 7x + 2 = 310", "accept": ["44"]}
+{"category": "logic", "prompt": "Is 44 divisible by 7?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 44 minutes. Pump B ran for 7 minutes. How long did pump B run?", "accept": ["7 minutes"]}
+{"category": "electronics", "prompt": "44 ohms and 7 ohms in series. Total resistance?", "accept": ["51 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 44 % 7", "accept": ["2"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 4: CPU is overheating. How can I diagnose this?", "accept": ["cooling"]}
+{"category": "memory", "prompt": "What is the label for rack 44?", "accept": ["Pine44"], "history": [["Rack 44 is labeled Pine44.", "OK."], ["Rack 7 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine45", "accept": ["PINE45"]}
+{"category": "math", "prompt": "45 * 8 + 11", "accept": ["371"]}
+{"category": "logic", "prompt": "Is 45 greater than 64?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 45 minutes. Pump B ran for 8 minutes. How long did pump A run?", "accept": ["45 minutes"]}
+{"category": "electronics", "prompt": "8 identical 45 V batteries in series. Total voltage?", "accept": ["360 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine45\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 4: monitor says no signal. How can I diagnose this?", "accept": ["HDMI"]}
+{"category": "memory", "prompt": "What is the label for rack 45?", "accept": ["Pine45"], "history": [["Rack 45 is labeled Pine45.", "OK."], ["Rack 8 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine46", "accept": ["pine46"]}
+{"category": "math", "prompt": "What is 46 minus 9?", "accept": ["37"]}
+{"category": "logic", "prompt": "What comes next: 46, 55, 64, 73?", "accept": ["82"]}
+{"category": "reading", "prompt": "Log: pump A ran for 46 minutes. Pump B ran for 9 minutes. How long did pump B run?", "accept": ["9 minutes"]}
+{"category": "electronics", "prompt": "Current is 9 A and resistance is 46 ohms. Find voltage.", "accept": ["414 V"]}
+{"category": "programming", "prompt": "Python: print the integer 46.", "accept": ["print(46)"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 4: input pin reads random values. How can I diagnose this?", "accept": ["pull-up"]}
+{"category": "memory", "prompt": "What is the label for rack 46?", "accept": ["Pine46"], "history": [["Rack 46 is labeled Pine46.", "OK."], ["Rack 9 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine47 twice, separated by a space.", "accept": ["Pine47 Pine47"]}
+{"category": "math", "prompt": "10 boxes contain 47 bulbs each. How many bulbs in total?", "accept": ["470"]}
+{"category": "logic", "prompt": "All group 47 members wear red. Jo belongs to group 47. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 47 minutes. Pump B ran for 10 minutes. How long did pump A run?", "accept": ["47 minutes"]}
+{"category": "electronics", "prompt": "47 V at 10 A. What is the power?", "accept": ["470 W"]}
+{"category": "programming", "prompt": "Python: evaluate 47 // 10", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 4: I2C sensor not detected. How can I diagnose this?", "accept": ["wiring"]}
+{"category": "memory", "prompt": "What is the label for rack 47?", "accept": ["Pine47"], "history": [["Rack 47 is labeled Pine47.", "OK."], ["Rack 10 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine48", "accept": ["84eniP"]}
+{"category": "math", "prompt": "Solve 11x + 2 = 530", "accept": ["48"]}
+{"category": "logic", "prompt": "Is 48 divisible by 11?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 48 minutes. Pump B ran for 11 minutes. How long did pump B run?", "accept": ["11 minutes"]}
+{"category": "electronics", "prompt": "48 ohms and 11 ohms in series. Total resistance?", "accept": ["59 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 48 % 11", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 4: no disk space left. How can I diagnose this?", "accept": ["disk usage"]}
+{"category": "memory", "prompt": "What is the label for rack 48?", "accept": ["Pine48"], "history": [["Rack 48 is labeled Pine48.", "OK."], ["Rack 11 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine49", "accept": ["Pine49"]}
+{"category": "math", "prompt": "49 * 3 + 11", "accept": ["158"]}
+{"category": "logic", "prompt": "Is 49 greater than 9?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 49 minutes. Pump B ran for 3 minutes. How long did pump A run?", "accept": ["49 minutes"]}
+{"category": "electronics", "prompt": "3 identical 49 V batteries in series. Total voltage?", "accept": ["147 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine49\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 4: mic records silence. How can I diagnose this?", "accept": ["capture levels"]}
+{"category": "memory", "prompt": "What is the label for rack 49?", "accept": ["Pine49"], "history": [["Rack 49 is labeled Pine49.", "OK."], ["Rack 3 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine50", "accept": ["PINE50"]}
+{"category": "math", "prompt": "What is 50 minus 4?", "accept": ["46"]}
+{"category": "logic", "prompt": "What comes next: 50, 54, 58, 62?", "accept": ["66"]}
+{"category": "reading", "prompt": "Log: pump A ran for 50 minutes. Pump B ran for 4 minutes. How long did pump B run?", "accept": ["4 minutes"]}
+{"category": "electronics", "prompt": "Current is 4 A and resistance is 50 ohms. Find voltage.", "accept": ["200 V"]}
+{"category": "programming", "prompt": "Python: print the integer 50.", "accept": ["print(50)"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 4: USB peripheral missing. How can I diagnose this?", "accept": ["lsusb"]}
+{"category": "memory", "prompt": "What is the label for rack 50?", "accept": ["Pine50"], "history": [["Rack 50 is labeled Pine50.", "OK."], ["Rack 4 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine51", "accept": ["pine51"]}
+{"category": "math", "prompt": "5 boxes contain 51 bulbs each. How many bulbs in total?", "accept": ["255"]}
+{"category": "logic", "prompt": "All group 51 members wear red. Jo belongs to group 51. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 51 minutes. Pump B ran for 5 minutes. How long did pump A run?", "accept": ["51 minutes"]}
+{"category": "electronics", "prompt": "51 V at 5 A. What is the power?", "accept": ["255 W"]}
+{"category": "programming", "prompt": "Python: evaluate 51 // 5", "accept": ["10"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 4: wireless link down. How can I diagnose this?", "accept": ["network name"]}
+{"category": "memory", "prompt": "What is the label for rack 51?", "accept": ["Pine51"], "history": [["Rack 51 is labeled Pine51.", "OK."], ["Rack 5 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine52 twice, separated by a space.", "accept": ["Pine52 Pine52"]}
+{"category": "math", "prompt": "Solve 6x + 2 = 314", "accept": ["52"]}
+{"category": "logic", "prompt": "Is 52 divisible by 6?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 52 minutes. Pump B ran for 6 minutes. How long did pump B run?", "accept": ["6 minutes"]}
+{"category": "electronics", "prompt": "52 ohms and 6 ohms in series. Total resistance?", "accept": ["58 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 52 % 6", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi 4: give a shell command to show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 4: system time is incorrect. How can I diagnose this?", "accept": ["time synchronization"]}
+{"category": "memory", "prompt": "What is the label for rack 52?", "accept": ["Pine52"], "history": [["Rack 52 is labeled Pine52.", "OK."], ["Rack 6 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine53", "accept": ["35eniP"]}
+{"category": "math", "prompt": "53 * 7 + 11", "accept": ["382"]}
+{"category": "logic", "prompt": "Is 53 greater than 49?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 53 minutes. Pump B ran for 7 minutes. How long did pump A run?", "accept": ["53 minutes"]}
+{"category": "electronics", "prompt": "7 identical 53 V batteries in series. Total voltage?", "accept": ["371 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine53\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 5: which command can measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 5: I see undervoltage. What should I check first?", "accept": ["power supply"]}
+{"category": "memory", "prompt": "What is the label for rack 53?", "accept": ["Pine53"], "history": [["Rack 53 is labeled Pine53.", "OK."], ["Rack 7 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine54", "accept": ["Pine54"]}
+{"category": "math", "prompt": "What is 54 minus 8?", "accept": ["46"]}
+{"category": "logic", "prompt": "What comes next: 54, 62, 70, 78?", "accept": ["86"]}
+{"category": "reading", "prompt": "Log: pump A ran for 54 minutes. Pump B ran for 8 minutes. How long did pump B run?", "accept": ["8 minutes"]}
+{"category": "electronics", "prompt": "Current is 8 A and resistance is 54 ohms. Find voltage.", "accept": ["432 V"]}
+{"category": "programming", "prompt": "Python: print the integer 54.", "accept": ["print(54)"]}
+{"category": "pi", "prompt": "Pi 5: which command can list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 5: CPU is overheating. What should I check first?", "accept": ["cooling"]}
+{"category": "memory", "prompt": "What is the label for rack 54?", "accept": ["Pine54"], "history": [["Rack 54 is labeled Pine54.", "OK."], ["Rack 8 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine55", "accept": ["PINE55"]}
+{"category": "math", "prompt": "9 boxes contain 55 bulbs each. How many bulbs in total?", "accept": ["495"]}
+{"category": "logic", "prompt": "All group 55 members wear red. Jo belongs to group 55. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 55 minutes. Pump B ran for 9 minutes. How long did pump A run?", "accept": ["55 minutes"]}
+{"category": "electronics", "prompt": "55 V at 9 A. What is the power?", "accept": ["495 W"]}
+{"category": "programming", "prompt": "Python: evaluate 55 // 9", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 5: which command can show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 5: monitor says no signal. What should I check first?", "accept": ["HDMI"]}
+{"category": "memory", "prompt": "What is the label for rack 55?", "accept": ["Pine55"], "history": [["Rack 55 is labeled Pine55.", "OK."], ["Rack 9 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine56", "accept": ["pine56"]}
+{"category": "math", "prompt": "Solve 10x + 2 = 562", "accept": ["56"]}
+{"category": "logic", "prompt": "Is 56 divisible by 10?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 56 minutes. Pump B ran for 10 minutes. How long did pump B run?", "accept": ["10 minutes"]}
+{"category": "electronics", "prompt": "56 ohms and 10 ohms in series. Total resistance?", "accept": ["66 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 56 % 10", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 5: which command can show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 5: input pin reads random values. What should I check first?", "accept": ["pull-up"]}
+{"category": "memory", "prompt": "What is the label for rack 56?", "accept": ["Pine56"], "history": [["Rack 56 is labeled Pine56.", "OK."], ["Rack 10 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine57 twice, separated by a space.", "accept": ["Pine57 Pine57"]}
+{"category": "math", "prompt": "57 * 11 + 11", "accept": ["638"]}
+{"category": "logic", "prompt": "Is 57 greater than 121?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 57 minutes. Pump B ran for 11 minutes. How long did pump A run?", "accept": ["57 minutes"]}
+{"category": "electronics", "prompt": "11 identical 57 V batteries in series. Total voltage?", "accept": ["627 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine57\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 5: which command can list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 5: I2C sensor not detected. What should I check first?", "accept": ["wiring"]}
+{"category": "memory", "prompt": "What is the label for rack 57?", "accept": ["Pine57"], "history": [["Rack 57 is labeled Pine57.", "OK."], ["Rack 11 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine58", "accept": ["85eniP"]}
+{"category": "math", "prompt": "What is 58 minus 3?", "accept": ["55"]}
+{"category": "logic", "prompt": "What comes next: 58, 61, 64, 67?", "accept": ["70"]}
+{"category": "reading", "prompt": "Log: pump A ran for 58 minutes. Pump B ran for 3 minutes. How long did pump B run?", "accept": ["3 minutes"]}
+{"category": "electronics", "prompt": "Current is 3 A and resistance is 58 ohms. Find voltage.", "accept": ["174 V"]}
+{"category": "programming", "prompt": "Python: print the integer 58.", "accept": ["print(58)"]}
+{"category": "pi", "prompt": "Pi 5: which command can show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 5: no disk space left. What should I check first?", "accept": ["disk usage"]}
+{"category": "memory", "prompt": "What is the label for rack 58?", "accept": ["Pine58"], "history": [["Rack 58 is labeled Pine58.", "OK."], ["Rack 3 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Repeat Pine59", "accept": ["Pine59"]}
+{"category": "math", "prompt": "4 boxes contain 59 bulbs each. How many bulbs in total?", "accept": ["236"]}
+{"category": "logic", "prompt": "All group 59 members wear red. Jo belongs to group 59. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 59 minutes. Pump B ran for 4 minutes. How long did pump A run?", "accept": ["59 minutes"]}
+{"category": "electronics", "prompt": "59 V at 4 A. What is the power?", "accept": ["236 W"]}
+{"category": "programming", "prompt": "Python: evaluate 59 // 4", "accept": ["14"]}
+{"category": "pi", "prompt": "Pi 5: which command can show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 5: mic records silence. What should I check first?", "accept": ["capture levels"]}
+{"category": "memory", "prompt": "What is the label for rack 59?", "accept": ["Pine59"], "history": [["Rack 59 is labeled Pine59.", "OK."], ["Rack 4 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Uppercase Pine60", "accept": ["PINE60"]}
+{"category": "math", "prompt": "Solve 5x + 2 = 302", "accept": ["60"]}
+{"category": "logic", "prompt": "Is 60 divisible by 5?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 60 minutes. Pump B ran for 5 minutes. How long did pump B run?", "accept": ["5 minutes"]}
+{"category": "electronics", "prompt": "60 ohms and 5 ohms in series. Total resistance?", "accept": ["65 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 60 % 5", "accept": ["0"]}
+{"category": "pi", "prompt": "Pi 5: which command can show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 5: USB peripheral missing. What should I check first?", "accept": ["lsusb"]}
+{"category": "memory", "prompt": "What is the label for rack 60?", "accept": ["Pine60"], "history": [["Rack 60 is labeled Pine60.", "OK."], ["Rack 5 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Lowercase Pine61", "accept": ["pine61"]}
+{"category": "math", "prompt": "61 * 6 + 11", "accept": ["377"]}
+{"category": "logic", "prompt": "Is 61 greater than 36?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 61 minutes. Pump B ran for 6 minutes. How long did pump A run?", "accept": ["61 minutes"]}
+{"category": "electronics", "prompt": "6 identical 61 V batteries in series. Total voltage?", "accept": ["366 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine61\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 5: which command can show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 5: wireless link down. What should I check first?", "accept": ["network name"]}
+{"category": "memory", "prompt": "What is the label for rack 61?", "accept": ["Pine61"], "history": [["Rack 61 is labeled Pine61.", "OK."], ["Rack 6 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Write Pine62 twice, separated by a space.", "accept": ["Pine62 Pine62"]}
+{"category": "math", "prompt": "What is 62 minus 7?", "accept": ["55"]}
+{"category": "logic", "prompt": "What comes next: 62, 69, 76, 83?", "accept": ["90"]}
+{"category": "reading", "prompt": "Log: pump A ran for 62 minutes. Pump B ran for 7 minutes. How long did pump B run?", "accept": ["7 minutes"]}
+{"category": "electronics", "prompt": "Current is 7 A and resistance is 62 ohms. Find voltage.", "accept": ["434 V"]}
+{"category": "programming", "prompt": "Python: print the integer 62.", "accept": ["print(62)"]}
+{"category": "pi", "prompt": "Pi 5: which command can show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 5: system time is incorrect. What should I check first?", "accept": ["time synchronization"]}
+{"category": "memory", "prompt": "What is the label for rack 62?", "accept": ["Pine62"], "history": [["Rack 62 is labeled Pine62.", "OK."], ["Rack 7 is labeled Oak.", "OK."]]}
+{"category": "instructions", "prompt": "Reverse Pine63", "accept": ["36eniP"]}
+{"category": "math", "prompt": "8 boxes contain 63 bulbs each. How many bulbs in total?", "accept": ["504"]}
+{"category": "logic", "prompt": "All group 63 members wear red. Jo belongs to group 63. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 63 minutes. Pump B ran for 8 minutes. How long did pump A run?", "accept": ["63 minutes"]}
+{"category": "electronics", "prompt": "63 V at 8 A. What is the power?", "accept": ["504 W"]}
+{"category": "programming", "prompt": "Python: evaluate 63 // 8", "accept": ["7"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 5: I see undervoltage. How can I diagnose this?", "accept": ["power supply"]}
+{"category": "instructions", "prompt": "Repeat Pine64", "accept": ["Pine64"]}
+{"category": "math", "prompt": "Solve 9x + 2 = 578", "accept": ["64"]}
+{"category": "logic", "prompt": "Is 64 divisible by 9?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 64 minutes. Pump B ran for 9 minutes. How long did pump B run?", "accept": ["9 minutes"]}
+{"category": "electronics", "prompt": "64 ohms and 9 ohms in series. Total resistance?", "accept": ["73 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 64 % 9", "accept": ["1"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 5: CPU is overheating. How can I diagnose this?", "accept": ["cooling"]}
+{"category": "instructions", "prompt": "Uppercase Pine65", "accept": ["PINE65"]}
+{"category": "math", "prompt": "65 * 10 + 11", "accept": ["661"]}
+{"category": "logic", "prompt": "Is 65 greater than 100?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 65 minutes. Pump B ran for 10 minutes. How long did pump A run?", "accept": ["65 minutes"]}
+{"category": "electronics", "prompt": "10 identical 65 V batteries in series. Total voltage?", "accept": ["650 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine65\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 5: monitor says no signal. How can I diagnose this?", "accept": ["HDMI"]}
+{"category": "instructions", "prompt": "Lowercase Pine66", "accept": ["pine66"]}
+{"category": "math", "prompt": "What is 66 minus 11?", "accept": ["55"]}
+{"category": "logic", "prompt": "What comes next: 66, 77, 88, 99?", "accept": ["110"]}
+{"category": "reading", "prompt": "Log: pump A ran for 66 minutes. Pump B ran for 11 minutes. How long did pump B run?", "accept": ["11 minutes"]}
+{"category": "electronics", "prompt": "Current is 11 A and resistance is 66 ohms. Find voltage.", "accept": ["726 V"]}
+{"category": "programming", "prompt": "Python: print the integer 66.", "accept": ["print(66)"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 5: input pin reads random values. How can I diagnose this?", "accept": ["pull-up"]}
+{"category": "instructions", "prompt": "Write Pine67 twice, separated by a space.", "accept": ["Pine67 Pine67"]}
+{"category": "math", "prompt": "3 boxes contain 67 bulbs each. How many bulbs in total?", "accept": ["201"]}
+{"category": "logic", "prompt": "All group 67 members wear red. Jo belongs to group 67. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 67 minutes. Pump B ran for 3 minutes. How long did pump A run?", "accept": ["67 minutes"]}
+{"category": "electronics", "prompt": "67 V at 3 A. What is the power?", "accept": ["201 W"]}
+{"category": "programming", "prompt": "Python: evaluate 67 // 3", "accept": ["22"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 5: I2C sensor not detected. How can I diagnose this?", "accept": ["wiring"]}
+{"category": "instructions", "prompt": "Reverse Pine68", "accept": ["86eniP"]}
+{"category": "math", "prompt": "Solve 4x + 2 = 274", "accept": ["68"]}
+{"category": "logic", "prompt": "Is 68 divisible by 4?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 68 minutes. Pump B ran for 4 minutes. How long did pump B run?", "accept": ["4 minutes"]}
+{"category": "electronics", "prompt": "68 ohms and 4 ohms in series. Total resistance?", "accept": ["72 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 68 % 4", "accept": ["0"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 5: no disk space left. How can I diagnose this?", "accept": ["disk usage"]}
+{"category": "instructions", "prompt": "Repeat Pine69", "accept": ["Pine69"]}
+{"category": "math", "prompt": "69 * 5 + 11", "accept": ["356"]}
+{"category": "logic", "prompt": "Is 69 greater than 25?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 69 minutes. Pump B ran for 5 minutes. How long did pump A run?", "accept": ["69 minutes"]}
+{"category": "electronics", "prompt": "5 identical 69 V batteries in series. Total voltage?", "accept": ["345 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine69\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 5: mic records silence. How can I diagnose this?", "accept": ["capture levels"]}
+{"category": "instructions", "prompt": "Uppercase Pine70", "accept": ["PINE70"]}
+{"category": "math", "prompt": "What is 70 minus 6?", "accept": ["64"]}
+{"category": "logic", "prompt": "What comes next: 70, 76, 82, 88?", "accept": ["94"]}
+{"category": "reading", "prompt": "Log: pump A ran for 70 minutes. Pump B ran for 6 minutes. How long did pump B run?", "accept": ["6 minutes"]}
+{"category": "electronics", "prompt": "Current is 6 A and resistance is 70 ohms. Find voltage.", "accept": ["420 V"]}
+{"category": "programming", "prompt": "Python: print the integer 70.", "accept": ["print(70)"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 5: USB peripheral missing. How can I diagnose this?", "accept": ["lsusb"]}
+{"category": "instructions", "prompt": "Lowercase Pine71", "accept": ["pine71"]}
+{"category": "math", "prompt": "7 boxes contain 71 bulbs each. How many bulbs in total?", "accept": ["497"]}
+{"category": "logic", "prompt": "All group 71 members wear red. Jo belongs to group 71. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 71 minutes. Pump B ran for 7 minutes. How long did pump A run?", "accept": ["71 minutes"]}
+{"category": "electronics", "prompt": "71 V at 7 A. What is the power?", "accept": ["497 W"]}
+{"category": "programming", "prompt": "Python: evaluate 71 // 7", "accept": ["10"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 5: wireless link down. How can I diagnose this?", "accept": ["network name"]}
+{"category": "instructions", "prompt": "Write Pine72 twice, separated by a space.", "accept": ["Pine72 Pine72"]}
+{"category": "math", "prompt": "Solve 8x + 2 = 578", "accept": ["72"]}
+{"category": "logic", "prompt": "Is 72 divisible by 8?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 72 minutes. Pump B ran for 8 minutes. How long did pump B run?", "accept": ["8 minutes"]}
+{"category": "electronics", "prompt": "72 ohms and 8 ohms in series. Total resistance?", "accept": ["80 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 72 % 8", "accept": ["0"]}
+{"category": "pi", "prompt": "Pi 5: give a shell command to show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 5: system time is incorrect. How can I diagnose this?", "accept": ["time synchronization"]}
+{"category": "instructions", "prompt": "Reverse Pine73", "accept": ["37eniP"]}
+{"category": "math", "prompt": "73 * 9 + 11", "accept": ["668"]}
+{"category": "logic", "prompt": "Is 73 greater than 81?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 73 minutes. Pump B ran for 9 minutes. How long did pump A run?", "accept": ["73 minutes"]}
+{"category": "electronics", "prompt": "9 identical 73 V batteries in series. Total voltage?", "accept": ["657 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine73\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: I see undervoltage. What should I check first?", "accept": ["power supply"]}
+{"category": "instructions", "prompt": "Repeat Pine74", "accept": ["Pine74"]}
+{"category": "math", "prompt": "What is 74 minus 10?", "accept": ["64"]}
+{"category": "logic", "prompt": "What comes next: 74, 84, 94, 104?", "accept": ["114"]}
+{"category": "reading", "prompt": "Log: pump A ran for 74 minutes. Pump B ran for 10 minutes. How long did pump B run?", "accept": ["10 minutes"]}
+{"category": "electronics", "prompt": "Current is 10 A and resistance is 74 ohms. Find voltage.", "accept": ["740 V"]}
+{"category": "programming", "prompt": "Python: print the integer 74.", "accept": ["print(74)"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: CPU is overheating. What should I check first?", "accept": ["cooling"]}
+{"category": "instructions", "prompt": "Uppercase Pine75", "accept": ["PINE75"]}
+{"category": "math", "prompt": "11 boxes contain 75 bulbs each. How many bulbs in total?", "accept": ["825"]}
+{"category": "logic", "prompt": "All group 75 members wear red. Jo belongs to group 75. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 75 minutes. Pump B ran for 11 minutes. How long did pump A run?", "accept": ["75 minutes"]}
+{"category": "electronics", "prompt": "75 V at 11 A. What is the power?", "accept": ["825 W"]}
+{"category": "programming", "prompt": "Python: evaluate 75 // 11", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: monitor says no signal. What should I check first?", "accept": ["HDMI"]}
+{"category": "instructions", "prompt": "Lowercase Pine76", "accept": ["pine76"]}
+{"category": "math", "prompt": "Solve 3x + 2 = 230", "accept": ["76"]}
+{"category": "logic", "prompt": "Is 76 divisible by 3?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 76 minutes. Pump B ran for 3 minutes. How long did pump B run?", "accept": ["3 minutes"]}
+{"category": "electronics", "prompt": "76 ohms and 3 ohms in series. Total resistance?", "accept": ["79 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 76 % 3", "accept": ["1"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: input pin reads random values. What should I check first?", "accept": ["pull-up"]}
+{"category": "instructions", "prompt": "Write Pine77 twice, separated by a space.", "accept": ["Pine77 Pine77"]}
+{"category": "math", "prompt": "77 * 4 + 11", "accept": ["319"]}
+{"category": "logic", "prompt": "Is 77 greater than 16?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 77 minutes. Pump B ran for 4 minutes. How long did pump A run?", "accept": ["77 minutes"]}
+{"category": "electronics", "prompt": "4 identical 77 V batteries in series. Total voltage?", "accept": ["308 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine77\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: I2C sensor not detected. What should I check first?", "accept": ["wiring"]}
+{"category": "instructions", "prompt": "Reverse Pine78", "accept": ["87eniP"]}
+{"category": "math", "prompt": "What is 78 minus 5?", "accept": ["73"]}
+{"category": "logic", "prompt": "What comes next: 78, 83, 88, 93?", "accept": ["98"]}
+{"category": "reading", "prompt": "Log: pump A ran for 78 minutes. Pump B ran for 5 minutes. How long did pump B run?", "accept": ["5 minutes"]}
+{"category": "electronics", "prompt": "Current is 5 A and resistance is 78 ohms. Find voltage.", "accept": ["390 V"]}
+{"category": "programming", "prompt": "Python: print the integer 78.", "accept": ["print(78)"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: no disk space left. What should I check first?", "accept": ["disk usage"]}
+{"category": "instructions", "prompt": "Repeat Pine79", "accept": ["Pine79"]}
+{"category": "math", "prompt": "6 boxes contain 79 bulbs each. How many bulbs in total?", "accept": ["474"]}
+{"category": "logic", "prompt": "All group 79 members wear red. Jo belongs to group 79. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 79 minutes. Pump B ran for 6 minutes. How long did pump A run?", "accept": ["79 minutes"]}
+{"category": "electronics", "prompt": "79 V at 6 A. What is the power?", "accept": ["474 W"]}
+{"category": "programming", "prompt": "Python: evaluate 79 // 6", "accept": ["13"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: mic records silence. What should I check first?", "accept": ["capture levels"]}
+{"category": "instructions", "prompt": "Uppercase Pine80", "accept": ["PINE80"]}
+{"category": "math", "prompt": "Solve 7x + 2 = 562", "accept": ["80"]}
+{"category": "logic", "prompt": "Is 80 divisible by 7?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 80 minutes. Pump B ran for 7 minutes. How long did pump B run?", "accept": ["7 minutes"]}
+{"category": "electronics", "prompt": "80 ohms and 7 ohms in series. Total resistance?", "accept": ["87 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 80 % 7", "accept": ["3"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: USB peripheral missing. What should I check first?", "accept": ["lsusb"]}
+{"category": "instructions", "prompt": "Lowercase Pine81", "accept": ["pine81"]}
+{"category": "math", "prompt": "81 * 8 + 11", "accept": ["659"]}
+{"category": "logic", "prompt": "Is 81 greater than 64?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 81 minutes. Pump B ran for 8 minutes. How long did pump A run?", "accept": ["81 minutes"]}
+{"category": "electronics", "prompt": "8 identical 81 V batteries in series. Total voltage?", "accept": ["648 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine81\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: wireless link down. What should I check first?", "accept": ["network name"]}
+{"category": "instructions", "prompt": "Write Pine82 twice, separated by a space.", "accept": ["Pine82 Pine82"]}
+{"category": "math", "prompt": "What is 82 minus 9?", "accept": ["73"]}
+{"category": "logic", "prompt": "What comes next: 82, 91, 100, 109?", "accept": ["118"]}
+{"category": "reading", "prompt": "Log: pump A ran for 82 minutes. Pump B ran for 9 minutes. How long did pump B run?", "accept": ["9 minutes"]}
+{"category": "electronics", "prompt": "Current is 9 A and resistance is 82 ohms. Find voltage.", "accept": ["738 V"]}
+{"category": "programming", "prompt": "Python: print the integer 82.", "accept": ["print(82)"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: which command can show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: system time is incorrect. What should I check first?", "accept": ["time synchronization"]}
+{"category": "instructions", "prompt": "Reverse Pine83", "accept": ["38eniP"]}
+{"category": "math", "prompt": "10 boxes contain 83 bulbs each. How many bulbs in total?", "accept": ["830"]}
+{"category": "logic", "prompt": "All group 83 members wear red. Jo belongs to group 83. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 83 minutes. Pump B ran for 10 minutes. How long did pump A run?", "accept": ["83 minutes"]}
+{"category": "electronics", "prompt": "83 V at 10 A. What is the power?", "accept": ["830 W"]}
+{"category": "programming", "prompt": "Python: evaluate 83 // 10", "accept": ["8"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: I see undervoltage. How can I diagnose this?", "accept": ["power supply"]}
+{"category": "instructions", "prompt": "Repeat Pine84", "accept": ["Pine84"]}
+{"category": "math", "prompt": "Solve 11x + 2 = 926", "accept": ["84"]}
+{"category": "logic", "prompt": "Is 84 divisible by 11?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 84 minutes. Pump B ran for 11 minutes. How long did pump B run?", "accept": ["11 minutes"]}
+{"category": "electronics", "prompt": "84 ohms and 11 ohms in series. Total resistance?", "accept": ["95 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 84 % 11", "accept": ["7"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: CPU is overheating. How can I diagnose this?", "accept": ["cooling"]}
+{"category": "instructions", "prompt": "Uppercase Pine85", "accept": ["PINE85"]}
+{"category": "math", "prompt": "85 * 3 + 11", "accept": ["266"]}
+{"category": "logic", "prompt": "Is 85 greater than 9?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 85 minutes. Pump B ran for 3 minutes. How long did pump A run?", "accept": ["85 minutes"]}
+{"category": "electronics", "prompt": "3 identical 85 V batteries in series. Total voltage?", "accept": ["255 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine85\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: monitor says no signal. How can I diagnose this?", "accept": ["HDMI"]}
+{"category": "instructions", "prompt": "Lowercase Pine86", "accept": ["pine86"]}
+{"category": "math", "prompt": "What is 86 minus 4?", "accept": ["82"]}
+{"category": "logic", "prompt": "What comes next: 86, 90, 94, 98?", "accept": ["102"]}
+{"category": "reading", "prompt": "Log: pump A ran for 86 minutes. Pump B ran for 4 minutes. How long did pump B run?", "accept": ["4 minutes"]}
+{"category": "electronics", "prompt": "Current is 4 A and resistance is 86 ohms. Find voltage.", "accept": ["344 V"]}
+{"category": "programming", "prompt": "Python: print the integer 86.", "accept": ["print(86)"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: input pin reads random values. How can I diagnose this?", "accept": ["pull-up"]}
+{"category": "instructions", "prompt": "Write Pine87 twice, separated by a space.", "accept": ["Pine87 Pine87"]}
+{"category": "math", "prompt": "5 boxes contain 87 bulbs each. How many bulbs in total?", "accept": ["435"]}
+{"category": "logic", "prompt": "All group 87 members wear red. Jo belongs to group 87. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 87 minutes. Pump B ran for 5 minutes. How long did pump A run?", "accept": ["87 minutes"]}
+{"category": "electronics", "prompt": "87 V at 5 A. What is the power?", "accept": ["435 W"]}
+{"category": "programming", "prompt": "Python: evaluate 87 // 5", "accept": ["17"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: I2C sensor not detected. How can I diagnose this?", "accept": ["wiring"]}
+{"category": "instructions", "prompt": "Reverse Pine88", "accept": ["88eniP"]}
+{"category": "math", "prompt": "Solve 6x + 2 = 530", "accept": ["88"]}
+{"category": "logic", "prompt": "Is 88 divisible by 6?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 88 minutes. Pump B ran for 6 minutes. How long did pump B run?", "accept": ["6 minutes"]}
+{"category": "electronics", "prompt": "88 ohms and 6 ohms in series. Total resistance?", "accept": ["94 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 88 % 6", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: no disk space left. How can I diagnose this?", "accept": ["disk usage"]}
+{"category": "instructions", "prompt": "Repeat Pine89", "accept": ["Pine89"]}
+{"category": "math", "prompt": "89 * 7 + 11", "accept": ["634"]}
+{"category": "logic", "prompt": "Is 89 greater than 49?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 89 minutes. Pump B ran for 7 minutes. How long did pump A run?", "accept": ["89 minutes"]}
+{"category": "electronics", "prompt": "7 identical 89 V batteries in series. Total voltage?", "accept": ["623 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine89\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: mic records silence. How can I diagnose this?", "accept": ["capture levels"]}
+{"category": "instructions", "prompt": "Uppercase Pine90", "accept": ["PINE90"]}
+{"category": "math", "prompt": "What is 90 minus 8?", "accept": ["82"]}
+{"category": "logic", "prompt": "What comes next: 90, 98, 106, 114?", "accept": ["122"]}
+{"category": "reading", "prompt": "Log: pump A ran for 90 minutes. Pump B ran for 8 minutes. How long did pump B run?", "accept": ["8 minutes"]}
+{"category": "electronics", "prompt": "Current is 8 A and resistance is 90 ohms. Find voltage.", "accept": ["720 V"]}
+{"category": "programming", "prompt": "Python: print the integer 90.", "accept": ["print(90)"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: USB peripheral missing. How can I diagnose this?", "accept": ["lsusb"]}
+{"category": "instructions", "prompt": "Lowercase Pine91", "accept": ["pine91"]}
+{"category": "math", "prompt": "9 boxes contain 91 bulbs each. How many bulbs in total?", "accept": ["819"]}
+{"category": "logic", "prompt": "All group 91 members wear red. Jo belongs to group 91. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 91 minutes. Pump B ran for 9 minutes. How long did pump A run?", "accept": ["91 minutes"]}
+{"category": "electronics", "prompt": "91 V at 9 A. What is the power?", "accept": ["819 W"]}
+{"category": "programming", "prompt": "Python: evaluate 91 // 9", "accept": ["10"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: wireless link down. How can I diagnose this?", "accept": ["network name"]}
+{"category": "instructions", "prompt": "Write Pine92 twice, separated by a space.", "accept": ["Pine92 Pine92"]}
+{"category": "math", "prompt": "Solve 10x + 2 = 922", "accept": ["92"]}
+{"category": "logic", "prompt": "Is 92 divisible by 10?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 92 minutes. Pump B ran for 10 minutes. How long did pump B run?", "accept": ["10 minutes"]}
+{"category": "electronics", "prompt": "92 ohms and 10 ohms in series. Total resistance?", "accept": ["102 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 92 % 10", "accept": ["2"]}
+{"category": "pi", "prompt": "Pi Zero 2 W: give a shell command to show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi Zero 2 W: system time is incorrect. How can I diagnose this?", "accept": ["time synchronization"]}
+{"category": "instructions", "prompt": "Reverse Pine93", "accept": ["39eniP"]}
+{"category": "math", "prompt": "93 * 11 + 11", "accept": ["1034"]}
+{"category": "logic", "prompt": "Is 93 greater than 121?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 93 minutes. Pump B ran for 11 minutes. How long did pump A run?", "accept": ["93 minutes"]}
+{"category": "electronics", "prompt": "11 identical 93 V batteries in series. Total voltage?", "accept": ["1023 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine93\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 400: which command can measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 400: I see undervoltage. What should I check first?", "accept": ["power supply"]}
+{"category": "instructions", "prompt": "Repeat Pine94", "accept": ["Pine94"]}
+{"category": "math", "prompt": "What is 94 minus 3?", "accept": ["91"]}
+{"category": "logic", "prompt": "What comes next: 94, 97, 100, 103?", "accept": ["106"]}
+{"category": "reading", "prompt": "Log: pump A ran for 94 minutes. Pump B ran for 3 minutes. How long did pump B run?", "accept": ["3 minutes"]}
+{"category": "electronics", "prompt": "Current is 3 A and resistance is 94 ohms. Find voltage.", "accept": ["282 V"]}
+{"category": "programming", "prompt": "Python: print the integer 94.", "accept": ["print(94)"]}
+{"category": "pi", "prompt": "Pi 400: which command can list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 400: CPU is overheating. What should I check first?", "accept": ["cooling"]}
+{"category": "instructions", "prompt": "Uppercase Pine95", "accept": ["PINE95"]}
+{"category": "math", "prompt": "4 boxes contain 95 bulbs each. How many bulbs in total?", "accept": ["380"]}
+{"category": "logic", "prompt": "All group 95 members wear red. Jo belongs to group 95. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 95 minutes. Pump B ran for 4 minutes. How long did pump A run?", "accept": ["95 minutes"]}
+{"category": "electronics", "prompt": "95 V at 4 A. What is the power?", "accept": ["380 W"]}
+{"category": "programming", "prompt": "Python: evaluate 95 // 4", "accept": ["23"]}
+{"category": "pi", "prompt": "Pi 400: which command can show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 400: monitor says no signal. What should I check first?", "accept": ["HDMI"]}
+{"category": "instructions", "prompt": "Lowercase Pine96", "accept": ["pine96"]}
+{"category": "math", "prompt": "Solve 5x + 2 = 482", "accept": ["96"]}
+{"category": "logic", "prompt": "Is 96 divisible by 5?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 96 minutes. Pump B ran for 5 minutes. How long did pump B run?", "accept": ["5 minutes"]}
+{"category": "electronics", "prompt": "96 ohms and 5 ohms in series. Total resistance?", "accept": ["101 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 96 % 5", "accept": ["1"]}
+{"category": "pi", "prompt": "Pi 400: which command can show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 400: input pin reads random values. What should I check first?", "accept": ["pull-up"]}
+{"category": "instructions", "prompt": "Write Pine97 twice, separated by a space.", "accept": ["Pine97 Pine97"]}
+{"category": "math", "prompt": "97 * 6 + 11", "accept": ["593"]}
+{"category": "logic", "prompt": "Is 97 greater than 36?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 97 minutes. Pump B ran for 6 minutes. How long did pump A run?", "accept": ["97 minutes"]}
+{"category": "electronics", "prompt": "6 identical 97 V batteries in series. Total voltage?", "accept": ["582 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine97\") return?", "accept": ["6"]}
+{"category": "pi", "prompt": "Pi 400: which command can list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 400: I2C sensor not detected. What should I check first?", "accept": ["wiring"]}
+{"category": "instructions", "prompt": "Reverse Pine98", "accept": ["89eniP"]}
+{"category": "math", "prompt": "What is 98 minus 7?", "accept": ["91"]}
+{"category": "logic", "prompt": "What comes next: 98, 105, 112, 119?", "accept": ["126"]}
+{"category": "reading", "prompt": "Log: pump A ran for 98 minutes. Pump B ran for 7 minutes. How long did pump B run?", "accept": ["7 minutes"]}
+{"category": "electronics", "prompt": "Current is 7 A and resistance is 98 ohms. Find voltage.", "accept": ["686 V"]}
+{"category": "programming", "prompt": "Python: print the integer 98.", "accept": ["print(98)"]}
+{"category": "pi", "prompt": "Pi 400: which command can show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 400: no disk space left. What should I check first?", "accept": ["disk usage"]}
+{"category": "instructions", "prompt": "Repeat Pine99", "accept": ["Pine99"]}
+{"category": "math", "prompt": "8 boxes contain 99 bulbs each. How many bulbs in total?", "accept": ["792"]}
+{"category": "logic", "prompt": "All group 99 members wear red. Jo belongs to group 99. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 99 minutes. Pump B ran for 8 minutes. How long did pump A run?", "accept": ["99 minutes"]}
+{"category": "electronics", "prompt": "99 V at 8 A. What is the power?", "accept": ["792 W"]}
+{"category": "programming", "prompt": "Python: evaluate 99 // 8", "accept": ["12"]}
+{"category": "pi", "prompt": "Pi 400: which command can show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 400: mic records silence. What should I check first?", "accept": ["capture levels"]}
+{"category": "instructions", "prompt": "Uppercase Pine100", "accept": ["PINE100"]}
+{"category": "math", "prompt": "Solve 9x + 2 = 902", "accept": ["100"]}
+{"category": "logic", "prompt": "Is 100 divisible by 9?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 100 minutes. Pump B ran for 9 minutes. How long did pump B run?", "accept": ["9 minutes"]}
+{"category": "electronics", "prompt": "100 ohms and 9 ohms in series. Total resistance?", "accept": ["109 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 100 % 9", "accept": ["1"]}
+{"category": "pi", "prompt": "Pi 400: which command can show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 400: USB peripheral missing. What should I check first?", "accept": ["lsusb"]}
+{"category": "instructions", "prompt": "Lowercase Pine101", "accept": ["pine101"]}
+{"category": "math", "prompt": "101 * 10 + 11", "accept": ["1021"]}
+{"category": "logic", "prompt": "Is 101 greater than 100?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 101 minutes. Pump B ran for 10 minutes. How long did pump A run?", "accept": ["101 minutes"]}
+{"category": "electronics", "prompt": "10 identical 101 V batteries in series. Total voltage?", "accept": ["1010 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine101\") return?", "accept": ["7"]}
+{"category": "pi", "prompt": "Pi 400: which command can show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 400: wireless link down. What should I check first?", "accept": ["network name"]}
+{"category": "instructions", "prompt": "Write Pine102 twice, separated by a space.", "accept": ["Pine102 Pine102"]}
+{"category": "math", "prompt": "What is 102 minus 11?", "accept": ["91"]}
+{"category": "logic", "prompt": "What comes next: 102, 113, 124, 135?", "accept": ["146"]}
+{"category": "reading", "prompt": "Log: pump A ran for 102 minutes. Pump B ran for 11 minutes. How long did pump B run?", "accept": ["11 minutes"]}
+{"category": "electronics", "prompt": "Current is 11 A and resistance is 102 ohms. Find voltage.", "accept": ["1122 V"]}
+{"category": "programming", "prompt": "Python: print the integer 102.", "accept": ["print(102)"]}
+{"category": "pi", "prompt": "Pi 400: which command can show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 400: system time is incorrect. What should I check first?", "accept": ["time synchronization"]}
+{"category": "instructions", "prompt": "Reverse Pine103", "accept": ["301eniP"]}
+{"category": "math", "prompt": "3 boxes contain 103 bulbs each. How many bulbs in total?", "accept": ["309"]}
+{"category": "logic", "prompt": "All group 103 members wear red. Jo belongs to group 103. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 103 minutes. Pump B ran for 3 minutes. How long did pump A run?", "accept": ["103 minutes"]}
+{"category": "electronics", "prompt": "103 V at 3 A. What is the power?", "accept": ["309 W"]}
+{"category": "programming", "prompt": "Python: evaluate 103 // 3", "accept": ["34"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to measure CPU temperature?", "accept": ["vcgencmd measure_temp"]}
+{"category": "troubleshooting", "prompt": "Pi 400: I see undervoltage. How can I diagnose this?", "accept": ["power supply"]}
+{"category": "instructions", "prompt": "Repeat Pine104", "accept": ["Pine104"]}
+{"category": "math", "prompt": "Solve 4x + 2 = 418", "accept": ["104"]}
+{"category": "logic", "prompt": "Is 104 divisible by 4?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 104 minutes. Pump B ran for 4 minutes. How long did pump B run?", "accept": ["4 minutes"]}
+{"category": "electronics", "prompt": "104 ohms and 4 ohms in series. Total resistance?", "accept": ["108 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 104 % 4", "accept": ["0"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to list USB devices?", "accept": ["lsusb"]}
+{"category": "troubleshooting", "prompt": "Pi 400: CPU is overheating. How can I diagnose this?", "accept": ["cooling"]}
+{"category": "instructions", "prompt": "Uppercase Pine105", "accept": ["PINE105"]}
+{"category": "math", "prompt": "105 * 5 + 11", "accept": ["536"]}
+{"category": "logic", "prompt": "Is 105 greater than 25?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 105 minutes. Pump B ran for 5 minutes. How long did pump A run?", "accept": ["105 minutes"]}
+{"category": "electronics", "prompt": "5 identical 105 V batteries in series. Total voltage?", "accept": ["525 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine105\") return?", "accept": ["7"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to show memory usage?", "accept": ["free -h"]}
+{"category": "troubleshooting", "prompt": "Pi 400: monitor says no signal. How can I diagnose this?", "accept": ["HDMI"]}
+{"category": "instructions", "prompt": "Lowercase Pine106", "accept": ["pine106"]}
+{"category": "math", "prompt": "What is 106 minus 6?", "accept": ["100"]}
+{"category": "logic", "prompt": "What comes next: 106, 112, 118, 124?", "accept": ["130"]}
+{"category": "reading", "prompt": "Log: pump A ran for 106 minutes. Pump B ran for 6 minutes. How long did pump B run?", "accept": ["6 minutes"]}
+{"category": "electronics", "prompt": "Current is 6 A and resistance is 106 ohms. Find voltage.", "accept": ["636 V"]}
+{"category": "programming", "prompt": "Python: print the integer 106.", "accept": ["print(106)"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to show uptime?", "accept": ["uptime"]}
+{"category": "troubleshooting", "prompt": "Pi 400: input pin reads random values. How can I diagnose this?", "accept": ["pull-up"]}
+{"category": "instructions", "prompt": "Write Pine107 twice, separated by a space.", "accept": ["Pine107 Pine107"]}
+{"category": "math", "prompt": "7 boxes contain 107 bulbs each. How many bulbs in total?", "accept": ["749"]}
+{"category": "logic", "prompt": "All group 107 members wear red. Jo belongs to group 107. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 107 minutes. Pump B ran for 7 minutes. How long did pump A run?", "accept": ["107 minutes"]}
+{"category": "electronics", "prompt": "107 V at 7 A. What is the power?", "accept": ["749 W"]}
+{"category": "programming", "prompt": "Python: evaluate 107 // 7", "accept": ["15"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to list block devices?", "accept": ["lsblk"]}
+{"category": "troubleshooting", "prompt": "Pi 400: I2C sensor not detected. How can I diagnose this?", "accept": ["wiring"]}
+{"category": "instructions", "prompt": "Reverse Pine108", "accept": ["801eniP"]}
+{"category": "math", "prompt": "Solve 8x + 2 = 866", "accept": ["108"]}
+{"category": "logic", "prompt": "Is 108 divisible by 8?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 108 minutes. Pump B ran for 8 minutes. How long did pump B run?", "accept": ["8 minutes"]}
+{"category": "electronics", "prompt": "108 ohms and 8 ohms in series. Total resistance?", "accept": ["116 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 108 % 8", "accept": ["4"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to show CPU details?", "accept": ["lscpu"]}
+{"category": "troubleshooting", "prompt": "Pi 400: no disk space left. How can I diagnose this?", "accept": ["disk usage"]}
+{"category": "instructions", "prompt": "Repeat Pine109", "accept": ["Pine109"]}
+{"category": "math", "prompt": "109 * 9 + 11", "accept": ["992"]}
+{"category": "logic", "prompt": "Is 109 greater than 81?", "accept": ["yes"]}
+{"category": "reading", "prompt": "Log: pump A ran for 109 minutes. Pump B ran for 9 minutes. How long did pump A run?", "accept": ["109 minutes"]}
+{"category": "electronics", "prompt": "9 identical 109 V batteries in series. Total voltage?", "accept": ["981 V"]}
+{"category": "programming", "prompt": "Python: what does len(\"Pine109\") return?", "accept": ["7"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to show the hostname?", "accept": ["hostname"]}
+{"category": "troubleshooting", "prompt": "Pi 400: mic records silence. How can I diagnose this?", "accept": ["capture levels"]}
+{"category": "instructions", "prompt": "Uppercase Pine110", "accept": ["PINE110"]}
+{"category": "math", "prompt": "What is 110 minus 10?", "accept": ["100"]}
+{"category": "logic", "prompt": "What comes next: 110, 120, 130, 140?", "accept": ["150"]}
+{"category": "reading", "prompt": "Log: pump A ran for 110 minutes. Pump B ran for 10 minutes. How long did pump B run?", "accept": ["10 minutes"]}
+{"category": "electronics", "prompt": "Current is 10 A and resistance is 110 ohms. Find voltage.", "accept": ["1100 V"]}
+{"category": "programming", "prompt": "Python: print the integer 110.", "accept": ["print(110)"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to show kernel information?", "accept": ["uname -a"]}
+{"category": "troubleshooting", "prompt": "Pi 400: USB peripheral missing. How can I diagnose this?", "accept": ["lsusb"]}
+{"category": "instructions", "prompt": "Lowercase Pine111", "accept": ["pine111"]}
+{"category": "math", "prompt": "11 boxes contain 111 bulbs each. How many bulbs in total?", "accept": ["1221"]}
+{"category": "logic", "prompt": "All group 111 members wear red. Jo belongs to group 111. What color does Jo wear?", "accept": ["red"]}
+{"category": "reading", "prompt": "Log: pump A ran for 111 minutes. Pump B ran for 11 minutes. How long did pump A run?", "accept": ["111 minutes"]}
+{"category": "electronics", "prompt": "111 V at 11 A. What is the power?", "accept": ["1221 W"]}
+{"category": "programming", "prompt": "Python: evaluate 111 // 11", "accept": ["10"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to show running processes?", "accept": ["ps aux"]}
+{"category": "troubleshooting", "prompt": "Pi 400: wireless link down. How can I diagnose this?", "accept": ["network name"]}
+{"category": "instructions", "prompt": "Write Pine112 twice, separated by a space.", "accept": ["Pine112 Pine112"]}
+{"category": "math", "prompt": "Solve 3x + 2 = 338", "accept": ["112"]}
+{"category": "logic", "prompt": "Is 112 divisible by 3?", "accept": ["no"]}
+{"category": "reading", "prompt": "Log: pump A ran for 112 minutes. Pump B ran for 3 minutes. How long did pump B run?", "accept": ["3 minutes"]}
+{"category": "electronics", "prompt": "112 ohms and 3 ohms in series. Total resistance?", "accept": ["115 ohms"]}
+{"category": "programming", "prompt": "Python: evaluate 112 % 3", "accept": ["1"]}
+{"category": "pi", "prompt": "Pi 400: give a shell command to show disk usage?", "accept": ["df -h"]}
+{"category": "troubleshooting", "prompt": "Pi 400: system time is incorrect. How can I diagnose this?", "accept": ["time synchronization"]}

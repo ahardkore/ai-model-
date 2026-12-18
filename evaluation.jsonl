@@ -1,0 +1,8 @@
+{"category":"fact","prompt":"What is the capital of France?","accept":["Paris","Paris."]}
+{"category":"fact","prompt":"Which planet is called the red planet?","accept":["Mars","Mars."]}
+{"category":"arithmetic","prompt":"What is 12 plus 7? Reply with digits only.","accept":["19"]}
+{"category":"arithmetic","prompt":"What is 8 times 6? Reply with digits only.","accept":["48"]}
+{"category":"instruction","prompt":"Reply with only the word green.","accept":["green"]}
+{"category":"instruction","prompt":"Return the letters ABC in reverse order.","accept":["CBA"]}
+{"category":"context","history":[["My project is named Cedar.","Understood."]],"prompt":"Give only the name of my project.","accept":["Cedar"]}
+{"category":"context","history":[["Remember the number 73.","OK."]],"prompt":"What number did I give you?","accept":["73","73."]}

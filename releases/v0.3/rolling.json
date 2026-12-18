@@ -1,0 +1,68 @@
+{
+  "device": {
+    "board": "Linux",
+    "architecture": "x86_64",
+    "cores": 2,
+    "memory_mib": {
+      "MemTotal": 3939,
+      "MemAvailable": 3583
+    },
+    "suggested_training_flags": "--width 128 --context 128 --heads 2"
+  },
+  "runs": [
+    {
+      "model": "models/Grove-Nano-v0.3.grove",
+      "requested_threads": 1,
+      "startup_seconds": 0.002150476999759121,
+      "token_limit": 8,
+      "rolling_requested": false,
+      "completion": "psist(it.",
+      "median_request_seconds": 0.0008693079998920439,
+      "request_seconds": [
+        0.0009454539999751432,
+        0.0008693079998920439,
+        0.0008453959999314975,
+        0.000799954000285652,
+        0.0008831489999465703
+      ],
+      "median_tokens_per_second": null,
+      "before": {
+        "temperature_c": null,
+        "rail_watts": {},
+        "peak_rss_kib": 3748
+      },
+      "after": {
+        "temperature_c": null,
+        "rail_watts": {},
+        "peak_rss_kib": 3748
+      }
+    },
+    {
+      "model": "models/Grove-Nano-v0.3.grove",
+      "requested_threads": 1,
+      "startup_seconds": 0.0019584889996622223,
+      "token_limit": 8,
+      "rolling_requested": true,
+      "completion": "psist(it.",
+      "median_request_seconds": 0.0002588629999991099,
+      "request_seconds": [
+        0.0003271160003350815,
+        0.00022146300034364685,
+        0.00024180199989132234,
+        0.0002588629999991099,
+        0.00027693799984263023
+      ],
+      "median_tokens_per_second": null,
+      "before": {
+        "temperature_c": null,
+        "rail_watts": {},
+        "peak_rss_kib": 3748
+      },
+      "after": {
+        "temperature_c": null,
+        "rail_watts": {},
+        "peak_rss_kib": 3748
+      }
+    }
+  ]
+}

@@ -1,0 +1,857 @@
+[
+  {
+    "file": "Grove-Nano-v0.4.grove",
+    "sha256": "f1a17d187ba25c5f8e142924cb5f148b0eb8d1fdb0b2d4ca7baf49b1a389b37d",
+    "bytes": 67788,
+    "training": {
+      "config": {
+        "train": "train.jsonl",
+        "validation": "validation.jsonl",
+        "output": "nano",
+        "preset": "nano",
+        "epochs": 12,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "resume": false,
+        "bucket": true,
+        "teacher": null,
+        "mix": 0.5,
+        "temperature": 2.0
+      },
+      "signature": {
+        "preset": "nano",
+        "epochs": 12,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "bucket": true,
+        "train": "db909812fd09b40e1dda7959362999106bbec1a85f436de5dad74206713aba68",
+        "validation": "d9df13753d0fd353b97e4f9e0f4dd9bea8bedc162b571110067b7b4e5cf2ade2"
+      },
+      "early_stop": false,
+      "torch": "2.6.0+cu124",
+      "parameters": 30912,
+      "best_epoch": 12,
+      "history": [
+        {
+          "epoch": 1,
+          "train": 4.625356436514403,
+          "validation": 3.2049401032167033,
+          "rate": 0.002
+        },
+        {
+          "epoch": 2,
+          "train": 2.993871584775731,
+          "validation": 2.514326746207112,
+          "rate": 0.001963543676253048
+        },
+        {
+          "epoch": 3,
+          "train": 2.5102285299777165,
+          "validation": 2.25224718818714,
+          "rate": 0.001857128179548063
+        },
+        {
+          "epoch": 4,
+          "train": 2.247323050310197,
+          "validation": 2.0263283181592495,
+          "rate": 0.0016893746605507567
+        },
+        {
+          "epoch": 5,
+          "train": 2.0655221321906976,
+          "validation": 1.8884481486952567,
+          "rate": 0.0014738735117016978
+        },
+        {
+          "epoch": 6,
+          "train": 1.9207453529108411,
+          "validation": 1.787162444316305,
+          "rate": 0.0012280833544459566
+        },
+        {
+          "epoch": 7,
+          "train": 1.8247152922691043,
+          "validation": 1.7062674991197004,
+          "rate": 0.0009719166455540436
+        },
+        {
+          "epoch": 8,
+          "train": 1.7348578256091645,
+          "validation": 1.6581405659439343,
+          "rate": 0.0007261264882983023
+        },
+        {
+          "epoch": 9,
+          "train": 1.679745392134596,
+          "validation": 1.617623988447177,
+          "rate": 0.0005106253394492435
+        },
+        {
+          "epoch": 10,
+          "train": 1.6320568137242748,
+          "validation": 1.58611608324657,
+          "rate": 0.00034287182045193704
+        },
+        {
+          "epoch": 11,
+          "train": 1.6059315374508987,
+          "validation": 1.5689624731951959,
+          "rate": 0.00023645632374695238
+        },
+        {
+          "epoch": 12,
+          "train": 1.5886457431747252,
+          "validation": 1.5584307125106396,
+          "rate": 0.0002
+        }
+      ]
+    }
+  },
+  {
+    "file": "Grove-Micro-v0.4.grove",
+    "sha256": "096781eb1e3b1cc7467a8300732a998a63f07d362a2f0c7cf74419b4b4706657",
+    "bytes": 177860,
+    "training": {
+      "config": {
+        "train": "train.jsonl",
+        "validation": "validation.jsonl",
+        "output": "micro",
+        "preset": "micro",
+        "epochs": 12,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "resume": false,
+        "bucket": true,
+        "teacher": null,
+        "mix": 0.5,
+        "temperature": 2.0
+      },
+      "signature": {
+        "preset": "micro",
+        "epochs": 12,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "bucket": true,
+        "train": "db909812fd09b40e1dda7959362999106bbec1a85f436de5dad74206713aba68",
+        "validation": "d9df13753d0fd353b97e4f9e0f4dd9bea8bedc162b571110067b7b4e5cf2ade2"
+      },
+      "early_stop": false,
+      "torch": "2.6.0+cu124",
+      "parameters": 106880,
+      "best_epoch": 12,
+      "history": [
+        {
+          "epoch": 1,
+          "train": 3.549626186259232,
+          "validation": 2.187711940819806,
+          "rate": 0.002
+        },
+        {
+          "epoch": 2,
+          "train": 2.0403066213282783,
+          "validation": 1.6212439629818216,
+          "rate": 0.001963543676253048
+        },
+        {
+          "epoch": 3,
+          "train": 1.4786432604371167,
+          "validation": 1.2950629346874747,
+          "rate": 0.001857128179548063
+        },
+        {
+          "epoch": 4,
+          "train": 1.1235177064721638,
+          "validation": 1.0064527360691016,
+          "rate": 0.0016893746605507567
+        },
+        {
+          "epoch": 5,
+          "train": 0.9079329262502017,
+          "validation": 0.7330834157426688,
+          "rate": 0.0014738735117016978
+        },
+        {
+          "epoch": 6,
+          "train": 0.704791762947831,
+          "validation": 0.6185363640890357,
+          "rate": 0.0012280833544459566
+        },
+        {
+          "epoch": 7,
+          "train": 0.6061935508517924,
+          "validation": 0.5108520270321619,
+          "rate": 0.0009719166455540436
+        },
+        {
+          "epoch": 8,
+          "train": 0.5122753149465932,
+          "validation": 0.45688055214096446,
+          "rate": 0.0007261264882983023
+        },
+        {
+          "epoch": 9,
+          "train": 0.45393450487911596,
+          "validation": 0.40649073164132166,
+          "rate": 0.0005106253394492435
+        },
+        {
+          "epoch": 10,
+          "train": 0.41943105570010186,
+          "validation": 0.3848098304639685,
+          "rate": 0.00034287182045193704
+        },
+        {
+          "epoch": 11,
+          "train": 0.3835776205522468,
+          "validation": 0.3632731555191614,
+          "rate": 0.00023645632374695238
+        },
+        {
+          "epoch": 12,
+          "train": 0.37131252151348093,
+          "validation": 0.3489186748301782,
+          "rate": 0.0002
+        }
+      ]
+    }
+  },
+  {
+    "file": "Grove-Lite-v0.4.grove",
+    "sha256": "30c405f8c963e65eb79eace015a1e0b0b189d00fb2cd066d95bb04c5444d6e46",
+    "bytes": 721588,
+    "training": {
+      "config": {
+        "train": "train.jsonl",
+        "validation": "validation.jsonl",
+        "output": "lite",
+        "preset": "lite",
+        "epochs": 14,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "resume": false,
+        "bucket": true,
+        "teacher": null,
+        "mix": 0.5,
+        "temperature": 2.0
+      },
+      "signature": {
+        "preset": "lite",
+        "epochs": 14,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "bucket": true,
+        "train": "db909812fd09b40e1dda7959362999106bbec1a85f436de5dad74206713aba68",
+        "validation": "d9df13753d0fd353b97e4f9e0f4dd9bea8bedc162b571110067b7b4e5cf2ade2"
+      },
+      "early_stop": false,
+      "torch": "2.6.0+cu124",
+      "parameters": 582400,
+      "best_epoch": 11,
+      "history": [
+        {
+          "epoch": 1,
+          "train": 3.0131378912474327,
+          "validation": 1.8027488421527946,
+          "rate": 0.002
+        },
+        {
+          "epoch": 2,
+          "train": 1.6450322724045245,
+          "validation": 1.1811910250771371,
+          "rate": 0.0019738476356834468
+        },
+        {
+          "epoch": 3,
+          "train": 1.0606899963188499,
+          "validation": 0.8906207152687003,
+          "rate": 0.0018969104230878889
+        },
+        {
+          "epoch": 4,
+          "train": 0.7977118041552282,
+          "validation": 0.7450241306567161,
+          "rate": 0.001773659673353991
+        },
+        {
+          "epoch": 5,
+          "train": 0.6674273595957666,
+          "validation": 0.3973231556814468,
+          "rate": 0.0016112582720580403
+        },
+        {
+          "epoch": 6,
+          "train": 0.48805461393576277,
+          "validation": 0.38586012646072726,
+          "rate": 0.001419144398338282
+        },
+        {
+          "epoch": 7,
+          "train": 0.41162633985640057,
+          "validation": 0.23173193801701764,
+          "rate": 0.0012084830122297907
+        },
+        {
+          "epoch": 8,
+          "train": 0.315007680551936,
+          "validation": 0.2607690425234546,
+          "rate": 0.0009915169877702094
+        },
+        {
+          "epoch": 9,
+          "train": 0.25945501010768796,
+          "validation": 0.17519478049568937,
+          "rate": 0.0007808556016617181
+        },
+        {
+          "epoch": 10,
+          "train": 0.2011483514883432,
+          "validation": 0.1510798346671613,
+          "rate": 0.0005887417279419599
+        },
+        {
+          "epoch": 11,
+          "train": 0.15971333722803555,
+          "validation": 0.14812667082255918,
+          "rate": 0.00042634032664600895
+        },
+        {
+          "epoch": 12,
+          "train": 0.1398084823651281,
+          "validation": 0.14952115558000853,
+          "rate": 0.00030308957691211144
+        },
+        {
+          "epoch": 13,
+          "train": 0.12315751028530902,
+          "validation": 0.15238946946833076,
+          "rate": 0.0002261523643165532
+        },
+        {
+          "epoch": 14,
+          "train": 0.11209984010665737,
+          "validation": 0.1524421513157905,
+          "rate": 0.0002
+        }
+      ]
+    }
+  },
+  {
+    "file": "Grove-Standard-v0.4.grove",
+    "sha256": "ca0f7b17f3bab509d64cb804d949673cfdb97880425b72ddb5c714756d245e51",
+    "bytes": 3406436,
+    "training": {
+      "config": {
+        "train": "train.jsonl",
+        "validation": "validation.jsonl",
+        "output": "standard",
+        "preset": "standard",
+        "epochs": 5,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.0008,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "resume": false,
+        "bucket": true,
+        "teacher": null,
+        "mix": 0.5,
+        "temperature": 2.0
+      },
+      "signature": {
+        "preset": "standard",
+        "epochs": 5,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.0008,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "bucket": true,
+        "train": "db909812fd09b40e1dda7959362999106bbec1a85f436de5dad74206713aba68",
+        "validation": "d9df13753d0fd353b97e4f9e0f4dd9bea8bedc162b571110067b7b4e5cf2ade2"
+      },
+      "early_stop": false,
+      "torch": "2.6.0+cu124",
+      "parameters": 3130880,
+      "best_epoch": 5,
+      "history": [
+        {
+          "epoch": 1,
+          "train": 3.3700302058365996,
+          "validation": 2.076530288320262,
+          "rate": 0.0008
+        },
+        {
+          "epoch": 2,
+          "train": 1.7099923201148974,
+          "validation": 1.115068645947329,
+          "rate": 0.0006945584412271571
+        },
+        {
+          "epoch": 3,
+          "train": 0.916207638049495,
+          "validation": 0.6627166193901487,
+          "rate": 0.00044000000000000007
+        },
+        {
+          "epoch": 4,
+          "train": 0.536524125795151,
+          "validation": 0.39888142488036793,
+          "rate": 0.00018544155877284294
+        },
+        {
+          "epoch": 5,
+          "train": 0.3623896955623069,
+          "validation": 0.28948700505317265,
+          "rate": 8e-05
+        }
+      ]
+    }
+  },
+  {
+    "file": "Grove-Plus-v0.4.grove",
+    "sha256": "cd71e21e198b80440f5a0cde5c415663a1fdefc6717137059591bcbf0f4044ef",
+    "bytes": 5117476,
+    "training": {
+      "config": {
+        "train": "train.jsonl",
+        "validation": "validation.jsonl",
+        "output": "plus",
+        "preset": "plus",
+        "epochs": 3,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.0006,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "resume": false,
+        "bucket": true,
+        "teacher": null,
+        "mix": 0.5,
+        "temperature": 2.0
+      },
+      "signature": {
+        "preset": "plus",
+        "epochs": 3,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.0006,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "bucket": true,
+        "train": "db909812fd09b40e1dda7959362999106bbec1a85f436de5dad74206713aba68",
+        "validation": "d9df13753d0fd353b97e4f9e0f4dd9bea8bedc162b571110067b7b4e5cf2ade2"
+      },
+      "early_stop": false,
+      "torch": "2.6.0+cu124",
+      "parameters": 4773760,
+      "best_epoch": 3,
+      "history": [
+        {
+          "epoch": 1,
+          "train": 3.343790583848543,
+          "validation": 2.014169913167001,
+          "rate": 0.0006
+        },
+        {
+          "epoch": 2,
+          "train": 1.5191428875553834,
+          "validation": 0.9902646451917912,
+          "rate": 0.00033
+        },
+        {
+          "epoch": 3,
+          "train": 0.819789464707629,
+          "validation": 0.6743236101400373,
+          "rate": 5.9999999999999995e-05
+        }
+      ]
+    }
+  },
+  {
+    "file": "Grove-Distilled-v0.4.grove",
+    "sha256": "4045edf0d73ecfc7c03576f6a0e16ac2513da9573c232e71e9b17b0a33259dd8",
+    "bytes": 67788,
+    "training": {
+      "config": {
+        "train": "train.jsonl",
+        "validation": "validation.jsonl",
+        "output": "distilled",
+        "preset": "nano",
+        "epochs": 12,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "resume": false,
+        "bucket": true,
+        "teacher": "best.npz",
+        "mix": 0.3,
+        "temperature": 2.0
+      },
+      "signature": {
+        "preset": "nano",
+        "epochs": 12,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "bucket": true,
+        "teacher": "e4cbf5d554c01f12d0829c3a78d16713b17f767f90da10476c854f046da4721e",
+        "mix": 0.3,
+        "temperature": 2.0,
+        "train": "db909812fd09b40e1dda7959362999106bbec1a85f436de5dad74206713aba68",
+        "validation": "d9df13753d0fd353b97e4f9e0f4dd9bea8bedc162b571110067b7b4e5cf2ade2"
+      },
+      "early_stop": false,
+      "torch": "2.6.0+cu124",
+      "parameters": 30912,
+      "best_epoch": 12,
+      "history": [
+        {
+          "epoch": 1,
+          "train": 7.233458482542054,
+          "validation": 3.0806631442019294,
+          "rate": 0.002
+        },
+        {
+          "epoch": 2,
+          "train": 4.537708264743194,
+          "validation": 2.4040132515161416,
+          "rate": 0.001963543676253048
+        },
+        {
+          "epoch": 3,
+          "train": 3.7901997098413887,
+          "validation": 2.164456378625061,
+          "rate": 0.001857128179548063
+        },
+        {
+          "epoch": 4,
+          "train": 3.3868601206452835,
+          "validation": 2.011088449203551,
+          "rate": 0.0016893746605507567
+        },
+        {
+          "epoch": 5,
+          "train": 3.1117530937654427,
+          "validation": 1.8637868779797189,
+          "rate": 0.0014738735117016978
+        },
+        {
+          "epoch": 6,
+          "train": 2.897544156992087,
+          "validation": 1.792020062992081,
+          "rate": 0.0012280833544459566
+        },
+        {
+          "epoch": 7,
+          "train": 2.773167895121747,
+          "validation": 1.7126952392736452,
+          "rate": 0.0009719166455540436
+        },
+        {
+          "epoch": 8,
+          "train": 2.6497480362910206,
+          "validation": 1.685135610063407,
+          "rate": 0.0007261264882983023
+        },
+        {
+          "epoch": 9,
+          "train": 2.5654826287353307,
+          "validation": 1.643761769652212,
+          "rate": 0.0005106253394492435
+        },
+        {
+          "epoch": 10,
+          "train": 2.50030497289976,
+          "validation": 1.6112908884090518,
+          "rate": 0.00034287182045193704
+        },
+        {
+          "epoch": 11,
+          "train": 2.458004867763815,
+          "validation": 1.6023021851377575,
+          "rate": 0.00023645632374695238
+        },
+        {
+          "epoch": 12,
+          "train": 2.431910526321595,
+          "validation": 1.5925029749690944,
+          "rate": 0.0002
+        }
+      ]
+    }
+  },
+  {
+    "file": "Grove-Lite-Q4-v0.4.grove",
+    "sha256": "c7a045017007feb74d658e22f33221c01ed548ed286b1304c045caaf525425f2",
+    "bytes": 520128,
+    "training": {
+      "config": {
+        "train": "train.jsonl",
+        "validation": "validation.jsonl",
+        "output": "lite",
+        "preset": "lite",
+        "epochs": 14,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "resume": false,
+        "bucket": true,
+        "teacher": null,
+        "mix": 0.5,
+        "temperature": 2.0
+      },
+      "signature": {
+        "preset": "lite",
+        "epochs": 14,
+        "batch": 32,
+        "accumulate": 1,
+        "buffer": 256,
+        "threads": 1,
+        "seed": 42,
+        "merges": 96,
+        "lr": 0.002,
+        "device": "cpu",
+        "amp": false,
+        "decay": true,
+        "dropout": 0.08,
+        "patience": 0,
+        "tie": false,
+        "checkpoint": false,
+        "bucket": true,
+        "train": "db909812fd09b40e1dda7959362999106bbec1a85f436de5dad74206713aba68",
+        "validation": "d9df13753d0fd353b97e4f9e0f4dd9bea8bedc162b571110067b7b4e5cf2ade2"
+      },
+      "early_stop": false,
+      "torch": "2.6.0+cu124",
+      "parameters": 582400,
+      "best_epoch": 11,
+      "history": [
+        {
+          "epoch": 1,
+          "train": 3.0131378912474327,
+          "validation": 1.8027488421527946,
+          "rate": 0.002
+        },
+        {
+          "epoch": 2,
+          "train": 1.6450322724045245,
+          "validation": 1.1811910250771371,
+          "rate": 0.0019738476356834468
+        },
+        {
+          "epoch": 3,
+          "train": 1.0606899963188499,
+          "validation": 0.8906207152687003,
+          "rate": 0.0018969104230878889
+        },
+        {
+          "epoch": 4,
+          "train": 0.7977118041552282,
+          "validation": 0.7450241306567161,
+          "rate": 0.001773659673353991
+        },
+        {
+          "epoch": 5,
+          "train": 0.6674273595957666,
+          "validation": 0.3973231556814468,
+          "rate": 0.0016112582720580403
+        },
+        {
+          "epoch": 6,
+          "train": 0.48805461393576277,
+          "validation": 0.38586012646072726,
+          "rate": 0.001419144398338282
+        },
+        {
+          "epoch": 7,
+          "train": 0.41162633985640057,
+          "validation": 0.23173193801701764,
+          "rate": 0.0012084830122297907
+        },
+        {
+          "epoch": 8,
+          "train": 0.315007680551936,
+          "validation": 0.2607690425234546,
+          "rate": 0.0009915169877702094
+        },
+        {
+          "epoch": 9,
+          "train": 0.25945501010768796,
+          "validation": 0.17519478049568937,
+          "rate": 0.0007808556016617181
+        },
+        {
+          "epoch": 10,
+          "train": 0.2011483514883432,
+          "validation": 0.1510798346671613,
+          "rate": 0.0005887417279419599
+        },
+        {
+          "epoch": 11,
+          "train": 0.15971333722803555,
+          "validation": 0.14812667082255918,
+          "rate": 0.00042634032664600895
+        },
+        {
+          "epoch": 12,
+          "train": 0.1398084823651281,
+          "validation": 0.14952115558000853,
+          "rate": 0.00030308957691211144
+        },
+        {
+          "epoch": 13,
+          "train": 0.12315751028530902,
+          "validation": 0.15238946946833076,
+          "rate": 0.0002261523643165532
+        },
+        {
+          "epoch": 14,
+          "train": 0.11209984010665737,
+          "validation": 0.1524421513157905,
+          "rate": 0.0002
+        }
+      ]
+    }
+  }
+]

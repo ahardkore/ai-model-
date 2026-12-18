@@ -1,0 +1,47 @@
+{
+  "device": {
+    "board": "Linux",
+    "architecture": "x86_64",
+    "cores": 2,
+    "memory_mib": {
+      "MemTotal": 3939,
+      "MemAvailable": 3569
+    },
+    "suggested_training_flags": "--width 128 --context 128 --heads 2"
+  },
+  "models": [
+    {
+      "file": "Grove-Nano-v0.2.grove",
+      "bytes": 62187,
+      "sha256": "d51f3b6c620ec8fb2ad4c638edd5375f53119e7c6e69a01349a4d5b6944db2a3",
+      "parameters": 28864,
+      "best_epoch": 18,
+      "loss": 1.58480988862623,
+      "validation_correct": 0,
+      "lab_correct": 0,
+      "selection_correct": 3
+    },
+    {
+      "file": "Grove-Micro-v0.2.grove",
+      "bytes": 167139,
+      "sha256": "8779938b1d392a33a1eb159dfda4973c58bff5843a95f73884cfdb003686996e",
+      "parameters": 102784,
+      "best_epoch": 15,
+      "loss": 0.7594412302765606,
+      "validation_correct": 2,
+      "lab_correct": 0,
+      "selection_correct": 29
+    },
+    {
+      "file": "Grove-Lite-v0.2.grove",
+      "bytes": 700627,
+      "sha256": "3b9778981c0e2f2215e8167c6a8cebfa2fab995cc64489691077957f6cee3b29",
+      "parameters": 574208,
+      "best_epoch": 16,
+      "loss": 0.535514202798278,
+      "validation_correct": 6,
+      "lab_correct": 0,
+      "selection_correct": 55
+    }
+  ]
+}

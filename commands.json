@@ -1,0 +1,5 @@
+{
+  "lights_on": ["turn on the lights", "lights on", "switch the light on"],
+  "lights_off": ["turn off the lights", "lights off", "switch the light off"],
+  "time": ["what time is it", "tell me the time", "current time"]
+}

@@ -1,0 +1,1783 @@
+{
+  "training": {
+    "config": {
+      "train": "train.jsonl",
+      "validation": "validation.jsonl",
+      "output": "grove-micro",
+      "preset": "micro",
+      "epochs": 18,
+      "batch": 32,
+      "accumulate": 1,
+      "buffer": 256,
+      "threads": 1,
+      "seed": 42,
+      "merges": 64,
+      "lr": 0.002,
+      "device": "cpu",
+      "amp": false,
+      "decay": true,
+      "dropout": 0.1,
+      "patience": 4,
+      "tie": false,
+      "checkpoint": true,
+      "resume": false
+    },
+    "signature": {
+      "preset": "micro",
+      "epochs": 18,
+      "batch": 32,
+      "accumulate": 1,
+      "buffer": 256,
+      "threads": 1,
+      "seed": 42,
+      "merges": 64,
+      "lr": 0.002,
+      "device": "cpu",
+      "amp": false,
+      "decay": true,
+      "dropout": 0.1,
+      "patience": 4,
+      "tie": false,
+      "checkpoint": true,
+      "train": "95f12f512cb4809ff53da4e56df9a5cf3b234a22ec8174f3cedd36bd15eff913",
+      "validation": "d2ac5054c0e97d93689afa57a4e5116ccadd8766deeded6bc47a9f2d0d194c2a"
+    },
+    "early_stop": false,
+    "torch": "2.6.0+cu124",
+    "parameters": 102784,
+    "best_epoch": 15,
+    "history": [
+      {
+        "epoch": 1,
+        "train": 4.061515873559576,
+        "validation": 2.5988366759277945,
+        "rate": 0.002
+      },
+      {
+        "epoch": 2,
+        "train": 2.328668566023513,
+        "validation": 1.9940128490640374,
+        "rate": 0.0019846757897155117
+      },
+      {
+        "epoch": 3,
+        "train": 1.7558177310219618,
+        "validation": 1.553452382668358,
+        "rate": 0.00193922500646392
+      },
+      {
+        "epoch": 4,
+        "train": 1.3345458802380654,
+        "validation": 1.292677894582901,
+        "rate": 0.0018651954221566528
+      },
+      {
+        "epoch": 5,
+        "train": 1.069007059349927,
+        "validation": 1.052748376299681,
+        "rate": 0.001765108025498593
+      },
+      {
+        "epoch": 6,
+        "train": 0.8780652808704045,
+        "validation": 0.988439430903098,
+        "rate": 0.001642371172741331
+      },
+      {
+        "epoch": 7,
+        "train": 0.7614100009832804,
+        "validation": 0.9445559230677756,
+        "rate": 0.0015011645201988845
+      },
+      {
+        "epoch": 8,
+        "train": 0.6738774003681216,
+        "validation": 0.8670587574863786,
+        "rate": 0.001346296691064875
+      },
+      {
+        "epoch": 9,
+        "train": 0.587425651398631,
+        "validation": 0.8298822475682032,
+        "rate": 0.0011830415235169719
+      },
+      {
+        "epoch": 10,
+        "train": 0.5384355542250172,
+        "validation": 0.8130943608020065,
+        "rate": 0.0010169584764830285
+      },
+      {
+        "epoch": 11,
+        "train": 0.4941190407101044,
+        "validation": 0.8112558174837119,
+        "rate": 0.0008537033089351256
+      },
+      {
+        "epoch": 12,
+        "train": 0.45134981278720626,
+        "validation": 0.7858515571697465,
+        "rate": 0.000698835479801116
+      },
+      {
+        "epoch": 13,
+        "train": 0.42676498730777823,
+        "validation": 0.7820914668497271,
+        "rate": 0.0005576288272586693
+      },
+      {
+        "epoch": 14,
+        "train": 0.39889308652460737,
+        "validation": 0.772699898019488,
+        "rate": 0.0004348919745014066
+      },
+      {
+        "epoch": 15,
+        "train": 0.3718585211703358,
+        "validation": 0.7594412302765606,
+        "rate": 0.0003348045778433474
+      },
+      {
+        "epoch": 16,
+        "train": 0.36358507399430307,
+        "validation": 0.767555133589666,
+        "rate": 0.00026077499353607987
+      },
+      {
+        "epoch": 17,
+        "train": 0.35741772265533045,
+        "validation": 0.7595771892777522,
+        "rate": 0.0002153242102844884
+      },
+      {
+        "epoch": 18,
+        "train": 0.3348658005546191,
+        "validation": 0.7627228740396534,
+        "rate": 0.0002
+      }
+    ]
+  },
+  "validation": {
+    "model": "Grove-Micro-v0.2.grove",
+    "startup_seconds": 0.001516528999673028,
+    "rss_mib": 3.6,
+    "median_seconds": 0.00020479199974943185,
+    "passed": 2,
+    "total": 32,
+    "categories": {
+      "context": {
+        "correct": 0,
+        "total": 3
+      },
+      "single": {
+        "correct": 2,
+        "total": 29
+      }
+    },
+    "results": [
+      {
+        "category": "context",
+        "history": [
+          [
+            "My name is Max.",
+            "Hi Max."
+          ]
+        ],
+        "prompt": "Who am I?",
+        "accept": [
+          "Max"
+        ],
+        "response": "Ada",
+        "passed": false,
+        "seconds": 0.0006734450003023085
+      },
+      {
+        "category": "single",
+        "prompt": "Reverse bird",
+        "accept": [
+          "drib"
+        ],
+        "response": "bled",
+        "passed": false,
+        "seconds": 0.0003097970002272632
+      },
+      {
+        "category": "single",
+        "prompt": "5 + 7 =",
+        "accept": [
+          "12"
+        ],
+        "response": "11",
+        "passed": false,
+        "seconds": 0.00020715099981316598
+      },
+      {
+        "category": "single",
+        "prompt": "7 - 2 =",
+        "accept": [
+          "5"
+        ],
+        "response": "-1",
+        "passed": false,
+        "seconds": 0.00021265499981382163
+      },
+      {
+        "category": "single",
+        "prompt": "6 + 5 =",
+        "accept": [
+          "11"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00018496600023354404
+      },
+      {
+        "category": "single",
+        "prompt": "Thank you",
+        "accept": [
+          "You are welcome."
+        ],
+        "response": "Ty ansfers heat.",
+        "passed": false,
+        "seconds": 0.00044981399969401537
+      },
+      {
+        "category": "single",
+        "prompt": "7 - 7 =",
+        "accept": [
+          "0"
+        ],
+        "response": "-1",
+        "passed": false,
+        "seconds": 0.00017535200004203944
+      },
+      {
+        "category": "single",
+        "prompt": "4 - 6 =",
+        "accept": [
+          "-2"
+        ],
+        "response": "-3",
+        "passed": false,
+        "seconds": 0.00018425500002194894
+      },
+      {
+        "category": "single",
+        "prompt": "Tell me about a bit.",
+        "accept": [
+          "A binary digit."
+        ],
+        "response": "A binary digit.",
+        "passed": true,
+        "seconds": 0.0005571550000240677
+      },
+      {
+        "category": "single",
+        "prompt": "9 - 9 =",
+        "accept": [
+          "0"
+        ],
+        "response": "-5",
+        "passed": false,
+        "seconds": 0.00022462000015366357
+      },
+      {
+        "category": "single",
+        "prompt": "2 + 7 =",
+        "accept": [
+          "9"
+        ],
+        "response": "11",
+        "passed": false,
+        "seconds": 0.00017427300008421298
+      },
+      {
+        "category": "single",
+        "prompt": "9 + 3 =",
+        "accept": [
+          "12"
+        ],
+        "response": "14",
+        "passed": false,
+        "seconds": 0.00017231199990419555
+      },
+      {
+        "category": "single",
+        "prompt": "Reverse beam",
+        "accept": [
+          "maeb"
+        ],
+        "response": "bee",
+        "passed": false,
+        "seconds": 0.00024369099992327392
+      },
+      {
+        "category": "single",
+        "prompt": "8 + 9 =",
+        "accept": [
+          "17"
+        ],
+        "response": "15",
+        "passed": false,
+        "seconds": 0.00020547099984469241
+      },
+      {
+        "category": "single",
+        "prompt": "Explain a CPU.",
+        "accept": [
+          "A processor."
+        ],
+        "response": "A processor.",
+        "passed": true,
+        "seconds": 0.0004244410001774668
+      },
+      {
+        "category": "single",
+        "prompt": "5 + 2 =",
+        "accept": [
+          "7"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.0001779790000000503
+      },
+      {
+        "category": "single",
+        "prompt": "3 - 3 =",
+        "accept": [
+          "0"
+        ],
+        "response": "-3",
+        "passed": false,
+        "seconds": 0.00019832199996017152
+      },
+      {
+        "category": "single",
+        "prompt": "6 + 6 =",
+        "accept": [
+          "12"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00019017900012840983
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat cat",
+        "accept": [
+          "cat"
+        ],
+        "response": "cap",
+        "passed": false,
+        "seconds": 0.00022460800028056838
+      },
+      {
+        "category": "single",
+        "prompt": "7 - 4 =",
+        "accept": [
+          "3"
+        ],
+        "response": "-2",
+        "passed": false,
+        "seconds": 0.00019892299997081864
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase violet",
+        "accept": [
+          "VIOLET"
+        ],
+        "response": "ON",
+        "passed": false,
+        "seconds": 0.0002830250000442902
+      },
+      {
+        "category": "single",
+        "prompt": "Capital of Peru?",
+        "accept": [
+          "Lima"
+        ],
+        "response": "Nad",
+        "passed": false,
+        "seconds": 0.00031441000010090647
+      },
+      {
+        "category": "context",
+        "history": [
+          [
+            "My name is Zoe.",
+            "Hi Zoe."
+          ]
+        ],
+        "prompt": "Who am I?",
+        "accept": [
+          "Zoe"
+        ],
+        "response": "Lee",
+        "passed": false,
+        "seconds": 0.0005155990002094768
+      },
+      {
+        "category": "single",
+        "prompt": "3 - 5 =",
+        "accept": [
+          "-2"
+        ],
+        "response": "-3",
+        "passed": false,
+        "seconds": 0.0002041129996541713
+      },
+      {
+        "category": "single",
+        "prompt": "9 - 5 =",
+        "accept": [
+          "4"
+        ],
+        "response": "1",
+        "passed": false,
+        "seconds": 0.0001926979998643219
+      },
+      {
+        "category": "single",
+        "prompt": "6 - 6 =",
+        "accept": [
+          "0"
+        ],
+        "response": "-3",
+        "passed": false,
+        "seconds": 0.00019834000022456166
+      },
+      {
+        "category": "single",
+        "prompt": "0 - 4 =",
+        "accept": [
+          "-4"
+        ],
+        "response": "-3",
+        "passed": false,
+        "seconds": 0.00019664399997054716
+      },
+      {
+        "category": "single",
+        "prompt": "9 - 7 =",
+        "accept": [
+          "2"
+        ],
+        "response": "1",
+        "passed": false,
+        "seconds": 0.000174157999936142
+      },
+      {
+        "category": "single",
+        "prompt": "7 - 0 =",
+        "accept": [
+          "7"
+        ],
+        "response": "0",
+        "passed": false,
+        "seconds": 0.00017171199988297303
+      },
+      {
+        "category": "context",
+        "history": [
+          [
+            "My name is Eve.",
+            "Hi Eve."
+          ]
+        ],
+        "prompt": "Who am I?",
+        "accept": [
+          "Eve"
+        ],
+        "response": "Ada",
+        "passed": false,
+        "seconds": 0.0004986980002286145
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase beam",
+        "accept": [
+          "BEAM"
+        ],
+        "response": "BEMP",
+        "passed": false,
+        "seconds": 0.00030400399964491953
+      },
+      {
+        "category": "single",
+        "prompt": "8 + 3 =",
+        "accept": [
+          "11"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00017738199994710158
+      }
+    ]
+  },
+  "lab": {
+    "model": "Grove-Micro-v0.2.grove",
+    "startup_seconds": 0.0016869040000528912,
+    "rss_mib": 3.8,
+    "median_seconds": 0.0007265199999437755,
+    "passed": 0,
+    "total": 8,
+    "categories": {
+      "fact": {
+        "correct": 0,
+        "total": 2
+      },
+      "arithmetic": {
+        "correct": 0,
+        "total": 2
+      },
+      "instruction": {
+        "correct": 0,
+        "total": 2
+      },
+      "context": {
+        "correct": 0,
+        "total": 2
+      }
+    },
+    "results": [
+      {
+        "category": "fact",
+        "prompt": "What is the capital of France?",
+        "accept": [
+          "Paris",
+          "Paris."
+        ],
+        "response": "Ottswagpoachatairamiruans.",
+        "passed": false,
+        "seconds": 0.0010359390003031876
+      },
+      {
+        "category": "fact",
+        "prompt": "Which planet is called the red planet?",
+        "accept": [
+          "Mars",
+          "Mars."
+        ],
+        "response": "suedataction.",
+        "passed": false,
+        "seconds": 0.0007188019999375683
+      },
+      {
+        "category": "arithmetic",
+        "prompt": "What is 12 plus 7? Reply with digits only.",
+        "accept": [
+          "19"
+        ],
+        "response": "Ots enerSox",
+        "passed": false,
+        "seconds": 0.0007342379999499826
+      },
+      {
+        "category": "arithmetic",
+        "prompt": "What is 8 times 6? Reply with digits only.",
+        "accept": [
+          "48"
+        ],
+        "response": "Ot of an imber.",
+        "passed": false,
+        "seconds": 0.0006630610000684101
+      },
+      {
+        "category": "instruction",
+        "prompt": "Reply with only the word green.",
+        "accept": [
+          "green"
+        ],
+        "response": "Revosenerglemaglee rsb",
+        "passed": false,
+        "seconds": 0.0008440860001428518
+      },
+      {
+        "category": "instruction",
+        "prompt": "Return the letters ABC in reverse order.",
+        "accept": [
+          "CBA"
+        ],
+        "response": "Thed code.",
+        "passed": false,
+        "seconds": 0.0005784939999102789
+      },
+      {
+        "category": "context",
+        "history": [
+          [
+            "My project is named Cedar.",
+            "Understood."
+          ]
+        ],
+        "prompt": "Give only the name of my project.",
+        "accept": [
+          "Cedar"
+        ],
+        "response": "He",
+        "passed": false,
+        "seconds": 0.0007548389999101346
+      },
+      {
+        "category": "context",
+        "history": [
+          [
+            "Remember the number 73.",
+            "OK."
+          ]
+        ],
+        "prompt": "What number did I give you?",
+        "accept": [
+          "73",
+          "73."
+        ],
+        "response": "gatagat",
+        "passed": false,
+        "seconds": 0.0006989129997236887
+      }
+    ]
+  },
+  "selection": {
+    "model": "Grove-Micro-v0.2.grove",
+    "startup_seconds": 0.001686390000031679,
+    "rss_mib": 3.6,
+    "median_seconds": 0.00033980200032601715,
+    "passed": 29,
+    "total": 111,
+    "categories": {
+      "single": {
+        "correct": 29,
+        "total": 109
+      },
+      "context": {
+        "correct": 0,
+        "total": 2
+      }
+    },
+    "results": [
+      {
+        "category": "single",
+        "prompt": "Define an SSD.",
+        "accept": [
+          "Solid state storage."
+        ],
+        "response": "Solid state storage.",
+        "passed": true,
+        "seconds": 0.0005799049999950512
+      },
+      {
+        "category": "single",
+        "prompt": "What is a GPIO pin?",
+        "accept": [
+          "A programmable input or output pin."
+        ],
+        "response": "A programmable input or output pin.",
+        "passed": true,
+        "seconds": 0.0009834170000431186
+      },
+      {
+        "category": "single",
+        "prompt": "Define an input pin.",
+        "accept": [
+          "It reads a signal."
+        ],
+        "response": "It drives a signal.",
+        "passed": false,
+        "seconds": 0.0006029599999237689
+      },
+      {
+        "category": "single",
+        "prompt": "Describe a process in one sentence.",
+        "accept": [
+          "A running program."
+        ],
+        "response": "A unnnecharole bloloch.",
+        "passed": false,
+        "seconds": 0.0009536790003039641
+      },
+      {
+        "category": "single",
+        "prompt": "Describe a kernel in one sentence.",
+        "accept": [
+          "The core of an operating system."
+        ],
+        "response": "A programmablogy datage.",
+        "passed": false,
+        "seconds": 0.0008761490003053041
+      },
+      {
+        "category": "single",
+        "prompt": "Tell me about an output pin.",
+        "accept": [
+          "It drives a signal."
+        ],
+        "response": "It drives a signal.",
+        "passed": true,
+        "seconds": 0.0006256469996515079
+      },
+      {
+        "category": "single",
+        "prompt": "Tell me about a shell.",
+        "accept": [
+          "A command interpreter."
+        ],
+        "response": "A command interpreter.",
+        "passed": true,
+        "seconds": 0.0006449259999499191
+      },
+      {
+        "category": "single",
+        "prompt": "Explain an ohm.",
+        "accept": [
+          "A unit of resistance."
+        ],
+        "response": "A unit of resistance.",
+        "passed": true,
+        "seconds": 0.0005457489996842924
+      },
+      {
+        "category": "single",
+        "prompt": "Explain a watt.",
+        "accept": [
+          "A unit of power."
+        ],
+        "response": "It stordupotpopoty",
+        "passed": false,
+        "seconds": 0.0006139030001577339
+      },
+      {
+        "category": "single",
+        "prompt": "Explain a volt.",
+        "accept": [
+          "A unit of potential difference."
+        ],
+        "response": "A unit of potential difference.",
+        "passed": true,
+        "seconds": 0.0007728079999651527
+      },
+      {
+        "category": "single",
+        "prompt": "Can you define an integer?",
+        "accept": [
+          "A whole number."
+        ],
+        "response": "A whole number.",
+        "passed": true,
+        "seconds": 0.0005899100001443003
+      },
+      {
+        "category": "single",
+        "prompt": "What is a sensor?",
+        "accept": [
+          "It measures a physical property."
+        ],
+        "response": "It measures a physical property.",
+        "passed": true,
+        "seconds": 0.0008674959999552811
+      },
+      {
+        "category": "single",
+        "prompt": "Describe a pixel in one sentence.",
+        "accept": [
+          "One element of an image."
+        ],
+        "response": "An orderemage.",
+        "passed": false,
+        "seconds": 0.0006553510002049734
+      },
+      {
+        "category": "single",
+        "prompt": "Describe Python in one sentence.",
+        "accept": [
+          "A programming language."
+        ],
+        "response": "A programmablentsequt and swit.",
+        "passed": false,
+        "seconds": 0.0010527149997869856
+      },
+      {
+        "category": "single",
+        "prompt": "Can you define a capacitor?",
+        "accept": [
+          "It stores charge."
+        ],
+        "response": "It stores charge.",
+        "passed": true,
+        "seconds": 0.0005763859999206034
+      },
+      {
+        "category": "single",
+        "prompt": "Tell me about a battery.",
+        "accept": [
+          "It stores chemical energy."
+        ],
+        "response": "It stores chemical energy.",
+        "passed": true,
+        "seconds": 0.0007378599998446589
+      },
+      {
+        "category": "single",
+        "prompt": "Define a loop.",
+        "accept": [
+          "It repeats code."
+        ],
+        "response": "It repeats code.",
+        "passed": true,
+        "seconds": 0.00044416499986255076
+      },
+      {
+        "category": "single",
+        "prompt": "Explain an input pin.",
+        "accept": [
+          "It reads a signal."
+        ],
+        "response": "It drives a signal.",
+        "passed": false,
+        "seconds": 0.0006472479999501957
+      },
+      {
+        "category": "single",
+        "prompt": "Explain a pixel.",
+        "accept": [
+          "One element of an image."
+        ],
+        "response": "One element of an image.",
+        "passed": true,
+        "seconds": 0.0006380800000442832
+      },
+      {
+        "category": "single",
+        "prompt": "Can you define a watt?",
+        "accept": [
+          "A unit of power."
+        ],
+        "response": "It stornight of pols.",
+        "passed": false,
+        "seconds": 0.0007116920000953542
+      },
+      {
+        "category": "single",
+        "prompt": "What is a bytecode interpreter?",
+        "accept": [
+          "It executes bytecode."
+        ],
+        "response": "It executes bytecode.",
+        "passed": true,
+        "seconds": 0.0007267849996424047
+      },
+      {
+        "category": "single",
+        "prompt": "Can you define a resistor?",
+        "accept": [
+          "It limits current."
+        ],
+        "response": "It limits current.",
+        "passed": true,
+        "seconds": 0.0005907089998800075
+      },
+      {
+        "category": "single",
+        "prompt": "Define a GPIO pin.",
+        "accept": [
+          "A programmable input or output pin."
+        ],
+        "response": "A programmable input or output pin.",
+        "passed": true,
+        "seconds": 0.000957884999934322
+      },
+      {
+        "category": "single",
+        "prompt": "What is a switch?",
+        "accept": [
+          "It opens or closes a circuit."
+        ],
+        "response": "It opens or closes a circuit.",
+        "passed": true,
+        "seconds": 0.0007518669999626582
+      },
+      {
+        "category": "single",
+        "prompt": "Can you define a router?",
+        "accept": [
+          "It forwards network packets."
+        ],
+        "response": "It forwards network packets.",
+        "passed": true,
+        "seconds": 0.0009198160000778444
+      },
+      {
+        "category": "single",
+        "prompt": "Briefly explain a GPIO pin.",
+        "accept": [
+          "A programmable input or output pin."
+        ],
+        "response": "A programmable input or output pin.",
+        "passed": true,
+        "seconds": 0.0010203960000580992
+      },
+      {
+        "category": "single",
+        "prompt": "Explain a process.",
+        "accept": [
+          "A running program."
+        ],
+        "response": "A running program.",
+        "passed": true,
+        "seconds": 0.0006459470000663714
+      },
+      {
+        "category": "single",
+        "prompt": "Define Linux.",
+        "accept": [
+          "An operating system kernel."
+        ],
+        "response": "An operating system kernel.",
+        "passed": true,
+        "seconds": 0.0007561870002064097
+      },
+      {
+        "category": "single",
+        "prompt": "Can you define a boolean?",
+        "accept": [
+          "True or false."
+        ],
+        "response": "True or false.",
+        "passed": true,
+        "seconds": 0.0005534980000447831
+      },
+      {
+        "category": "single",
+        "prompt": "How do I show running processes on Linux?",
+        "accept": [
+          "ps aux"
+        ],
+        "response": "u",
+        "passed": false,
+        "seconds": 0.0006125079999037553
+      },
+      {
+        "category": "single",
+        "prompt": "Which command will show running processes?",
+        "accept": [
+          "ps aux"
+        ],
+        "response": "uname -aystname -aimpf -h.",
+        "passed": false,
+        "seconds": 0.0011001359998772386
+      },
+      {
+        "category": "single",
+        "prompt": "Linux: list block devices",
+        "accept": [
+          "lsblk"
+        ],
+        "response": "ls.",
+        "passed": false,
+        "seconds": 0.0004477120000956347
+      },
+      {
+        "category": "single",
+        "prompt": "Which command will print the working directory?",
+        "accept": [
+          "pwd"
+        ],
+        "response": "pwd",
+        "passed": true,
+        "seconds": 0.0006844610002190166
+      },
+      {
+        "category": "single",
+        "prompt": "How do I show disk usage on Linux?",
+        "accept": [
+          "df -h"
+        ],
+        "response": "a",
+        "passed": false,
+        "seconds": 0.0005301679998410691
+      },
+      {
+        "category": "single",
+        "prompt": "Python: call type on names",
+        "accept": [
+          "type(names)"
+        ],
+        "response": "type(names)",
+        "passed": true,
+        "seconds": 0.0005275449998407566
+      },
+      {
+        "category": "single",
+        "prompt": "Python: call sorted on rows",
+        "accept": [
+          "sorted(rows)"
+        ],
+        "response": "s)",
+        "passed": false,
+        "seconds": 0.00043687899960787036
+      },
+      {
+        "category": "single",
+        "prompt": "Python: call str on rows",
+        "accept": [
+          "str(rows)"
+        ],
+        "response": "str(rows)",
+        "passed": true,
+        "seconds": 0.0005395630000748497
+      },
+      {
+        "category": "single",
+        "prompt": "Python: call type on text",
+        "accept": [
+          "type(text)"
+        ],
+        "response": "type(text)",
+        "passed": true,
+        "seconds": 0.0005866850001439161
+      },
+      {
+        "category": "single",
+        "prompt": "Python: call list on data",
+        "accept": [
+          "list(data)"
+        ],
+        "response": "list(a)",
+        "passed": false,
+        "seconds": 0.00048754499994174694
+      },
+      {
+        "category": "single",
+        "prompt": "Python: call len on items",
+        "accept": [
+          "len(items)"
+        ],
+        "response": "len(items)",
+        "passed": true,
+        "seconds": 0.0005574070000875508
+      },
+      {
+        "category": "single",
+        "prompt": "Capital city of Peru?",
+        "accept": [
+          "Lima"
+        ],
+        "response": "Nadrid",
+        "passed": false,
+        "seconds": 0.0004083599997102283
+      },
+      {
+        "category": "single",
+        "prompt": "What city is the capital of Peru?",
+        "accept": [
+          "Lima"
+        ],
+        "response": "Narobirame",
+        "passed": false,
+        "seconds": 0.0006172520002110105
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 5 plus 0.",
+        "accept": [
+          "5"
+        ],
+        "response": "8",
+        "passed": false,
+        "seconds": 0.00021632199968735222
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 3 plus 2.",
+        "accept": [
+          "5"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00028278299987505306
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 0 plus 6.",
+        "accept": [
+          "6"
+        ],
+        "response": "9",
+        "passed": false,
+        "seconds": 0.00021778599966637557
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 4 plus 9.",
+        "accept": [
+          "13"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00025705200005177176
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 3 plus 5.",
+        "accept": [
+          "8"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.0002441600004203792
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 5 minus 7.",
+        "accept": [
+          "-2"
+        ],
+        "response": "-1",
+        "passed": false,
+        "seconds": 0.0002428570001029584
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 4 plus 7.",
+        "accept": [
+          "11"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00026048900008390774
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 7 times 4.",
+        "accept": [
+          "28"
+        ],
+        "response": "24",
+        "passed": false,
+        "seconds": 0.00021493900021596346
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 8 minus 3.",
+        "accept": [
+          "5"
+        ],
+        "response": "4",
+        "passed": false,
+        "seconds": 0.0002140980000149284
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 3 times 2.",
+        "accept": [
+          "6"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00021325599982446874
+      },
+      {
+        "category": "single",
+        "prompt": "0 * 7 =",
+        "accept": [
+          "0"
+        ],
+        "response": "0",
+        "passed": true,
+        "seconds": 0.00020304899999246118
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 7 times 8.",
+        "accept": [
+          "56"
+        ],
+        "response": "24",
+        "passed": false,
+        "seconds": 0.00023180800008049118
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 0 minus 4.",
+        "accept": [
+          "-4"
+        ],
+        "response": "-4",
+        "passed": true,
+        "seconds": 0.0002383610003562353
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 1 plus 5.",
+        "accept": [
+          "6"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00023818700037736562
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 1 times 4.",
+        "accept": [
+          "4"
+        ],
+        "response": "3",
+        "passed": false,
+        "seconds": 0.00018831399984264863
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 8 minus 0.",
+        "accept": [
+          "8"
+        ],
+        "response": "6",
+        "passed": false,
+        "seconds": 0.00022851999983686255
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 2 times 4.",
+        "accept": [
+          "8"
+        ],
+        "response": "16",
+        "passed": false,
+        "seconds": 0.00021500799994100817
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 3 times 4.",
+        "accept": [
+          "12"
+        ],
+        "response": "24",
+        "passed": false,
+        "seconds": 0.00021266700014166418
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 6 times 5.",
+        "accept": [
+          "30"
+        ],
+        "response": "30",
+        "passed": true,
+        "seconds": 0.00024366200022996054
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 9 times 7.",
+        "accept": [
+          "63"
+        ],
+        "response": "18",
+        "passed": false,
+        "seconds": 0.00021629999992001103
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 1 plus 3.",
+        "accept": [
+          "4"
+        ],
+        "response": "9",
+        "passed": false,
+        "seconds": 0.0002247070001430984
+      },
+      {
+        "category": "single",
+        "prompt": "4 * 2 =",
+        "accept": [
+          "8"
+        ],
+        "response": "20",
+        "passed": false,
+        "seconds": 0.00022533700030180626
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 9 minus 2.",
+        "accept": [
+          "7"
+        ],
+        "response": "1",
+        "passed": false,
+        "seconds": 0.00023695500021858606
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 3 minus 2.",
+        "accept": [
+          "1"
+        ],
+        "response": "-3",
+        "passed": false,
+        "seconds": 0.0002639039998939552
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 2 minus 5.",
+        "accept": [
+          "-3"
+        ],
+        "response": "-1",
+        "passed": false,
+        "seconds": 0.00026979199992638314
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 7 times 6.",
+        "accept": [
+          "42"
+        ],
+        "response": "12",
+        "passed": false,
+        "seconds": 0.00021857699994143331
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 5 times 9.",
+        "accept": [
+          "45"
+        ],
+        "response": "35",
+        "passed": false,
+        "seconds": 0.0002188450002904574
+      },
+      {
+        "category": "single",
+        "prompt": "8 * 5 =",
+        "accept": [
+          "40"
+        ],
+        "response": "35",
+        "passed": false,
+        "seconds": 0.0002253489997201541
+      },
+      {
+        "category": "single",
+        "prompt": "1 * 3 =",
+        "accept": [
+          "3"
+        ],
+        "response": "2",
+        "passed": false,
+        "seconds": 0.00023349399998551235
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 3 minus 0.",
+        "accept": [
+          "3"
+        ],
+        "response": "-3",
+        "passed": false,
+        "seconds": 0.00023697300002822885
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 7 minus 1.",
+        "accept": [
+          "6"
+        ],
+        "response": "7",
+        "passed": false,
+        "seconds": 0.00021249599967632093
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 7 minus 4.",
+        "accept": [
+          "3"
+        ],
+        "response": "-1",
+        "passed": false,
+        "seconds": 0.0002369149997321074
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 8 plus 3.",
+        "accept": [
+          "11"
+        ],
+        "response": "15",
+        "passed": false,
+        "seconds": 0.0002621799999360519
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 8 plus 8.",
+        "accept": [
+          "16"
+        ],
+        "response": "15",
+        "passed": false,
+        "seconds": 0.00024183799996535527
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 5 times 3.",
+        "accept": [
+          "15"
+        ],
+        "response": "30",
+        "passed": false,
+        "seconds": 0.0005505209996954363
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 9 times 8.",
+        "accept": [
+          "72"
+        ],
+        "response": "18",
+        "passed": false,
+        "seconds": 0.00029823299973941175
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 0 plus 1.",
+        "accept": [
+          "1"
+        ],
+        "response": "9",
+        "passed": false,
+        "seconds": 0.0006269909999900847
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 6 plus 2.",
+        "accept": [
+          "8"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00021258300012050313
+      },
+      {
+        "category": "single",
+        "prompt": "1 * 4 =",
+        "accept": [
+          "4"
+        ],
+        "response": "12",
+        "passed": false,
+        "seconds": 0.00034191800023108954
+      },
+      {
+        "category": "single",
+        "prompt": "Calculate 4 minus 9.",
+        "accept": [
+          "-5"
+        ],
+        "response": "-4",
+        "passed": false,
+        "seconds": 0.00037556300003416254
+      },
+      {
+        "category": "single",
+        "prompt": "Next: 17, 20, 23,",
+        "accept": [
+          "26"
+        ],
+        "response": "24",
+        "passed": false,
+        "seconds": 0.00033329699999740114
+      },
+      {
+        "category": "single",
+        "prompt": "Next: 15, 17, 19,",
+        "accept": [
+          "21"
+        ],
+        "response": "17",
+        "passed": false,
+        "seconds": 0.00034165199986091466
+      },
+      {
+        "category": "single",
+        "prompt": "Next: 12, 14, 16,",
+        "accept": [
+          "18"
+        ],
+        "response": "12",
+        "passed": false,
+        "seconds": 0.00031713099997432437
+      },
+      {
+        "category": "single",
+        "prompt": "Next: 24, 27, 30,",
+        "accept": [
+          "33"
+        ],
+        "response": "25",
+        "passed": false,
+        "seconds": 0.0005598709999503626
+      },
+      {
+        "category": "single",
+        "prompt": "Next: 8, 10, 12,",
+        "accept": [
+          "14"
+        ],
+        "response": "16",
+        "passed": false,
+        "seconds": 0.00025093599970205105
+      },
+      {
+        "category": "single",
+        "prompt": "Next: 12, 15, 18,",
+        "accept": [
+          "21"
+        ],
+        "response": "17",
+        "passed": false,
+        "seconds": 0.0025092050000239396
+      },
+      {
+        "category": "single",
+        "prompt": "Next: 2, 5, 8,",
+        "accept": [
+          "11"
+        ],
+        "response": "10",
+        "passed": false,
+        "seconds": 0.00023183999974207836
+      },
+      {
+        "category": "single",
+        "prompt": "Reverse sea",
+        "accept": [
+          "aes"
+        ],
+        "response": "sag",
+        "passed": false,
+        "seconds": 0.0012574279999171267
+      },
+      {
+        "category": "single",
+        "prompt": "Echo: oak",
+        "accept": [
+          "oak"
+        ],
+        "response": "oka",
+        "passed": false,
+        "seconds": 0.0002828649999173649
+      },
+      {
+        "category": "single",
+        "prompt": "Echo: log",
+        "accept": [
+          "log"
+        ],
+        "response": "olod",
+        "passed": false,
+        "seconds": 0.00030874100002620253
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat sea",
+        "accept": [
+          "sea"
+        ],
+        "response": "s",
+        "passed": false,
+        "seconds": 0.000217196999983571
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat cup",
+        "accept": [
+          "cup"
+        ],
+        "response": "pin",
+        "passed": false,
+        "seconds": 0.00022718200034432812
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase oak",
+        "accept": [
+          "OAK"
+        ],
+        "response": "FOX",
+        "passed": false,
+        "seconds": 0.00031326999987868476
+      },
+      {
+        "category": "single",
+        "prompt": "Echo: cap",
+        "accept": [
+          "cap"
+        ],
+        "response": "pop",
+        "passed": false,
+        "seconds": 0.00028148700039309915
+      },
+      {
+        "category": "single",
+        "prompt": "Reverse net",
+        "accept": [
+          "ten"
+        ],
+        "response": "net",
+        "passed": false,
+        "seconds": 0.00026608100006342283
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat ant",
+        "accept": [
+          "ant"
+        ],
+        "response": "fan",
+        "passed": false,
+        "seconds": 0.00022507199992105598
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat toy",
+        "accept": [
+          "toy"
+        ],
+        "response": "tet",
+        "passed": false,
+        "seconds": 0.0002826930003720918
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase key",
+        "accept": [
+          "KEY"
+        ],
+        "response": "CAN",
+        "passed": false,
+        "seconds": 0.00029030299992882647
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat pan",
+        "accept": [
+          "pan"
+        ],
+        "response": "wi",
+        "passed": false,
+        "seconds": 0.00022748899982616422
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase tea",
+        "accept": [
+          "TEA"
+        ],
+        "response": "TAG",
+        "passed": false,
+        "seconds": 0.00033980200032601715
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase ash",
+        "accept": [
+          "ASH"
+        ],
+        "response": "SEASEAMaO",
+        "passed": false,
+        "seconds": 0.0004645499998332525
+      },
+      {
+        "category": "single",
+        "prompt": "Reverse key",
+        "accept": [
+          "yek"
+        ],
+        "response": "etey",
+        "passed": false,
+        "seconds": 0.0003434320001360902
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase lab",
+        "accept": [
+          "LAB"
+        ],
+        "response": "BAG",
+        "passed": false,
+        "seconds": 0.000310690999867802
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat gem",
+        "accept": [
+          "gem"
+        ],
+        "response": "ggg",
+        "passed": false,
+        "seconds": 0.0002578630001153215
+      },
+      {
+        "category": "single",
+        "prompt": "Repeat log",
+        "accept": [
+          "log"
+        ],
+        "response": "fog",
+        "passed": false,
+        "seconds": 0.0002495910002835444
+      },
+      {
+        "category": "single",
+        "prompt": "Uppercase log",
+        "accept": [
+          "LOG"
+        ],
+        "response": "CAN",
+        "passed": false,
+        "seconds": 0.00027613600013864925
+      },
+      {
+        "category": "context",
+        "history": [
+          [
+            "Call me Jim.",
+            "Got it."
+          ]
+        ],
+        "prompt": "Tell me my name.",
+        "accept": [
+          "Jim"
+        ],
+        "response": "Ma",
+        "passed": false,
+        "seconds": 0.00043127199978698627
+      },
+      {
+        "category": "context",
+        "history": [
+          [
+            "Call me Meg.",
+            "Got it."
+          ]
+        ],
+        "prompt": "Tell me my name.",
+        "accept": [
+          "Meg"
+        ],
+        "response": "Leo",
+        "passed": false,
+        "seconds": 0.0004323540001678339
+      },
+      {
+        "category": "single",
+        "prompt": "Thanks",
+        "accept": [
+          "You are welcome."
+        ],
+        "response": "Tairoves a.",
+        "passed": false,
+        "seconds": 0.00039857999990999815
+      }
+    ]
+  }
+}

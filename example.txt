@@ -1,0 +1,6 @@
+User: Hello
+Pi: Hello! How can I help?
+User: What is a Pi?
+Pi: A Pi is a small computer.
+User: What is RAM?
+Pi: RAM is temporary memory.

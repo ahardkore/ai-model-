@@ -1,0 +1,55 @@
+{
+  "model": "Grove-Lite-v0.2.grove",
+  "passed": 2,
+  "total": 8,
+  "results": [
+    {
+      "prompt": "What is the capital of France?",
+      "route": "Generated",
+      "response": "Tokyo",
+      "passed": false
+    },
+    {
+      "prompt": "Which planet is called the red planet?",
+      "route": "Generated",
+      "response": "It tes blemperatar",
+      "passed": false
+    },
+    {
+      "prompt": "What is 12 plus 7? Reply with digits only.",
+      "route": "Calc",
+      "response": "19",
+      "passed": true
+    },
+    {
+      "prompt": "What is 8 times 6? Reply with digits only.",
+      "route": "Calc",
+      "response": "48",
+      "passed": true
+    },
+    {
+      "prompt": "Reply with only the word green.",
+      "route": "Generated",
+      "response": "pwit",
+      "passed": false
+    },
+    {
+      "prompt": "Return the letters ABC in reverse order.",
+      "route": "Generated",
+      "response": "dertetetetetetetetetetetetetetetetet)",
+      "passed": false
+    },
+    {
+      "prompt": "Give only the name of my project.",
+      "route": "Generated",
+      "response": "pwholey",
+      "passed": false
+    },
+    {
+      "prompt": "What number did I give you?",
+      "route": "Generated",
+      "response": "datuname -h",
+      "passed": false
+    }
+  ]
+}

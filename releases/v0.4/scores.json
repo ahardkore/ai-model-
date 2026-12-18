@@ -1,0 +1,998 @@
+{
+  "device": {
+    "board": "Linux",
+    "architecture": "x86_64",
+    "cores": 2,
+    "memory_mib": {
+      "MemTotal": 3939,
+      "MemAvailable": 3599
+    },
+    "suggested_training_flags": "--width 128 --context 128 --heads 2"
+  },
+  "benchmark_sha256": "79f7dc0f3b3e9184f328e100824ebb2baafdf0887d67bfbfb6391892f87068ea",
+  "results": {
+    "Grove-Distilled-v0.4-neural": {
+      "outcomes": {
+        "miss": 993,
+        "missing_unit": 6,
+        "correct": 1
+      },
+      "strict": 1,
+      "categories": {
+        "knowledge": {
+          "miss": 150
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 95,
+          "missing_unit": 5
+        },
+        "electronics": {
+          "miss": 99,
+          "missing_unit": 1
+        },
+        "programming": {
+          "miss": 99,
+          "correct": 1
+        },
+        "pi": {
+          "miss": 100
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 993,
+          "missing_unit": 6,
+          "correct": 1
+        }
+      },
+      "median_ms": 0.15904899987617682,
+      "worker_rss_mib": 3.7,
+      "lab_exact": 0,
+      "paraphrase_exact": 0
+    },
+    "Grove-Lite-Q4-v0.4-neural": {
+      "outcomes": {
+        "miss": 928,
+        "correct": 72
+      },
+      "strict": 72,
+      "categories": {
+        "knowledge": {
+          "miss": 130,
+          "correct": 20
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 99,
+          "correct": 1
+        },
+        "logic": {
+          "miss": 96,
+          "correct": 4
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 98,
+          "correct": 2
+        },
+        "pi": {
+          "miss": 55,
+          "correct": 45
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 928,
+          "correct": 72
+        }
+      },
+      "median_ms": 9.467157500012036,
+      "worker_rss_mib": 5.1,
+      "lab_exact": 0,
+      "paraphrase_exact": 72
+    },
+    "Grove-Lite-v0.1-neural": {
+      "outcomes": {
+        "miss": 1000
+      },
+      "strict": 0,
+      "categories": {
+        "knowledge": {
+          "miss": 150
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 100
+        },
+        "pi": {
+          "miss": 100
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 1000
+        }
+      },
+      "median_ms": 4.198064999854978,
+      "worker_rss_mib": 4.3,
+      "lab_exact": 0,
+      "paraphrase_exact": 1
+    },
+    "Grove-Lite-v0.2-neural": {
+      "outcomes": {
+        "miss": 932,
+        "correct": 68
+      },
+      "strict": 68,
+      "categories": {
+        "knowledge": {
+          "miss": 143,
+          "correct": 7
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 99,
+          "correct": 1
+        },
+        "pi": {
+          "miss": 40,
+          "correct": 60
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 932,
+          "correct": 68
+        }
+      },
+      "median_ms": 3.9326075002463767,
+      "worker_rss_mib": 4.3,
+      "lab_exact": 0,
+      "paraphrase_exact": 50
+    },
+    "Grove-Lite-v0.3-neural": {
+      "outcomes": {
+        "miss": 939,
+        "correct": 57,
+        "keyword": 4
+      },
+      "strict": 57,
+      "categories": {
+        "knowledge": {
+          "miss": 130,
+          "correct": 20
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 100
+        },
+        "pi": {
+          "miss": 63,
+          "correct": 37
+        },
+        "troubleshooting": {
+          "miss": 96,
+          "keyword": 4
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 939,
+          "correct": 57,
+          "keyword": 4
+        }
+      },
+      "median_ms": 4.05401450007048,
+      "worker_rss_mib": 4.4,
+      "lab_exact": 0,
+      "paraphrase_exact": 84
+    },
+    "Grove-Lite-v0.4-assistant": {
+      "outcomes": {
+        "correct": 855,
+        "keyword": 100,
+        "miss": 45
+      },
+      "strict": 855,
+      "categories": {
+        "knowledge": {
+          "correct": 150
+        },
+        "instructions": {
+          "correct": 80,
+          "miss": 20
+        },
+        "math": {
+          "correct": 100
+        },
+        "logic": {
+          "correct": 75,
+          "miss": 25
+        },
+        "reading": {
+          "correct": 100
+        },
+        "electronics": {
+          "correct": 100
+        },
+        "programming": {
+          "correct": 100
+        },
+        "pi": {
+          "correct": 100
+        },
+        "troubleshooting": {
+          "keyword": 100
+        },
+        "memory": {
+          "correct": 50
+        }
+      },
+      "routes": {
+        "GeoNames": {
+          "correct": 150
+        },
+        "Reverse": {
+          "correct": 20
+        },
+        "Calc": {
+          "correct": 50
+        },
+        "Reasoning": {
+          "correct": 225
+        },
+        "Reading": {
+          "correct": 100
+        },
+        "Python": {
+          "correct": 100
+        },
+        "Command reference": {
+          "correct": 100
+        },
+        "Diagnostic suggestion": {
+          "keyword": 100
+        },
+        "Memory": {
+          "correct": 50
+        },
+        "Echo": {
+          "correct": 20
+        },
+        "Upper": {
+          "correct": 20
+        },
+        "Generated": {
+          "miss": 45
+        },
+        "Lower": {
+          "correct": 20
+        }
+      },
+      "median_ms": 1.559873500127651,
+      "worker_rss_mib": null,
+      "lab_exact": 3,
+      "paraphrase_exact": 98
+    },
+    "Grove-Lite-v0.4-neural": {
+      "outcomes": {
+        "miss": 922,
+        "correct": 73,
+        "keyword": 4,
+        "missing_unit": 1
+      },
+      "strict": 73,
+      "categories": {
+        "knowledge": {
+          "miss": 130,
+          "correct": 20
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 98,
+          "correct": 2
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 99,
+          "missing_unit": 1
+        },
+        "programming": {
+          "miss": 94,
+          "correct": 6
+        },
+        "pi": {
+          "miss": 55,
+          "correct": 45
+        },
+        "troubleshooting": {
+          "miss": 96,
+          "keyword": 4
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 922,
+          "correct": 73,
+          "keyword": 4,
+          "missing_unit": 1
+        }
+      },
+      "median_ms": 3.6879190001855022,
+      "worker_rss_mib": 4.2,
+      "lab_exact": 0,
+      "paraphrase_exact": 76
+    },
+    "Grove-Micro-v0.1-neural": {
+      "outcomes": {
+        "miss": 1000
+      },
+      "strict": 0,
+      "categories": {
+        "knowledge": {
+          "miss": 150
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 100
+        },
+        "pi": {
+          "miss": 100
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 1000
+        }
+      },
+      "median_ms": 0.8307465000143566,
+      "worker_rss_mib": 3.6,
+      "lab_exact": 0,
+      "paraphrase_exact": 0
+    },
+    "Grove-Micro-v0.2-neural": {
+      "outcomes": {
+        "miss": 952,
+        "correct": 46,
+        "empty": 2
+      },
+      "strict": 45,
+      "categories": {
+        "knowledge": {
+          "miss": 145,
+          "correct": 5
+        },
+        "instructions": {
+          "miss": 99,
+          "empty": 1
+        },
+        "math": {
+          "miss": 99,
+          "empty": 1
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 100
+        },
+        "pi": {
+          "miss": 59,
+          "correct": 41
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 952,
+          "correct": 46,
+          "empty": 2
+        }
+      },
+      "median_ms": 0.7697245000599651,
+      "worker_rss_mib": 3.6,
+      "lab_exact": 0,
+      "paraphrase_exact": 11
+    },
+    "Grove-Micro-v0.3-neural": {
+      "outcomes": {
+        "miss": 946,
+        "correct": 54
+      },
+      "strict": 54,
+      "categories": {
+        "knowledge": {
+          "miss": 133,
+          "correct": 17
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 99,
+          "correct": 1
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 100
+        },
+        "pi": {
+          "miss": 64,
+          "correct": 36
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 946,
+          "correct": 54
+        }
+      },
+      "median_ms": 0.7153494998419774,
+      "worker_rss_mib": 3.6,
+      "lab_exact": 0,
+      "paraphrase_exact": 69
+    },
+    "Grove-Micro-v0.4-neural": {
+      "outcomes": {
+        "miss": 945,
+        "correct": 55
+      },
+      "strict": 55,
+      "categories": {
+        "knowledge": {
+          "miss": 138,
+          "correct": 12
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 99,
+          "correct": 1
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 93,
+          "correct": 7
+        },
+        "pi": {
+          "miss": 65,
+          "correct": 35
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 945,
+          "correct": 55
+        }
+      },
+      "median_ms": 0.6724519998897449,
+      "worker_rss_mib": 3.6,
+      "lab_exact": 0,
+      "paraphrase_exact": 51
+    },
+    "Grove-Nano-v0.1-neural": {
+      "outcomes": {
+        "miss": 998,
+        "correct": 2
+      },
+      "strict": 2,
+      "categories": {
+        "knowledge": {
+          "miss": 150
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 98,
+          "correct": 2
+        },
+        "pi": {
+          "miss": 100
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 998,
+          "correct": 2
+        }
+      },
+      "median_ms": 0.6381370001236064,
+      "worker_rss_mib": 3.7,
+      "lab_exact": 0,
+      "paraphrase_exact": 0
+    },
+    "Grove-Nano-v0.2-neural": {
+      "outcomes": {
+        "miss": 1000
+      },
+      "strict": 0,
+      "categories": {
+        "knowledge": {
+          "miss": 150
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 100
+        },
+        "pi": {
+          "miss": 100
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 1000
+        }
+      },
+      "median_ms": 0.1776659996721719,
+      "worker_rss_mib": 3.7,
+      "lab_exact": 0,
+      "paraphrase_exact": 0
+    },
+    "Grove-Nano-v0.3-neural": {
+      "outcomes": {
+        "miss": 991,
+        "correct": 9
+      },
+      "strict": 9,
+      "categories": {
+        "knowledge": {
+          "miss": 150
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 100
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 100
+        },
+        "pi": {
+          "miss": 91,
+          "correct": 9
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 991,
+          "correct": 9
+        }
+      },
+      "median_ms": 0.16832150004120194,
+      "worker_rss_mib": 3.8,
+      "lab_exact": 0,
+      "paraphrase_exact": 4
+    },
+    "Grove-Nano-v0.4-neural": {
+      "outcomes": {
+        "miss": 996,
+        "correct": 2,
+        "empty": 2
+      },
+      "strict": 2,
+      "categories": {
+        "knowledge": {
+          "miss": 150
+        },
+        "instructions": {
+          "miss": 98,
+          "empty": 2
+        },
+        "math": {
+          "miss": 99,
+          "correct": 1
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 99,
+          "correct": 1
+        },
+        "pi": {
+          "miss": 100
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 996,
+          "correct": 2,
+          "empty": 2
+        }
+      },
+      "median_ms": 0.1467725001020881,
+      "worker_rss_mib": 3.7,
+      "lab_exact": 0,
+      "paraphrase_exact": 1
+    },
+    "Grove-Plus-v0.4-neural": {
+      "outcomes": {
+        "miss": 975,
+        "correct": 18,
+        "keyword": 7
+      },
+      "strict": 18,
+      "categories": {
+        "knowledge": {
+          "miss": 143,
+          "correct": 7
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 99,
+          "correct": 1
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 96,
+          "correct": 4
+        },
+        "pi": {
+          "miss": 94,
+          "correct": 6
+        },
+        "troubleshooting": {
+          "miss": 93,
+          "keyword": 7
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 975,
+          "correct": 18,
+          "keyword": 7
+        }
+      },
+      "median_ms": 28.520860499838818,
+      "worker_rss_mib": 7.7,
+      "lab_exact": 0,
+      "paraphrase_exact": 35
+    },
+    "Grove-Standard-v0.3-neural": {
+      "outcomes": {
+        "miss": 955,
+        "correct": 45
+      },
+      "strict": 45,
+      "categories": {
+        "knowledge": {
+          "miss": 130,
+          "correct": 20
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 99,
+          "correct": 1
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 100
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 99,
+          "correct": 1
+        },
+        "pi": {
+          "miss": 77,
+          "correct": 23
+        },
+        "troubleshooting": {
+          "miss": 100
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 955,
+          "correct": 45
+        }
+      },
+      "median_ms": 18.554311500110998,
+      "worker_rss_mib": 8.5,
+      "lab_exact": 0,
+      "paraphrase_exact": 80
+    },
+    "Grove-Standard-v0.4-neural": {
+      "outcomes": {
+        "miss": 901,
+        "correct": 88,
+        "keyword": 10,
+        "missing_unit": 1
+      },
+      "strict": 88,
+      "categories": {
+        "knowledge": {
+          "miss": 131,
+          "correct": 19
+        },
+        "instructions": {
+          "miss": 100
+        },
+        "math": {
+          "miss": 98,
+          "correct": 2
+        },
+        "logic": {
+          "miss": 100
+        },
+        "reading": {
+          "miss": 99,
+          "missing_unit": 1
+        },
+        "electronics": {
+          "miss": 100
+        },
+        "programming": {
+          "miss": 95,
+          "correct": 5
+        },
+        "pi": {
+          "miss": 38,
+          "correct": 62
+        },
+        "troubleshooting": {
+          "miss": 90,
+          "keyword": 10
+        },
+        "memory": {
+          "miss": 50
+        }
+      },
+      "routes": {
+        "Generated": {
+          "miss": 901,
+          "correct": 88,
+          "keyword": 10,
+          "missing_unit": 1
+        }
+      },
+      "median_ms": 17.95813449984962,
+      "worker_rss_mib": 8.4,
+      "lab_exact": 0,
+      "paraphrase_exact": 70
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "source": "https://github.com/openai/grade-school-math/blob/master/grade_school_math/data/test.jsonl",
+  "sha256": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+  "model": "Grove-Lite-v0.4.grove",
+  "total": 1000,
+  "neural_correct_indices": [],
+  "assistant_correct_indices": []
+}

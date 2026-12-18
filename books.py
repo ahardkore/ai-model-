@@ -1,0 +1,245 @@
+"""Persistent session library. Index complete text, not only recognized facts."""
+import argparse
+from contextlib import closing
+import hashlib
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import posixpath
+import re
+import sqlite3
+from urllib.parse import unquote
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+import reader
+
+
+class Chapter(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts=[]
+        self.skip=0
+
+    def handle_starttag(self,tag,attrs):
+        if tag in ('script','style','head'):
+            self.skip+=1
+        if tag in ('br','p','div','li','h1','h2','h3','tr'):
+            self.parts.append('\n')
+
+    def handle_endtag(self,tag):
+        if tag in ('script','style','head'):
+            self.skip=max(0,self.skip-1)
+        if tag in ('p','div','li','h1','h2','h3','tr'):
+            self.parts.append('\n')
+
+    def handle_data(self,data):
+        if not self.skip:
+            self.parts.append(data)
+
+
+def sections(path,name):
+    ext=Path(name).suffix.lower()
+    if ext in ('.txt','.md'):
+        with path.open(encoding='utf-8-sig') as stream:
+            while block:=stream.read(65536):
+                yield 'text',block
+    elif ext=='.pdf':
+        try:
+            from pypdf import PdfReader
+        except ImportError:
+            raise ValueError('Install pypdf to read PDFs') from None
+        with path.open('rb') as stream:
+            pdf=PdfReader(stream)
+            for i,page in enumerate(pdf.pages,1):
+                yield f'page {i}',page.extract_text() or ''
+    elif ext=='.docx':
+        with ZipFile(path) as archive,archive.open('word/document.xml') as stream:
+            for _,node in ET.iterparse(stream):
+                if node.tag.endswith('}p'):
+                    yield 'body',''.join(t.text or '' for t in node.iter() if t.tag.endswith('}t'))+'\n'
+                    node.clear()
+    elif ext=='.epub':
+        with ZipFile(path) as archive:
+            root=ET.fromstring(archive.read('META-INF/container.xml'))
+            package=root.find('.//{*}rootfile').attrib['full-path']
+            opf=ET.fromstring(archive.read(package))
+            files={n.attrib['id']:n.attrib['href'] for n in opf.findall('.//{*}manifest/{*}item')}
+            for i,item in enumerate(opf.findall('.//{*}spine/{*}itemref'),1):
+                href=unquote(files[item.attrib['idref']].split('#')[0])
+                member=posixpath.normpath(posixpath.join(posixpath.dirname(package),href))
+                parser=Chapter()
+                parser.feed(archive.read(member).decode('utf-8-sig'))
+                parser.close()
+                yield f'section {i}',''.join(parser.parts)
+    else:
+        raise ValueError('Choose TXT, Markdown, PDF, EPUB or DOCX')
+
+
+def chunks(parts):
+    """Lossless subdivision; prefer paragraphs and sentence boundaries."""
+    previous=None
+    buf=''
+    for label,part in parts:
+        if previous!=label and buf:
+            yield previous,buf
+            buf=''
+        previous=label
+        buf+=part.replace('\x00',' ')
+        while len(buf)>=1600:
+            end=max(buf.rfind(sep,800,1600) for sep in ('\n','. ','! ','? '))+1
+            if not end:
+                end=buf.rfind(' ',800,1600)+1 or 1600
+            yield label,buf[:end]
+            buf=buf[end:]
+    if buf:
+        yield previous,buf
+
+
+def init(db):
+    db.execute('''CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session TEXT,name TEXT,digest TEXT,parts INTEGER,chars INTEGER,examples INTEGER,UNIQUE(session,digest))''')
+    db.execute('''CREATE VIRTUAL TABLE IF NOT EXISTS book_text USING fts5(
+        session UNINDEXED,book UNINDEXED,seq UNINDEXED,label UNINDEXED,body,tokenize='porter unicode61')''')
+
+
+def learn(path,session,file,name=None,max_chars=None):
+    name=name or file.name
+    digest=hashlib.sha256()
+    with file.open('rb') as stream:
+        while block:=stream.read(65536):
+            digest.update(block)
+    with closing(sqlite3.connect(path)) as db,db:
+        init(db)
+        cur=db.execute('INSERT OR IGNORE INTO books(session,name,digest) VALUES(?,?,?)',(session,name,digest.hexdigest()))
+        if not cur.rowcount:
+            return 'Already indexed in this session.'
+        book=cur.lastrowid
+        total=count=examples=0
+        readable=False
+        for label,body in chunks(sections(file,name)):
+            count+=1
+            total+=len(body)
+            if max_chars and total>max_chars:
+                raise ValueError('Extracted text exceeds preview size')
+            readable=readable or bool(body.strip())
+            db.execute('INSERT INTO book_text VALUES (?,?,?,?,?)',(session,book,count,label,body))
+            examples+=sum(1 for _ in pairs(body))
+        if not readable:
+            raise ValueError('No readable text. Scanned pages need OCR first.')
+        db.execute('UPDATE books SET parts=?,chars=?,examples=? WHERE id=?',(count,total,examples,book))
+        return f'Book {book}: {name} · {total:,} characters · {count:,} passages · {examples:,} study examples'
+
+
+def pairs(body):
+    for sentence in reader.sentences(body):
+        if len(sentence)>600:
+            continue
+        for questions,value in reader.extract(sentence):
+            for q in dict.fromkeys(questions):
+                yield q,value,sentence
+
+
+def export(path,session,stream):
+    with closing(sqlite3.connect(path)) as db:
+        init(db)
+        rows=db.execute('''SELECT b.name,t.seq,t.label,t.body FROM book_text t JOIN books b ON t.book=b.id
+                           WHERE t.session=? AND b.session=?''',(session,session))
+        for name,seq,label,body in rows:
+            for q,value,s in pairs(body):
+                print(json.dumps(dict(user=q,assistant=value,source=f'{name}, {label} #{seq}',evidence=s),ensure_ascii=False),file=stream)
+
+
+def search(path,session,question,book=None):
+    words=list(dict.fromkeys(w for w in re.findall(r'\w+',question.casefold()) if w not in reader.STOP))[:20]
+    if not words:
+        return []
+    with closing(sqlite3.connect(path)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='books'").fetchone():
+            return []
+        sql='''SELECT b.name,t.book,t.seq,t.label,t.body FROM book_text t JOIN books b ON t.book=b.id
+               WHERE book_text MATCH ? AND t.session=? AND b.session=?'''
+        args=[session,session]
+        if book is not None:
+            sql+=' AND b.id=?'
+            args.append(book)
+        sql+=' ORDER BY rank LIMIT 12'
+        for op in (' AND ',' OR '):
+            expr=op.join('"'+w+'"' for w in words)
+            rows=db.execute(sql,[expr,*args]).fetchall()
+            if rows:
+                break
+    hits=[]
+    terms=reader.tokens(question)
+    for name,num,seq,label,body in rows:
+        source=f'{name} · book {num} · {label} #{seq}'
+        for q,value,s in pairs(body):
+            if reader.tokens(q)==terms and reader.kind(q)==reader.kind(question):
+                hits.append((1000,source,f'{value} — {s}'))
+        for s in reader.sentences(body):
+            score=len(terms & reader.tokens(s))
+            if score:
+                hits.append((score,source,s))
+        if not hits:
+            hits.append((0,source,body.strip()))
+    best=[]
+    exact=any(item[0]==1000 for item in hits)
+    for score,source,text in sorted(hits,key=lambda x:-x[0]):
+        if exact and score<1000:
+            break
+        if not any(text in previous for _,previous in best):
+            best.append((source,text))
+        if len(best)==3:
+            break
+    return best
+
+
+def reply(path,session,query,book=None,automatic=False):
+    hits=search(path,session,query,book)
+    if automatic:
+        terms=reader.tokens(query)
+        hits=[(source,text) for source,text in hits if terms and terms<=reader.tokens(text)]
+    return '\n'.join(f'[{source}] {text}' for source,text in hits)
+
+
+def command(path,session,text):
+    cmd,_,arg=text.partition(' ')
+    if cmd not in ('/books','/book','/removebook','/passage'):
+        return None
+    if cmd=='/book':
+        num,_,question=arg.partition(' ')
+        if num.isdecimal() and question:
+            return reply(path,session,question,int(num)) or 'No matching book text.'
+        return reply(path,session,arg) or 'No matching book text.'
+    with closing(sqlite3.connect(path)) as db,db:
+        init(db)
+        if cmd=='/passage':
+            if not re.fullmatch(r'\d+ +\d+',arg):
+                return 'Use /passage BOOK_NUMBER PASSAGE_NUMBER'
+            book,seq=map(int,arg.split())
+            row=db.execute('SELECT label,body FROM book_text WHERE session=? AND book=? AND seq=?',
+                           (session,book,seq)).fetchone()
+            return f'[book {book} · {row[0]} #{seq}] {row[1]}' if row else 'Passage not found.'
+        if cmd=='/removebook':
+            num=int(arg)
+            deleted=db.execute('DELETE FROM books WHERE session=? AND id=?',(session,num)).rowcount
+            db.execute('DELETE FROM book_text WHERE session=? AND book=?',(session,num))
+            return 'Book removed.' if deleted else 'Book not found.'
+        rows=db.execute('SELECT id,name,parts,chars,examples FROM books WHERE session=?',(session,))
+        return '\n'.join(f'{n}: {name} · {parts:,} passages · {chars:,} characters · {examples:,} examples' for n,name,parts,chars,examples in rows) or 'No books in this session.'
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('files',nargs='*',type=Path)
+    parser.add_argument('--db',type=Path,default=Path('assistant.db'))
+    parser.add_argument('--session',default='default')
+    parser.add_argument('--export',type=Path)
+    parser.add_argument('--ask')
+    args=parser.parse_args()
+    for file in args.files:
+        print(learn(args.db,args.session,file))
+    if args.export:
+        with args.export.open('x',encoding='utf8') as out:
+            export(args.db,args.session,out)
+    print(command(args.db,args.session,'/book '+args.ask if args.ask else '/books'))

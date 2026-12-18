@@ -1,0 +1,36 @@
+{
+  "models": {},
+  "profiles": {
+    "Default": "",
+    "Brief": "Answer in one short sentence."
+  },
+  "knowledge": {
+    "raspberry pi": "A Raspberry Pi is a small single-board computer. Check the device panel for available memory and CPU details.",
+    "training": "Use tiny.py with --checkpoint state.npz to save training progress."
+  },
+  "led_pin": null,
+  "camera": null,
+  "labels": "labels.txt",
+  "vosk": null,
+  "speaker": false,
+  "aliases": {
+    "project list": "/tasks"
+  },
+  "intent_examples": {
+    "agenda": [
+      "what is coming up"
+    ]
+  },
+  "voice_service": {
+    "wake": "hey grove",
+    "session": "default",
+    "model": "Local tools",
+    "profile": "Default",
+    "voice": "en-us",
+    "volume": 100,
+    "speed": 160,
+    "threshold": 350,
+    "button_pin": null,
+    "status_pin": null
+  }
+}

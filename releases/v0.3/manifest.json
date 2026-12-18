@@ -1,0 +1,124 @@
+{
+  "device": {
+    "board": "Linux",
+    "architecture": "x86_64",
+    "cores": 2,
+    "memory_mib": {
+      "MemTotal": 3939,
+      "MemAvailable": 3569
+    },
+    "suggested_training_flags": "--width 128 --context 128 --heads 2"
+  },
+  "cases": {
+    "original": 32,
+    "v02_selection": 111,
+    "paraphrases": 104,
+    "lab": 8
+  },
+  "models": [
+    {
+      "file": "Grove-Nano-v0.3.grove",
+      "bytes": 67769,
+      "sha256": "04b9e4eaa3e789402d902d99894d3a12b865f33bdc28b0106060f9110142fc00",
+      "parameters": 30912,
+      "best_epoch": 16,
+      "loss": 1.5370307458761663,
+      "exact": {
+        "v0.3": {
+          "original": 2,
+          "v02_selection": 2,
+          "paraphrases": 4,
+          "lab": 0,
+          "selection": 0
+        },
+        "v0.1": {
+          "original": 1,
+          "v02_selection": 0,
+          "paraphrases": 0,
+          "lab": 0
+        },
+        "v0.2": {
+          "original": 0,
+          "v02_selection": 3,
+          "paraphrases": 0,
+          "lab": 0
+        }
+      }
+    },
+    {
+      "file": "Grove-Micro-v0.3.grove",
+      "bytes": 177841,
+      "sha256": "88ee4b67a391da1d064c1731006cfc1410c4732edec57803301ec10146d13466",
+      "parameters": 106880,
+      "best_epoch": 16,
+      "loss": 0.45614660081341135,
+      "exact": {
+        "v0.3": {
+          "original": 2,
+          "v02_selection": 39,
+          "paraphrases": 69,
+          "lab": 0,
+          "selection": 36
+        },
+        "v0.1": {
+          "original": 0,
+          "v02_selection": 0,
+          "paraphrases": 0,
+          "lab": 0
+        },
+        "v0.2": {
+          "original": 2,
+          "v02_selection": 29,
+          "paraphrases": 11,
+          "lab": 0
+        }
+      }
+    },
+    {
+      "file": "Grove-Lite-v0.3.grove",
+      "bytes": 721569,
+      "sha256": "142c7af3034fbe3da87171c29d0f6df76de24d561a854d7160a208bae5a65791",
+      "parameters": 582400,
+      "best_epoch": 13,
+      "loss": 0.22773408818227048,
+      "exact": {
+        "v0.3": {
+          "original": 7,
+          "v02_selection": 52,
+          "paraphrases": 84,
+          "lab": 0,
+          "selection": 106
+        },
+        "v0.1": {
+          "original": 3,
+          "v02_selection": 0,
+          "paraphrases": 1,
+          "lab": 0
+        },
+        "v0.2": {
+          "original": 6,
+          "v02_selection": 55,
+          "paraphrases": 50,
+          "lab": 0
+        }
+      }
+    },
+    {
+      "file": "Grove-Standard-v0.3.grove",
+      "bytes": 3406417,
+      "sha256": "a0d53a3c3a35f6960cd72425004873149927cce1605162cb577e2d7c83af1e39",
+      "parameters": 3130880,
+      "best_epoch": 6,
+      "loss": 0.2668803086964063,
+      "exact": {
+        "v0.3": {
+          "original": 4,
+          "v02_selection": 41,
+          "paraphrases": 80,
+          "lab": 0,
+          "selection": 90
+        }
+      }
+    }
+  ]
+}

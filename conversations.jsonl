@@ -1,0 +1,4 @@
+{"user":"Hello","assistant":"Hello!"}
+{"user":"What is RAM?","assistant":"Temporary memory."}
+{"messages":[{"role":"user","content":"My name is Alex."},{"role":"assistant","content":"Hi Alex."},{"role":"user","content":"What is my name?"},{"role":"assistant","content":"Alex."}]}
+{"user":"Hola","assistant":"¡Hola!"}

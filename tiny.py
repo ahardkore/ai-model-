@@ -1,0 +1,426 @@
+"""Small character-level causal transformer, trained with NumPy."""
+import argparse
+from dialogue import byte_mode, chat_mode, format_records, response_mask, decode, prompt as chat_prompt, ASSISTANT
+import hashlib
+import json
+import tempfile
+from pathlib import Path
+import numpy as np
+from language import fit, encode, sample
+
+
+def initialize(chars, width, context, rng):
+    v = len(chars)
+    shapes = dict(E=(v,width), P=(context,width), Q=(width,width), K=(width,width),
+                  V=(width,width), F=(width,width*2), G=(width*2,width), O=(width,v))
+    return {k: rng.normal(0, .25 if k in ('E','P') else a**-.5, (a,b)).astype('f')
+            for k,(a,b) in shapes.items()}
+
+
+def softmax(x):
+    e = np.exp(x - x.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+
+def hidden(h, w, suffix=''):
+    gate = h @ w['F'+suffix]
+    if 'U'+suffix not in w:
+        return np.tanh(gate), None
+    up = h @ w['U'+suffix]
+    sigmoid = .5 + .5*np.tanh(.5*gate)
+    return up*gate*sigmoid, (up, gate, sigmoid)
+
+
+def rotate(x, start=0, inverse=False):
+    """Rotate adjacent channels of [time, heads, channels]."""
+    dim = x.shape[-1]
+    angles = np.arange(start, start+len(x))[:,None,None] * 10000.**(-np.arange(0,dim,2)/dim)
+    c = np.cos(angles).astype(x.dtype)
+    s = np.sin(-angles if inverse else angles).astype(x.dtype)
+    out = np.empty_like(x)
+    a, b = x[...,::2], x[...,1::2]
+    out[...,::2], out[...,1::2] = a*c-b*s, a*s+b*c
+    return out
+
+
+def block(w, x, heads, norm, rope=False):
+    n = len(x)
+    rms = 'U' in w
+    if norm or rms:
+        centered = x if rms else x - x.mean(axis=-1, keepdims=True)
+        inv = ((centered**2).mean(axis=-1, keepdims=True)+1e-5)**-.5
+        x = centered * inv
+    def split(t):
+        return t.reshape(n, heads, -1).swapaxes(0, 1)
+
+    def merge(t):
+        return t.swapaxes(0, 1).reshape(n, -1)
+
+    dim = x.shape[-1] // heads
+    q, k, v = ((x @ w[key]).reshape(n,-1,dim) for key in 'QKV')
+    groups = heads // k.shape[1]
+    if rope:
+        q, k = rotate(q), rotate(k)
+    q = q.swapaxes(0,1)
+    k, v = (np.repeat(t, groups, axis=1).swapaxes(0,1) for t in (k,v))
+
+    def reduce_heads(t):
+        return t.reshape(-1,groups,n,dim).sum(axis=1).swapaxes(0,1)
+    scale = q.shape[-1] ** -.5
+    scores = (q @ k.swapaxes(1, 2)) * scale
+    rows, cols = np.triu_indices(n, 1)
+    scores[:, rows, cols] = -np.inf
+    a = softmax(scores)
+    h = x + merge(a @ v)
+    f, gated = hidden(h, w)
+    z = h + f @ w['G']
+    def backward(dz):
+        df = dz @ w['G'].T
+        dh = dz
+        extra = {}
+        if gated:
+            up, gate, sigmoid = gated
+            du = df * gate * sigmoid
+            extra['U'] = h.T @ du
+            dh = dh + du @ w['U'].T
+            df = df * up * sigmoid * (1 + gate*(1-sigmoid))
+        else:
+            df = df * (1 - f*f)
+        dh = dh + df @ w['F'].T
+        da = split(dh) @ v.swapaxes(1, 2)
+        ds = scale * a * (da - (a * da).sum(axis=-1, keepdims=True))
+        dq = (ds @ k).swapaxes(0,1)
+        dk = reduce_heads(ds.swapaxes(1,2) @ q)
+        dv = reduce_heads(a.swapaxes(1,2) @ split(dh))
+        if rope:
+            dq, dk = rotate(dq, inverse=True), rotate(dk, inverse=True)
+        dq, dk, dv = (t.reshape(n,-1) for t in (dq,dk,dv))
+        dx = dh + dq @ w['Q'].T + dk @ w['K'].T + dv @ w['V'].T
+        if rms:
+            dx = inv*(dx-x*(dx*x).mean(-1, keepdims=True))
+        elif norm:
+            dx = inv*(dx-dx.mean(-1, keepdims=True)-x*(dx*x).mean(-1, keepdims=True))
+        return dx, dict(**extra, G=f.T @ dz, F=h.T @ df, Q=x.T @ dq, K=x.T @ dk, V=x.T @ dv)
+    return z, backward
+
+
+def forward(w, ids, targets=None, heads=1, mask=None):
+    n = len(ids)
+    rope = not w['P'].size
+    z = w['E'][ids] if rope else w['E'][ids] + w['P'][:n]
+    stack = []
+    suffix = ''
+    while 'Q'+suffix in w:
+        layer = {key:w[key+suffix] for key in 'QKVFGU' if key+suffix in w}
+        z, backward = block(layer, z, heads, 'Q1' in w, rope)
+        stack.append((suffix, backward))
+        suffix = str(len(stack))
+    logits = z @ w['O']
+    if targets is None:
+        return logits
+    p = softmax(logits)
+    ix = (np.arange(n), targets)
+    weights = np.ones(n) if mask is None else np.asarray(mask,dtype=float)
+    if not weights.sum():
+        raise ValueError('No response targets in window')
+    weights /= weights.sum()
+    loss = -np.dot(np.log(p[ix].clip(1e-30)),weights)
+    p[ix] -= 1
+    p *= weights[:,None]
+    dx = p @ w['O'].T
+    grad = dict(O=z.T @ p, E=np.zeros_like(w['E']), P=np.zeros_like(w['P']))
+    for suffix, backward in reversed(stack):
+        dx, partial = backward(dx)
+        grad.update({key+suffix:value for key,value in partial.items()})
+    np.add.at(grad['E'], ids, dx)
+    if not rope:
+        grad['P'][:n] = dx
+    return loss, grad
+
+
+def evaluate(w, ids, heads, mask=None):
+    total = 0.
+    context = len(w['P'])
+    for i in range(0, len(ids)-1, context):
+        window = ids[i:i+context+1]
+        logits = forward(w, window[:-1], heads=heads)
+        losses = np.logaddexp.reduce(logits, axis=1)-logits[np.arange(len(window)-1),window[1:]]
+        total += losses.sum() if mask is None else losses[mask[i+1:i+len(window)]].sum()
+    return total/(len(ids)-1 if mask is None else mask[1:].sum())
+
+
+def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False):
+    if heads < 1 or width % heads:
+        raise ValueError("heads must be a positive divisor of width")
+    if min(steps, width, context, len(text)-1) < 1:
+        raise ValueError('Need positive settings and at least two characters')
+    rng = np.random.default_rng(42)
+    if layers < 1 or merges < 0:
+        raise ValueError('Need positive layers and nonnegative merges')
+    if clip < 0 or warmup < 0 or not np.isfinite(learning_rate) or learning_rate <= 0:
+        raise ValueError('Need positive learning rate and nonnegative clip and warmup')
+    if best and (validation is None or best.exists() or best == checkpoint):
+        raise ValueError('Best export needs validation and a fresh separate destination')
+    best_loss = float('inf')
+    original = load_model(base) if base else None
+    if base:
+        if (chat and not chat_mode(original['chars'])) or (byte and not byte_mode(original['chars'])):
+            raise ValueError('Tokenizer must match base model')
+        byte,chat = byte_mode(original['chars']),chat_mode(original['chars'])
+    if chat:
+        text = format_records(text)
+        if validation is not None:
+            validation = format_records(validation)
+    if base:
+        from learning import expand
+        w, chars, pairs, data, heads = expand(original,text,rng)
+        n = min(len(w['P']), len(data)-1)
+        width, context = w['E'].shape[1], len(w['P'])
+    else:
+        chars, pairs, data = fit(text, merges, byte, chat)
+        n = min(context, len(data)-1)
+        w = initialize(chars, width, n, rng)
+        for i in range(1, layers):
+            extra = initialize(chars, width, n, rng)
+            w.update({key+str(i):extra[key] for key in 'QKVFG'})
+        if kv_heads is None:
+            kv_heads = heads
+        if kv_heads < 1 or heads % kv_heads:
+            raise ValueError('KV heads must divide query heads')
+        if rope:
+            if (width // heads) % 2:
+                raise ValueError('RoPE requires an even head dimension')
+            # A zero-column position table stores the context length without learned offsets.
+            w['P'] = np.empty((n,0), dtype='f')
+        if kv_heads != heads:
+            for key in w:
+                if key.startswith(('K','V')):
+                    w[key] = w[key][:,:width//heads*kv_heads].copy()
+        if modern:
+            for i in range(layers):
+                w['U'+str(i or '')] = rng.normal(0, width**-.5, (width, 2*width)).astype('f')
+    if validation is not None:
+        heldout = encode(validation, chars, pairs)
+        if len(heldout)<2:
+            raise ValueError('Need at least two validation tokens')
+    mask = response_mask(data) if chat else None
+    if chat:
+        prefix = np.cumsum(mask,dtype=np.int64)
+        starts = np.flatnonzero(prefix[n:] > prefix[:-n])
+    def snapshot():
+        return dict(pairs=np.array(pairs,dtype=int).reshape(-1,2), chars=np.array(chars), heads=np.array(heads), **w)
+    m = {key: np.zeros_like(value) for key,value in w.items()}
+    r = {key: np.zeros_like(value) for key,value in w.items()}
+    start = 0
+    signature = json.dumps([hashlib.sha256(text.encode()).hexdigest(), width, context, heads])
+    if byte or chat:
+        signature += 'chat1' if chat else 'byte1'
+    if layers != 1 or merges:
+        signature += json.dumps([layers, merges])
+    if modern or clip or warmup:
+        signature += json.dumps([modern, float(clip), warmup])
+    if rope or kv_heads != heads:
+        signature += json.dumps([rope, kv_heads])
+    if base:
+        with Path(base).open('rb') as source:
+            signature += hashlib.file_digest(source, 'sha256').hexdigest()
+    if learning_rate != .003:
+        signature += json.dumps(learning_rate)
+    groups = {'w': w, 'm': m, 'r': r}
+    if resume:
+        with np.load(checkpoint, allow_pickle=False) as saved:
+            if str(saved['signature']) != signature:
+                raise ValueError('Corpus or model settings differ from checkpoint')
+            start = int(saved['step'])
+            rng.bit_generator.state = json.loads(str(saved['rng']))
+            for prefix, group in groups.items():
+                for key in group:
+                    group[key] = saved[prefix + key]
+    elif checkpoint and checkpoint.exists():
+        raise FileExistsError('Use --resume or choose a new checkpoint')
+    for t in range(start+1, start+steps+1):
+        i = rng.choice(starts) if chat else rng.integers(len(data)-n)
+        loss, grad = forward(w, data[i:i+n], data[i+1:i+n+1], heads, mask[i+1:i+n+1] if chat else None)
+        if clip:
+            magnitude = np.sqrt(sum(np.sum(g*g) for g in grad.values()))
+            if magnitude > clip:
+                for g in grad.values():
+                    g *= clip/magnitude
+        rate = learning_rate * min(1., t/max(1, warmup))
+        for key,g in grad.items():
+            m[key] = .9*m[key] + .1*g
+            r[key] = .999*r[key] + .001*g*g
+            w[key] -= rate * (m[key]/(1-.9**t)) / (np.sqrt(r[key]/(1-.999**t))+1e-8)
+        if checkpoint and (t % 500 == 0 or t == start + steps):
+            arrays = {prefix+k:v for prefix,g in groups.items() for k,v in g.items()}
+            with tempfile.TemporaryDirectory(dir=checkpoint.parent) as folder:
+                tmp = Path(folder) / 'state.npz'
+                np.savez(tmp, signature=signature, step=t,
+                         rng=json.dumps(rng.bit_generator.state), **arrays)
+                tmp.replace(checkpoint)
+        if t in (1, start+steps) or t % 500 == 0:
+            metrics = f'step {t}: training loss {loss:.4f}'
+            if validation is not None:
+                score = evaluate(w, heldout, heads, response_mask(heldout) if chat else None)
+                metrics += f' validation loss {score:.4f}'
+                if best and score < best_loss:
+                    best_loss = score
+                    with tempfile.TemporaryDirectory(dir=best.parent) as folder:
+                        tmp = Path(folder)/'best.npz'
+                        np.savez(tmp, **snapshot())
+                        tmp.replace(best)
+                    metrics += ' (best)'
+            print(metrics)
+    return snapshot()
+
+
+def quantize(model):
+    packed = dict(model)
+    for key, value in model.items():
+        if value.dtype.kind == 'f' and value.size:
+            scale = np.float32(np.max(np.abs(value)) / 127 or 1)
+            packed[key] = np.rint(value / scale).clip(-127, 127).astype(np.int8)
+            packed[key + '_scale'] = scale
+    return packed
+
+
+def load_model(path, native=False):
+    with np.load(path, allow_pickle=False) as archive:
+        w = dict(archive)
+    for key in list(w):
+        if key.endswith('_scale'):
+            name = key[:-6]
+            scale = w.pop(key)
+            if native and name not in ('E','P'):
+                from native import Matrix
+                w[name] = Matrix(w[name], scale)
+            else:
+                w[name] = w[name].astype('f') * scale
+    if native and isinstance(w['O'], np.ndarray):
+        raise ValueError('Native mode needs an --int8 export')
+    return w
+
+
+class Engine:
+    """Keep weights resident and reuse projected keys/values at fixed positions."""
+    def __init__(self, path, native=False):
+        self.w = load_model(path, native)
+        self.heads = int(self.w.pop('heads', 1))
+        self.chars = self.w.pop('chars').tolist()
+        self.byte, self.chat = byte_mode(self.chars), chat_mode(self.chars)
+        self.pairs = self.w.pop('pairs', [])
+        self.native = native
+        self.context = len(self.w['P'])
+        self.rng = np.random.default_rng()
+
+    def logits(self, ids, cache):
+        # Sliding the window changes absolute position embeddings for every token.
+        # Invalidate rather than silently changing the trained model's behavior.
+        w = self.w
+        n = len(ids)
+        start = len(cache.get('ids', ()))
+        if not start or start >= n or ids[:start] != cache['ids']:
+            start = 0
+        rope = not w['P'].size
+        x = w['E'][ids[start:]]
+        if not rope:
+            x = x + w['P'][start:n]
+        dim = x.shape[1] // self.heads
+        suffix = ''
+        depth = 0
+        while 'Q'+suffix in w:
+            if 'Q1' in w or 'U' in w:
+                centered = x if 'U' in w else x - x.mean(axis=-1, keepdims=True)
+                x = centered * ((centered**2).mean(axis=-1, keepdims=True)+1e-5)**-.5
+            for key in ('K'+suffix, 'V'+suffix):
+                if key not in cache:
+                    cols = w[key].shape[1]
+                    cache[key] = np.empty((self.context, cols//dim, dim), dtype='f')
+                values = (x @ w[key]).reshape(len(x),-1,dim)
+                cache[key][start:n] = rotate(values,start) if rope and key.startswith('K') else values
+            k, v = (cache[key+suffix][:n] for key in ('K','V'))
+            depth += 1
+            # Intermediate layers need every newly appended position. The last
+            # layer needs only the query that predicts the next token.
+            if 'Q'+str(depth) not in w:
+                x = x[-1:]
+            q = (x @ w['Q'+suffix]).reshape(len(x), self.heads, -1)
+            if rope:
+                q = rotate(q, n-len(q))
+            if self.native:
+                from native import attention
+                attended = attention(q,k,v)
+            else:
+                grouped = q.reshape(len(q), k.shape[1], -1, dim)
+                scores = np.einsum('thgd,nhd->hgtn', grouped, k) * dim**-.5
+                if len(x) > 1:
+                    scores[..., np.arange(n)[None,:] > np.arange(start,n)[:,None]] = -np.inf
+                attended = np.einsum('hgtn,nhd->thgd', softmax(scores), v)
+            h = x + attended.reshape(x.shape)
+            x = h + hidden(h, w, suffix)[0] @ w['G'+suffix]
+            suffix = str(depth)
+        cache['ids'] = ids.copy()
+        return x[-1] @ w['O']
+
+    def generate(self, prompt, length=120, temperature=.65, top_k=0, top_p=1.):
+        source = chat_prompt(prompt) if self.chat and not prompt.endswith(ASSISTANT) else prompt
+        ids = encode(source, self.chars, self.pairs)[-self.context:]
+        cache = {}
+        result = []
+        for _ in range(length):
+            logits = self.logits(ids, cache)
+            token = sample(logits, self.rng, temperature, top_k, top_p)
+            if self.chat and token in (256,257,258):
+                break
+            result.append(self.chars[token])
+            ids = (ids + [token])[-self.context:]
+        self.generated_tokens = len(result)
+        return prompt + decode(result,self.chars)
+
+
+def generate(path, prompt, length=120, temperature=.65):
+    return Engine(path).generate(prompt, length, temperature)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('corpus', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--steps', type=int, default=1500)
+    parser.add_argument('--width', type=int, default=32)
+    parser.add_argument('--context', type=int, default=32)
+    parser.add_argument('--heads', type=int, default=1)
+    parser.add_argument('--int8', action='store_true')
+    parser.add_argument('--checkpoint', type=Path)
+    parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--layers', type=int, default=1)
+    parser.add_argument('--merges', type=int, default=0)
+    parser.add_argument('--validation', type=Path)
+    parser.add_argument('--modern', action='store_true')
+    parser.add_argument('--clip', type=float, default=0.)
+    parser.add_argument('--warmup', type=int, default=0)
+    parser.add_argument('--rope', action='store_true')
+    parser.add_argument('--kv-heads', type=int)
+    parser.add_argument('--base', type=Path, help='Fine-tune an existing NPZ; inherits architecture and merges')
+    parser.add_argument('--best', type=Path, help='Export lowest validation loss this invocation')
+    parser.add_argument('--learning-rate', type=float, default=.003)
+    parser.add_argument('--byte',action='store_true',help='Use UTF-8 byte BPE')
+    parser.add_argument('--chat',action='store_true',help='Train on dialogue JSONL with response-only loss')
+    args = parser.parse_args()
+    if args.best and args.best.resolve() in [p.resolve() for p in (args.output,args.checkpoint) if p]:
+        parser.error('Use separate paths for best, output and checkpoint')
+    if args.resume and not args.checkpoint:
+        parser.error('--resume requires --checkpoint')
+    if args.output.exists() or (args.checkpoint and args.output.resolve() == args.checkpoint.resolve()):
+        parser.error('Choose a fresh output path distinct from the checkpoint')
+    files = sorted(args.corpus.rglob('*.txt')) if args.corpus.is_dir() else [args.corpus]
+    if args.validation and args.validation.resolve() in [p.resolve() for p in files]:
+        parser.error('Keep validation outside the training set')
+    text = '\n'.join(p.read_text(encoding='utf8') for p in files)
+    model = train(text, args.steps, args.width, args.context, args.heads, args.checkpoint, args.resume, args.layers, args.merges, args.modern, args.clip, args.warmup, args.rope, args.kv_heads,
+                  validation=args.validation.read_text(encoding='utf8') if args.validation else None,
+                  base=args.base, best=args.best, learning_rate=args.learning_rate, byte=args.byte, chat=args.chat)
+    if args.int8:
+        model = quantize(model)
+    with args.output.open('xb') as file:
+        np.savez(file, **model)

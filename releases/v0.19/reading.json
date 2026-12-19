@@ -1,0 +1,24 @@
+{
+  "training": {
+    "sample": 22960,
+    "eligible": 18043,
+    "validation": 2000,
+    "chosen": {
+      "epoch": 5,
+      "threshold": 0.5,
+      "fixed": 41,
+      "lost": 24
+    },
+    "fit": 16043,
+    "sha256": "7636e4b7b14be4eccedd190c34ecf368f8964842a01bf18710cd6ef1b6b8ab13"
+  },
+  "dev": {
+    "old_f1": 0.5608134807025488,
+    "new_f1": 0.5668764274379282,
+    "total": 10570,
+    "old": 4871,
+    "new": 4954,
+    "fixed": 197,
+    "regressed": 114
+  }
+}

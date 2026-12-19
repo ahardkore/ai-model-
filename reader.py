@@ -10,7 +10,8 @@ STOP=set('a an the is are was were did does do of for to in on at by what which 
 SYN={'located':'location','based':'location','built':'build','constructed':'build','created':'build',
      'designed':'design','invented':'invent','ran':'run','operated':'run','lasted':'run','uses':'use',
      'contains':'contain','holds':'contain','stores':'store','produces':'produce','requires':'require',
-     'needs':'require','measures':'measure','caused':'cause','because':'cause','founded':'found','stopped':'stop','failed':'fail'}
+     'needs':'require','measures':'measure','caused':'cause','because':'cause','founded':'found','electricity':'power','automobile':'car','vehicle':'car','situated':'location',
+     'authored':'write','wrote':'write','stopped':'stop','failed':'fail'}
 
 
 def tokens(text):

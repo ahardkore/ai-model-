@@ -1,0 +1,30 @@
+{
+  "seed": 909,
+  "median_seconds": 0.4216254810000919,
+  "scores": {
+    "ARCCH": {
+      "qwen": 7,
+      "old": 12,
+      "new": 7,
+      "total": 25
+    },
+    "ARCEZ": {
+      "qwen": 17,
+      "old": 7,
+      "new": 12,
+      "total": 25
+    },
+    "OBQA": {
+      "qwen": 10,
+      "old": 12,
+      "new": 8,
+      "total": 25
+    },
+    "CommonsenseQA": {
+      "qwen": 8,
+      "old": 5,
+      "new": 8,
+      "total": 25
+    }
+  }
+}

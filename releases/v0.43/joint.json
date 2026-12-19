@@ -1,0 +1,9 @@
+{
+  "total": 20,
+  "old": 15,
+  "new": 14,
+  "fixed": 0,
+  "regressed": 1,
+  "attempts": 20,
+  "any_candidate": 16
+}

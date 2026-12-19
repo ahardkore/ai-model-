@@ -1,0 +1,35 @@
+{
+  "train_by_arity": {
+    "2": 399,
+    "6": 64,
+    "3": 1213,
+    "4": 659,
+    "5": 200,
+    "1": 37,
+    "7": 13,
+    "8": 6
+  },
+  "results": {
+    "first1000": {
+      "total": 1000,
+      "old": 36,
+      "new": 51,
+      "attempted": 973,
+      "fixed": 38,
+      "regressed": 23
+    },
+    "remaining": {
+      "total": 319,
+      "old": 17,
+      "new": 18,
+      "attempted": 310,
+      "fixed": 14,
+      "regressed": 13
+    }
+  },
+  "sha256": {
+    "grade-train.jsonl": "17f347dc51477c50d4efb83959dbb7c56297aba886e5544ee2aaed3024813465",
+    "grade.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "Grove-Word-v0.9.npz": "c0b16832450d0eda256865ab95fc59460e88de1f3890218d3a6df2e9e66b3e08"
+  }
+}

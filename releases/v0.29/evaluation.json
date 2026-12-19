@@ -1,0 +1,11 @@
+{
+  "legislators": {
+    "total": 11690,
+    "missing": 6622,
+    "correct": 5034,
+    "excluded": 542,
+    "disagreed": 34
+  },
+  "nq_total": 2610,
+  "nq_matches": 0
+}

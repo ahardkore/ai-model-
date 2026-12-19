@@ -1,0 +1,12 @@
+{
+  "scores": {
+    "supports": {
+      "total": 100,
+      "old": 10,
+      "new": 55,
+      "fixed": 47,
+      "regressed": 2
+    }
+  },
+  "median_seconds": 4.4125362140002835
+}

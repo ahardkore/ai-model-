@@ -17,6 +17,10 @@ from convert import export
 
 PRESETS={'nano':(32,2,1,64,1),'micro':(64,4,2,128,1),'lite':(128,8,4,256,2),'standard':(256,8,6,512,2),'plus':(320,10,6,512,2)}
 
+# Width, query heads, layers, rotary context, KV heads. Actual size depends on vocabulary.
+PRESETS.update({'base25':(512,8,13,2048,2),'base60':(768,12,13,2048,3),
+                'base125':(1024,16,15,4096,4),'base350':(1536,24,19,4096,6),
+                'base750':(2048,32,23,4096,8),'base1500':(2560,40,30,4096,10)})
 
 class Grove(nn.Module):
     def __init__(self,size,preset,dropout=0.,tie=False):

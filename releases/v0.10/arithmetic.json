@@ -1,0 +1,59 @@
+{
+  "train_reachable": 2063,
+  "validation_reachable": 445,
+  "validation_correct": [
+    121,
+    136,
+    146,
+    141,
+    146,
+    145,
+    144,
+    142,
+    139,
+    141,
+    130,
+    139,
+    135,
+    132,
+    142,
+    143,
+    136,
+    133,
+    131,
+    115,
+    127,
+    131,
+    137,
+    122,
+    127,
+    130,
+    127,
+    120
+  ],
+  "results": {
+    "first1000": {
+      "total": 1000,
+      "old": 51,
+      "new": 113,
+      "old_attempts": 973,
+      "attempts": 973,
+      "fixed": 81,
+      "regressed": 19
+    },
+    "remaining": {
+      "total": 319,
+      "old": 18,
+      "new": 35,
+      "old_attempts": 310,
+      "attempts": 310,
+      "fixed": 25,
+      "regressed": 8
+    }
+  },
+  "sha256": {
+    "grade-train.jsonl": "17f347dc51477c50d4efb83959dbb7c56297aba886e5544ee2aaed3024813465",
+    "grade.jsonl": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+    "Grove-Program-v0.10.npz": "ea13f4e2dc5c32085b10fb43236213bc267c1ac7855823024fcd767ebbc5ed93"
+  }
+}

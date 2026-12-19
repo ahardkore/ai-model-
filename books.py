@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 import reader
+import book_graph
 
 
 class Chapter(HTMLParser):
@@ -103,7 +104,13 @@ def init(db):
         session UNINDEXED,book UNINDEXED,seq UNINDEXED,label UNINDEXED,body,tokenize='porter unicode61')''')
 
 
-def learn(path,session,file,name=None,max_chars=None):
+def invalidate(db,session):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='book_words'").fetchone():
+        from library_vectors import clear
+        clear(db,session)
+
+
+def learn(path,session,file,name=None,max_chars=None,ocr=False):
     name=name or file.name
     digest=hashlib.sha256()
     with file.open('rb') as stream:
@@ -117,7 +124,12 @@ def learn(path,session,file,name=None,max_chars=None):
         book=cur.lastrowid
         total=count=examples=0
         readable=False
-        for label,body in chunks(sections(file,name)):
+        if ocr:
+            from scan_book import scan
+            parts=scan(file,name)
+        else:
+            parts=sections(file,name)
+        for label,body in chunks(parts):
             count+=1
             total+=len(body)
             if max_chars and total>max_chars:
@@ -128,6 +140,8 @@ def learn(path,session,file,name=None,max_chars=None):
         if not readable:
             raise ValueError('No readable text. Scanned pages need OCR first.')
         db.execute('UPDATE books SET parts=?,chars=?,examples=? WHERE id=?',(count,total,examples,book))
+        book_graph.index(db,session,book)
+        invalidate(db,session)
         return f'Book {book}: {name} · {total:,} characters · {count:,} passages · {examples:,} study examples'
 
 
@@ -141,16 +155,28 @@ def pairs(body):
 
 
 def export(path,session,stream):
-    with closing(sqlite3.connect(path)) as db:
+    import linked
+    with closing(sqlite3.connect(path)) as db,db:
         init(db)
+        for row in linked.examples(db,session):
+            print(json.dumps(row,ensure_ascii=False),file=stream)
         rows=db.execute('''SELECT b.name,t.seq,t.label,t.body FROM book_text t JOIN books b ON t.book=b.id
                            WHERE t.session=? AND b.session=?''',(session,session))
         for name,seq,label,body in rows:
             for q,value,s in pairs(body):
+                if re.match(r'^(?:He|She|It) ',s):
+                    continue
                 print(json.dumps(dict(user=q,assistant=value,source=f'{name}, {label} #{seq}',evidence=s),ensure_ascii=False),file=stream)
 
 
-def search(path,session,question,book=None):
+def concept(word):
+    # Group equivalent forms inside each FTS term rather than broadening AND to OR.
+    canonical=reader.SYN.get(word,word)
+    forms={word,canonical}|{k for k,v in reader.SYN.items() if v==canonical}
+    return '('+' OR '.join('"'+w+'"' for w in sorted(forms))+')'
+
+
+def candidates(path,session,question,book=None):
     words=list(dict.fromkeys(w for w in re.findall(r'\w+',question.casefold()) if w not in reader.STOP))[:20]
     if not words:
         return []
@@ -165,10 +191,15 @@ def search(path,session,question,book=None):
             args.append(book)
         sql+=' ORDER BY rank LIMIT 12'
         for op in (' AND ',' OR '):
-            expr=op.join('"'+w+'"' for w in words)
+            expr=op.join(concept(w) for w in words)
             rows=db.execute(sql,[expr,*args]).fetchall()
             if rows:
                 break
+    return rows
+
+
+def search(path,session,question,book=None):
+    rows=candidates(path,session,question,book)
     hits=[]
     terms=reader.tokens(question)
     for name,num,seq,label,body in rows:
@@ -195,6 +226,12 @@ def search(path,session,question,book=None):
 
 
 def reply(path,session,query,book=None,automatic=False):
+    if book is None:
+        with closing(sqlite3.connect(path)) as db,db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='books'").fetchone():
+                result=book_graph.solve(db,session,query)
+                if result:
+                    return result
     hits=search(path,session,query,book)
     if automatic:
         terms=reader.tokens(query)
@@ -204,6 +241,31 @@ def reply(path,session,query,book=None,automatic=False):
 
 def command(path,session,text):
     cmd,_,arg=text.partition(' ')
+    if cmd=='/quiz':
+        from book_quiz import page
+        return page(path,session,arg.strip())
+    if cmd=='/findanswer':
+        from extract10 import select
+        num,_,question=arg.partition(' ')
+        book=None
+        if num.isdecimal() and question:
+            book=int(num)
+        else:
+            question=arg
+        rows=candidates(path,session,question,book)
+        if not rows:
+            return 'No matching book text.'
+        name,num,seq,label,body=rows[0]
+        value,evidence=select(body,question)
+        return f'{value} [{name} · book {num} · {label} #{seq}] “{evidence}”'
+    if cmd=='/semantic':
+        from library_vectors import find
+        with closing(sqlite3.connect(path)) as db:
+            return find(db,session,arg)
+    if cmd in ('/trace','/steps','/outline','/digest','/connect','/timeline','/conflicts'):
+        with closing(sqlite3.connect(path)) as db,db:
+            init(db)
+            return book_graph.browse(db,session,cmd,arg.strip())
     if cmd not in ('/books','/book','/removebook','/passage'):
         return None
     if cmd=='/book':
@@ -224,6 +286,11 @@ def command(path,session,text):
             num=int(arg)
             deleted=db.execute('DELETE FROM books WHERE session=? AND id=?',(session,num)).rowcount
             db.execute('DELETE FROM book_text WHERE session=? AND book=?',(session,num))
+            if deleted:
+                invalidate(db,session)
+            book_graph.schema(db)
+            for table in ('chapters','edges'):
+                db.execute(f'DELETE FROM {table} WHERE session=? AND book=?',(session,num))
             return 'Book removed.' if deleted else 'Book not found.'
         rows=db.execute('SELECT id,name,parts,chars,examples FROM books WHERE session=?',(session,))
         return '\n'.join(f'{n}: {name} · {parts:,} passages · {chars:,} characters · {examples:,} examples' for n,name,parts,chars,examples in rows) or 'No books in this session.'
@@ -236,9 +303,16 @@ if __name__=='__main__':
     parser.add_argument('--session',default='default')
     parser.add_argument('--export',type=Path)
     parser.add_argument('--ask')
+    parser.add_argument('--embed',action='store_true')
+    parser.add_argument('--ocr',action='store_true')
     args=parser.parse_args()
     for file in args.files:
-        print(learn(args.db,args.session,file))
+        print(learn(args.db,args.session,file,ocr=args.ocr and file.suffix.lower() in ('.pdf','.png','.jpg','.jpeg','.tiff','.tif')))
+    if args.embed:
+        from library_vectors import build
+        with closing(sqlite3.connect(args.db)) as db,db:
+            init(db)
+            print(build(db,args.session))
     if args.export:
         with args.export.open('x',encoding='utf8') as out:
             export(args.db,args.session,out)

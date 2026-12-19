@@ -1,0 +1,229 @@
+{
+  "holdout": {
+    "scores": {
+      "total": 585,
+      "old": 336,
+      "new": 585,
+      "fixed": 249,
+      "regressed": 0,
+      "attempts": 585
+    },
+    "groups": {
+      "add": {
+        "total": 286,
+        "old": 130,
+        "new": 286,
+        "fixed": 156,
+        "regressed": 0,
+        "attempts": 286
+      },
+      "subtract": {
+        "total": 82,
+        "old": 62,
+        "new": 82,
+        "fixed": 20,
+        "regressed": 0,
+        "attempts": 82
+      },
+      "multiply": {
+        "total": 168,
+        "old": 133,
+        "new": 168,
+        "fixed": 35,
+        "regressed": 0,
+        "attempts": 168
+      },
+      "divide": {
+        "total": 49,
+        "old": 11,
+        "new": 49,
+        "fixed": 38,
+        "regressed": 0,
+        "attempts": 49
+      }
+    },
+    "errors": [],
+    "audit": {
+      "total": 585,
+      "baseline": 336,
+      "correct": 585,
+      "fixed": 249,
+      "lost": 0,
+      "wrong": 0,
+      "unanswered": 0,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.9934760044127318,
+        1
+      ],
+      "retention": 1.0,
+      "target_percent": 98,
+      "blocked": []
+    }
+  },
+  "seed": 252498289372832,
+  "external": {
+    "scores": {
+      "total": 1209,
+      "old": 1180,
+      "new": 1209,
+      "fixed": 29,
+      "regressed": 0,
+      "attempts": 1209
+    },
+    "groups": {
+      "add": {
+        "total": 477,
+        "old": 458,
+        "new": 477,
+        "fixed": 19,
+        "regressed": 0,
+        "attempts": 477
+      },
+      "subtract": {
+        "total": 306,
+        "old": 302,
+        "new": 306,
+        "fixed": 4,
+        "regressed": 0,
+        "attempts": 306
+      },
+      "multiply": {
+        "total": 142,
+        "old": 136,
+        "new": 142,
+        "fixed": 6,
+        "regressed": 0,
+        "attempts": 142
+      },
+      "divide": {
+        "total": 284,
+        "old": 284,
+        "new": 284,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 284
+      }
+    },
+    "errors": [],
+    "audit": {
+      "total": 1209,
+      "baseline": 1180,
+      "correct": 1209,
+      "fixed": 29,
+      "lost": 0,
+      "wrong": 0,
+      "unanswered": 0,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.996832562471472,
+        1
+      ],
+      "retention": 1.0,
+      "target_percent": 98,
+      "blocked": [
+        "not independent"
+      ]
+    }
+  },
+  "generated": {
+    "scores": {
+      "total": 995,
+      "old": 870,
+      "new": 995,
+      "fixed": 125,
+      "regressed": 0,
+      "attempts": 995
+    },
+    "groups": {
+      "fractions": {
+        "total": 125,
+        "old": 125,
+        "new": 125,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 125
+      },
+      "percent": {
+        "total": 125,
+        "old": 125,
+        "new": 125,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 125
+      },
+      "powers": {
+        "total": 125,
+        "old": 125,
+        "new": 125,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 125
+      },
+      "implicit": {
+        "total": 125,
+        "old": 0,
+        "new": 125,
+        "fixed": 125,
+        "regressed": 0,
+        "attempts": 125
+      },
+      "det": {
+        "total": 125,
+        "old": 125,
+        "new": 125,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 125
+      },
+      "mean": {
+        "total": 125,
+        "old": 125,
+        "new": 125,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 125
+      },
+      "choose": {
+        "total": 120,
+        "old": 120,
+        "new": 120,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 120
+      },
+      "roots": {
+        "total": 125,
+        "old": 125,
+        "new": 125,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 125
+      }
+    },
+    "errors": [],
+    "audit": {
+      "total": 995,
+      "baseline": 870,
+      "correct": 995,
+      "fixed": 125,
+      "lost": 0,
+      "wrong": 0,
+      "unanswered": 0,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.9961539447295749,
+        1
+      ],
+      "retention": 1.0,
+      "target_percent": 98,
+      "blocked": [
+        "not independent"
+      ]
+    }
+  },
+  "exclusions": {
+    "outside_exact_domain": 4940,
+    "overlap": 1870
+  }
+}

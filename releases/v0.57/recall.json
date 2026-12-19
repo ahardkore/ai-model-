@@ -1,0 +1,22 @@
+{
+  "hybrid": {
+    "total": 500,
+    "old": 408,
+    "new": 496,
+    "fixed": 90,
+    "regressed": 2,
+    "old_top3": 444,
+    "new_top3": 500,
+    "shortlist": 500
+  },
+  "compact": {
+    "total": 500,
+    "old": 408,
+    "new": 489,
+    "fixed": 83,
+    "regressed": 2,
+    "old_top3": 444,
+    "new_top3": 499,
+    "shortlist": 500
+  }
+}

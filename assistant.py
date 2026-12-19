@@ -1,9 +1,19 @@
 """Shared terminal/dashboard assistant. Hardware access is opt-in."""
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from hybrid import evidence
 import reader
+import stem07
+import route53
+import geo54
+import bio55
+import working56
+import bank59
+import packs08
+import qwen09
+import teacher11
 import books
 from reasoning import resolve
 from knowledge import correction, search, excerpts
@@ -18,8 +28,40 @@ from pi_ai import classify, vision
 class Assistant:
     def __init__(self, config, db):
         self.cfg, self.db = config, db
+        self.packs = config.get('packs_db',packs08.DEFAULT)
         self.commands = json.loads(Path('commands.json').read_text())
         self.loaded = self.engine = self.led = None
+
+    def load_engine(self, model):
+        path = self.cfg['models'][model]
+        gguf = path.endswith('.gguf')
+        if self.loaded != model:
+            if isinstance(self.engine, Worker):
+                self.engine.close()
+            self.loaded = self.engine = None
+            if model == qwen09.NAME:
+                self.engine = qwen09.load()
+            elif model == teacher11.NAME:
+                self.engine = teacher11.load()
+            elif gguf:
+                from llama_cpp import Llama
+                self.engine = Llama(model_path=path, n_ctx=1024, verbose=False)
+            elif path.endswith('.grove'):
+                self.engine = Worker(path,stats=True)
+            else:
+                from tiny import Engine
+                self.engine = Engine(path)
+            self.loaded = model
+
+    def compare_documents(self, text, model):
+        import compare_docs52, polar62
+        if model == teacher11.NAME:
+            parsed = polar62.bridge50.parse(text)
+            if parsed and polar62.polar(parsed[0]):
+                self.load_engine(model)
+                if answer := polar62.respond(self.engine, *parsed):
+                    return answer
+        return compare_docs52.respond(text)
 
     def ask(self, text, session, model, profile):
         self.token_probability = None
@@ -27,6 +69,205 @@ class Assistant:
         if not text:
             raise ValueError('Enter a message')
         policy = self.cfg['profiles'][profile]
+        if text.startswith("/library47 "):
+            import library47
+            answer = library47.respond(text.partition(" ")[2].strip())
+            history(self.db,session,append=(text,answer))
+            return "Encyclopedia search", answer
+        if text.startswith('/bridge52 '):
+            answer = self.compare_documents(text.partition(' ')[2], model)
+            history(self.db,session,append=(text,answer))
+            return 'Document comparison', answer
+        if text.startswith('/bridge51 '):
+            import bridge51
+            answer = bridge51.respond(text.partition(' ')[2])
+            history(self.db,session,append=(text,answer))
+            return 'Linked evidence', answer
+        if text.startswith('/bridge '):
+            import bridge50
+            engine = None
+            if model == teacher11.NAME:
+                self.load_engine(model)
+                engine = self.engine
+            answer = bridge50.respond(text.partition(' ')[2], engine)
+            history(self.db,session,append=(text,answer))
+            return 'Paired evidence', answer
+        if text.startswith("/manualqa45 "):
+            import manual45
+            answer = manual45.respond(text.partition(" ")[2].strip())
+            history(self.db,session,append=(text,answer))
+            return "Phrase-assisted manual QA", answer
+        if text.startswith("/manualqa43 "):
+            import answer43
+            answer = answer43.respond(text.partition(" ")[2].strip())
+            history(self.db,session,append=(text,answer))
+            return "Evidence-weighted manual QA", answer
+        if text.startswith("/manualqa42 "):
+            import rank42, evidence33
+            answer = evidence33.respond(text.partition(" ")[2].strip(), army=True, retrieve_manual=rank42.manual)
+            history(self.db,session,append=(text,answer))
+            return "Hybrid manual QA", answer
+        if text.startswith("/manual42 "):
+            import rank42
+            answer = rank42.respond(text.partition(" ")[2].strip())
+            history(self.db,session,append=(text,answer))
+            return "Hybrid manual search", answer
+        if text.startswith(('/equation ', '/zim ', '/semantic41 ')):
+            import equation41, zim41, semantic41
+            cmd, _, q = text.partition(' ')
+            q = q.strip()
+            if cmd == '/equation':
+                engine = None
+                if '=' not in q and model in (teacher11.NAME, equation41.NAME):
+                    self.load_engine(model)
+                    engine = self.engine
+                answer = equation41.respond(engine, q)
+            else:
+                answer = (zim41 if cmd == '/zim' else semantic41).respond(q)
+            history(self.db,session,append=(text,answer))
+            return 'Local tools', answer
+        if text.lower().startswith(("/word35 ", "/word36 ", "/word37 ", "/word38 ", "/word39 ")):
+            command = text.partition(" ")[0].lower()
+            if model != teacher11.NAME:
+                return "Arithmetic", "Select " + teacher11.NAME + " for " + command + "."
+            import arithmetic35, arithmetic36, arithmetic37, arithmetic38, arithmetic39
+            solver = {"/word35": arithmetic35, "/word36": arithmetic36, "/word37": arithmetic37, "/word38": arithmetic38, "/word39": arithmetic39}[command]
+            self.load_engine(model)
+            answer = solver.respond(self.engine, text.partition(" ")[2].strip())
+            history(self.db,session,append=(text,answer))
+            return "Experimental arithmetic · " + model, answer
+        if model == teacher11.NAME and text.lower().startswith('/word '):
+            import arithmetic12
+            self.load_engine(model)
+            answer = arithmetic12.respond(self.engine, text[6:].strip())
+            history(self.db,session,append=(text,answer))
+            return 'Arithmetic · '+model, answer
+        if text.startswith('/synthesize '):
+            q, *parts = map(str.strip, text[12:].split('|'))
+            if model != teacher11.NAME:
+                return 'Guide', 'Select '+teacher11.NAME+' for /synthesize.'
+            if not q or not 1 <= len(parts) <= 8 or not all(parts):
+                return 'Guide', 'Use /synthesize question | passage one | passage two'
+            self.load_engine(model)
+            answer = teacher11.synthesize(self.engine,q,parts) or 'No answer generated.'
+            history(self.db,session,append=(text,answer))
+            return 'Synthesis · '+model, answer
+        if text.startswith(('/intent ', '/utility ')):
+            import intent27
+            cmd, _, query = text.partition(' ')
+            if cmd == '/intent':
+                import correct34
+                query = correct34.correct(query)
+            answer = intent27.respond(query, cmd == '/utility')
+            history(self.db,session,append=(text,answer))
+            return 'Utility intent' if cmd == '/utility' else 'Intent', answer
+        if text.startswith('/logic '):
+            from logic25 import respond
+            answer = respond(text[7:])
+            history(self.db,session,append=(text,answer))
+            return 'Structured logic', answer
+        if text.startswith('/track '):
+            from track24 import respond
+            answer = respond(text[7:])
+            history(self.db,session,append=(text,answer))
+            return 'Location tracker', answer
+        if text == '/mathstatus':
+            from progress35 import summary
+            return 'Evaluation', summary()
+        if text == '/accuracy':
+            from accuracy22 import summary
+            answer = summary()
+            history(self.db,session,append=(text,answer))
+            return 'Evaluation', answer
+        if text.startswith(('/manualqa ', '/wikiqa ')):
+            import evidence33
+            cmd, _, q = text.partition(' ')
+            answer = evidence33.respond(q, army=cmd == '/manualqa')
+            history(self.db,session,append=(text,answer))
+            return ('Manual QA' if cmd == '/manualqa' else 'Wikipedia QA'), answer
+        if text.startswith('/manual '):
+            import manuals21
+            answer = manuals21.respond(text[8:])
+            history(self.db,session,append=(text,answer))
+            return 'Army manuals · excerpts', answer
+        if text.startswith('/extract20 '):
+            import mobile20
+            answer = mobile20.respond(text.partition(' ')[2])
+            history(self.db,session,append=(text,answer))
+            return 'MobileBERT QA', answer
+        if model == teacher11.NAME and text.startswith('/extract '):
+            from answers13 import extract
+            body, _, q = text[9:].rpartition('|')
+            if not body.strip() or not q.strip():
+                return 'Guide', 'Use /extract passage | question'
+            self.load_engine(model)
+            value = extract(self.engine, body.strip(), q.strip())
+            start = body.find(value)
+            if start >= 0 and value:
+                answer = f'{value} — “{body[max(0,start-100):start+len(value)+100].strip()}”'
+            else:
+                answer = 'Generated answer (not an exact quote): '+(value or 'No answer')
+            history(self.db,session,append=(text,answer))
+            return 'Reading · '+model, answer
+        if text.startswith('/extract '):
+            import mobile20
+            question = text.partition(' ')[2]
+            try:
+                mobile20.load()
+            except (ImportError, FileNotFoundError):
+                from extract19 import respond
+                route, answer = 'Extract v0.19', respond(question)
+            else:
+                route, answer = 'MobileBERT QA', mobile20.respond(question)
+            history(self.db,session,append=(text,answer))
+            return route, answer
+        if text.startswith(('/extract09 ', '/extract10 ', '/extract18 ', '/extract19 ')):
+            command, _, question = text.partition(' ')
+            if command == '/extract09':
+                from extract09 import respond
+            elif command == '/extract10':
+                from extract10 import respond
+            elif command == '/extract18':
+                from extract18 import respond
+            else:
+                from extract19 import respond
+            answer = respond(question)
+            history(self.db,session,append=(text,answer))
+            return {'/extract09':'Extract v0.9','/extract10':'Extract v0.10','/extract18':'Extract v0.18'}.get(command,'Extract v0.19'), answer
+        if text.startswith('/span '):
+            from span_reader import respond
+            answer=respond(text[6:])
+            history(self.db,session,append=(text,answer))
+            return 'Word selector',answer
+        if text.startswith(('/choose ', '/choose09 ')):
+            command, _, question = text.partition(' ')
+            if command == '/choose09':
+                from choice09 import respond
+                route, answer = 'Choice v0.9', respond(question)
+            elif model == teacher11.NAME:
+                self.load_engine(model)
+                route, answer = 'Choice · '+model, teacher11.choose(self.engine, question)
+            elif model == qwen09.NAME:
+                self.load_engine(model)
+                route, answer = 'Choice · '+model, qwen09.choose(self.engine, question)
+            else:
+                from choice10 import respond
+                route, answer = 'Choice v0.10', respond(question)
+            history(self.db, session, append=(text, answer))
+            return route, answer
+        if text.startswith(('/evidence ', '/evidence16 ')):
+            import evidence16, rank17
+            command, _, query = text.partition(' ')
+            retrieve = rank17.ranked if command == '/evidence' else evidence16.search
+            if model == teacher11.NAME:
+                self.load_engine(model)
+            answer = evidence16.respond(query.strip(), self.engine if model == teacher11.NAME else None, retrieve)
+            history(self.db,session,append=(text,answer))
+            return 'Wikipedia evidence', answer
+        reference=packs08.reply(self.packs,text)
+        if reference is not None:
+            history(self.db,session,append=(text,reference))
+            return 'Knowledge packs',reference
         library=books.command(self.db,session,text)
         if library is not None:
             history(self.db,session,append=(text,library))
@@ -41,6 +282,17 @@ class Assistant:
             history(self.db,session,append=(text,reading))
             return 'Reader',reading
         recent = history(self.db, session)
+        if text == "/recall" or text.startswith("/recall "):
+            import recall57
+            query = text.partition(" ")[2].strip()
+            return "Semantic memory", recall57.respond(self.db,session,query) if query else "Use /recall followed by a topic."
+        topic = re.fullmatch(
+            r"(?:what did (?:we (?:discuss|talk)|(?:we|i|you) say) about|"
+            r"do you remember|remind me about) (.+?)[?.!]*", text, re.I
+        )
+        if topic:
+            import recall57
+            return "Semantic memory", recall57.conversation(self.db, session, topic[1])
         recalled = recall(self.db,session,text)
         if recalled is not None:
             return 'Memory', recalled
@@ -53,7 +305,8 @@ class Assistant:
             sources = [self.cfg.get('index','knowledge.db'), self.cfg.get('studio_index')]
             hits = [hit for path in sources if path for hit in search(path,question)]
             library=books.search(self.db,session,question)
-            grounding = evidence(library+hits,question)
+            references = [(source[1:-1],body) for source,body in packs08.evidence(self.packs,question)]
+            grounding = evidence(library+hits+references,question)
             if not grounding or model=='Local tools':
                 answer = grounding or 'No matching indexed passages.'
                 history(self.db,session,append=(text,answer))
@@ -61,6 +314,13 @@ class Assistant:
 
         saved = correction(self.db, session, text)
         if saved is None:
+            if not grounding and (bank := bank59.route(self.db, session, text)):
+                return bank
+            request=stem07.translate(text)
+            if request:
+                answer=stem07.dispatch(request)
+                history(self.db,session,append=(text,answer))
+                return 'STEM · '+request[0],answer
             commands, followup = route_request(text, recent, self.cfg)
             if followup:
                 history(self.db, session, append=(text,followup))
@@ -79,6 +339,14 @@ class Assistant:
             route, answer = 'Saved answers', saved
         elif not text.startswith('/') and not grounding and (learned := reader.answer(self.db,session,text)):
             route,answer = 'Reader',learned
+        elif not grounding and (working := working56.route(text,recent)):
+            route,answer = working
+        elif not grounding and not text.startswith("/") and (linked := geo54.route(text,recent)):
+            route,answer = linked
+        elif not grounding and not text.startswith("/") and (person := bio55.route(text,recent)):
+            route,answer = person
+        elif not grounding and (specialist := route53.route(text, lambda t: self.compare_documents(t, model))):
+            route,answer = specialist
         elif not grounding and (solution := resolve(text,recent)):
             route,answer = solution
         elif key == 'camera':
@@ -111,6 +379,8 @@ class Assistant:
                 route, answer = 'Documents', 'From local documents:\n'+quotes
             elif not grounding and text.endswith('?') and (quoted := books.reply(self.db,session,text,automatic=True)):
                 route,answer='Library',quoted
+            elif not grounding and re.match(r'^(what is|what are|who is|define|tell me about) ',key) and (refs:=packs08.evidence(self.packs,text,strict=True)):
+                route,answer='Knowledge packs','\n'.join(body+' '+src for src,body in refs[:2])
             elif model == 'Local tools':
                 route, answer = 'Guide', 'Try “current time”, “recall” or a knowledge topic. Select a model for text generation.'
             else:
@@ -124,24 +394,17 @@ class Assistant:
                 route = model
                 path = self.cfg['models'][model]
                 gguf = path.endswith('.gguf')
-                if self.loaded != model:
-                    if isinstance(self.engine, Worker):
-                        self.engine.close()
-                    self.loaded = self.engine = None
-                    if gguf:
-                        from llama_cpp import Llama
-                        self.engine = Llama(model_path=path, n_ctx=1024, verbose=False)
-                    elif path.endswith('.grove'):
-                        self.engine = Worker(path,stats=True)
-                    else:
-                        from tiny import Engine
-                        self.engine = Engine(path)
-                    self.loaded = model
+                self.load_engine(model)
                 if gguf:
                     if grounding:
                         policy += '\nAnswer from these excerpts and cite their filenames:\n'+grounding
                     prompt = messages(text, policy, recent, self.engine.tokenize)
-                    answer = self.engine.create_chat_completion(messages=prompt, max_tokens=128)['choices'][0]['message']['content']
+                    if model == qwen09.NAME:
+                        answer=qwen09.complete(self.engine,prompt)
+                    elif model == teacher11.NAME:
+                        answer=teacher11.complete(self.engine,prompt)
+                    else:
+                        answer = self.engine.create_chat_completion(messages=prompt, max_tokens=128)['choices'][0]['message']['content']
                 else:
                     if grounding:
                         # The question is last; put the strongest evidence immediately before it.
@@ -151,7 +414,9 @@ class Assistant:
                             policy += '\n'+compact[-budget:].decode('utf8',errors='ignore')
                         recent=[]
                     context = policy+'\n'+''.join(f'User: {q}\nPi: {a}\n' for q,a in reversed(recent))
-                    if self.engine.chat:
+                    if path.endswith('Grove-Manuals-v0.21.grove') and not grounding:
+                        prompt = text
+                    elif self.engine.chat:
                         from dialogue import prompt as chat_prompt
                         prompt = chat_prompt(text,recent,policy)
                     elif self.engine.byte:

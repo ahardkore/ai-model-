@@ -1,0 +1,32 @@
+"""Diagnostic only: does a demonstration share the annotated operator sequence?"""
+
+import re, json, random, sys, gzip
+from pathlib import Path
+from collections import Counter
+import arithmetic39 as model
+from benchmark09 import tally
+
+
+def pattern(code):
+    return re.findall(r"[+*/-]", code)
+
+
+def run(path):
+    scores = Counter()
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        q = row["question"]
+        expr = re.findall(r"<<([^=<>]+)=", row["answer"])
+        target = pattern(" ".join(expr))
+        if not target:
+            continue
+
+        def match(rows):
+            return any(pattern(code) == target for _, code in rows)
+
+        tally(scores, match(model.base.select(q)), match(model.select(q)))
+    return scores
+
+
+if __name__ == "__main__":
+    print(json.dumps(run(Path(sys.argv[1])), indent=2))

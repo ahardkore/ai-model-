@@ -1,0 +1,68 @@
+{
+  "fresh": {
+    "ARCCH": {
+      "total": 1161,
+      "old": 353,
+      "new": 371,
+      "fixed": 229,
+      "regressed": 211
+    },
+    "ARCEZ": {
+      "total": 2362,
+      "old": 696,
+      "new": 879,
+      "fixed": 574,
+      "regressed": 391
+    },
+    "OBQA": {
+      "total": 474,
+      "old": 173,
+      "new": 193,
+      "fixed": 112,
+      "regressed": 92
+    },
+    "nq": {
+      "total": 2610,
+      "old": 475,
+      "new": 527,
+      "fixed": 77,
+      "regressed": 25
+    },
+    "squad": {
+      "old_f1": 0.4728172929461554,
+      "new_f1": 0.5308338000892246,
+      "total": 3393,
+      "old": 1260,
+      "new": 1425,
+      "fixed": 381,
+      "regressed": 216
+    }
+  },
+  "excluded_science": 51,
+  "previous": {
+    "nq": {
+      "total": 1000,
+      "old": 190,
+      "new": 211,
+      "fixed": 35,
+      "regressed": 14
+    },
+    "squad": {
+      "old_f1": 0.4818111731870778,
+      "new_f1": 0.528914605108427,
+      "total": 1000,
+      "old": 363,
+      "new": 403,
+      "fixed": 100,
+      "regressed": 60
+    }
+  },
+  "sha256": {
+    "nqdev": "f15567f38099f3615f5b8a685c0aef449c11ad90d3da3735e8d1b98115b40616",
+    "qa2.zip": "ed856433d16720b86d7e84e276825772cb7fda5d36e7a349657929019600fde4",
+    "dev-v1.1.json": "95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9",
+    "Grove-Potion-v0.9.npz": "677f7e3e41acb71e9ddd136a0b2fe5b6f96df680daebda50fd02a599c9c40899",
+    "Grove-Choice-v0.9.npz": "56b570d9d4bce1e04b1e73d36e00b3a544038d7c88677258889dc27de672b343",
+    "Grove-Extract-v0.9.npz": "e70bc6139c35517ac4c607f69e773219b1c2bb42245bac40669c7b3de893425b"
+  }
+}

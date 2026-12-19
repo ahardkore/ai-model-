@@ -9,8 +9,9 @@ from convert import export
 from lab import evaluate
 
 
-def build(db,session,output,steps,base=None):
-    rows=list(examples(db,session))
+def build(db,session,output,steps,base=None,rows=None):
+    if rows is None:
+        rows=list(examples(db,session))
     if not rows:
         raise ValueError('No extractable training pairs yet. Study a passage first.')
     output.mkdir(parents=True,exist_ok=False)

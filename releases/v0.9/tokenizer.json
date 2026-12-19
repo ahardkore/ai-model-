@@ -1,0 +1,17 @@
+{
+  "bytes": 2154,
+  "legacy": {
+    "vocab": 771,
+    "tokens": 871,
+    "fit_ms": 818.8768759996492,
+    "original_encode_ms": 69.4736099999318,
+    "heap_encode_ms": 2.244778999738628
+  },
+  "word_frequency": {
+    "vocab": 771,
+    "tokens": 891,
+    "fit_ms": 35.50106100010453,
+    "original_encode_ms": 70.39257199994609,
+    "heap_encode_ms": 2.1702779999941413
+  }
+}

@@ -6,6 +6,14 @@ import subprocess
 
 
 def discover(config, directory=Path('models')):
+    if directory==Path('models'):
+        from qwen09 import register
+        register(config)
+        import teacher11
+        teacher11.register(config)
+        import equation41
+        if equation41.MODEL.is_file():
+            config["models"].setdefault(equation41.NAME, str(equation41.MODEL))
     for path in sorted(directory.glob('*.grove')):
         config['models'].setdefault('Native · '+path.stem, str(path))
 

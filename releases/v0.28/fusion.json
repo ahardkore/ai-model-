@@ -1,0 +1,12 @@
+{
+  "old_pool": 1033,
+  "old_top3": 833,
+  "new_pool": 1057,
+  "new_top3": 829,
+  "attempts": 2610,
+  "total": 2610,
+  "old": 615,
+  "new": 606,
+  "fixed": 30,
+  "regressed": 39
+}

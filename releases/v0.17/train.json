@@ -1,0 +1,20 @@
+{
+  "seed": 17,
+  "train": 4411,
+  "reachable": 840,
+  "passages": {
+    "total": 1000,
+    "old": 649,
+    "new": 689,
+    "fixed": 61,
+    "regressed": 21
+  },
+  "answers": {
+    "total": 1000,
+    "old": 255,
+    "new": 277,
+    "fixed": 30,
+    "regressed": 8
+  },
+  "sha256": "0d0525fc54b9841f7876071d9e57c2bbe74fafb4fb4acc3ea7fcd0cfd7083a40"
+}

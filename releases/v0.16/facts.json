@@ -1,0 +1,9 @@
+{
+  "routed": 80,
+  "reader_only": 35,
+  "total": 2610,
+  "old": 615,
+  "new": 609,
+  "fixed": 4,
+  "regressed": 10
+}

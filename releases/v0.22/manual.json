@@ -1,0 +1,234 @@
+{
+  "sha256": "ca232b03e2657f7cdb2fdfc3f5102968a61f705b08004f1d597660151bade587",
+  "scores": {
+    "total": 20,
+    "old": 8,
+    "new": 16,
+    "fixed": 9,
+    "regressed": 1,
+    "attempts": 20,
+    "source_first": 15,
+    "source_top2": 15,
+    "retrieved_answer": 11
+  },
+  "details": [
+    {
+      "id": 132,
+      "manual": "FM 7-0",
+      "returned": [
+        132,
+        135
+      ],
+      "grove": "evaluation",
+      "mobile": "evaluation results",
+      "retrieved": "evaluation results"
+    },
+    {
+      "id": 192,
+      "manual": "FM 7-0",
+      "returned": [
+        192,
+        189
+      ],
+      "grove": "to coordinate their training efforts with those of the company",
+      "mobile": "to coordinate their training efforts with those of the company",
+      "retrieved": "to coordinate their training efforts with those of the company"
+    },
+    {
+      "id": 196,
+      "manual": "FM 7-0",
+      "returned": [
+        196,
+        197
+      ],
+      "grove": "E-18. Platoon leaders",
+      "mobile": "Platoon leaders",
+      "retrieved": "Platoon leaders"
+    },
+    {
+      "id": 520,
+      "manual": "FM 6-22",
+      "returned": [
+        382,
+        466
+      ],
+      "grove": "observed situation",
+      "mobile": "the observed situation",
+      "retrieved": "Documenting what did not work well"
+    },
+    {
+      "id": 536,
+      "manual": "FM 6-22",
+      "returned": [
+        623,
+        578
+      ],
+      "grove": "providing feedback and advice",
+      "mobile": "Setting conditions and providing feedback and advice",
+      "retrieved": "Link training and professional development"
+    },
+    {
+      "id": 616,
+      "manual": "FM 6-22",
+      "returned": [
+        616,
+        673
+      ],
+      "grove": "Ulysses S. Grant",
+      "mobile": "Ulysses S. Grant",
+      "retrieved": "Ulysses S. Grant"
+    },
+    {
+      "id": 888,
+      "manual": "FM 6-22",
+      "returned": [
+        888,
+        781
+      ],
+      "grove": "a service ethos fittingly",
+      "mobile": "service",
+      "retrieved": "service"
+    },
+    {
+      "id": 916,
+      "manual": "FM 6-22",
+      "returned": [
+        916,
+        917
+      ],
+      "grove": "the unit or subordinates to ensure shared understanding",
+      "mobile": "to ensure shared understanding",
+      "retrieved": "to ensure shared understanding"
+    },
+    {
+      "id": 1060,
+      "manual": "FM 6-22",
+      "returned": [
+        1060,
+        1068
+      ],
+      "grove": "The Army",
+      "mobile": "AR 350-1",
+      "retrieved": "AR 350-1"
+    },
+    {
+      "id": 1195,
+      "manual": "FM 1",
+      "returned": [
+        1195,
+        543
+      ],
+      "grove": "prevent conflict",
+      "mobile": "prevent conflict",
+      "retrieved": "prevent conflict"
+    },
+    {
+      "id": 1198,
+      "manual": "FM 1",
+      "returned": [
+        1198,
+        357
+      ],
+      "grove": "The 319th Airborne Field Artillery",
+      "mobile": "319th Airborne Field Artillery",
+      "retrieved": "319th Airborne Field Artillery"
+    },
+    {
+      "id": 1204,
+      "manual": "FM 1",
+      "returned": [
+        1204,
+        1277
+      ],
+      "grove": "General George Washington",
+      "mobile": "George Washington",
+      "retrieved": "George Washington"
+    },
+    {
+      "id": 1215,
+      "manual": "FM 1",
+      "returned": [
+        1215,
+        1214
+      ],
+      "grove": "Total Army",
+      "mobile": "two-thirds",
+      "retrieved": "two-thirds"
+    },
+    {
+      "id": 1232,
+      "manual": "FM 1",
+      "returned": [
+        1232
+      ],
+      "grove": "communications",
+      "mobile": "communications",
+      "retrieved": "communications"
+    },
+    {
+      "id": 1340,
+      "manual": "FM 7-22",
+      "returned": [
+        796,
+        2224
+      ],
+      "grove": "Initial Military Training",
+      "mobile": "United States Army Center for Initial Military Training",
+      "retrieved": "garrison"
+    },
+    {
+      "id": 1348,
+      "manual": "FM 7-22",
+      "returned": [
+        1348
+      ],
+      "grove": "7-22",
+      "mobile": "1-23. FM 7-22",
+      "retrieved": "1-23. FM 7-22"
+    },
+    {
+      "id": 1420,
+      "manual": "FM 7-22",
+      "returned": [
+        1621,
+        1620
+      ],
+      "grove": "3-8",
+      "mobile": "proactive, active, and reactive",
+      "retrieved": "three"
+    },
+    {
+      "id": 1644,
+      "manual": "FM 7-22",
+      "returned": [
+        1644,
+        1634
+      ],
+      "grove": "syrups and other caloric sweeteners",
+      "mobile": "syrups and other caloric sweeteners",
+      "retrieved": "syrups and other caloric sweeteners"
+    },
+    {
+      "id": 1776,
+      "manual": "FM 7-22",
+      "returned": [
+        1775,
+        1779
+      ],
+      "grove": "effective",
+      "mobile": "Goal-setting",
+      "retrieved": "sense of humor"
+    },
+    {
+      "id": 2028,
+      "manual": "FM 7-22",
+      "returned": [
+        2028,
+        2007
+      ],
+      "grove": "physical, emotional, and spiritual",
+      "mobile": "Proactive health",
+      "retrieved": "Proactive health"
+    }
+  ]
+}

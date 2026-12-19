@@ -1,0 +1,37 @@
+{
+  "Location tracker": {
+    "routed": 2983,
+    "total": 2983,
+    "old": 2983,
+    "new": 2983,
+    "fixed": 0,
+    "regressed": 0
+  },
+  "Structured logic": {
+    "routed": 2216,
+    "total": 2280,
+    "old": 2216,
+    "new": 2216,
+    "fixed": 0,
+    "regressed": 0
+  },
+  "name": {
+    "routed": 244,
+    "total": 247,
+    "old": 241,
+    "new": 241,
+    "fixed": 0,
+    "regressed": 0
+  },
+  "native": {
+    "routed": 237,
+    "total": 247,
+    "old": 234,
+    "new": 234,
+    "fixed": 0,
+    "regressed": 0
+  },
+  "nq_routes": {
+    "unchanged": 3610
+  }
+}

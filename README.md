@@ -429,3 +429,265 @@ The CLI defaults to `assistant.db` and session `default`; use `--db` to select a
 - `/removebook 3` deletes that index entry, not prior chat quotes or training exports. Clear memory removes the session library; `/unlearn` applies only to short readings. Project history exports do not back up books. Back up the database with SQLite backup or reimport the originals.
 
 The library retains extracted text even where the pattern-based reader cannot make training pairs. It stores passages of up to 1,600 characters, searches up to 12 ranked candidates, and returns up to three cited excerpts. This is lexical retrieval, not guaranteed comprehension or whole-book synthesis. The model still sees only bounded evidence. CLI `--export` streams supported generated dialogue pairs with source and sentence evidence to a fresh JSONL file for training (e.g. `accelerate_grove.py` with separate validation and without `--bucket`). Review generated examples: they may be incorrect or incomplete. Import does not alter Transformer weights.
+
+### Library navigation and linked evidence
+
+Imported books now have a derived SQLite index. Existing libraries build it on the first relationship or navigation request; allow time on large collections. Removing a book or clearing the session also removes its derived entries. Open **Book library** for shortcuts or use chat:
+
+| Command | Action |
+| --- | --- |
+| `/outline 1` | List up to 20 sections with passage ranges; `/outline 1 21` continues from section 21. |
+| `/digest 1` | Extract up to three representative sentences per section for the first five sections. `/digest 1 2` focuses on section 2. |
+| `/connect Where is the project Mira built?` | Follow builder → project → location across books in this session, citing both passages. |
+| `/timeline` | List up to 30 dated creation events in year order; optionally append a subject name. |
+| `/conflicts` | Show up to ten subject/relation pairs with differing values. `/conflicts Solis` limits the search to Solis. |
+
+Try importing two files containing “Mira built Solis in 1911.” and “Solis is located in Bergen.” Unscoped `/book` and natural questions also consult supported relationships. `/book 1 question` stays inside book 1. Search expands a small English synonym list (e.g. car/automobile); this is not a general embedding model. Locations, creators, dates and resources are extracted from specific sentence forms. Names are joined literally, ignoring ASCII case. Multiple values may indicate legitimate changes, collaborators or name collisions, not necessarily errors. Check the cited text. Summaries use local term frequency, not generated prose. Sections follow recognized Markdown and English headings, page/spine boundaries, or blocks of up to 20 passages. Book indexing does not retrain neural weights.
+
+### Library learning experiments (phases 73–80)
+
+Use **Train library search** or `.venv/bin/python books.py --session school --embed` after importing. `/semantic topic` shows the top three passages by cosine similarity. This optional 48-dimensional NumPy skip-gram model learns from just this session (up to 12,000 terms, 50,000 sampled adjacent pairs, ten epochs). It has no pretrained vocabulary. Small corpora can give poor rankings. Training occupies the dashboard synchronously; use CLI for large libraries. Changing session books invalidates those vectors. The search scans stored passage vectors, not all book text.
+
+`/trace Mira > -builder > location` follows links with evidence. Use `-` to go backwards. Up to six steps, eight values per lookup, twelve retained paths; use the relation names `author`, `builder`, `designer`, `founder`, `inventor`, `creator`, `resource`, `location` or a role plus ` year`. `/steps 2` lists the first 30 explicitly marked procedure lines from book 2. The graph attempts to resolve He/She to the previous actor and It to the previous object in the same passage (at most two continuations). This heuristic can misattribute references. No general narrative reasoning is implied.
+
+Optional English OCR for CLI imports (not web uploads): install `tesserocr`, `pillow`, `pypdfium2` in the virtual environment and Tesseract English data on the system. Platform-specific builds may require Tesseract and Leptonica development libraries. Point `TESSDATA_PREFIX` at the directory containing `eng.traineddata` (e.g. from https://github.com/tesseract-ocr/tessdata_fast). Run:
+
+```sh
+TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata .venv/bin/python books.py --session school --ocr scan.pdf diagram.png
+```
+
+Uses native text when present and renders only PDF pages with no text. Mixed pages may miss embedded image text. For a previously imported file, remove its old entry before reimporting with OCR. Review OCR evidence before training.
+
+`books.py --export` now also generates cross-book actor → project → location examples with both sources. Ambiguous names and multiple matching answers may create contradictory pairs. To periodically consolidate into separate neural snapshots, run the following manually or from a scheduler with the repository as working directory:
+
+```sh
+OPENBLAS_NUM_THREADS=1 .venv/bin/python consolidate.py --session school --limit 1000 --steps 1200
+```
+
+Each job hashes the generated stream, samples at most `--limit` records and trains a small new Transformer from scratch only for unseen data/settings. This is bounded replay, not an incremental update of active weights. The output under `grove-data/consolidated` includes plaintext samples, weights and in-sample recall. The cache key is based on session, examples, steps and replay size, not software version; use a fresh `--root` for a new experiment. Session clearing does not erase these exports. No background schedule is installed.
+
+`OPENBLAS_NUM_THREADS=1 .venv/bin/python reading_lab.py` runs a **v0.5 reading experiment**, not a model-family release. It requires the compiled runtime. See `reading_results.json`: a six-sentence synthetic corpus, 24 generated pairs, 12 unseen question strings testing familiar facts. The library uses hand-written patterns; the test is not blind or representative. Neural training recall 24/24; native model-only new wording 4/12; library first answer 12/12. The temporary experiment model is discarded. Do not compare these scores with general assistant accuracy.
+
+### v0.5 · passage training and word selection
+
+[Model card, exact results and reproduction](releases/v0.5/README.md). Select Pocket or Reader in the dashboard for experimental short passage generation. In any mode ask `/span A is red. B is blue. | Color of B?` for a separate **single-word** neural selector and evidence sentence. This is not a general answer verifier; it always selects a word. `/book` remains preferable for document citations.
+
+`OPENBLAS_NUM_THREADS=1 .venv/bin/python consolidate.py --session school --passages` samples direct questions, rule-based paraphrases and evidence-prefixed questions from the retained library to train a separate snapshot. The same bounded replay cap applies. Inspect `examples.jsonl` for extraction mistakes. Long items can be windowed beyond the small network's context. This optional book workflow is separate from the controlled practice-error replay in `release05.py`; no background training or live model replacement is enabled.
+
+### Grove Extract v0.6 · multi-word reading
+
+See [training, license, scores and limitations](releases/v0.6/README.md). This local specialist is called explicitly, not selected as a chat model. Open **Read & learn**, paste a passage, type a question and click **Extract answer**, or try:
+
+```text
+/extract The workshop moved to New York City in 2018. | Where did the workshop move?
+/findanswer Who conducted the experiment?
+/findanswer 1 Who conducted the experiment?
+/quiz 1
+/quiz 1 6
+```
+
+`/extract` answers from the supplied passage only; it does not add it to the library. `/findanswer` extracts from the highest ranked retained passage, optionally restricted by book ID. Both return a prediction and nearby text, not verified facts. For single-word structured examples `/span` is still available. `/quiz` lists five study cards and citations starting at an optional question number. Generate source-supported candidate questions from all supported sentences across the entire volume with `.venv/bin/python book_quiz.py 1 cards.jsonl --session school`. Review the cards before training. This exporter uses templates and original text, never treats neural guesses as training labels. Use `OPENBLAS_NUM_THREADS=1 .venv/bin/python profile06.py` on the target board for timing.
+
+## Grove v0.7 · mathematics and science
+
+Re-run `sh install.sh` and restart Grove. Open **Mathematics & science** under chat or use the following in any assistant session. See the [release report and benchmark limitations](releases/v0.7/README.md). `/math help` lists notation. `/science` lists formulas; `/science force` shows parameter order and default units. These commands run local tools, not generated code.
+
+```text
+/math 3/4 + 1/6
+/math 15% of 80
+/math solve x^2-5x+6=0
+/math verify (x+1)^2=x^2+2*x+1
+/math derivative sin(x)*x^2
+/math integrate x^2,0,3
+/math limit sin(x)/x,0
+/math root cos(x)-x,1
+/math system 2,1;1,-1|5,1
+/math binomial 5,2,1/2
+/convert 72 km/h to m/s
+/science force 200 g,5 m/s^2
+/science parallel 10 ohm,15 ohm
+/science heat 0.5 kg,4184 J/kg/K,20 K
+/science gas 1 mol,25 degC,1 L
+/science balance Fe + O2 -> Fe2O3
+/science mass Ca(OH)2
+/science bio heart
+/science orbit 5.972e24 kg,7000 km
+/science dimensions N
+/word A shop has 8 boxes with 6 pens each. How many pens are there?
+```
+
+Math uses real variable `x`, exact decimal/rational input, `pi`, `e`, `inf`, `^` for powers, radians by default and `sind/cosd/tand` for degrees. Use explicit `*` for multiplication. Matrix columns use commas, rows use semicolons and `|` separates operands. `stats`, `variance` and `stdev` describe populations. `root` is local to a starting guess. Symbolic results can be unevaluated; simplification may cancel domain restrictions. Use `/calc` for the earlier floating-point calculator.
+
+Science inputs are comma-separated; bare values use the listed units, explicit compatible units are converted. Use `K` for temperature changes and `degC`/`degF` for absolute Celsius/Fahrenheit. Cardiac rate defaults to beats per minute. `/science bio` lists reference topics. Some ordinary questions such as “What is 15% of 80?” or “Convert 2 hours to seconds” are recognized directly. `/word` is a separate experimental guess, not a reliable substitute for choosing an equation. Check the displayed operation.
+
+## Grove v0.8 · offline knowledge packs
+
+`sh install.sh` builds the local reference index on first install, separate from chat and books. **50 bundled packs**, about 20 MB to distribute and roughly 273 MiB indexed here. Allow extra free space for SQLite transactions. The packs are curated subsets and references, not complete mirrors. See [source coverage and licenses](packs/README.md) and [measured results](releases/v0.8/README.md). No network, extra Python packages or large language model are required for pack lookup. For a smaller Pi install, use `GROVE_PACKS=none sh install.sh` then select packs. If upgrading an existing index run `packs08.py install` explicitly to refresh all, including previously removed packs.
+
+```sh
+.venv/bin/python packs08.py install pi gpiozero formulas elements
+.venv/bin/python packs08.py list
+.venv/bin/python packs08.py ask '@pi BCM2712'
+.venv/bin/python packs08.py remove gpiozero
+.venv/bin/python packs08.py install     # all, skips unchanged packs
+```
+
+Open **Offline knowledge · v0.8** in the dashboard to inspect licenses, versions, record counts, install/update/remove bundled packs, or search. Changes are synchronous; large indexes may take minutes on a Pi. The preview uses `preview-packs.db`, not `packs.db`. To provision a fresh preview run `.venv/bin/python packs08.py --db preview-packs.db install`. Packs are **shared across sessions**, not private per-user memory. Removing a pack changes future searches, not prior chats, exports, trained weights, or files. SQLite can reuse freed pages without shrinking the file.
+
+Try these in chat (some require installing the corresponding packs):
+
+```text
+/packs
+/know @wiki greenhouse effect
+/know @pi Raspberry Pi 5 processor
+/know iron | symbol
+/know @wordnet automobile
+/comparefacts heart | definition
+/chain Japan > capital > definition
+/related who wrote the play Hamlet
+/ground climate change
+/choose Which is a planet? | Earth | Granite | Tree
+```
+
+`/know` combines exact labels, optional `subject | relation`, one-hop synonym expansion and keyword ranking. `@slug` restricts the returned sources. Exact natural requests such as “What is the symbol of iron?” also work as a fallback. `/ground` mixes pack evidence with books and indexed notes. `/chain` follows up to six named relations by exact normalized entity labels. Ambiguous labels can join unrelated entities. `/comparefacts` reports differing strings, not an automatic determination of truth. `/related` shows similar **training questions**, not necessarily answers to your question. `/choose` uses the experimental NumPy ranker; see scores before relying on it.
+
+### Adding local data and training
+
+JSON arrays, JSONL objects, CSV with headers, or XML `<facts><fact><subject>…</subject><relation>…</relation><value>…</value></fact></facts>`; optional `ref` for per-record citations. UTF-8; `.gz` accepted. Use JSONL or CSV for large imports. The schema is the same for all four; upstream-native formats need conversion. The following example uses your own CC0 data:
+
+```sh
+printf '%s\n' '{"subject":"Orchid","relation":"site","value":"Bergen","ref":"inventory 4"}' > /tmp/local.jsonl
+.venv/bin/python packs08.py import inventory --file /tmp/local.jsonl --title Inventory --version 1 --source workshop --license CC0
+.venv/bin/python packs08.py ask 'Orchid | site'
+.venv/bin/python packs08.py export inventory elements > /tmp/knowledge.jsonl
+OPENBLAS_NUM_THREADS=1 .venv/bin/python packs08.py train elements --limit 24 --steps 1600 --file grove-data/facts-run
+```
+
+Reimport the same custom slug with updated metadata to atomically replace that pack. Check licenses before sharing derived data. Export includes citations. Training uses the first eligible short pairs in pack order, writes source metadata and a **new** directory with NPZ, native model and training recall. For fine-tuning, pass `--base` with a compatible Grove byte-chat NPZ. No implicit changes to deployed models. For retrieval, use the database rather than expecting neural memorization of an entire reference library.
+
+## Grove v0.9 · accuracy experiments
+
+See [measured results, source credits, limits and training instructions](releases/v0.9/README.md). The included INT8 semantic vectors improve `/choose`, `/extract`, `/findanswer` and `/related` without requiring PyTorch at runtime. `/program` is a separate low-accuracy arithmetic experiment, not a replacement for `/math`. These are specialist models, not an upgraded general chat model.
+
+Optional local Qwen3-0.6B Q4_K_M chat and constrained `/choose` backend (about 397 MB download, allow additional space for installation):
+
+```sh
+.venv/bin/python -m pip install 'llama-cpp-python==0.3.16'
+.venv/bin/python fetch09.py
+```
+
+Restart the dashboard and select **Qwen3 0.6B · Q4**. The download is explicit and checksum verified; inference is offline. Use **Local tools** for the Grove semantic ranker. The Qwen model can still give false answers. No Raspberry Pi inference speed is claimed.
+
+## Grove v0.10 · task accuracy
+
+`/program` and `/word` now compare candidate calculations using a learned ranker and handle common equal-group, count and percentage questions. `/choose` adds training-corpus word associations in Local tools mode. `/extract` and `/findanswer` use the new contextual reader. Use `/program09`, `/word07`, `/choose09` or `/extract09` for the previous predictors. The algorithms remain experimental, especially arithmetic. See [matched results, regressions and training instructions](releases/v0.10/README.md).
+
+[Optional v0.11 Qwen2.5 backend and paired accuracy benchmarks](releases/v0.11/README.md)
+
+[Assisted word problems and evaluation (v0.12)](releases/v0.12/README.md)
+
+[Passage reading and trained question ranking (v0.13)](releases/v0.13/README.md)
+
+[Optional film evidence for /fact and evaluation](releases/v0.14/README.md)
+
+[Optional Hot 100 performer evidence and paired results](releases/v0.15/README.md)
+
+[Offline Wikipedia passage search and routing experiments](releases/v0.16/README.md)
+
+[Learned passage ranking and paired evaluation](releases/v0.17/README.md)
+
+[Compact joint span reader and full development results](releases/v0.18/README.md)
+
+[Compact reader context correction and paired results](releases/v0.19/README.md)
+
+[Optional MobileBERT reader: installation and paired benchmarks](releases/v0.20/README.md)
+
+[Army manuals: experimental Grove model and offline excerpt search](releases/v0.21/README.md)
+
+[Accuracy and retention audit, manual exam and release check](releases/v0.22/README.md) · try `/accuracy`
+
+[Exact decimal arithmetic category pass and independent tests](releases/v0.23/README.md)
+
+[Chronological location tracker and bAbI regression evaluation](releases/v0.24/README.md) · try `/track`
+
+[Controlled-English logic benchmark and usage](releases/v0.25/README.md) · try `/logic`
+
+[Physical conversion audit and reproducible external tests](releases/v0.26/README.md)
+
+[Offline intent classifier and CLINC150 benchmark](releases/v0.27/README.md) · try `/intent`
+
+[Optional dense factual retrieval experiment](releases/v0.28/README.md) · `/fact28`
+
+[Offline Wikipedia biographies and birth-year audit](releases/v0.29/README.md) · `/bio`
+
+[Offline biography keyword search and alternate names](releases/v0.30/README.md) · `/biosearch`
+
+[Two-source biography lookup and conflict reporting](releases/v0.31/README.md)
+
+[Country and territory lookup, source license and capital evaluation](releases/v0.32/README.md) · `/geo`
+
+[Multi-passage question answering and evaluation](releases/v0.33/README.md) · `/manualqa` and `/wikiqa`
+
+[Intent recognition with swapped-letter recovery](releases/v0.34/README.md)
+
+[Experimental worked-example arithmetic and resumable benchmark](releases/v0.35/README.md) · `/word35`
+
+[Experimental arithmetic retry](releases/v0.36/README.md) · `/word36`
+
+[Exact arithmetic program evaluation](releases/v0.37/README.md) · `/word37`
+
+[Experimental retrieval of worked arithmetic examples](releases/v0.38/README.md) · `/word38`
+
+[Learned arithmetic example selection](releases/v0.39/README.md) · `/word39`
+
+[Positional program transfer: rejected experiments and coverage analysis](releases/v0.40/README.md)
+
+[Local equation verification, MiniLM retrieval and Kiwix archives](releases/v0.41/README.md) · `/equation`, `/semantic41`, `/zim`
+
+[Hybrid manual retrieval](releases/v0.42/README.md) · `/manual42`
+
+[Evidence-weighted answer selection](releases/v0.43/README.md) · `/manualqa43`
+
+[Frozen 40-question manual transfer evaluation](releases/v0.44/README.md) · `/accuracy`
+
+[Phrase-assisted manual QA and retest](releases/v0.45/README.md) · `/manualqa45`
+
+[Experimental WebQuestions retrieval](releases/v0.46/README.md) · `/fact46`
+
+[Expanded offline encyclopedia search](releases/v0.47/README.md) · `/library47`
+
+[Passage-assisted factual retrieval](releases/v0.48/README.md) · `/fact48`
+
+[Relationship reranking experiments and negative results](releases/v0.49/README.md)
+
+[Multi-document selection and reading](releases/v0.50/README.md) · `/bridge`
+
+[Directed two-document reading](releases/v0.51/README.md) · `/bridge51`
+
+[Comparing dates and quantities across documents](releases/v0.52/README.md) · `/bridge52`
+
+[Command-free specialist selection and examples](releases/v0.53/README.md)
+
+[Linked geography questions and session follow-ups](releases/v0.54/README.md)
+
+[Biography follow-ups and age calculations](releases/v0.55/README.md)
+
+[Working memory and topic switching](releases/v0.56/README.md)
+
+[Semantic session search](releases/v0.57/README.md) · `/recall solar battery location`
+
+[Conversational recall](releases/v0.58/README.md) · “What did we discuss about solar batteries?”
+
+[Battery-bank calculations from conversation history](releases/v0.59/README.md)
+
+[Default passage reading](releases/v0.60/README.md) · `/extract` prefers installed MobileBERT in Local tools.
+
+[Two-document date comparison](releases/v0.61/README.md) · recovery of joined calendar dates.
+
+[Yes/no comparisons across documents](releases/v0.62/README.md) · optional local Qwen.
+
+[Semantic factual ranking](releases/v0.63/README.md) · `/fact63` with local MiniLM.
+
+[Full-bank MiniLM retrieval](releases/v0.64/README.md) · experimental `/fact64`.
+
+[Learned factual answer selector](releases/v0.65/README.md) · experimental `/fact65`.

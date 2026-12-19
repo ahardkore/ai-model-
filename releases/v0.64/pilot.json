@@ -1,0 +1,24 @@
+{
+  "results": {
+    "total": 300,
+    "old": 86,
+    "new": 88,
+    "fixed": 6,
+    "regressed": 4,
+    "attempts": 300
+  },
+  "diagnostic": {
+    "lex6": 113,
+    "dense40": 138,
+    "union": 139,
+    "dense_first": 90,
+    "10_fixed": 7,
+    "10_lost": 6,
+    "20_fixed": 6,
+    "20_lost": 4,
+    "40_fixed": 9,
+    "40_lost": 4,
+    "80_fixed": 11,
+    "80_lost": 5
+  }
+}

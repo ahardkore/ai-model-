@@ -1,0 +1,66 @@
+--- science07.py
++++ science_before26.py
+@@ -10,18 +10,13 @@
+     import pint
+     result=pint.UnitRegistry()
+     result.define('bpm = 1 / minute')
+-    for definition in ('water_column_meter = 9806.65 * pascal', 'ten_years = 10 * year',
+-                       'swedish_tablespoon = 15 * milliliter', 'swedish_teaspoon = 5 * milliliter',
+-                       'swedish_spice = milliliter', 'swedish_kanna = 2.617 * liter',
+-                       'swedish_coffee = 150 * milliliter', 'swedish_glass = 200 * milliliter'):
+-        result.define(definition)
+     return result
+ 
+ 
+ def unit(text):
+     # Unit names and small integral powers only. No evaluation of quantity strings.
+     text=text.strip().replace('°C','degC').replace('°F','degF').replace('²','^2').replace('³','^3').replace('·','*')
+-    if not re.fullmatch(r'[a-zA-ZµμΩ%_]+(?:\^-?[1-9])?(?:(?:\s*[*/]\s*|\s+)[a-zA-ZµμΩ%_]+(?:\^-?[1-9])?)*',text):
++    if not re.fullmatch(r'[a-zA-ZµμΩ%]+(?:\^-?[1-9])?(?:(?:\s*[*/]\s*|\s+)[a-zA-ZµμΩ%]+(?:\^-?[1-9])?)*',text):
+         raise ValueError('Use unit symbols such as kg, m/s^2 or J/kg/K')
+     return registry().parse_units(text)
+ 
+@@ -33,41 +28,10 @@
+     return registry().Quantity(float(m[1]),unit(m[2] or default))
+ 
+ 
+-# Conversion-only shorthand. Do not redefine electrical C and F in formulas.
+-ALIASES = {'msk':'swedish_tablespoon','tsk':'swedish_teaspoon','krm':'swedish_spice',
+-           'kanna':'swedish_kanna','kkp':'swedish_coffee','glas':'swedish_glass',
+-           'decade':'ten_years','decades':'ten_years','ft-us':'survey_foot','nMi':'nautical_mile','g-force':'standard_gravity',
+-           'g0':'standard_gravity','ft-cd':'lm/ft^2','ac':'acre','st':'stone',
+-           'fl-oz':'fluid_ounce','Tbs':'tablespoon','pnt':'pint','Wm':'W*min',
+-           'Ws':'W*s','mt':'metric_ton','ft-lb':'ft*lbf','°':'degree',
+-           'Nm':'N*m','cNm':'cN*m','dNm':'dN*m','kgm':'kgf*m','kg-cm':'kgf*cm',
+-           'lbf-ft':'lbf*ft','lbf-in':'lbf*in','ozf-in':'ozf*in','PS':'metric_horsepower'}
+-
+-def conversion_unit(raw, other):
+-    if raw=='mH2O':return 'water_column_meter'
+-    if raw=='mu' and other in ('ms','s','min','h'):return 'microsecond'
+-    temp={'F':'degF','C':'degC','R':'degR','K':'K'}
+-    if raw in temp and other in {*temp,'degC','degF','°F','°C','kelvin','degR'}:
+-        return temp[raw]
+-    if raw=='a' and re.search('[²2]$|^(ha|ac|acre)$',other):return 'are'
+-    if raw=='c' and other.endswith('C'):return 'C'
+-    if raw=='mil' and other in ('ft','m','in','mm','cm'):return 'thou'
+-    if raw in ALIASES:return ALIASES[raw]
+-    raw=raw.replace('fl oz','fluid_ounce')
+-    raw=re.sub(r'(?<=[a-zA-Zµμ])([23])\b',r'^\1',raw)
+-    return re.sub(r'[a-zA-Z°]+(?:-[a-zA-Z]+)?|g0',lambda m:ALIASES.get(m[0],m[0]),raw)
+-
+ def convert(text):
+     a,b=re.split(r'\s+to\s+',text.strip(),flags=re.I)
+-    m=re.fullmatch(r'([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.+)',a)
+-    if not m:raise ValueError('Expected a number and unit')
+-    src,dst=conversion_unit(m[2],b),conversion_unit(b,m[2])
+-    value=quantity(m[1]+' '+src).to(unit(dst)).magnitude
+-    # Angular velocity uses radians, frequency counts full cycles.
+-    angular={'rpm','deg/s','rad/s','degree/s','radian/s','revolution/minute'}
+-    if src in angular and dst.endswith(('Hz','hertz')):value/=math.tau
+-    if dst in angular and src.endswith(('Hz','hertz')):value*=math.tau
+-    if dst in ('degC','degF','°C','°F') and abs(value)<1e-12:
++    value=quantity(a).to(unit(b)).magnitude
++    if b in ('degC','degF','°C','°F') and abs(value)<1e-12:
+         value=0
+     return display(value,b)
+ 

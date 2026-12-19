@@ -1,0 +1,22 @@
+{
+  "results": {
+    "total": 2310,
+    "old": 621,
+    "new": 645,
+    "fixed": 52,
+    "regressed": 28,
+    "attempts": 2310
+  },
+  "diagnostic": {
+    "0_fixed": 54,
+    "0_lost": 29,
+    "0.1_fixed": 53,
+    "0.1_lost": 30,
+    "0.25_fixed": 52,
+    "0.25_lost": 28,
+    "0.5_fixed": 47,
+    "0.5_lost": 22,
+    "1_fixed": 45,
+    "1_lost": 21
+  }
+}

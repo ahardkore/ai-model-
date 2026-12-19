@@ -1,0 +1,388 @@
+{
+  "v0.44": {
+    "scores": {
+      "attempts": 40,
+      "total": 40,
+      "old": 35,
+      "new": 37,
+      "fixed": 4,
+      "regressed": 2,
+      "source": 39
+    },
+    "details": [
+      {
+        "ref": 18,
+        "answer": "one",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 18"
+      },
+      {
+        "ref": 70,
+        "answer": "The approved training plan",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 70"
+      },
+      {
+        "ref": 81,
+        "answer": "RC commanders",
+        "correct": false,
+        "source": "FM 7-0 \u00b7 excerpt 195"
+      },
+      {
+        "ref": 94,
+        "answer": "the chain of command",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 94"
+      },
+      {
+        "ref": 138,
+        "answer": "annually, semi-annually, and quarterly",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 138"
+      },
+      {
+        "ref": 157,
+        "answer": "The skills and proficiencies Soldiers train",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 157"
+      },
+      {
+        "ref": 158,
+        "answer": "Figure C-2",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 158"
+      },
+      {
+        "ref": 169,
+        "answer": "OPFOR tasks",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 169"
+      },
+      {
+        "ref": 170,
+        "answer": "T&EO",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 170"
+      },
+      {
+        "ref": 183,
+        "answer": "Leader participation",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 183"
+      },
+      {
+        "ref": 402,
+        "answer": "profession of arms",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 402"
+      },
+      {
+        "ref": 415,
+        "answer": "Talent management",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 415"
+      },
+      {
+        "ref": 425,
+        "answer": "formal systems and informal practices",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 425"
+      },
+      {
+        "ref": 427,
+        "answer": "purposeful and goal oriented",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 427"
+      },
+      {
+        "ref": 430,
+        "answer": "A clear leadership requirements framework",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 430"
+      },
+      {
+        "ref": 443,
+        "answer": "understand, visualize, describe, direct, lead, and assess",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 443"
+      },
+      {
+        "ref": 469,
+        "answer": "ADP 6-22",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 469"
+      },
+      {
+        "ref": 474,
+        "answer": "ability to provide feedback to subordinates",
+        "correct": false,
+        "source": "FM 6-22 \u00b7 excerpt 474"
+      },
+      {
+        "ref": 478,
+        "answer": "how a leader interacts with and influences others",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 478"
+      },
+      {
+        "ref": 496,
+        "answer": "all Army Soldiers and DA Civilians",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 496"
+      },
+      {
+        "ref": 1141,
+        "answer": "27th Division",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1141"
+      },
+      {
+        "ref": 1144,
+        "answer": "initial training",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1144"
+      },
+      {
+        "ref": 1145,
+        "answer": "they atrophy",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1145"
+      },
+      {
+        "ref": 1148,
+        "answer": "their jobs and the needs of the mission",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1148"
+      },
+      {
+        "ref": 1152,
+        "answer": "the Mongols",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1152"
+      },
+      {
+        "ref": 1153,
+        "answer": "deliberate effort and practice",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1153"
+      },
+      {
+        "ref": 1211,
+        "answer": "Posse Comitatus Act of 1878",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1211"
+      },
+      {
+        "ref": 1217,
+        "answer": "institutional forces",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1217"
+      },
+      {
+        "ref": 1264,
+        "answer": "civilian leaders in charge",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1264"
+      },
+      {
+        "ref": 1273,
+        "answer": "Audie Murphy",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1273"
+      },
+      {
+        "ref": 1302,
+        "answer": "FM 7-22, Holistic Health and Fitness",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1302"
+      },
+      {
+        "ref": 1310,
+        "answer": "DA H2F leadership",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1310"
+      },
+      {
+        "ref": 1321,
+        "answer": "The Holistic Health and Fitness",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1321"
+      },
+      {
+        "ref": 1403,
+        "answer": "half",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1403"
+      },
+      {
+        "ref": 1414,
+        "answer": "Structural capabilities",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1414"
+      },
+      {
+        "ref": 1447,
+        "answer": "over three decades",
+        "correct": false,
+        "source": "FM 7-22 \u00b7 excerpt 1447"
+      },
+      {
+        "ref": 1462,
+        "answer": "adulthood",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1462"
+      },
+      {
+        "ref": 1505,
+        "answer": "FM 7-0",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1505"
+      },
+      {
+        "ref": 1514,
+        "answer": "the objective",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1514"
+      },
+      {
+        "ref": 1520,
+        "answer": "two-week to multi-month",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1520"
+      }
+    ]
+  },
+  "v0.22": {
+    "scores": {
+      "attempts": 20,
+      "total": 20,
+      "old": 20,
+      "new": 20,
+      "fixed": 0,
+      "regressed": 0,
+      "source": 20
+    },
+    "details": [
+      {
+        "ref": 132,
+        "answer": "evaluation results",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 132"
+      },
+      {
+        "ref": 192,
+        "answer": "to coordinate their training efforts with those of the company",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 192"
+      },
+      {
+        "ref": 196,
+        "answer": "Platoon leaders",
+        "correct": true,
+        "source": "FM 7-0 \u00b7 excerpt 196"
+      },
+      {
+        "ref": 520,
+        "answer": "the observed situation",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 520"
+      },
+      {
+        "ref": 536,
+        "answer": "Setting conditions and providing feedback and advice",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 536"
+      },
+      {
+        "ref": 616,
+        "answer": "Ulysses S. Grant",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 616"
+      },
+      {
+        "ref": 888,
+        "answer": "service ethos",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 888"
+      },
+      {
+        "ref": 916,
+        "answer": "to ensure shared understanding",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 916"
+      },
+      {
+        "ref": 1060,
+        "answer": "AR 350-1",
+        "correct": true,
+        "source": "FM 6-22 \u00b7 excerpt 1060"
+      },
+      {
+        "ref": 1195,
+        "answer": "prevent conflict",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1195"
+      },
+      {
+        "ref": 1198,
+        "answer": "319th Airborne Field Artillery",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1198"
+      },
+      {
+        "ref": 1204,
+        "answer": "General George Washington",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1204"
+      },
+      {
+        "ref": 1215,
+        "answer": "about two-thirds",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1215"
+      },
+      {
+        "ref": 1232,
+        "answer": "communications",
+        "correct": true,
+        "source": "FM 1 \u00b7 excerpt 1232"
+      },
+      {
+        "ref": 1340,
+        "answer": "The United States Army Center for Initial Military Training",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1340"
+      },
+      {
+        "ref": 1348,
+        "answer": "FM 7-22",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1348"
+      },
+      {
+        "ref": 1420,
+        "answer": "proactive, active, and reactive",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1420"
+      },
+      {
+        "ref": 1644,
+        "answer": "syrups and other caloric sweeteners",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1644"
+      },
+      {
+        "ref": 1776,
+        "answer": "Goal-setting",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 1776"
+      },
+      {
+        "ref": 2028,
+        "answer": "Proactive health",
+        "correct": true,
+        "source": "FM 7-22 \u00b7 excerpt 2028"
+      }
+    ]
+  }
+}

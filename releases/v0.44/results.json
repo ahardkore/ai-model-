@@ -1,0 +1,575 @@
+{
+  "scores": {
+    "total": 40,
+    "old": 34,
+    "new": 35,
+    "fixed": 1,
+    "regressed": 0,
+    "attempts": 40,
+    "pool": 39,
+    "top4": 39,
+    "source": 39
+  },
+  "details": [
+    {
+      "ref": 18,
+      "manual": "FM 7-0",
+      "top4": [
+        18,
+        32,
+        57,
+        139
+      ],
+      "selected": 18,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "one"
+    },
+    {
+      "ref": 70,
+      "manual": "FM 7-0",
+      "top4": [
+        70,
+        76,
+        69,
+        32
+      ],
+      "selected": 70,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "The approved training plan"
+    },
+    {
+      "ref": 81,
+      "manual": "FM 7-0",
+      "top4": [
+        195,
+        81,
+        144,
+        213
+      ],
+      "selected": 81,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "qualified trainers"
+    },
+    {
+      "ref": 94,
+      "manual": "FM 7-0",
+      "top4": [
+        94,
+        20,
+        65,
+        1674
+      ],
+      "selected": 94,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "the chain of command"
+    },
+    {
+      "ref": 138,
+      "manual": "FM 7-0",
+      "top4": [
+        142,
+        138,
+        137,
+        60
+      ],
+      "selected": 138,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "annually, semi-annually, and quarterly"
+    },
+    {
+      "ref": 157,
+      "manual": "FM 7-0",
+      "top4": [
+        157,
+        98,
+        152,
+        105
+      ],
+      "selected": 157,
+      "old_correct": false,
+      "new_correct": true,
+      "answer": "The skills and proficiencies Soldiers train"
+    },
+    {
+      "ref": 158,
+      "manual": "FM 7-0",
+      "top4": [
+        158,
+        25,
+        63,
+        39
+      ],
+      "selected": 158,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "C-2"
+    },
+    {
+      "ref": 169,
+      "manual": "FM 7-0",
+      "top4": [
+        169,
+        268,
+        134,
+        279
+      ],
+      "selected": 169,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "OPFOR tasks"
+    },
+    {
+      "ref": 170,
+      "manual": "FM 7-0",
+      "top4": [
+        170,
+        167,
+        48,
+        299
+      ],
+      "selected": 170,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "task\u2019s T&EO"
+    },
+    {
+      "ref": 183,
+      "manual": "FM 7-0",
+      "top4": [
+        183,
+        215,
+        180,
+        197
+      ],
+      "selected": 183,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "Leader participation"
+    },
+    {
+      "ref": 402,
+      "manual": "FM 6-22",
+      "top4": [
+        402,
+        1005,
+        1092,
+        496
+      ],
+      "selected": 402,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "profession of arms"
+    },
+    {
+      "ref": 415,
+      "manual": "FM 6-22",
+      "top4": [
+        415,
+        785,
+        784,
+        883
+      ],
+      "selected": 415,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "Talent management"
+    },
+    {
+      "ref": 425,
+      "manual": "FM 6-22",
+      "top4": [
+        500,
+        425,
+        1785,
+        871
+      ],
+      "selected": 425,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "formal systems and informal practices"
+    },
+    {
+      "ref": 427,
+      "manual": "FM 6-22",
+      "top4": [
+        435,
+        566,
+        1438,
+        887
+      ],
+      "selected": 435,
+      "old_correct": false,
+      "new_correct": false,
+      "answer": "climate, identity, and cohesion"
+    },
+    {
+      "ref": 430,
+      "manual": "FM 6-22",
+      "top4": [
+        430,
+        639,
+        640,
+        1071
+      ],
+      "selected": 430,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "A clear leadership requirements framework"
+    },
+    {
+      "ref": 443,
+      "manual": "FM 6-22",
+      "top4": [
+        443,
+        430,
+        428,
+        431
+      ],
+      "selected": 443,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "understand, visualize, describe, direct, lead, and assess"
+    },
+    {
+      "ref": 469,
+      "manual": "FM 6-22",
+      "top4": [
+        469,
+        726,
+        1098,
+        428
+      ],
+      "selected": 469,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "ADP 6-22"
+    },
+    {
+      "ref": 474,
+      "manual": "FM 6-22",
+      "top4": [
+        474,
+        462,
+        537,
+        460
+      ],
+      "selected": 474,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "provide feedback to subordinates"
+    },
+    {
+      "ref": 478,
+      "manual": "FM 6-22",
+      "top4": [
+        478,
+        502,
+        501,
+        531
+      ],
+      "selected": 478,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "how a leader interacts with and influences others"
+    },
+    {
+      "ref": 496,
+      "manual": "FM 6-22",
+      "top4": [
+        496,
+        424,
+        482,
+        925
+      ],
+      "selected": 496,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "all Army Soldiers and DA Civilians"
+    },
+    {
+      "ref": 1141,
+      "manual": "FM 1",
+      "top4": [
+        1141,
+        1139,
+        1140,
+        1157
+      ],
+      "selected": 1141,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "27th Division"
+    },
+    {
+      "ref": 1144,
+      "manual": "FM 1",
+      "top4": [
+        1144,
+        371,
+        1595,
+        1164
+      ],
+      "selected": 1144,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "initial training"
+    },
+    {
+      "ref": 1145,
+      "manual": "FM 1",
+      "top4": [
+        1145,
+        777,
+        1144,
+        1174
+      ],
+      "selected": 1145,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "they atrophy"
+    },
+    {
+      "ref": 1148,
+      "manual": "FM 1",
+      "top4": [
+        1148,
+        669,
+        39,
+        453
+      ],
+      "selected": 1148,
+      "old_correct": false,
+      "new_correct": false,
+      "answer": "according to their jobs and the needs of the mission"
+    },
+    {
+      "ref": 1152,
+      "manual": "FM 1",
+      "top4": [
+        1152,
+        1278,
+        617,
+        1279
+      ],
+      "selected": 1152,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "the Mongols"
+    },
+    {
+      "ref": 1153,
+      "manual": "FM 1",
+      "top4": [
+        1153,
+        1295,
+        888,
+        1138
+      ],
+      "selected": 1153,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "deliberate effort and practice"
+    },
+    {
+      "ref": 1211,
+      "manual": "FM 1",
+      "top4": [
+        1211,
+        1285,
+        1210,
+        1199
+      ],
+      "selected": 1211,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "Posse Comitatus Act of 1878"
+    },
+    {
+      "ref": 1217,
+      "manual": "FM 1",
+      "top4": [
+        1217,
+        1290,
+        1214,
+        1215
+      ],
+      "selected": 1217,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "institutional forces"
+    },
+    {
+      "ref": 1264,
+      "manual": "FM 1",
+      "top4": [
+        1264,
+        1184,
+        1257,
+        1211
+      ],
+      "selected": 1264,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "civilian leaders in charge"
+    },
+    {
+      "ref": 1273,
+      "manual": "FM 1",
+      "top4": [
+        1273,
+        1170,
+        888,
+        1174
+      ],
+      "selected": 1273,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "Audie Murphy"
+    },
+    {
+      "ref": 1302,
+      "manual": "FM 7-22",
+      "top4": [
+        1302,
+        1348,
+        1303,
+        1290
+      ],
+      "selected": 1302,
+      "old_correct": false,
+      "new_correct": false,
+      "answer": "Holistic Health and Fitness"
+    },
+    {
+      "ref": 1310,
+      "manual": "FM 7-22",
+      "top4": [
+        1336,
+        1310,
+        1335,
+        1341
+      ],
+      "selected": 1310,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "DA H2F leadership"
+    },
+    {
+      "ref": 1321,
+      "manual": "FM 7-22",
+      "top4": [
+        1321,
+        1332,
+        1306,
+        1338
+      ],
+      "selected": 1321,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "The Holistic Health and Fitness"
+    },
+    {
+      "ref": 1403,
+      "manual": "FM 7-22",
+      "top4": [
+        1403,
+        948,
+        1173,
+        976
+      ],
+      "selected": 1403,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "half"
+    },
+    {
+      "ref": 1414,
+      "manual": "FM 7-22",
+      "top4": [
+        1414,
+        2074,
+        2080,
+        1574
+      ],
+      "selected": 1414,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "Structural capabilities"
+    },
+    {
+      "ref": 1447,
+      "manual": "FM 7-22",
+      "top4": [
+        1447,
+        1496,
+        1307,
+        1352
+      ],
+      "selected": 1447,
+      "old_correct": false,
+      "new_correct": false,
+      "answer": "over three decades"
+    },
+    {
+      "ref": 1462,
+      "manual": "FM 7-22",
+      "top4": [
+        1462,
+        2086,
+        1207,
+        1469
+      ],
+      "selected": 1462,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "adulthood"
+    },
+    {
+      "ref": 1505,
+      "manual": "FM 7-22",
+      "top4": [
+        1505,
+        37,
+        1291,
+        1068
+      ],
+      "selected": 1505,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "FM 7-0"
+    },
+    {
+      "ref": 1514,
+      "manual": "FM 7-22",
+      "top4": [
+        1514,
+        830,
+        2168,
+        207
+      ],
+      "selected": 1514,
+      "old_correct": true,
+      "new_correct": true,
+      "answer": "the objective"
+    },
+    {
+      "ref": 1520,
+      "manual": "FM 7-22",
+      "top4": [
+        1520,
+        1517,
+        1519,
+        1518
+      ],
+      "selected": 1520,
+      "old_correct": false,
+      "new_correct": false,
+      "answer": "5-20"
+    }
+  ]
+}

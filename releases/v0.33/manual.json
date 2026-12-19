@@ -1,0 +1,26 @@
+{
+  "passages": 2260,
+  "scores": {
+    "total": 20,
+    "old": 11,
+    "new": 13,
+    "fixed": 3,
+    "regressed": 1,
+    "attempts": 20
+  },
+  "single_mobile_vs_four": {
+    "total": 20,
+    "old": 10,
+    "new": 13,
+    "fixed": 4,
+    "regressed": 1
+  },
+  "reference_source": {
+    "total": 20,
+    "old": 15,
+    "new": 16,
+    "fixed": 3,
+    "regressed": 2,
+    "available": 18
+  }
+}

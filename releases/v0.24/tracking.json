@@ -1,0 +1,46 @@
+{
+  "groups": {
+    "qa1_single-supporting-fact": {
+      "attempts": 983,
+      "total": 983,
+      "old": 557,
+      "new": 983,
+      "fixed": 426,
+      "regressed": 0,
+      "excluded": 17
+    },
+    "qa2_two-supporting-facts": {
+      "attempts": 1000,
+      "total": 1000,
+      "old": 0,
+      "new": 1000,
+      "fixed": 1000,
+      "regressed": 0
+    },
+    "qa3_three-supporting-facts": {
+      "attempts": 1000,
+      "total": 1000,
+      "old": 81,
+      "new": 1000,
+      "fixed": 919,
+      "regressed": 0
+    }
+  },
+  "total": {
+    "attempts": 2983,
+    "total": 2983,
+    "old": 638,
+    "new": 2983,
+    "fixed": 2345,
+    "regressed": 0,
+    "excluded": 17
+  },
+  "sha256": {
+    "qa1_single-supporting-fact_train.txt": "749ea9f7c99070feb2d88c975a254417a0dcc8274add4435ae5ae24c7afc7e9d",
+    "qa1_single-supporting-fact_test.txt": "55acf66cef2f6d798e2aa1d056e1ec8f24e910ea9215b639450574321132959b",
+    "qa2_two-supporting-facts_train.txt": "d4074c0c5d54f70ce2f538056ce2b6ef6a313da336da4245f1a24f1298e37ef3",
+    "qa2_two-supporting-facts_test.txt": "eff93fb9cd81ba02eb765772cf7cc269769ed44ec71cbbbc19cfb16ee5eba0f6",
+    "qa3_three-supporting-facts_train.txt": "d125e8d2987ef764d107bf9f23223bfd166400581c1ace418533b540fd19592f",
+    "qa3_three-supporting-facts_test.txt": "17795c977100baf8188f386522ae301b62d6c1a13efc01b3aea781e588b4d57f"
+  }
+}

@@ -8,7 +8,7 @@ def history(path, session, *, append=None, clear=False):
         db.execute('CREATE TABLE IF NOT EXISTS turns (id INTEGER PRIMARY KEY, session TEXT, question TEXT, answer TEXT)')
         if clear:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            for name in ('turns','facts','work','notes','activity','preferences','readings','readers','books','book_text'):
+            for name in ('turns','facts','work','notes','activity','preferences','readings','readers','books','book_text','chapters','edges','book_words','book_vectors'):
                 if name in tables:
                     db.execute(f'DELETE FROM {name} WHERE session=?',(session,))
         if append:

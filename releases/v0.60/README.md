@@ -1,0 +1,5 @@
+# Default passage reading
+
+With [MobileBERT installed](../v0.20/README.md), `/extract passage | question` now uses the offline contextual reader, except when explicitly using the existing Qwen teacher. Missing files or dependencies retain compact Extract19. `/extract19` forces compact and `/extract20` forces MobileBERT. No automatic downloads. Both readers assume an answer exists in the supplied text.
+
+Run `OPENBLAS_NUM_THREADS=1 python compare60.py /tmp/dev-v1.1.json 500` with Stanford SQuAD 1.1 development data. Exclude every passage in the seed-2020 v20 sample, then sample 500 of 6,014 remaining questions with seed 60. Compare answer spans directly, best normalized exact match and token F1 over reference answers. See reading.json. 232 → 434 exact, 211 fixed, 9 lost. Approximate 95% Wilson interval for MobileBERT exact match: 83.6–89.5%. The lower bound misses the 85% acceptance criterion. This split was used in earlier development, questions may share passages, and upstream training provenance is uncertain. This measures routing to existing weights, not new training or general QA. Median inference on this CPU was 267 ms, not a Pi measurement.

@@ -1,0 +1,9 @@
+{
+  "total": 1319,
+  "old": 148,
+  "new": 109,
+  "fixed": 42,
+  "regressed": 81,
+  "attempts": 1289,
+  "old_attempts": 1283
+}

@@ -1,4 +1,5 @@
 import argparse
+import packs08
 import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -68,6 +69,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 shutil.copyfileobj(file, self.wfile)
             return
+        if self.path == '/packs':
+            return self.reply(packs08.inventory(bot.packs))
+        if self.path == '/stem':
+            from science07 import FORMULAS,BIO
+            return self.reply(dict(formulas={name:dict(inputs=spec,unit=unit,rule=rule)
+                                   for name,(spec,unit,rule,_) in FORMULAS.items()},biology=list(BIO)))
         if self.path == '/diagnostics':
             return self.reply(check(cfg,args.preview))
         if self.path == '/status':
@@ -106,6 +113,14 @@ class Handler(BaseHTTPRequestHandler):
             action, session = req['action'], req['session']
             if action in ('project','saveEntry','removeEntry','addTask','toggleTask','removeTurn','backup','restore'):
                 return self.reply(project(bot.db, session, req))
+            if action in ('installPack','removePack'):
+                name=req['slug']
+                if name not in packs08.CATALOG:
+                    raise ValueError('Manage custom packs with packs08.py')
+                with packs08.connect(bot.packs) as db:
+                    if action=='installPack': packs08.install(db,name)
+                    else: packs08.remove(db,name)
+                return self.reply(packs08.inventory(bot.packs))
             if action == 'due':
                 return self.reply(dict(due=due_reminders(bot.db,session)))
             if action == 'evaluate':
@@ -117,6 +132,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(evaluate(studio.root/(version+'.npz'),cases))
             if action == 'compare':
                 return self.reply(dict(scores=studio.compare(req)))
+            if action == 'embedLibrary':
+                from library_vectors import build
+                from books import init
+                with closing(sqlite3.connect(bot.db)) as db,db:
+                    init(db)
+                    message=build(db,session)
+                return self.reply(dict(message=message))
             if action == 'readingExamples':
                 from reader import examples
                 return self.reply(dict(content='\n'.join(json.dumps(row,ensure_ascii=False) for row in examples(bot.db,session))))
@@ -153,10 +175,17 @@ if __name__ == '__main__':
     args = parser.parse_args()
     cfg = json.loads(Path('settings.json').read_text())
     if args.preview:
-        cfg = dict(index=False, models={'Tiny demo':'demo-preview.npz'} if Path('demo-preview.npz').exists() else {}, profiles={'Default':'','Brief':''}, knowledge={'raspberry pi':'A Raspberry Pi is a small single-board computer.', 'training':'Run tiny.py with --checkpoint state.npz to save progress.'})
+        cfg = dict(packs_db='preview-packs.db',index=False, models={'Tiny demo':'demo-preview.npz'} if Path('demo-preview.npz').exists() else {}, profiles={'Default':'','Brief':''}, knowledge={'raspberry pi':'A Raspberry Pi is a small single-board computer.', 'training':'Run tiny.py with --checkpoint state.npz to save progress.'})
+        from qwen09 import register
+        register(cfg)
+        import teacher11
+        teacher11.register(cfg)
         if os.access('grove',os.X_OK):
-            for version in ('v0.4','v0.3','v0.2','v0.1'):
-                for size in ('Lite','Micro','Nano','Standard','Plus','Distilled','Lite-Q4'):
+            manual = Path('models/Grove-Manuals-v0.21.grove')
+            if manual.is_file():
+                cfg['models']['Grove Manuals · v0.21 (experimental)'] = str(manual)
+            for version in ('v0.8','v0.5','v0.4','v0.3','v0.2','v0.1'):
+                for size in ('Lite','Micro','Nano','Standard','Plus','Distilled','Lite-Q4','Pocket','Reader','Facts'):
                     path = Path('models') / f'Grove-{size}-{version}.grove'
                     if path.is_file():
                         cfg['models'][f'Grove {size} · {version}'] = str(path)

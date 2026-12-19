@@ -16,6 +16,9 @@ def profile(path,threads):
     startup=perf_counter()-start
     try:
         prompts=['Hello','What is RAM?','In brief, describe a CPU.','Which Linux command can list files?']
+        if path.name.endswith('v0.5.grove'):
+            prompts=['A is red. B is blue. Color of A?', 'A has tag 2. B has tag 5. Tag of B?',
+                     'A is in Bern. B is in Lima. Where is A?', 'A opened in 1992. B opened in 1994. When did B open?']
         answers=[]
         times=[]
         for i in range(6):
@@ -34,8 +37,9 @@ def profile(path,threads):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--threads',type=int,nargs='+',default=[1,2,4])
+    parser.add_argument('--version',choices=['v0.4','v0.5'],default='v0.4')
     args=parser.parse_args()
     if min(args.threads)<1:
         parser.error('positive thread counts required')
-    print(json.dumps(dict(device=report(),runs=[profile(p,t) for p in sorted(Path('models').glob('*-v0.4.grove'))
+    print(json.dumps(dict(device=report(),runs=[profile(p,t) for p in sorted(Path('models').glob('*-'+args.version+'.grove'))
                                                 for t in args.threads]),indent=2))

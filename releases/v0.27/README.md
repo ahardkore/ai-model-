@@ -1,0 +1,7 @@
+# Closed-set intent classification
+
+`/intent set a timer for ten minutes` labels a request across 150 classes. `/utility` restricts prediction to calculator, date, definition, flip_coin, measurement_conversion, roll_dice, spelling, time, timer, translate, weather, tell_joke. These commands classify only. They do not execute tools, replace existing routes or detect out-of-scope input.
+
+Run `OPENBLAS_NUM_THREADS=1 python train27.py /tmp/clinc27` in the project environment with torch and the v0.9 Potion vectors. Downloads pinned CLINC150 data if absent, verifies SHA-256, fits a linear classifier on two pooled embeddings plus a learned sum of unigram and bigram weights. Training split only (15,000), checkpoint chosen by highest validation count over 16 epochs (3,000 validation). Inference uses NumPy. The benchmark compares a nearest training phrase cosine baseline using pi_ai features, not the live tool dispatcher. Test excludes 23 normalized token sequence overlaps with training, validation or earlier test rows. The preselected utility test restricts both questions and allowed classes, and overlaps the broad benchmark. Neither score meets the 98% lower-bound requirement. No out-of-scope split evaluated.
+
+Data and derived weights/results: Larson et al. (2019), An Evaluation Dataset for Intent Classification and Out-of-Scope Prediction, [CLINC OOS](https://github.com/clinc/oos-eval/tree/828f8093932c8fe6ca7936c3d2e52903b1c523de), CC BY 3.0 (LICENSE-clinc). No raw utterances bundled.

@@ -1,0 +1,7 @@
+# Controlled English logic
+
+`/logic A is larger than B. B is larger than C. | Is A larger than C?` uses transitive size order (fit means smaller in this task). It also handles explicit category fear rules and color induction when observed peers agree. Induction is a guess, not a logical entailment. This specialist assumes simple English statements, not unrestricted prose or real-world geometry. `/track` additionally accepts plural questions.
+
+`OPENBLAS_NUM_THREADS=1 python compare25.py /tmp/babi25` downloads data only from [this pinned mirror](https://github.com/1202kbs/MemN2N-Tensorflow/tree/4eec02fc619f96555a5f686fc7463d8a78f681a2/bAbI/en-10k) of Facebook Research bAbI (Weston et al., Towards AI-Complete Question Answering). Use an empty folder for fresh inputs. Solver developed using training stories; digest recorded before fetching the tests. No neural weights trained. As in v0.24, remove prior questions, supporting IDs and answers. Exclude identical (body, question) strings seen in training or earlier test cases within each task. Count all abstentions as misses. Compare literal answers to the v0.19 extractive baseline, which cannot in general produce absent words like yes/no. Source hashes in logic.json.
+
+Held-out results: 2216/2280, 64 unanswered, no losses. This passes the 80% audit for this scoped synthetic test. Stories share templates and multiple questions per story so the nominal Wilson interval is descriptive. This is not a claim about arbitrary logic or general reading. Overall release check remains blocked.

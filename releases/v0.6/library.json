@@ -1,0 +1,18 @@
+{
+  "prior": {
+    "structured": {
+      "total": 64,
+      "exact": 36
+    },
+    "transfer": {
+      "total": 12,
+      "exact": 7
+    }
+  },
+  "paragraphs": 790,
+  "total": 1000,
+  "answer_present_in_first": 871,
+  "library_exact": 316,
+  "library_median_ms": 2.5712705000273672,
+  "elapsed_seconds": 3.059420744000022
+}

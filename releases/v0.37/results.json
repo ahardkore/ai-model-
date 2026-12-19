@@ -1,0 +1,19 @@
+{
+  "decimal": {
+    "total": 1794,
+    "old": 1545,
+    "new": 1794,
+    "fixed": 249,
+    "regressed": 0
+  },
+  "excluded": {
+    "outside_exact_domain": 4940
+  },
+  "steps": {
+    "total": 2846,
+    "old": 2841,
+    "new": 2846,
+    "fixed": 5,
+    "regressed": 0
+  }
+}

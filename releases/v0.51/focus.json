@@ -1,0 +1,9 @@
+{
+  "total": 100,
+  "old": 39,
+  "new": 42,
+  "fixed": 6,
+  "regressed": 3,
+  "focused": 37,
+  "attempts": 100
+}

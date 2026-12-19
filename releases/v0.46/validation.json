@@ -1,0 +1,10 @@
+{
+  "total": 511,
+  "old": 20,
+  "new": 78,
+  "fixed": 58,
+  "regressed": 0,
+  "attempts": 511,
+  "outside_single": 241,
+  "overlap": 3
+}

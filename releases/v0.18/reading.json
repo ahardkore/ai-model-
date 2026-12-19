@@ -1,0 +1,18 @@
+{
+  "training": {
+    "sample": 24000,
+    "eligible": 18845,
+    "corrections": 10588,
+    "replay": 8257,
+    "sha256": "7ce01bb64ba141cc752fb18e87de2176b76e668b96f1a0bfb0f3441eebf5ba51"
+  },
+  "dev": {
+    "old_f1": 0.5517386348219866,
+    "new_f1": 0.5608134807025488,
+    "total": 10570,
+    "old": 4678,
+    "new": 4871,
+    "fixed": 543,
+    "regressed": 350
+  }
+}

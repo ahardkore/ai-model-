@@ -1,0 +1,5 @@
+# Rejected relationship rerankers
+
+No change to `/fact` or `/fact48`. Two alternatives to v0.48: fixed penalties for mismatched relation, answer type and year, or learned residual logits on top of v0.13. The latter uses 140 features covering lexical overlap, question types, years and 43 cue groups. NQ training rows shuffled with seed 13, positions 22000:30000 queried against training only, excluding same-token questions. 3079 groups had 40 lexical candidates and at least one matching answer. Fit 150 full-batch softmax updates with L2 regularization. No evaluation answers in the fit. Training used token overlap shortlists without passage boosts; evaluation used the production BM25 shortlist and v0.48 boosts. This mismatch is a limitation. Sources and setup: v0.13–16, v0.47–48.
+
+With `OPENBLAS_NUM_THREADS=1`, run `python compare49.py /tmp/src08/nqdev --fixed` for facts.json, `python train49.py` to rebuild the ignored experimental weights, then `python compare49.py /tmp/src08/nqdev` for learned.json. Same reused 2610-question NQ development slice. Fixed: 631→619, 24 gains/36 losses. Learned: 631→626, 7 gains/12 losses. Neither justifies deployment.

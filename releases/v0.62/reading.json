@@ -1,0 +1,12 @@
+{
+  "total": 100,
+  "old": 42,
+  "new": 49,
+  "fixed": 7,
+  "regressed": 0,
+  "routed": 8,
+  "fallback": 0,
+  "yes_yes": 6,
+  "no_no": 1,
+  "no_yes": 1
+}

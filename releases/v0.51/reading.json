@@ -1,0 +1,22 @@
+{
+  "titles": {
+    "total": 100,
+    "old": 39,
+    "new": 34,
+    "fixed": 2,
+    "regressed": 7,
+    "attempts": 100,
+    "correct_pair": 27,
+    "links": 37
+  },
+  "linked": {
+    "total": 100,
+    "old": 39,
+    "new": 36,
+    "fixed": 3,
+    "regressed": 6,
+    "attempts": 100,
+    "correct_pair": 28,
+    "links": 37
+  }
+}

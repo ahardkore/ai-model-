@@ -1,0 +1,14 @@
+{
+  "compact_present_returned": 217,
+  "compact_first": 246,
+  "compact_correct_returned": 217,
+  "hybrid_present_returned": 240,
+  "hybrid_first": 250,
+  "hybrid_correct_returned": 240,
+  "compact_present_declined": 33,
+  "hybrid_present_declined": 10,
+  "compact_absent_declined": 244,
+  "hybrid_absent_declined": 248,
+  "compact_absent_returned": 6,
+  "hybrid_absent_returned": 2
+}

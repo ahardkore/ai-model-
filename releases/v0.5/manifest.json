@@ -1,0 +1,59 @@
+{
+  "device": {
+    "board": "Linux",
+    "architecture": "x86_64",
+    "cores": 2,
+    "memory_mib": {
+      "MemTotal": 3939,
+      "MemAvailable": 3627
+    },
+    "suggested_training_flags": "--width 128 --context 128 --heads 2"
+  },
+  "steps": 6000,
+  "review": 1000,
+  "train": 640,
+  "practice": 64,
+  "test": 64,
+  "models": [
+    {
+      "file": "Grove-Pocket-v0.5.grove",
+      "width": 32,
+      "layers": 2,
+      "bytes": 61263,
+      "sha256": "0c3d72427f7e014084dde076d5ea87216f54abd4ada6cccc69698aad9651a18a",
+      "selected": "review",
+      "scores": {
+        "initial": {
+          "practice": 11,
+          "anchors": 57,
+          "test": 18
+        },
+        "review": {
+          "practice": 46,
+          "anchors": 68,
+          "test": 14
+        }
+      }
+    },
+    {
+      "file": "Grove-Reader-v0.5.grove",
+      "width": 64,
+      "layers": 3,
+      "bytes": 194887,
+      "sha256": "da5e7900763fc91698db27ea8c3c6c4ec695a29c30b72eddc23f51d9d695a410",
+      "selected": "review",
+      "scores": {
+        "initial": {
+          "practice": 12,
+          "anchors": 28,
+          "test": 10
+        },
+        "review": {
+          "practice": 32,
+          "anchors": 43,
+          "test": 9
+        }
+      }
+    }
+  ]
+}

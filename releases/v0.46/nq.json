@@ -1,0 +1,12 @@
+{
+  "exam_size": 2610,
+  "eligible": {
+    "total": 522,
+    "old": 151,
+    "new": 149,
+    "fixed": 1,
+    "regressed": 3,
+    "selected": 24,
+    "available": 13
+  }
+}

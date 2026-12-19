@@ -1,0 +1,22 @@
+{
+  "FM 7-0": {
+    "train": 375,
+    "valid": 26,
+    "sha256": "0f8a64b49a9f1ae6d4a85196bc90de4a1c1739d198ff312b79366634714cbb7a"
+  },
+  "FM 6-22": {
+    "train": 655,
+    "valid": 71,
+    "sha256": "f7d80ff057b2d553dde4fca046b8868afa4f8475444b4a25e9e92064aa7fe240"
+  },
+  "FM 1": {
+    "train": 152,
+    "valid": 17,
+    "sha256": "803cdb9a6875327a5995210c2a4804291fbb88bbfe7e209d9a80f871262597db"
+  },
+  "FM 7-22": {
+    "train": 874,
+    "valid": 90,
+    "sha256": "5511e8b75df42d6a3e9463b006d507d3469902de920805f48f3624f08826b44d"
+  }
+}

@@ -1,0 +1,5 @@
+# Frozen manual transfer test
+
+`OPENBLAS_NUM_THREADS=1 python audit44.py` with optional v0.20 reader. Systems frozen before new question authoring, answer key hashed before prediction. To verify the original scoring file the runner excludes only the later v0.44 report registration. See v0.21 for provenance. Ten manually selected new validation passages per manual, excluding v0.22 references. English questions and acceptable spans written from the excerpts, not random or third-party; often close to source wording. Full 2260-passage search, no reference or manual filters. v0.42 vs v0.43 use identical reader calls. Score normalized exact match, missing answers count against accuracy. No tuning on these outcomes. Keep separate from the older development exam.
+
+35/40 vs 34/40; 39/40 reference selections. Four answer mismatches with the intended excerpt and one missing reference in the top twelve. Alternative valid phrasings can fail exact match. Not an independent acceptance pass. Per-question diagnostics are in results.json.

@@ -1,0 +1,22 @@
+{
+  "linked": {
+    "attempts": 241,
+    "country": 240,
+    "total": 247,
+    "old": 0,
+    "new": 218,
+    "fixed": 218,
+    "regressed": 0,
+    "excluded": 5
+  },
+  "followup": {
+    "attempts": 243,
+    "country": 243,
+    "total": 247,
+    "old": 0,
+    "new": 221,
+    "fixed": 221,
+    "regressed": 0,
+    "excluded": 5
+  }
+}

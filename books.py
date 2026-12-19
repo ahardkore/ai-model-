@@ -176,7 +176,7 @@ def concept(word):
     return '('+' OR '.join('"'+w+'"' for w in sorted(forms))+')'
 
 
-def candidates(path,session,question,book=None):
+def candidates(path,session,question,book=None,*,expanded=False):
     words=list(dict.fromkeys(w for w in re.findall(r'\w+',question.casefold()) if w not in reader.STOP))[:20]
     if not words:
         return []
@@ -189,7 +189,10 @@ def candidates(path,session,question,book=None):
         if book is not None:
             sql+=' AND b.id=?'
             args.append(book)
-        sql+=' ORDER BY rank LIMIT 12'
+        sql+=' ORDER BY rank LIMIT 24' if expanded else ' ORDER BY rank LIMIT 12'
+        if expanded:
+            expr=' OR '.join(concept(w) for w in words)
+            return db.execute(sql,[expr,*args]).fetchall()
         for op in (' AND ',' OR '):
             expr=op.join(concept(w) for w in words)
             rows=db.execute(sql,[expr,*args]).fetchall()
@@ -245,7 +248,7 @@ def command(path,session,text):
         from book_quiz import page
         return page(path,session,arg.strip())
     if cmd=='/findanswer':
-        from extract10 import select
+        from book73 import choose
         num,_,question=arg.partition(' ')
         book=None
         if num.isdecimal() and question:
@@ -255,8 +258,10 @@ def command(path,session,text):
         rows=candidates(path,session,question,book)
         if not rows:
             return 'No matching book text.'
-        name,num,seq,label,body=rows[0]
-        value,evidence=select(body,question)
+        hit=choose(question,rows)
+        if not hit:
+            return 'No answer found in matching book text.'
+        value,evidence,(name,num,seq,label,_)=hit
         return f'{value} [{name} · book {num} · {label} #{seq}] “{evidence}”'
     if cmd=='/semantic':
         from library_vectors import find

@@ -1,0 +1,21 @@
+{
+  "eligible": 11570,
+  "paragraphs": 10473,
+  "skip": 500,
+  "results": {
+    "total": 11070,
+    "old": 4466,
+    "new": 9293,
+    "fixed": 5051,
+    "regressed": 224,
+    "with_reference_correct": 8659,
+    "cited_correct": 8741,
+    "within_reference": 6627,
+    "joint_within": 6562,
+    "reference_exists": 9930,
+    "cited": 9498,
+    "exact_reference": 5017,
+    "joint": 4974,
+    "without_reference_correct": 634
+  }
+}

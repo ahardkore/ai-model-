@@ -1,0 +1,37 @@
+{
+  "seed": 73,
+  "mode": "first",
+  "paragraphs": 2067,
+  "chunks": 1068,
+  "answers": {
+    "total": 100,
+    "old": 67,
+    "new": 68,
+    "fixed": 3,
+    "regressed": 2
+  },
+  "reference_chunk": {
+    "total": 100,
+    "old": 88,
+    "new": 88,
+    "fixed": 5,
+    "regressed": 5
+  },
+  "joint": {
+    "total": 100,
+    "old": 67,
+    "new": 68,
+    "fixed": 3,
+    "regressed": 2
+  },
+  "checks": {
+    "available_1": 87,
+    "available_2": 92,
+    "available_6": 95,
+    "old_attempted": 100,
+    "old_verbatim": 100,
+    "new_attempted": 100,
+    "new_verbatim": 100
+  },
+  "mean_seconds": 0.7068293346599966
+}

@@ -1,0 +1,32 @@
+{
+  "seed": 73,
+  "paragraphs": 2067,
+  "chunks": 1068,
+  "answers": {
+    "total": 400,
+    "old": 143,
+    "new": 289,
+    "fixed": 158,
+    "regressed": 12
+  },
+  "reference_chunk": {
+    "total": 400,
+    "old": 320,
+    "new": 350,
+    "fixed": 35,
+    "regressed": 5
+  },
+  "joint": {
+    "total": 400,
+    "old": 143,
+    "new": 288,
+    "fixed": 157,
+    "regressed": 12
+  },
+  "checks": {
+    "old_attempted": 400,
+    "old_verbatim": 400,
+    "new_attempted": 400,
+    "new_verbatim": 400
+  }
+}

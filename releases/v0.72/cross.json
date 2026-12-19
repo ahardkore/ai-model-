@@ -1,0 +1,202 @@
+{
+  "folds": {
+    "1": {
+      "sha256": [
+        "0674253e6099813cefbb1d6eae3d2dc784ab6ebfdaf8755f6ebb4b99fc1f6ebe",
+        "77046a465a3e693b4b241dcbce2fe2cba7c9d3d253201e5e125273f6f95ade8a",
+        "2432c24452fceb43c76f081342ebcd0e7b0f5776cb2908e621eeb4e2fad3cd17"
+      ],
+      "excluded": 58,
+      "results": {
+        "all": {
+          "total": 180,
+          "old": 104,
+          "new": 136,
+          "fixed": 37,
+          "regressed": 5,
+          "attempts": 180
+        },
+        "single": {
+          "total": 133,
+          "old": 91,
+          "new": 111,
+          "fixed": 24,
+          "regressed": 4,
+          "attempts": 133
+        },
+        "multiple": {
+          "total": 47,
+          "old": 13,
+          "new": 25,
+          "fixed": 13,
+          "regressed": 1,
+          "attempts": 47
+        }
+      }
+    },
+    "2": {
+      "sha256": [
+        "0674253e6099813cefbb1d6eae3d2dc784ab6ebfdaf8755f6ebb4b99fc1f6ebe",
+        "25a7e1b542fb6c39181ab6005ec9e1eb68d049f0ca4367c87837d299feef3cd8",
+        "63da38010296031a123c0bd9cb80701870f1e31fdf06a88442b3ab6500b36b84"
+      ],
+      "excluded": 19,
+      "results": {
+        "all": {
+          "total": 219,
+          "old": 113,
+          "new": 150,
+          "fixed": 51,
+          "regressed": 14,
+          "attempts": 219
+        },
+        "single": {
+          "total": 172,
+          "old": 104,
+          "new": 127,
+          "fixed": 37,
+          "regressed": 14,
+          "attempts": 172
+        },
+        "multiple": {
+          "total": 47,
+          "old": 9,
+          "new": 23,
+          "fixed": 14,
+          "regressed": 0,
+          "attempts": 47
+        }
+      }
+    },
+    "3": {
+      "sha256": [
+        "0674253e6099813cefbb1d6eae3d2dc784ab6ebfdaf8755f6ebb4b99fc1f6ebe",
+        "618e38871a3b82b184f47c301cae011b16ba1d0d2062017e51899490d071d846",
+        "7a45f3d18353e4ea8ffa2d1cb238e80068ad3bb5dbed4303231b3af0836d78e2"
+      ],
+      "excluded": 30,
+      "results": {
+        "all": {
+          "total": 207,
+          "old": 112,
+          "new": 156,
+          "fixed": 48,
+          "regressed": 4,
+          "attempts": 207
+        },
+        "single": {
+          "total": 161,
+          "old": 102,
+          "new": 131,
+          "fixed": 32,
+          "regressed": 3,
+          "attempts": 161
+        },
+        "multiple": {
+          "total": 46,
+          "old": 10,
+          "new": 25,
+          "fixed": 16,
+          "regressed": 1,
+          "attempts": 46
+        }
+      }
+    },
+    "4": {
+      "sha256": [
+        "0674253e6099813cefbb1d6eae3d2dc784ab6ebfdaf8755f6ebb4b99fc1f6ebe",
+        "caf82cc29dafe77dda0aac8bf8af5c363c666e0e1480fbaedc47c504384b76fa",
+        "b9fe1aacddc34ec2caed5e0c35faff2681198431b021d13e16dc2e7c61ec6ecb"
+      ],
+      "excluded": 43,
+      "results": {
+        "all": {
+          "total": 223,
+          "old": 115,
+          "new": 152,
+          "fixed": 45,
+          "regressed": 8,
+          "attempts": 223
+        },
+        "single": {
+          "total": 173,
+          "old": 102,
+          "new": 123,
+          "fixed": 29,
+          "regressed": 8,
+          "attempts": 173
+        },
+        "multiple": {
+          "total": 50,
+          "old": 13,
+          "new": 29,
+          "fixed": 16,
+          "regressed": 0,
+          "attempts": 50
+        }
+      }
+    }
+  },
+  "summary": {
+    "all": {
+      "total": 829,
+      "baseline": 444,
+      "correct": 594,
+      "fixed": 181,
+      "lost": 31,
+      "wrong": 235,
+      "unanswered": 0,
+      "accuracy": 0.7165259348612787,
+      "wilson95": [
+        0.6849020045047236,
+        0.7461523520499922
+      ],
+      "retention": 0.9301801801801802,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "single": {
+      "total": 639,
+      "baseline": 399,
+      "correct": 492,
+      "fixed": 122,
+      "lost": 29,
+      "wrong": 147,
+      "unanswered": 0,
+      "accuracy": 0.7699530516431925,
+      "wilson95": [
+        0.7357653264680192,
+        0.800914315919779
+      ],
+      "retention": 0.9273182957393483,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "multiple": {
+      "total": 190,
+      "baseline": 45,
+      "correct": 102,
+      "fixed": 59,
+      "lost": 2,
+      "wrong": 88,
+      "unanswered": 0,
+      "accuracy": 0.5368421052631579,
+      "wilson95": [
+        0.46591086372691726,
+        0.6063130551841936
+      ],
+      "retention": 0.9555555555555556,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    }
+  }
+}

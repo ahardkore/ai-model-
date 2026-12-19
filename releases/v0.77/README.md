@@ -1,0 +1,3 @@
+# Supplemental manual audit
+
+`OPENBLAS_NUM_THREADS=1 python audit77.py` with [MobileBERT](../v0.20/README.md) and [bundled manual excerpts](../v0.21/README.md). v45 implementation hashes recorded before drafting 68 new English questions; references frozen before prediction. The 68 distinct validation excerpts were not used by v22 or v44. These examples were written from the sources, often with similar wording. There is no question sampling claim, and this is not an independent user exam. Compare v33 with v45 normalized exact answer and exact excerpt ID, not entailment. 61→64 answers, 63→67 excerpts. Neither nominal lower bound reaches target. Results preserved separately from the v78 retest.

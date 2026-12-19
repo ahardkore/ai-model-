@@ -1,0 +1,238 @@
+{
+  "scores": {
+    "v0.22": {
+      "answer": {
+        "total": 20,
+        "old": 13,
+        "new": 20,
+        "fixed": 7,
+        "regressed": 0,
+        "attempts": 20
+      },
+      "source": {
+        "total": 20,
+        "old": 16,
+        "new": 20,
+        "fixed": 4,
+        "regressed": 0,
+        "attempts": 20
+      },
+      "joint": {
+        "total": 20,
+        "old": 13,
+        "new": 20,
+        "fixed": 7,
+        "regressed": 0,
+        "attempts": 20
+      },
+      "vs45": {
+        "total": 20,
+        "old": 20,
+        "new": 20,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 20
+      }
+    },
+    "all": {
+      "answer": {
+        "total": 128,
+        "old": 109,
+        "new": 127,
+        "fixed": 18,
+        "regressed": 0,
+        "attempts": 128
+      },
+      "source": {
+        "total": 128,
+        "old": 117,
+        "new": 127,
+        "fixed": 10,
+        "regressed": 0,
+        "attempts": 128
+      },
+      "joint": {
+        "total": 128,
+        "old": 107,
+        "new": 126,
+        "fixed": 19,
+        "regressed": 0,
+        "attempts": 128
+      },
+      "vs45": {
+        "total": 128,
+        "old": 123,
+        "new": 127,
+        "fixed": 4,
+        "regressed": 0,
+        "attempts": 128
+      }
+    },
+    "v0.44": {
+      "answer": {
+        "total": 40,
+        "old": 35,
+        "new": 39,
+        "fixed": 4,
+        "regressed": 0,
+        "attempts": 40
+      },
+      "source": {
+        "total": 40,
+        "old": 38,
+        "new": 40,
+        "fixed": 2,
+        "regressed": 0,
+        "attempts": 40
+      },
+      "joint": {
+        "total": 40,
+        "old": 34,
+        "new": 39,
+        "fixed": 5,
+        "regressed": 0,
+        "attempts": 40
+      },
+      "vs45": {
+        "total": 40,
+        "old": 39,
+        "new": 39,
+        "fixed": 0,
+        "regressed": 0,
+        "attempts": 40
+      }
+    },
+    "v0.77": {
+      "answer": {
+        "total": 68,
+        "old": 61,
+        "new": 68,
+        "fixed": 7,
+        "regressed": 0,
+        "attempts": 68
+      },
+      "source": {
+        "total": 68,
+        "old": 63,
+        "new": 67,
+        "fixed": 4,
+        "regressed": 0,
+        "attempts": 68
+      },
+      "joint": {
+        "total": 68,
+        "old": 60,
+        "new": 67,
+        "fixed": 7,
+        "regressed": 0,
+        "attempts": 68
+      },
+      "vs45": {
+        "total": 68,
+        "old": 64,
+        "new": 68,
+        "fixed": 4,
+        "regressed": 0,
+        "attempts": 68
+      }
+    }
+  },
+  "details": [
+    {
+      "id": 1447,
+      "before": "over three decades",
+      "after": "over three decades",
+      "exact": false,
+      "source": true
+    },
+    {
+      "id": 45,
+      "before": "collective",
+      "after": "collective tasks",
+      "exact": true,
+      "source": true
+    },
+    {
+      "id": 695,
+      "before": "Creative",
+      "after": "Creative thinking",
+      "exact": true,
+      "source": true
+    },
+    {
+      "id": 804,
+      "before": "the Central army Registry",
+      "after": "the Central army Registry",
+      "exact": true,
+      "source": false
+    },
+    {
+      "id": 839,
+      "before": "emotional",
+      "after": "emotional energy",
+      "exact": true,
+      "source": true
+    },
+    {
+      "id": 960,
+      "before": "their feelings",
+      "after": "their feelings regarding fairness in the unit",
+      "exact": true,
+      "source": true
+    },
+    {
+      "id": 1406,
+      "before": "H2F",
+      "after": "H2F System",
+      "exact": true,
+      "source": true
+    },
+    {
+      "id": 1748,
+      "before": "Extraneous cognitive",
+      "after": "Extraneous cognitive load",
+      "exact": true,
+      "source": true
+    }
+  ],
+  "audit": {
+    "answer": {
+      "total": 128,
+      "baseline": 109,
+      "correct": 127,
+      "fixed": 18,
+      "lost": 0,
+      "wrong": 1,
+      "unanswered": 0,
+      "accuracy": 0.9921875,
+      "wilson95": [
+        0.9570726816506786,
+        0.998619603637121
+      ],
+      "retention": 1.0,
+      "target_percent": 90,
+      "blocked": [
+        "not independent"
+      ]
+    },
+    "source": {
+      "total": 128,
+      "baseline": 117,
+      "correct": 127,
+      "fixed": 10,
+      "lost": 0,
+      "wrong": 1,
+      "unanswered": 0,
+      "accuracy": 0.9921875,
+      "wilson95": [
+        0.9570726816506786,
+        0.998619603637121
+      ],
+      "retention": 1.0,
+      "target_percent": 95,
+      "blocked": [
+        "not independent"
+      ]
+    }
+  }
+}

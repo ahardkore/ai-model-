@@ -1,0 +1,10 @@
+{
+  "total": 100,
+  "old": 64,
+  "new": 71,
+  "fixed": 15,
+  "regressed": 8,
+  "old_docs": 163,
+  "new_docs": 169,
+  "available": 97
+}

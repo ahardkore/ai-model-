@@ -1,0 +1,41 @@
+{
+  "skip": 500,
+  "results": {
+    "exact": {
+      "total": 400,
+      "old": 235,
+      "new": 247,
+      "fixed": 32,
+      "regressed": 20
+    },
+    "source": {
+      "total": 400,
+      "old": 219,
+      "new": 268,
+      "fixed": 67,
+      "regressed": 18
+    },
+    "joint": {
+      "total": 400,
+      "old": 161,
+      "new": 195,
+      "fixed": 48,
+      "regressed": 14
+    },
+    "supported_exact": {
+      "total": 359,
+      "old": 221,
+      "new": 235,
+      "fixed": 29,
+      "regressed": 15
+    }
+  },
+  "checks": {
+    "old_seconds": 214.2130099829983,
+    "old_quoted": 400,
+    "old_f1_sum": 278.72698412698406,
+    "new_seconds": 111.84373962799327,
+    "new_quoted": 400,
+    "new_f1_sum": 295.7095238095237
+  }
+}

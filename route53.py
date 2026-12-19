@@ -16,18 +16,18 @@ def route(text, compare=None):
         text,
         re.I,
     ):
-        import manual45
+        import manual78
 
-        return "Manual QA", manual45.respond(m[1])
+        return "Manual QA", manual78.respond(m[1])
     parts = re.split(
         r"\s*\|\s*|(?<=\.)\s+(?=(?:where|what|is|does)\s)", text, flags=re.I
     )
     if len(parts) > 1:
-        import track24, logic25
+        import track66, logic25
 
         story = " ".join(parts[:-1])
         q = parts[-1]
-        if hit := track24.solve(story, q):
+        if hit := track66.solve(story, q):
             return "Location tracker", hit[0] + " · Location history: " + " → ".join(
                 hit[1]
             )

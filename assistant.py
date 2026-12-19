@@ -167,7 +167,7 @@ class Assistant:
             history(self.db,session,append=(text,answer))
             return 'Structured logic', answer
         if text.startswith('/track '):
-            from track24 import respond
+            from track66 import respond
             answer = respond(text[7:])
             history(self.db,session,append=(text,answer))
             return 'Location tracker', answer
@@ -179,12 +179,17 @@ class Assistant:
             answer = summary()
             history(self.db,session,append=(text,answer))
             return 'Evaluation', answer
-        if text.startswith(('/manualqa ', '/wikiqa ')):
+        if text.startswith('/manualqa '):
+            import manual78
+            answer = manual78.respond(text.partition(' ')[2].strip())
+            history(self.db,session,append=(text,answer))
+            return 'Manual QA', answer
+        if text.startswith(('/manualqa33 ', '/wikiqa ')):
             import evidence33
             cmd, _, q = text.partition(' ')
-            answer = evidence33.respond(q, army=cmd == '/manualqa')
+            answer = evidence33.respond(q, army=cmd == '/manualqa33')
             history(self.db,session,append=(text,answer))
-            return ('Manual QA' if cmd == '/manualqa' else 'Wikipedia QA'), answer
+            return ('Manual QA' if cmd == '/manualqa33' else 'Wikipedia QA'), answer
         if text.startswith('/manual '):
             import manuals21
             answer = manuals21.respond(text[8:])
@@ -239,6 +244,19 @@ class Assistant:
             answer=respond(text[6:])
             history(self.db,session,append=(text,answer))
             return 'Word selector',answer
+        if text == '/readbooks' or text.startswith('/readbooks '):
+            import book81
+            answer = book81.respond(self.db, session, text.partition(' ')[2])
+            history(self.db, session, append=(text, answer))
+            return 'Paragraph reader', answer
+        if text.partition(' ')[0] in ('/bookchoice', '/bookchoice79'):
+            if text.startswith('/bookchoice79'):
+                from choice79 import respond as choose_book
+            else:
+                from library84 import choose as choose_book
+            answer = choose_book(self.db, session, text.partition(' ')[2])
+            history(self.db, session, append=(text, answer))
+            return 'Open-book choice', answer
         if text.startswith(('/choose ', '/choose09 ')):
             command, _, question = text.partition(' ')
             if command == '/choose09':

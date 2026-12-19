@@ -1,0 +1,23 @@
+{
+  "pairs": {
+    "total": 100,
+    "old": 64,
+    "new": 76,
+    "fixed": 18,
+    "regressed": 6
+  },
+  "answers": {
+    "total": 100,
+    "old": 42,
+    "new": 43,
+    "fixed": 9,
+    "regressed": 8
+  },
+  "joint": {
+    "total": 100,
+    "old": 33,
+    "new": 37,
+    "fixed": 9,
+    "regressed": 5
+  }
+}

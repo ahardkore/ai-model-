@@ -1,0 +1,5 @@
+# Joint arithmetic model
+
+Training: [MAWPS fold 0 and ASDiv-A fold 0](https://github.com/arkilpatel/SVAMP/tree/78e727689e1c1bebfc4be39c446898e8e10b0518/data) from Patel et al., [repository notice](../v0.67/LICENSE). Save `data/cv_mawps/fold0/train.csv` as `/tmp/m67/train.csv`, `data/cv_asdiv-a/fold0/train.csv` as `/tmp/m67/asdiv.csv`, their respective dev.csv files as `dev.csv` and `asdev.csv`. Use `OPENBLAS_NUM_THREADS=1` and SciPy for training. `python train70.py /tmp/m67/train.csv /tmp/m67/asdiv.csv` fits 2,516 examples using an extra kernel for relative quantities, neighboring terms and requested units. NumPy only at runtime. Frozen before first ASDiv dev download; NPZ archive digest is build-specific.
+
+`python compare70.py /tmp/m67/train.csv /tmp/m67/asdiv.csv /tmp/m67/asdev.csv` compares shipped v68 and v70. Use dev.csv instead for the MAWPS pilot. Exact fractional answers. Exclude duplicate token and number sequences across training and earlier test cases. Multiple means ≥2 reference operations. See [v71](../v0.71/README.md) for command and limitations.

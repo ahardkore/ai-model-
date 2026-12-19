@@ -1,0 +1,34 @@
+{
+  "sha256": [
+    "0674253e6099813cefbb1d6eae3d2dc784ab6ebfdaf8755f6ebb4b99fc1f6ebe",
+    "5c711c9150712141bfde68abf5ee4aecb610563325901320aef41e1e5ecf6c84",
+    "bad59cff796b01a87363ea970f1fa80c15f56ff5f4388143aadbdc3feaf5f990"
+  ],
+  "excluded": 105,
+  "results": {
+    "all": {
+      "total": 279,
+      "old": 218,
+      "new": 226,
+      "fixed": 12,
+      "regressed": 4,
+      "attempts": 279
+    },
+    "single": {
+      "total": 158,
+      "old": 130,
+      "new": 131,
+      "fixed": 5,
+      "regressed": 4,
+      "attempts": 158
+    },
+    "multiple": {
+      "total": 121,
+      "old": 88,
+      "new": 95,
+      "fixed": 7,
+      "regressed": 0,
+      "attempts": 121
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "groups": {
+    "qa11_basic-coreference": {
+      "total": 972,
+      "old": 0,
+      "new": 972,
+      "fixed": 972,
+      "regressed": 0,
+      "routed_correct": 972,
+      "missing": 0,
+      "excluded": 28
+    },
+    "qa12_conjunction": {
+      "total": 998,
+      "old": 0,
+      "new": 998,
+      "fixed": 998,
+      "regressed": 0,
+      "routed_correct": 998,
+      "missing": 0,
+      "excluded": 2
+    },
+    "qa13_compound-coreference": {
+      "total": 989,
+      "old": 0,
+      "new": 989,
+      "fixed": 989,
+      "regressed": 0,
+      "routed_correct": 989,
+      "missing": 0,
+      "excluded": 11
+    },
+    "qa1_single-supporting-fact": {
+      "total": 983,
+      "old": 983,
+      "new": 983,
+      "fixed": 0,
+      "regressed": 0,
+      "routed_correct": 983,
+      "missing": 0,
+      "excluded": 17
+    },
+    "qa2_two-supporting-facts": {
+      "total": 1000,
+      "old": 1000,
+      "new": 1000,
+      "fixed": 0,
+      "regressed": 0,
+      "routed_correct": 1000,
+      "missing": 0
+    },
+    "qa3_three-supporting-facts": {
+      "total": 1000,
+      "old": 1000,
+      "new": 1000,
+      "fixed": 0,
+      "regressed": 0,
+      "routed_correct": 1000,
+      "missing": 0
+    }
+  },
+  "sha256": {
+    "qa11_basic-coreference_train.txt": "edfcd97fecd4a5045af25e1790cf1408856ae362c39521b1b69cd32b88ec0ced",
+    "qa11_basic-coreference_test.txt": "46f3290d0158ce1285a40cd2d793f5a65f86ae5000226e165cbc85a3dfeb2f6f",
+    "qa12_conjunction_train.txt": "39d58df3564916c66cebc98befb65d605c032181e51208730fd8837a77bc166a",
+    "qa12_conjunction_test.txt": "6437718f8f9801ce345869e910b896836cdc6fd2d01dc7b4d2df49730703b4b1",
+    "qa13_compound-coreference_train.txt": "c530fdf122d26617a8a03ba5cdbacee87c22624ba7f50d1f07f9658c900e22d8",
+    "qa13_compound-coreference_test.txt": "76a25b684f23c9cc473d8cd1465506168b9a1ec8891cfc59d0bbd87e6a064990",
+    "qa1_single-supporting-fact_train.txt": "749ea9f7c99070feb2d88c975a254417a0dcc8274add4435ae5ae24c7afc7e9d",
+    "qa1_single-supporting-fact_test.txt": "55acf66cef2f6d798e2aa1d056e1ec8f24e910ea9215b639450574321132959b",
+    "qa2_two-supporting-facts_train.txt": "d4074c0c5d54f70ce2f538056ce2b6ef6a313da336da4245f1a24f1298e37ef3",
+    "qa2_two-supporting-facts_test.txt": "eff93fb9cd81ba02eb765772cf7cc269769ed44ec71cbbbc19cfb16ee5eba0f6",
+    "qa3_three-supporting-facts_train.txt": "d125e8d2987ef764d107bf9f23223bfd166400581c1ace418533b540fd19592f",
+    "qa3_three-supporting-facts_test.txt": "17795c977100baf8188f386522ae301b62d6c1a13efc01b3aea781e588b4d57f"
+  }
+}

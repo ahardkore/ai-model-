@@ -1,0 +1,520 @@
+{
+  "answers": {
+    "total": 68,
+    "baseline": 61,
+    "correct": 64,
+    "fixed": 4,
+    "lost": 1,
+    "wrong": 4,
+    "unanswered": 0,
+    "accuracy": 0.9411764705882353,
+    "wilson95": [
+      0.8582811003734307,
+      0.9768896085194669
+    ],
+    "retention": 0.9836065573770492,
+    "target_percent": 90,
+    "blocked": [
+      "not independent",
+      "lower confidence bound below target"
+    ]
+  },
+  "sources": {
+    "total": 68,
+    "baseline": 63,
+    "correct": 67,
+    "fixed": 4,
+    "lost": 0,
+    "wrong": 1,
+    "unanswered": 0,
+    "accuracy": 0.9852941176470589,
+    "wilson95": [
+      0.9212883963845384,
+      0.9973993833976493
+    ],
+    "retention": 1.0,
+    "target_percent": 95,
+    "blocked": [
+      "not independent",
+      "lower confidence bound below target"
+    ]
+  },
+  "details": [
+    {
+      "id": 45,
+      "answer": "collective",
+      "source": "FM 7-0 \u00b7 excerpt 45",
+      "exact": false,
+      "cited": true
+    },
+    {
+      "id": 127,
+      "answer": "training records",
+      "source": "FM 7-0 \u00b7 excerpt 127",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 226,
+      "answer": "each platoon leader",
+      "source": "FM 7-0 \u00b7 excerpt 226",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 243,
+      "answer": "MAPEX",
+      "source": "FM 7-0 \u00b7 excerpt 243",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 337,
+      "answer": "Blended training",
+      "source": "FM 7-0 \u00b7 excerpt 337",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 382,
+      "answer": "Commanders",
+      "source": "FM 7-0 \u00b7 excerpt 382",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 385,
+      "answer": "annual training guidance",
+      "source": "FM 7-0 \u00b7 excerpt 385",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 387,
+      "answer": "10 November 2020",
+      "source": "FM 7-0 \u00b7 excerpt 387",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 391,
+      "answer": "The Johns Hopkins Press",
+      "source": "FM 7-0 \u00b7 excerpt 391",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 422,
+      "answer": "grade and duty position",
+      "source": "FM 6-22 \u00b7 excerpt 422",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 499,
+      "answer": "tasks, roles, resources, and priorities",
+      "source": "FM 6-22 \u00b7 excerpt 499",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 506,
+      "answer": "a consistent behavior pattern",
+      "source": "FM 6-22 \u00b7 excerpt 506",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 507,
+      "answer": "soon after they occur",
+      "source": "FM 6-22 \u00b7 excerpt 507",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 516,
+      "answer": "until day\u2019s end",
+      "source": "FM 6-22 \u00b7 excerpt 516",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 517,
+      "answer": "the subordinate",
+      "source": "FM 6-22 \u00b7 excerpt 517",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 542,
+      "answer": "sufficient background knowledge, training, and tools",
+      "source": "FM 6-22 \u00b7 excerpt 542",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 549,
+      "answer": "scaling questions",
+      "source": "FM 6-22 \u00b7 excerpt 549",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 556,
+      "answer": "the pros and cons",
+      "source": "FM 6-22 \u00b7 excerpt 556",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 572,
+      "answer": "mentors",
+      "source": "FM 6-22 \u00b7 excerpt 572",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 595,
+      "answer": "unit reading or viewing programs",
+      "source": "FM 6-22 \u00b7 excerpt 595",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 599,
+      "answer": "FM 3-61 and AR 360-1",
+      "source": "FM 6-22 \u00b7 excerpt 599",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 606,
+      "answer": "position responsibilities",
+      "source": "FM 6-22 \u00b7 excerpt 606",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 629,
+      "answer": "LT Taylor",
+      "source": "FM 6-22 \u00b7 excerpt 629",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 631,
+      "answer": "The Civilian Education System",
+      "source": "FM 6-22 \u00b7 excerpt 631",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 665,
+      "answer": "institutional, operational, and self-development",
+      "source": "FM 6-22 \u00b7 excerpt 665",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 669,
+      "answer": "Reserve Component leaders",
+      "source": "FM 6-22 \u00b7 excerpt 669",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 682,
+      "answer": "unplanned experiences",
+      "source": "FM 6-22 \u00b7 excerpt 682",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 695,
+      "answer": "Creative",
+      "source": "FM 6-22 \u00b7 excerpt 695",
+      "exact": false,
+      "cited": true
+    },
+    {
+      "id": 785,
+      "answer": "self-discipline",
+      "source": "FM 6-22 \u00b7 excerpt 785",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 789,
+      "answer": "a continuum",
+      "source": "FM 6-22 \u00b7 excerpt 789",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 804,
+      "answer": "the Central army Registry",
+      "source": "FM 6-22 \u00b7 excerpt 840",
+      "exact": true,
+      "cited": false
+    },
+    {
+      "id": 839,
+      "answer": "emotional",
+      "source": "FM 6-22 \u00b7 excerpt 839",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 861,
+      "answer": "mutual respect, shared understanding, and common experiences",
+      "source": "FM 6-22 \u00b7 excerpt 861",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 883,
+      "answer": "their character",
+      "source": "FM 6-22 \u00b7 excerpt 883",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 960,
+      "answer": "their feelings",
+      "source": "FM 6-22 \u00b7 excerpt 960",
+      "exact": false,
+      "cited": true
+    },
+    {
+      "id": 1013,
+      "answer": "to get results by accomplishing missions the right way",
+      "source": "FM 6-22 \u00b7 excerpt 1013",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1083,
+      "answer": "formal, semiformal, and informal",
+      "source": "FM 6-22 \u00b7 excerpt 1083",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1095,
+      "answer": "Organizations and individuals",
+      "source": "FM 6-22 \u00b7 excerpt 1095",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1102,
+      "answer": "Staff ride handbooks and atlases",
+      "source": "FM 6-22 \u00b7 excerpt 1102",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1136,
+      "answer": "our fellow citizens",
+      "source": "FM 1 \u00b7 excerpt 1136",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1406,
+      "answer": "H2F",
+      "source": "FM 7-22 \u00b7 excerpt 1406",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1533,
+      "answer": "Muscular strength",
+      "source": "FM 7-22 \u00b7 excerpt 1533",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1542,
+      "answer": "Cross training",
+      "source": "FM 7-22 \u00b7 excerpt 1542",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1565,
+      "answer": "The intensity",
+      "source": "FM 7-22 \u00b7 excerpt 1565",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1611,
+      "answer": "collar tow",
+      "source": "FM 7-22 \u00b7 excerpt 1611",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1631,
+      "answer": "their macronutrients",
+      "source": "FM 7-22 \u00b7 excerpt 1631",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1637,
+      "answer": "iron",
+      "source": "FM 7-22 \u00b7 excerpt 1637",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1672,
+      "answer": "2\u201316 liters per day",
+      "source": "FM 7-22 \u00b7 excerpt 1672",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1673,
+      "answer": "20\u201325 percent",
+      "source": "FM 7-22 \u00b7 excerpt 1673",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1698,
+      "answer": "fluid and electrolyte losses",
+      "source": "FM 7-22 \u00b7 excerpt 1698",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1705,
+      "answer": "to conserve heat",
+      "source": "FM 7-22 \u00b7 excerpt 1705",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1715,
+      "answer": "weight loss and loss of lean body mass",
+      "source": "FM 7-22 \u00b7 excerpt 1715",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1748,
+      "answer": "Extraneous cognitive",
+      "source": "FM 7-22 \u00b7 excerpt 1748",
+      "exact": false,
+      "cited": true
+    },
+    {
+      "id": 1761,
+      "answer": "cortisol",
+      "source": "FM 7-22 \u00b7 excerpt 1761",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1786,
+      "answer": "nonverbal and verbal cues",
+      "source": "FM 7-22 \u00b7 excerpt 1786",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1789,
+      "answer": "socially-based or task-based",
+      "source": "FM 7-22 \u00b7 excerpt 1789",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1855,
+      "answer": "fall asleep",
+      "source": "FM 7-22 \u00b7 excerpt 1855",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1889,
+      "answer": "days and weeks",
+      "source": "FM 7-22 \u00b7 excerpt 1889",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1908,
+      "answer": "Table 11-2",
+      "source": "FM 7-22 \u00b7 excerpt 1908",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1914,
+      "answer": "alcohol",
+      "source": "FM 7-22 \u00b7 excerpt 1914",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1965,
+      "answer": "to return a Soldier to full duty as soon as possible",
+      "source": "FM 7-22 \u00b7 excerpt 1965",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 1987,
+      "answer": "water",
+      "source": "FM 7-22 \u00b7 excerpt 1987",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 2019,
+      "answer": "personal health inventory",
+      "source": "FM 7-22 \u00b7 excerpt 2019",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 2045,
+      "answer": "psychoneuroimmunology",
+      "source": "FM 7-22 \u00b7 excerpt 2045",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 2054,
+      "answer": "the recruiter",
+      "source": "FM 7-22 \u00b7 excerpt 2054",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 2084,
+      "answer": "Missed sessions",
+      "source": "FM 7-22 \u00b7 excerpt 2084",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 2178,
+      "answer": "two to three weeks",
+      "source": "FM 7-22 \u00b7 excerpt 2178",
+      "exact": true,
+      "cited": true
+    },
+    {
+      "id": 2199,
+      "answer": "16",
+      "source": "FM 7-22 \u00b7 excerpt 2199",
+      "exact": true,
+      "cited": true
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "seed": 74,
+  "mode": "compact",
+  "paragraphs": 2067,
+  "chunks": 1068,
+  "answers": {
+    "total": 400,
+    "old": 147,
+    "new": 160,
+    "fixed": 34,
+    "regressed": 21
+  },
+  "reference_chunk": {
+    "total": 400,
+    "old": 308,
+    "new": 326,
+    "fixed": 27,
+    "regressed": 9
+  },
+  "joint": {
+    "total": 400,
+    "old": 141,
+    "new": 152,
+    "fixed": 32,
+    "regressed": 21
+  },
+  "checks": {
+    "old_attempted": 400,
+    "old_verbatim": 400,
+    "new_attempted": 400,
+    "new_verbatim": 400
+  }
+}

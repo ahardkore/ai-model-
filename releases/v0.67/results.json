@@ -1,0 +1,16 @@
+{
+  "digests": {
+    "train": "0674253e6099813cefbb1d6eae3d2dc784ab6ebfdaf8755f6ebb4b99fc1f6ebe",
+    "dev": "bad59cff796b01a87363ea970f1fa80c15f56ff5f4388143aadbdc3feaf5f990"
+  },
+  "results": {
+    "old_attempts": 302,
+    "new_attempts": 312,
+    "total": 312,
+    "old": 61,
+    "new": 224,
+    "fixed": 171,
+    "regressed": 8,
+    "excluded": 72
+  }
+}

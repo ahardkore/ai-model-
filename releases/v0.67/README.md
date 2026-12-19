@@ -1,0 +1,3 @@
+# Arithmetic program retrieval pilot
+
+Training source: Patel et al., [SVAMP repository, MAWPS fold 0](https://github.com/arkilpatel/SVAMP/tree/78e727689e1c1bebfc4be39c446898e8e10b0518/data/cv_mawps/fold0), not the SVAMP challenge. Repository MIT notice included. MAWPS: Koncel-Kedziorski et al. Download train.csv and dev.csv into a folder. `python train67.py /tmp/m67/train.csv` creates an ignored experimental index; `python compare67.py /tmp/m67` evaluates it. Hashes recorded before dev download; archive hash is build-specific. 61 → 224/312 eligible cases, 72 duplicates removed. Not deployed; see v0.68.

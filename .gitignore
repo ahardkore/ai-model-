@@ -62,3 +62,10 @@ grove.so
 !/models/Grove-Hybrid-v0.42.npz
 
 !models/Grove-Select-v0.65.npz
+
+!models/Grove-Arithmetic-v0.68.npz
+
+!models/Grove-Steps-v0.69.npz
+
+!models/Grove-School-v0.70.npz
+/models/cross74/

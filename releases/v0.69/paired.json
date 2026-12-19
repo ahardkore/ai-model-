@@ -1,0 +1,44 @@
+{
+  "paired": {
+    "0": {
+      "total": 1319,
+      "old": 148,
+      "new": 147,
+      "fixed": 59,
+      "regressed": 60
+    },
+    "0.25": {
+      "total": 1319,
+      "old": 148,
+      "new": 150,
+      "fixed": 44,
+      "regressed": 42
+    },
+    "0.5": {
+      "total": 1319,
+      "old": 148,
+      "new": 156,
+      "fixed": 40,
+      "regressed": 32
+    },
+    "1": {
+      "total": 1319,
+      "old": 148,
+      "new": 154,
+      "fixed": 31,
+      "regressed": 25
+    },
+    "2": {
+      "total": 1319,
+      "old": 148,
+      "new": 152,
+      "fixed": 19,
+      "regressed": 15
+    }
+  },
+  "diagnostics": {
+    "reachable": 434,
+    "top5_old": 283,
+    "top5_tree": 261
+  }
+}

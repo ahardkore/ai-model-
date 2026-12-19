@@ -486,7 +486,7 @@ See [training, license, scores and limitations](releases/v0.6/README.md). This l
 /quiz 1 6
 ```
 
-`/extract` answers from the supplied passage only; it does not add it to the library. `/findanswer` extracts from the highest ranked retained passage, optionally restricted by book ID. Both return a prediction and nearby text, not verified facts. For single-word structured examples `/span` is still available. `/quiz` lists five study cards and citations starting at an optional question number. Generate source-supported candidate questions from all supported sentences across the entire volume with `.venv/bin/python book_quiz.py 1 cards.jsonl --session school`. Review the cards before training. This exporter uses templates and original text, never treats neural guesses as training labels. Use `OPENBLAS_NUM_THREADS=1 .venv/bin/python profile06.py` on the target board for timing.
+`/extract` answers from the supplied passage only; it does not add it to the library. `/findanswer` [ranks matching book passages](releases/v0.73/README.md), optionally restricted by book ID. With MobileBERT installed it compares up to two answer spans. Otherwise it uses the compact v0.19 reader on the highest-ranked passage. Both return a prediction and nearby text, not verified facts. For single-word structured examples `/span` is still available. `/quiz` lists five study cards and citations starting at an optional question number. Generate source-supported candidate questions from all supported sentences across the entire volume with `.venv/bin/python book_quiz.py 1 cards.jsonl --session school`. Review the cards before training. This exporter uses templates and original text, never treats neural guesses as training labels. Use `OPENBLAS_NUM_THREADS=1 .venv/bin/python profile06.py` on the target board for timing.
 
 ## Grove v0.7 · mathematics and science
 
@@ -691,3 +691,17 @@ Restart the dashboard and select **Qwen3 0.6B · Q4**. The download is explicit 
 [Full-bank MiniLM retrieval](releases/v0.64/README.md) · experimental `/fact64`.
 
 [Learned factual answer selector](releases/v0.65/README.md) · experimental `/fact65`.
+
+[Shared movement and pronoun tracking](releases/v0.66/README.md) · `Jo and Lee went to the lab. Then they walked to the park. Where is Lee?`
+
+[Short arithmetic stories](releases/v0.68/README.md) · `/school Each notebook costs 5 dollars. How much will 7 notebooks cost?`
+
+[Experimental multi-step answer ranking](releases/v0.69/README.md) · `/steps69` compares arithmetic programs.
+
+[Experimental arithmetic with quantity roles](releases/v0.71/README.md) · `/school71` for short stories.
+
+[Manual QA update and evaluated limitations](releases/v0.78/README.md) · `/manualqa` now uses phrase-aware reading with source-bound answer completion.
+
+[Open-book multiple choice](releases/v0.79/README.md) · Import a book, then try `/bookchoice Which planet is called the Red Planet? | Venus | Mars | Saturn`.
+
+[Library reading with and without choices](releases/v0.84/README.md) · `/readbooks [book number] question` compares passages using MobileBERT. `/bookchoice` now rejoins split paragraphs; `/bookchoice79` keeps the original method.

@@ -1,0 +1,16 @@
+{
+  "eligible": 11570,
+  "paragraphs": 10473,
+  "skip": 0,
+  "results": {
+    "total": 500,
+    "old": 206,
+    "new": 420,
+    "fixed": 222,
+    "regressed": 8,
+    "reference_exists": 449,
+    "cited": 437,
+    "exact_reference": 231,
+    "joint": 230
+  }
+}

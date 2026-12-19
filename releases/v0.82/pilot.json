@@ -1,0 +1,40 @@
+{
+  "skip": 0,
+  "results": {
+    "exact": {
+      "total": 500,
+      "old": 420,
+      "new": 428,
+      "fixed": 15,
+      "regressed": 7
+    },
+    "source": {
+      "total": 500,
+      "old": 304,
+      "new": 309,
+      "fixed": 37,
+      "regressed": 32
+    },
+    "joint": {
+      "total": 500,
+      "old": 303,
+      "new": 307,
+      "fixed": 36,
+      "regressed": 32
+    },
+    "full_reference": {
+      "total": 500,
+      "old": 231,
+      "new": 230,
+      "fixed": 24,
+      "regressed": 25
+    },
+    "cited": {
+      "total": 500,
+      "old": 437,
+      "new": 451,
+      "fixed": 14,
+      "regressed": 0
+    }
+  }
+}

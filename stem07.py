@@ -18,7 +18,7 @@ HELP='''/math 3/4 + 1/6 · 15% of 80 · ratio 12,18 · decimal sqrt(2)
 def translate(text):
     text=text.strip()
     cmd,_,arg=text.partition(' ')
-    if cmd.lower() in ('/math','/convert','/science','/word','/program','/program09','/word07'):
+    if cmd.lower() in ('/math','/convert','/science','/word','/program','/school','/school71','/steps69','/program09','/word07'):
         return cmd[1:].lower(),arg
     if text.startswith('/'):
         return None
@@ -54,6 +54,21 @@ def translate(text):
 
 def dispatch(request):
     name,arg=request
+    if name=='steps69':
+        from rank69 import respond
+        return respond(arg)
+    if name in ('school','school71'):
+        if name=='school71':
+            from roles71 import predict
+        else:
+            from math68 import predict
+        try:
+            result=predict(arg)
+        except ZeroDivisionError as exc:
+            return str(exc)
+        if not result:
+            return f'Use /{name} with a short arithmetic story and numeric quantities.'
+        return f'Estimated answer: {result[0]} · Inferred calculation: {result[1]}. Check the interpretation.'
     if name in ('program','word'):
         from program10 import respond
         return respond(arg)

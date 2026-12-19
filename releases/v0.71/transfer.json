@@ -1,0 +1,38 @@
+{
+  "svamp": {
+    "trained": {
+      "total": 1000,
+      "old": 206,
+      "new": 252,
+      "fixed": 102,
+      "regressed": 56
+    },
+    "roles": {
+      "total": 1000,
+      "old": 206,
+      "new": 301,
+      "fixed": 139,
+      "regressed": 44
+    }
+  },
+  "gsm": {
+    "trained": {
+      "total": 1319,
+      "old": 148,
+      "new": 35,
+      "fixed": 22,
+      "regressed": 135
+    },
+    "roles": {
+      "total": 1319,
+      "old": 148,
+      "new": 34,
+      "fixed": 23,
+      "regressed": 137
+    }
+  },
+  "sha256": [
+    "5be77703a6d891ae476d7c082787ad361392aa02453b132516cdd5f4e7934e3e",
+    "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14"
+  ]
+}

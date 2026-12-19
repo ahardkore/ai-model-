@@ -1,0 +1,10 @@
+{
+  "total": 100,
+  "old": 46,
+  "new": 64,
+  "fixed": 23,
+  "regressed": 5,
+  "old_supports": 144,
+  "new_supports": 163,
+  "documents": 981
+}

@@ -1,0 +1,33 @@
+{
+  "scores": {
+    "ARCCH": {
+      "total": 25,
+      "old": 8,
+      "new": 12,
+      "fixed": 7,
+      "regressed": 3
+    },
+    "ARCEZ": {
+      "total": 25,
+      "old": 14,
+      "new": 22,
+      "fixed": 10,
+      "regressed": 2
+    },
+    "OBQA": {
+      "total": 25,
+      "old": 6,
+      "new": 16,
+      "fixed": 13,
+      "regressed": 3
+    },
+    "CommonsenseQA": {
+      "total": 25,
+      "old": 10,
+      "new": 16,
+      "fixed": 10,
+      "regressed": 4
+    }
+  },
+  "median_seconds": 0.9922917024996423
+}

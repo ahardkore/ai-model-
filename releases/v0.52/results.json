@@ -1,0 +1,20 @@
+{
+  "hotpot": {
+    "total": 100,
+    "old": 42,
+    "new": 42,
+    "fixed": 1,
+    "regressed": 1,
+    "compared": 3,
+    "attempts": 100
+  },
+  "birth": {
+    "total": 100,
+    "old": 12,
+    "new": 68,
+    "fixed": 56,
+    "regressed": 0,
+    "compared": 65,
+    "attempts": 100
+  }
+}

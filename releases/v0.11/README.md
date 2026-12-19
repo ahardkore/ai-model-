@@ -1,0 +1,5 @@
+# Optional 1.5B backend
+
+Use the v0.9 llama-cpp-python 0.3.16 setup and v0.8 benchmark inputs. Run `python fetch11.py` then restart and select Qwen2.5 Coder 1.5B · Q4. Qwen team, Apache 2.0 per mirror manifest coder.json; pinned mirror revision in fetch11.py. 1,117,320,768 bytes, not bundled. Two CPU threads, 2048 tokens. `/choose question | first | second` scores next letters; `/synthesize question | passage one | passage two` generates up to 32 tokens, truncating each passage equally if needed. Generated answers may be unsupported. `/extract` remains Grove.
+
+Run `OPENBLAS_NUM_THREADS=1 python compare11.py /tmp/src08 choice` or substitute `reading`. Old = Grove v0.10; new = pretrained only. Same seed 909 development sample as compare09, excluding train stems. HotpotQA sample provides both supports, not retrieval. Previously examined sets, unknown pretraining overlap; neither is a blind estimate. See v0.8 for dataset attribution. No student training or Pi measurement in this experiment.

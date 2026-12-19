@@ -1,0 +1,9 @@
+{
+  "total": 100,
+  "old": 33,
+  "new": 39,
+  "fixed": 10,
+  "regressed": 4,
+  "changed_pairs": 33,
+  "attempts": 100
+}

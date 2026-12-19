@@ -1,0 +1,42 @@
+{
+  "training": 15000,
+  "validation": 3000,
+  "history": [
+    2807,
+    2840,
+    2832,
+    2843,
+    2842,
+    2837,
+    2842,
+    2832,
+    2842,
+    2844,
+    2838,
+    2832,
+    2835,
+    2830,
+    2834,
+    2846
+  ],
+  "excluded": 23,
+  "scores": {
+    "all": {
+      "attempts": 4477,
+      "total": 4477,
+      "old": 3341,
+      "new": 4212,
+      "fixed": 942,
+      "regressed": 71
+    },
+    "utilities": {
+      "attempts": 359,
+      "total": 359,
+      "old": 321,
+      "new": 356,
+      "fixed": 36,
+      "regressed": 1
+    }
+  },
+  "sha256": "8211605170ac0c881ca0a2fc786dc20071dbc8d258da15369552bdb90a1e8ec2"
+}

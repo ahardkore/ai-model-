@@ -1,0 +1,54 @@
+{
+  "prior1000": {
+    "old_f1": 0.528914605108427,
+    "new_f1": 0.5391710473789091,
+    "total": 1000,
+    "old": 403,
+    "new": 426,
+    "fixed": 71,
+    "regressed": 48
+  },
+  "prior3393": {
+    "old_f1": 0.5308338000892246,
+    "new_f1": 0.5521700327623159,
+    "total": 3393,
+    "old": 1425,
+    "new": 1507,
+    "fixed": 250,
+    "regressed": 168
+  },
+  "remaining": {
+    "old_f1": 0.5365092035696734,
+    "new_f1": 0.5535362476164691,
+    "total": 6177,
+    "old": 2625,
+    "new": 2745,
+    "fixed": 431,
+    "regressed": 311
+  },
+  "all": {
+    "old_f1": 0.53396887788657,
+    "new_f1": 0.5517386348219866,
+    "total": 10570,
+    "old": 4453,
+    "new": 4678,
+    "fixed": 752,
+    "regressed": 527
+  },
+  "hotpot": {
+    "total": 100,
+    "old": 11,
+    "new": 10,
+    "fixed": 2,
+    "regressed": 3
+  },
+  "median_ms": {
+    "old": 2.144612999927631,
+    "new": 2.378808499997831
+  },
+  "sha256": {
+    "dev-v1.1.json": "95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9",
+    "hotdev": "fe8f91b59c818792e404e0d4d110c5eb28d8b7de04bbf37694bdafa2d5025163",
+    "Grove-Extract-v0.10.npz": "4ffc9c348c4fdfbcdca3cc101571a579c0dcfbafd34af20c7ae105ee8061e554"
+  }
+}

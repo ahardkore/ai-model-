@@ -1,0 +1,11 @@
+{
+  "conflicts": 1,
+  "total": 11690,
+  "old": 5066,
+  "new": 5121,
+  "fixed": 56,
+  "regressed": 1,
+  "attempts": 5159,
+  "old_attempts": 5103,
+  "excluded": 542
+}

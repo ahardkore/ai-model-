@@ -1,0 +1,10 @@
+{
+  "scores": {
+    "total": 100,
+    "old": 64,
+    "new": 69,
+    "fixed": 5,
+    "regressed": 0,
+    "attempts": 100
+  }
+}

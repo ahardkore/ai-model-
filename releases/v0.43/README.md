@@ -1,0 +1,5 @@
+# Evidence-weighted manual QA
+
+`/manualqa43 Who conducts platoon training meetings?` requires v0.20 MobileBERT plus v0.42. Adds the learned passage score to the rank-adjusted reader logits. Preserves adjacent quantity modifiers and question-linked title/noun phrases, and trims paragraph labels before publication identifiers. These heuristics were designed after inspecting the five manual errors. No change to default search or scoring normalization.
+
+`python compare43.py` compares v0.42 against concatenating four passages (joint.json contains scores only). Rejected. `OPENBLAS_NUM_THREADS=1 python audit43.py` compares v0.42 to the new selector on the same 20 manual development questions. **Not independent**: even 20/20 has a 95% Wilson lower bound of only 83.9%. `OPENBLAS_NUM_THREADS=1 python audit43.py /tmp/dev-v1.1.json` repeats the paired comparison on 100 seed-43 SQuAD dev questions against the full dev paragraph index only, not open-domain or deployed Wikipedia search. See v0.42 for credits. No fresh blind evaluation or acceptance claim.

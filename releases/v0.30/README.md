@@ -1,0 +1,5 @@
+# Biography search
+
+After `python build29.py`, run `python bio30.py` to add 940,657 alias links and SQLite FTS5 to the local database (~744 MiB total here). Rebuild after replacing the database. `/biosearch analytical engine mathematics` searches name aliases and biography text; up to three excerpts link to Wikipedia by page ID. `/bio` tries the original answer before full-name and lead-date fallbacks. `/bio29` retains the original. The September 2015 snapshot, licensing, data provenance and external comparison setup are described in v0.29. Alias and search indexes are derived from the same WikiBio training records, CC BY-SA 3.0.
+
+`python compare30.py /tmp/leg29` reruns the v0.29 historical legislator comparison with PyYAML. Broad matching (broad.json) recovered 326 answers but added 122 mismatches. Deployed fallback excludes shortened qualified titles, initials and two-token alias matches, while leaving broad matches available for search. 32 additional correct and 3 additional mismatches; 6,587 unanswered, all counted as misses. Same reference cohort used during development, not independent acceptance evidence. No changes to `/fact` or model weights.

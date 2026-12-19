@@ -1,0 +1,402 @@
+{
+  "adafruit": {
+    "license": "MIT",
+    "rows": 1,
+    "sha256": "024acac2e85d9332acf4c7bb2465d8d777a7e85c2f31e9fcdac2a6efbdeeade5",
+    "source": "https://github.com/adafruit/Adafruit_Learning_System_Guides",
+    "title": "Kattni Rembor for Adafruit Industries 2021 \u00b7 Pico example",
+    "version": "08-024acac2e8"
+  },
+  "algorithms": {
+    "license": "MIT",
+    "rows": 309,
+    "sha256": "95f6a7dae1f664b47a6837ccb777a6905a5fa52ae39b4de7943fa442847a6553",
+    "source": "https://github.com/TheAlgorithms/Python",
+    "title": "TheAlgorithms contributors \u00b7 Python maths docstrings",
+    "version": "08-95f6a7dae1"
+  },
+  "arduino": {
+    "license": "CC BY-SA 4.0",
+    "rows": 1,
+    "sha256": "b9347ccef66b45275df40fed722fbaf1635a8b28c453ed60c5247aa3b438effc",
+    "source": "https://github.com/arduino/docs-content",
+    "title": "Arduino contributors \u00b7 UNO feature excerpt",
+    "version": "08-b9347ccef6"
+  },
+  "astropy": {
+    "license": "BSD-3-Clause / IAU and CODATA values",
+    "rows": 37,
+    "sha256": "af83b8105c8a035f908d3e85535456a5cce57f53f14427dacc9746335fe6128b",
+    "source": "https://github.com/astropy/astropy",
+    "title": "Astropy 6.1.7 \u00b7 constants",
+    "version": "08-af83b8105c"
+  },
+  "chemicals": {
+    "license": "MIT",
+    "rows": 607,
+    "sha256": "3afb3b1372a5712b2bbd76409a16fa03ca32d0a21e140b388af2827546de1b0b",
+    "source": "https://github.com/CalebBell/chemicals",
+    "title": "Caleb Bell \u00b7 chemicals inorganic identifiers",
+    "version": "08-3afb3b1372"
+  },
+  "conceptnet": {
+    "license": "CC BY-SA 4.0",
+    "rows": 96,
+    "sha256": "28c3328d1f113b0f039d413c9981219f69bce405901930bc4ba43bd1d0a946c3",
+    "source": "https://github.com/commonsense/conceptnet5",
+    "title": "ConceptNet \u00b7 English test fixtures, not production assertions",
+    "version": "08-28c3328d1f"
+  },
+  "dbpedia": {
+    "license": "CC BY-SA 3.0",
+    "rows": 786,
+    "sha256": "e1abd1dbd5dadabe73420d38802c29e42246eea8a6780d2f5278df64bd399b1b",
+    "source": "https://github.com/dbpedia/ontology-tracker",
+    "title": "DBpedia contributors \u00b7 ontology classes",
+    "version": "08-e1abd1dbd5"
+  },
+  "deep": {
+    "license": "Apache-2.0",
+    "rows": 12,
+    "sha256": "ccb0db093fd78c58173ccb06bddf7150f1f3cad7e4530df0b05af63ccc34e8e8",
+    "source": "https://github.com/google-deepmind/mathematics_dataset",
+    "title": "google-deepmind/mathematics_dataset \u00b7 arithmetic generators API index",
+    "version": "08-ccb0db093f"
+  },
+  "devdocs": {
+    "license": "MPL-2.0",
+    "rows": 243,
+    "sha256": "8a084213a530d2fa3f2b8303a35ad1bb50ef3a4887503baa1a68128670bf86fa",
+    "source": "https://github.com/freeCodeCamp/devdocs",
+    "title": "freeCodeCamp/devdocs \u00b7 documentation scraper directory index",
+    "version": "08-8a084213a5"
+  },
+  "elements": {
+    "license": "public domain",
+    "rows": 118,
+    "sha256": "1b297eea51eb4c3270e09d2a06aaa6ed8f058665554045b7eaab7d6fc128b387",
+    "source": "https://pypi.org/project/periodictable/",
+    "title": "periodictable 2.0.2 \u00b7 symbols",
+    "version": "08-1b297eea51"
+  },
+  "elementwiki": {
+    "license": "CC BY-SA 3.0",
+    "rows": 118,
+    "sha256": "7a917baca437fa66cfaa193e33196c6ee586f9db023be57c6ea72acf1fc22e88",
+    "source": "https://github.com/Bowserinator/Periodic-Table-JSON",
+    "title": "Wikipedia contributors via Bowserinator \u00b7 element leads",
+    "version": "08-7a917baca4"
+  },
+  "fluids": {
+    "license": "MIT \u00b7 computed values",
+    "rows": 274,
+    "sha256": "f14c0c048386a06bb75af76f7a57a2c0ad66ec2394e8e9d6fe6d09042dccccbf",
+    "source": "https://github.com/CoolProp/CoolProp",
+    "title": "CoolProp 8.1.0 \u00b7 critical points",
+    "version": "08-f14c0c0483"
+  },
+  "footprints": {
+    "license": "CC BY-SA 4.0",
+    "rows": 62,
+    "sha256": "b22d8676a1f3679b859bcab293dd6a817b9cae98e5adfd609f0999eabcf7f92c",
+    "source": "https://github.com/KiCad/kicad-footprints",
+    "title": "KiCad contributors \u00b7 SMD resistor footprint names",
+    "version": "08-b22d8676a1"
+  },
+  "formulas": {
+    "license": "Grove project",
+    "rows": 30,
+    "sha256": "b88f5fe887e6f74226723d46209d3adb482b343ca777c12855c2b7d5a22010c0",
+    "source": "https://github.com/ahardkore/ai-model-",
+    "title": "Grove 0.7 \u00b7 calculator rules",
+    "version": "08-b88f5fe887"
+  },
+  "geonames": {
+    "license": "CC BY 4.0",
+    "rows": 246,
+    "sha256": "05cbc84023ce418d323b8c6e1e2ea9fa6e0475d2153d54017201da447e0889b0",
+    "source": "https://www.geonames.org/",
+    "title": "GeoNames \u00b7 country capitals",
+    "version": "08-05cbc84023"
+  },
+  "go": {
+    "license": "CC BY 4.0",
+    "rows": 67117,
+    "sha256": "7f901b2b149f30aad8dbbc37e83e910a1bae5688d0f8d6a33f5621fb91f64754",
+    "source": "https://github.com/geneontology/go-ontology",
+    "title": "Gene Ontology Consortium \u00b7 active OBO definitions and parents",
+    "version": "08-7f901b2b14"
+  },
+  "gpiozero": {
+    "license": "BSD-3-Clause",
+    "rows": 175,
+    "sha256": "2fc7b5458bfe805a97a883eee2bbe10a7c7decee706b6bf2a557f4c7a3cb4fde",
+    "source": "https://github.com/gpiozero/gpiozero",
+    "title": "GPIO Zero contributors \u00b7 device docstrings",
+    "version": "08-2fc7b5458b"
+  },
+  "hf": {
+    "license": "Apache-2.0",
+    "rows": 94,
+    "sha256": "403bf238d5837d441e96c50f47d19c51f379e92d34d665a62e57ccb5e7efa879",
+    "source": "https://github.com/huggingface/datasets",
+    "title": "huggingface/datasets \u00b7 Arrow dataset API index",
+    "version": "08-403bf238d5"
+  },
+  "hpo": {
+    "license": "HPO https://hpo.jax.org/app/license \u00b7 unmodified source included",
+    "rows": 20606,
+    "sha256": "6f8f6332b0fd03e3504f198cf2479b4296cbb75e7e4b5c22a7e310036154f1fc",
+    "source": "https://github.com/obophenotype/human-phenotype-ontology",
+    "title": "Human Phenotype Ontology Consortium \u00b7 label index 2026-12-18",
+    "version": "08-6f8f6332b0"
+  },
+  "kicad": {
+    "license": "CC BY-SA 4.0",
+    "rows": 564,
+    "sha256": "80e82a8086d1879312e34c7103f4006c29b74ec16aef10425f4fa7ed62e39a02",
+    "source": "https://github.com/KiCad/kicad-symbols",
+    "title": "KiCad contributors \u00b7 Device symbols",
+    "version": "08-80e82a8086"
+  },
+  "linux": {
+    "license": "GPL-2.0-only",
+    "rows": 796,
+    "sha256": "946a24e0cf186b9a70cdfa57bbf574aa788779a60586a3ab9455df50e8989113",
+    "source": "https://github.com/torvalds/linux",
+    "title": "Linux kernel contributors \u00b7 parameter index",
+    "version": "08-946a24e0cf"
+  },
+  "materials": {
+    "license": "MIT",
+    "rows": 531,
+    "sha256": "477f2324ec986e690571ac24d3706f5953b2d7dbc76db085a4dbdafc7fdcf12b",
+    "source": "https://github.com/materialsproject/pymatgen-core",
+    "title": "pymatgen-core \u00b7 selected properties",
+    "version": "08-477f2324ec"
+  },
+  "mathlib": {
+    "license": "Apache-2.0",
+    "rows": 211,
+    "sha256": "eda473e4729df5293a53bbef3c5b4c861209d61d635b106ba5ed7c184dc6b66e",
+    "source": "https://github.com/leanprover-community/mathlib4",
+    "title": "Lean mathlib4 \u00b7 selected theorem signatures",
+    "version": "08-eda473e472"
+  },
+  "mathqa": {
+    "license": "Apache-2.0 / original MIT",
+    "rows": 12000,
+    "sha256": "3901b7082e935ad5088993bdca0dad80d6139bd98af8549e719125d6860deb37",
+    "source": "https://github.com/rasbt/math_full_minus_math500",
+    "title": "Hendrycks et al. MATH minus MATH-500 via Sebastian Raschka \u00b7 training solutions",
+    "version": "08-3901b7082e"
+  },
+  "mdn": {
+    "license": "CC BY-SA 2.5",
+    "rows": 19,
+    "sha256": "5940e0d299fc34458afc7468647383b3c63826d8fe6342296a436057c77ba8f3",
+    "source": "https://github.com/mdn/content",
+    "title": "MDN contributors \u00b7 selected glossary excerpts",
+    "version": "08-5940e0d299"
+  },
+  "mpmath": {
+    "license": "BSD-3-Clause",
+    "rows": 344,
+    "sha256": "90ba1f02ea54e484c325aba05996751f12020adb4927b8a5a40141b141331a33",
+    "source": "https://github.com/mpmath/mpmath",
+    "title": "mpmath 1.3.0 \u00b7 callable reference",
+    "version": "08-90ba1f02ea"
+  },
+  "ngspice": {
+    "license": "mixed; index only",
+    "rows": 57,
+    "sha256": "3c5579baf76bd550dcdbdf13f78e2f03b51bac45e5d2672b102c353b5a8b0132",
+    "source": "https://github.com/ngspice/ngspice",
+    "title": "ngspice/ngspice \u00b7 device model directory index",
+    "version": "08-3c5579baf7"
+  },
+  "nq": {
+    "license": "CC BY-SA 3.0",
+    "rows": 87925,
+    "sha256": "8c2c18812cdf110fb5ccc8701a3c38d280b8a58dc0e99d63f2be9993e8a2432b",
+    "source": "https://github.com/google-research-datasets/natural-questions",
+    "title": "Natural Questions / NQ-Open \u00b7 original train, Google and Lee et al.",
+    "version": "08-8c2c18812c"
+  },
+  "oeis": {
+    "license": "CC BY-SA 4.0",
+    "rows": 42,
+    "sha256": "2b744734bea1f13ce4bc7c3b4cdba6380c8833ed8c422558a171d71e296c88ad",
+    "source": "https://github.com/oeis/oeisdata",
+    "title": "OEIS Foundation, Inc. \u00b7 selected sequences",
+    "version": "08-2b744734be"
+  },
+  "physics": {
+    "license": "CC BY 4.0",
+    "rows": 41,
+    "sha256": "32c38a50dae0913010885049ad0b5c9182e60a93a74c3a21c5d2edff5901bbe9",
+    "source": "https://openstax.org/details/books/physics",
+    "title": "OpenStax, Rice University \u00b7 Physics section excerpts",
+    "version": "08-32c38a50da"
+  },
+  "pi": {
+    "license": "CC BY-SA 4.0",
+    "rows": 27,
+    "sha256": "40ba5f25a5ab5afc319ca120ad217d74cad6e687e59f45c3d8a3a1673000c4aa",
+    "source": "https://github.com/raspberrypi/documentation",
+    "title": "Raspberry Pi Ltd \u00b7 processors and GPIO excerpts",
+    "version": "08-40ba5f25a5"
+  },
+  "poliastro": {
+    "license": "MIT",
+    "rows": 61,
+    "sha256": "27a74198b8201ee802d8239a7f6c5c18eee2e98d6040821666243ceb70624c51",
+    "source": "https://github.com/poliastro/poliastro",
+    "title": "poliastro \u00b7 numeric constants",
+    "version": "08-27a74198b8"
+  },
+  "pub": {
+    "license": "MIT",
+    "rows": 122,
+    "sha256": "028cda8cd7558e3b2f879dabf7c6f27b0365620e009100333590f67ffadb52b6",
+    "source": "https://github.com/mcs07/PubChemPy",
+    "title": "mcs07/PubChemPy \u00b7 PubChemPy API index",
+    "version": "08-028cda8cd7"
+  },
+  "pym": {
+    "license": "MIT",
+    "rows": 48,
+    "sha256": "c7bd798cc35d18d222baf771f29a029b3e34dbfb038bdc711fa0a0e5775cc987",
+    "source": "https://github.com/pymeasure/pymeasure",
+    "title": "pymeasure/pymeasure \u00b7 Keithley 2400 API index",
+    "version": "08-c7bd798cc3"
+  },
+  "pyspice": {
+    "license": "GPL-3.0+",
+    "rows": 38,
+    "sha256": "b26a1b1a79b9255de14816f40fa21de43b8f941fd6c556122f3299dbc1f44141",
+    "source": "https://github.com/PySpice-org/PySpice",
+    "title": "PySpice-org/PySpice \u00b7 basic elements API index",
+    "version": "08-b26a1b1a79"
+  },
+  "python": {
+    "license": "PSF-2.0",
+    "rows": 129,
+    "sha256": "66304dd850ba9eb3f9078f54253128db558bc539c99e49a2d418f2956b722cb7",
+    "source": "https://github.com/python/cpython",
+    "title": "Python Software Foundation \u00b7 CPython 3.11 glossary excerpts",
+    "version": "08-66304dd850"
+  },
+  "rdkit": {
+    "license": "BSD-3-Clause",
+    "rows": 13,
+    "sha256": "cae982a37b4a0aba70f1d3c46076bf8f7bcf83984d921ff5e0aa67f9079cd766",
+    "source": "https://github.com/rdkit/rdkit",
+    "title": "rdkit/rdkit \u00b7 descriptors API index",
+    "version": "08-cae982a37b"
+  },
+  "rosetta": {
+    "license": "GFDL; index only",
+    "rows": 1000,
+    "sha256": "d1a5fa6971fff49e2236347f1e020fb27959a8a3b2d367ea2136c9a274dd36ef",
+    "source": "https://github.com/acmeism/RosettaCodeData",
+    "title": "acmeism/RosettaCodeData \u00b7 Rosetta Code task directory index",
+    "version": "08-d1a5fa6971"
+  },
+  "sage": {
+    "license": "GPL-3.0",
+    "rows": 6,
+    "sha256": "67369ed259ae4da2c59548f927c616f8885a4b22e3bc96a30bedb820e0d6a5c9",
+    "source": "https://github.com/sagemath/sage",
+    "title": "sagemath/sage \u00b7 calculus API index",
+    "version": "08-67369ed259"
+  },
+  "scipy": {
+    "license": "BSD-3-Clause / CODATA values",
+    "rows": 445,
+    "sha256": "0d163fdfbfd9c1b433ca5fa4160f8bb135580630015882861833b1906778b219",
+    "source": "https://github.com/scipy/scipy",
+    "title": "SciPy 1.15.3 \u00b7 physical constants",
+    "version": "08-0d163fdfbf"
+  },
+  "skidl": {
+    "license": "MIT",
+    "rows": 48,
+    "sha256": "28c90aae96883ab8eebcca5a046e8fc56a31878fdbd190c142cb6d38f33a79b0",
+    "source": "https://github.com/devbisme/skidl",
+    "title": "devbisme/skidl \u00b7 Part API index",
+    "version": "08-28c90aae96"
+  },
+  "skyfield": {
+    "license": "MIT",
+    "rows": 72,
+    "sha256": "ba7d8f037bb8cffdc8f40098136c17952cc0b8c1ff926a42789bd8f1b8cce074",
+    "source": "https://github.com/skyfielders/python-skyfield",
+    "title": "Skyfield / JPL \u00b7 mass parameters",
+    "version": "08-ba7d8f037b"
+  },
+  "sympy": {
+    "license": "BSD-3-Clause",
+    "rows": 825,
+    "sha256": "0c69a4ce17aa07cfd1520cc57bfb9c888306ad7f24e7a14884d3db250d84c0f4",
+    "source": "https://github.com/sympy/sympy",
+    "title": "sympy 1.14.0 \u00b7 callable reference",
+    "version": "08-0c69a4ce17"
+  },
+  "thermo": {
+    "license": "MIT",
+    "rows": 120,
+    "sha256": "cab5b6b7d5d61bb1c27ae40eb76d81464d1569350f767df2103ae6ef4ba4b590",
+    "source": "https://github.com/CalebBell/thermo",
+    "title": "CalebBell/thermo \u00b7 Chemical API index",
+    "version": "08-cab5b6b7d5"
+  },
+  "tldr": {
+    "license": "CC BY 4.0",
+    "rows": 6963,
+    "sha256": "3d63516da5a68fcfa935d677b0fa7649f6f4245718aad8e96322ee534b98945a",
+    "source": "https://github.com/tldr-pages/tldr",
+    "title": "tldr-pages team and contributors \u00b7 Linux and common excerpts",
+    "version": "08-3d63516da5"
+  },
+  "uberon": {
+    "license": "CC BY 3.0",
+    "rows": 19470,
+    "sha256": "161ad71e6dfe93d5d1e7c0766793e135fb831fdebdad8e24b6683c6bef612889",
+    "source": "https://github.com/obophenotype/uberon",
+    "title": "Uberon contributors \u00b7 active OBO definitions and parents",
+    "version": "08-161ad71e6d"
+  },
+  "wiki": {
+    "license": "CC BY-SA 4.0",
+    "rows": 3817,
+    "sha256": "d124ec3ebb9ee2ea8f5a8a0ad80d611402e88273f0ef3d9d36cb3939767c907e",
+    "source": "https://github.com/openzim/zim-testing-suite",
+    "title": "Wikipedia contributors via openZIM \u00b7 climate mini leads June 2024",
+    "version": "08-d124ec3ebb"
+  },
+  "wikidata": {
+    "license": "CC0 + GeoNames country labels CC BY 4.0",
+    "rows": 242,
+    "sha256": "224051b0256be2d4ac066b0550c8c56cc56f63246971ebce7b5b7da282bc8658",
+    "source": "https://github.com/datasets/country-codes",
+    "title": "Wikidata via datasets/country-codes \u00b7 country identifiers",
+    "version": "08-224051b025"
+  },
+  "wiktex": {
+    "license": "MIT",
+    "rows": 14,
+    "sha256": "4fd0513abbb8c102e4c326957628b8df38ba333e1e53b4cdd8bf7d147f01cfa4",
+    "source": "https://github.com/tatuylonen/wiktextract",
+    "title": "tatuylonen/wiktextract \u00b7 Wiktextract English parser API index",
+    "version": "08-4fd0513abb"
+  },
+  "wordnet": {
+    "license": "WordNet + CC BY 4.0",
+    "rows": 212710,
+    "sha256": "64f3e2b106e0b8ec476987534dc4df3e85d91c7123cfe0ddbac924a321ad1103",
+    "source": "https://github.com/globalwordnet/english-wordnet",
+    "title": "Princeton WordNet and Open English Wordnet team \u00b7 synsets and synonyms",
+    "version": "08-64f3e2b106"
+  }
+}

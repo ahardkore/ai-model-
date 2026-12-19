@@ -1,0 +1,522 @@
+{
+  "A000001.seq": {
+    "sha256": "9d6aacf5bcb5424c4b7b1cbcc6cb6e95c02eb9daa1727868c3ee801740db4e15",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000001.seq"
+  },
+  "A000002.seq": {
+    "sha256": "0958d8df7ee592b99468ce0fb071f3d0e212af394bbd4a1871011bba6642f0e5",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000002.seq"
+  },
+  "A000004.seq": {
+    "sha256": "5c991032ce3da7e1777efd4d16a61bccac6318324c31c5d9f9872302cd90239c",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000004.seq"
+  },
+  "A000005.seq": {
+    "sha256": "b9037a55b308fd9b1226a0813c1f236c4da5a092e444c3f85274124675d76f78",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000005.seq"
+  },
+  "A000010.seq": {
+    "sha256": "c79dd4054dc5a03f8c6a01744bb22d021f79bc5fb01c39492c69da9087e56a80",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000010.seq"
+  },
+  "A000012.seq": {
+    "sha256": "2192dc9e96c4159fd402039ec82255d65a037b8cf2360ec34e9a95fba53d8481",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000012.seq"
+  },
+  "A000027.seq": {
+    "sha256": "d3ce6994d8f91ab01fba2b52c64dd72f840c41a3e8045dd5cbe7116bd338e623",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000027.seq"
+  },
+  "A000032.seq": {
+    "sha256": "ee640cbeb5e5cee1d0db3a7b497c2321239c15402a540553409bfa8c8b9d18d7",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000032.seq"
+  },
+  "A000040.seq": {
+    "sha256": "41ff6cd0f4900043e40573925825e9a26d9e4eba4bbcb1026f5d3c1fff688baf",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000040.seq"
+  },
+  "A000045.seq": {
+    "sha256": "c22826aea433b65ba483a426fcbd65dbc24cfa1a7b5a612d18dda85d348c74f9",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000045.seq"
+  },
+  "A000079.seq": {
+    "sha256": "882e648cd010f6ec649af1cf772a7b9cb162b24eb81b5e941f4e913808b56f34",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000079.seq"
+  },
+  "A000108.seq": {
+    "sha256": "09afdda0fefa166ffe128d5de3e843ef0659b9e35d7f23aa42258bdae1c24b80",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000108.seq"
+  },
+  "A000110.seq": {
+    "sha256": "e0779855da0fe2e1e6c9ee19e2452a172df235cdc1be8f40f96088ea77ce8d6b",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000110.seq"
+  },
+  "A000120.seq": {
+    "sha256": "2767bbb26d942adb7ef2ab04000fca990526ff3e07bae664e886be588e7e5472",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000120.seq"
+  },
+  "A000142.seq": {
+    "sha256": "e56aeb7483d201dff1dc665cfb1f3431ed8d967593f8948d740ab04dcf5d5afa",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000142.seq"
+  },
+  "A000203.seq": {
+    "sha256": "8823cfe629b5ed385e44b47a061dc3fb9ed2c7f0e5513be8b6f742b6c310532a",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000203.seq"
+  },
+  "A000217.seq": {
+    "sha256": "10609b82d54a23b3064501f92370a26cba0e652c2cdfd3037fd5ec65815c4621",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000217.seq"
+  },
+  "A000244.seq": {
+    "sha256": "70dc6cf5c0defdc13e4778d72d6437559ccae422f1ffc9fc89a9979bf9992b91",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000244.seq"
+  },
+  "A000290.seq": {
+    "sha256": "daedfec9042f84cb7ac067b813f396492e35b6f855a7351be14d6cc761773b28",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000290.seq"
+  },
+  "A000292.seq": {
+    "sha256": "d58402e5d3f7635fc9ce034cf65da2b29ae7feaf01b010829401264761273b84",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000292.seq"
+  },
+  "A000326.seq": {
+    "sha256": "8ce82f04eecc9bb0c330f10e601488db7c5899da5c64b8c1eac40d76af5e5a81",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000326.seq"
+  },
+  "A000330.seq": {
+    "sha256": "7f61db1198077b8dd36e65c70b21b483bb19135062ab7de4a885a61c958de442",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000330.seq"
+  },
+  "A000578.seq": {
+    "sha256": "ed7620bc4761bafeb166ea2f3a01aae7c513b90ce2abd44b9ea421f870078983",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000578.seq"
+  },
+  "A000720.seq": {
+    "sha256": "e5ddc62161bff0ce21fceb92138fedb638d3915c41c09fd4137eba10eb9dcf91",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000720.seq"
+  },
+  "A000961.seq": {
+    "sha256": "dd3ae70eb8077855a7664fa2ff0baa331ef88e758ddc1fac66ea4c1a7fbedb85",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A000/A000961.seq"
+  },
+  "A001000.seq": {
+    "sha256": "0c00a8a2fc5e20d50ef9c8aebbd089cbd4334bf3ae7eff0ca7f5a632e9d91ec5",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001000.seq"
+  },
+  "A001001.seq": {
+    "sha256": "eb1c2c1f685d0eaa83e388feb830c7069a116fdf6fef06e8e9f8bd145fd67e72",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001001.seq"
+  },
+  "A001008.seq": {
+    "sha256": "0c3110ec556417940bacbae4ef9a6adfc37452088a936d638820436082ba17f5",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001008.seq"
+  },
+  "A001055.seq": {
+    "sha256": "2f7db42b7550e794624afcf8ab6c12ceafc82c4d2ee7dcf4038d79a75ca78cd7",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001055.seq"
+  },
+  "A001113.seq": {
+    "sha256": "635b6d0fa242e38e0069636438c64580d6c49dc66ee91b5752f4dab9ca033edc",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001113.seq"
+  },
+  "A001477.seq": {
+    "sha256": "5579a1c0fdc9a2aff9ecfe722700970ae2f5efa639f33d1443012104a5b4177e",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001477.seq"
+  },
+  "A001615.seq": {
+    "sha256": "23aac39220f23558399c627e65b7997c558829e82bc014df0268777028816bf1",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001615.seq"
+  },
+  "A001669.seq": {
+    "sha256": "44ffa9d451f75f62537cd13b7f6b2267fd41bcd58f3bad9012387421fc44b353",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A001/A001669.seq"
+  },
+  "A002210.seq": {
+    "sha256": "7c910f9784fcc8b9b53cee0315d1b5890247c4b0a1463cfacb57e0c9513d2920",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A002/A002210.seq"
+  },
+  "A002545.seq": {
+    "sha256": "8c5566e10fe5fe5a76411ffa33ba543b14e649eb7afb1848e99d7e3b779532bc",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A002/A002545.seq"
+  },
+  "A003000.seq": {
+    "sha256": "0fa8f4114a6f42e579674c2cc1c90248c84b67bf8ed5cf00feec9d3d4e69f5e2",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A003/A003000.seq"
+  },
+  "A004000.seq": {
+    "sha256": "f6de8ad9b7e5e97daeeae3224d81810590114e89a257a2e3a8b66bf4e4dea7b2",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A004/A004000.seq"
+  },
+  "A005000.seq": {
+    "sha256": "1893ab7777c1e431dc146c305f0d9e760e626515e16834c937f94414760dab9e",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A005/A005000.seq"
+  },
+  "A006000.seq": {
+    "sha256": "8918e08aa1fd03066ae7d849bc5ce023730475f6418d73d7c0125e1f58c27664",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A006/A006000.seq"
+  },
+  "A007000.seq": {
+    "sha256": "849c97d8ba56f30e90ff4f9b41d1db0ce1d5569c7e6de93731cd621cac408eff",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A007/A007000.seq"
+  },
+  "A008000.seq": {
+    "sha256": "4f645890ca3c9279340b556a125b08372099f325ba42a177f72beba439edf0b9",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A008/A008000.seq"
+  },
+  "A009000.seq": {
+    "sha256": "2be646a78edcf9e4f465f7b512ea57855cf16bcffe750857c161642072f7120d",
+    "url": "https://api.github.com/repos/oeis/oeisdata/contents/seq/A009/A009000.seq"
+  },
+  "algebra": {
+    "sha256": "55dca821ec8793759aa997050e16e8d4663519fbfd7d39d288f0192fc6a39610",
+    "url": "https://api.github.com/repos/leanprover-community/mathlib4/contents/Mathlib/Algebra/Ring/Basic.lean"
+  },
+  "algorithm": {
+    "sha256": "7fe084b4ffc498639975f6b7d2a79a7423ec450b1fe493e72babc78eb06c1fca",
+    "url": "https://codeload.github.com/TheAlgorithms/Python/tar.gz/refs/heads/master"
+  },
+  "algorithm.md": {
+    "sha256": "1d0ce930b825b3c14ee8d3ea569326a6f04e4602d296b8fbfe39177af8f81cc7",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/algorithm/index.md"
+  },
+  "api.md": {
+    "sha256": "8b886022e5be1d884ddb56c2afd0a63a5b726caa1d91813b3ad2028962161d1c",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/api/index.md"
+  },
+  "arithmetic": {
+    "sha256": "5970aae088b059c0b4c93f19e190f8ac51221f6cec135f4f7a2ddb405439beb4",
+    "url": "https://api.github.com/repos/leanprover-community/mathlib4/contents/Mathlib/Algebra/Group/Basic.lean"
+  },
+  "array.md": {
+    "sha256": "71eeb2b56ee31350c294c1a86e472b6b97484b7a1fc76c37a97c856bf201af09",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/array/index.md"
+  },
+  "bcm2711.adoc": {
+    "sha256": "2d98cf020df3181ce1de3b9977f0fa92bdbeea89ec661c6e55bf50a9a7e9121c",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/processors/bcm2711.adoc?ref=master"
+  },
+  "bcm2712.adoc": {
+    "sha256": "52b9a7887d0e6b4704d978d8a17b5746f4de0122146f751186925ba11205b818",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/processors/bcm2712.adoc?ref=master"
+  },
+  "bcm2835.adoc": {
+    "sha256": "f71698a0373a0ef80c14266cb465ee620032f0609e8028abeeb1da3e53de2407",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/processors/bcm2835.adoc?ref=master"
+  },
+  "bcm2836.adoc": {
+    "sha256": "cbece3045376be08cb59c15dc53102c7c02ce76cdc51af24bb825c71fafab0da",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/processors/bcm2836.adoc?ref=master"
+  },
+  "bcm2837.adoc": {
+    "sha256": "b1d1bbb63940aff8de6919e7859067c365c9d6e2b2612b765cde0e3590607314",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/processors/bcm2837.adoc?ref=master"
+  },
+  "bcm2837b0.adoc": {
+    "sha256": "ce5561826219ba6d89bff2a17d75b4b598908f1abe237570f5adca2c16e07e94",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/processors/bcm2837b0.adoc?ref=master"
+  },
+  "browser.md": {
+    "sha256": "7a02cd44394c01fb40f20251c8ac8c1320bef5e6378eced7e72d8036f313a282",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/browser/index.md"
+  },
+  "cache.md": {
+    "sha256": "b6b93925e006f5bfa52fc1a2c39930612da3116bb2c9b8eda3ca3df3874a08e0",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/cache/index.md"
+  },
+  "capitals": {
+    "sha256": "448e7c9be3b58ee5b85bea786e3688c13cb82298f072dcfc1e7bf5d83724ce52",
+    "url": "https://api.github.com/repos/samayo/country-json/contents/src/country-by-capital-city.json"
+  },
+  "chem.tsv": {
+    "sha256": "05e38f7ec8fa928e2d819ad744dac2931e78e9ae0781bf8ee03f2b3367305bce",
+    "url": "https://api.github.com/repos/CalebBell/chemicals/contents/chemicals/Identifiers/Inorganic%20db.tsv"
+  },
+  "climate.zim": {
+    "sha256": "3485a2c475a2356331f33f137ce26ed7116e62c7062d73a7773362d6dff005f4",
+    "url": "https://api.github.com/repos/openzim/zim-testing-suite/contents/data/nons/wikipedia_en_climate_change_mini_2024-06.zim?ref=main"
+  },
+  "concept.tgz": {
+    "sha256": "b2a703887d1a5237ba13e4f5208f41983f218c3b638a254b8bd79ee54e7d5404",
+    "url": "https://codeload.github.com/commonsense/conceptnet5/tar.gz/refs/heads/master"
+  },
+  "country.tgz": {
+    "sha256": "7c4b155ed34efda85faa182c10a7d67986e09a588374836f3584b15069bf3f30",
+    "url": "https://codeload.github.com/datasets/country-codes/tar.gz/refs/heads/main"
+  },
+  "cqtrain": {
+    "sha256": "58ffa3c8472410e24b8c43f423d89c8a003d8284698a6ed7874355dedd09a2fb",
+    "url": "https://api.github.com/repos/gauravkr93/NLP-CommonsenseQA/contents/CommonsenseQA/data/CommonsenseQA/train.jsonl"
+  },
+  "cqvalid": {
+    "sha256": "3210497fdaae614ac085d9eb873dd7f4d49b6f965a93adadc803e1229fd8a02a",
+    "url": "https://api.github.com/repos/gauravkr93/NLP-CommonsenseQA/contents/CommonsenseQA/data/CommonsenseQA/valid.jsonl"
+  },
+  "css.md": {
+    "sha256": "2918e1dab8f7ccdcb15307dd1432f799c7f33caad05bac48e815a163819611ba",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/css/index.md"
+  },
+  "database.md": {
+    "sha256": "91b53512cd2c90d771b1539c5039caf92a0c529345fb903854bb8f05d7dad963",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/database/index.md"
+  },
+  "dbo.owl": {
+    "sha256": "e390f41ffc978cd4b1e5fc7e29e93ff692dccd7450bd9a7bf8d6666de1701b41",
+    "url": "https://api.github.com/repos/dbpedia/ontology-tracker/contents/ontology/ontology.owl?ref=master"
+  },
+  "deep.py": {
+    "sha256": "67c22fa3a087ca7dfe23a43de970b3609a908d8b1d16c3bbc5ce60e724ff2cd3",
+    "url": "https://api.github.com/repos/google-deepmind/mathematics_dataset/contents/mathematics_dataset/modules/arithmetic.py"
+  },
+  "devdocs": {
+    "sha256": "5b30e157c97565d4cae898ac174c9d0ef8c9663b867a05abaf65d2216d5bcc07",
+    "url": "https://api.github.com/repos/freeCodeCamp/devdocs/contents/lib/docs/scrapers"
+  },
+  "dns.md": {
+    "sha256": "827d2c89bf49b3f0ffd98e7c79e54edab44144c3af6b1dba4f640311784d6461",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/dns/index.md"
+  },
+  "elements.tgz": {
+    "sha256": "15acc68a4cd4e17bde6f0595e7fb02f66edb8009ea586c8f219b9c6e3011933b",
+    "url": "https://codeload.github.com/Bowserinator/Periodic-Table-JSON/tar.gz/refs/heads/master"
+  },
+  "fullmath": {
+    "sha256": "25677d1623060e59c23dde70ec570fe9f3f1cc9bdead787e1fa592018fb54a94",
+    "url": "https://api.github.com/repos/rasbt/math_full_minus_math500/contents/math_full_minus_math500.json"
+  },
+  "function.md": {
+    "sha256": "0b0150540b3852ffc1d8b635070e81942b4a9fe89d1b1cca4725005709c0d6eb",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/function/index.md"
+  },
+  "geom": {
+    "sha256": "c4236a0577e021744cd0068abfcf657018df2bcd332c3b9c863102a093118a15",
+    "url": "https://api.github.com/repos/leanprover-community/mathlib4/contents/Mathlib/Geometry/Euclidean/Triangle.lean"
+  },
+  "go-edit.obo": {
+    "sha256": "53bc552a2ec19cb9fe1bcfad4a8ef3ac0cd7c9e33de19e9b3aadbc110a1ca75c",
+    "url": "https://api.github.com/repos/geneontology/go-ontology/contents/src/ontology/go-edit.obo"
+  },
+  "gpio.tgz": {
+    "sha256": "929932976e9ef236ad64148a21420567e040113d973b9ac8756e3357ce7de2f0",
+    "url": "https://codeload.github.com/gpiozero/gpiozero/tar.gz/refs/heads/main"
+  },
+  "gpu.md": {
+    "sha256": "108cccaecba0db326c8f5fc34e020c328938af8ac6c37db9568fe27e5dbb328d",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/gpu/index.md"
+  },
+  "hf.py": {
+    "sha256": "96f811ba94d93046e9b4b9e11ddd9eab10e06a75817182d30b6ededa5de6cf28",
+    "url": "https://api.github.com/repos/huggingface/datasets/contents/src/datasets/arrow_dataset.py"
+  },
+  "hotdev": {
+    "sha256": "fe8f91b59c818792e404e0d4d110c5eb28d8b7de04bbf37694bdafa2d5025163",
+    "url": "https://api.github.com/repos/hotpotqa/hotpotqa.github.io/contents/js/camera_ready_nd8_dev_sample100.json"
+  },
+  "hpo": {
+    "sha256": "24457a1a3245933a8666a05fc2a249097138d0bbaa8708fc58899d8c6ed2bef1",
+    "url": "https://api.github.com/repos/obophenotype/human-phenotype-ontology/contents/src/ontology/hp-edit.owl"
+  },
+  "html.md": {
+    "sha256": "f20b7d18833f43c536fc00f11d8f6d63f4ba7ce27daf824f912c3c84f3c30101",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/html/index.md"
+  },
+  "http.md": {
+    "sha256": "6298db9f65d3e44a5a9e4fd22ee97260075d5572b4ba6b4978ccedef1c8ce7f8",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/http/index.md"
+  },
+  "ip_address.md": {
+    "sha256": "58a255aadff5b92c7483f52cb6adcaf817cc627dc9f8ff1429b9660926a7acdd",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/ip_address/index.md"
+  },
+  "javascript.md": {
+    "sha256": "3bb2aa73d63808e9ed6826fc28b9ec1cec375f9dc06fd502bd6fdf06afa88df6",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/javascript/index.md"
+  },
+  "json.md": {
+    "sha256": "51390f88014850063dc575c91e90e93f3e903ed9a5f97b59445ede80f9203f8e",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/json/index.md"
+  },
+  "ki-components": {
+    "sha256": "c6a93b360dd5d3128f01d45298b2caa502eda1f2e306ae7f8e3c679f385c80ed",
+    "url": "https://api.github.com/repos/KiCad/kicad-symbols/contents/Device.dcm"
+  },
+  "kifoot": {
+    "sha256": "d8bd3479fbee13439fdee28ef03f420d449c96e7501147777b2a80db1a9d4dc8",
+    "url": "https://api.github.com/repos/KiCad/kicad-footprints/contents/Resistor_SMD.pretty"
+  },
+  "linux": {
+    "sha256": "ebb6ee85050f9fdefc78f42ee800b11442a77a6386c0ba50aec7240aad91fb1c",
+    "url": "https://api.github.com/repos/torvalds/linux/contents/Documentation/admin-guide/kernel-parameters.txt"
+  },
+  "m54057.xml": {
+    "sha256": "bb4c7302b70c8f59edd8de36e3c0de83cc8e24822281409f8847ab9dd46b9537",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54057/index.cnxml"
+  },
+  "m54081.xml": {
+    "sha256": "c06e5fb40db90ba8da01f70805379ac4c66af0cf26cd01f7c7d158e7aefe603f",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54081/index.cnxml"
+  },
+  "m54082.xml": {
+    "sha256": "222e51eb2081fd458438c4410ad710978724c4cbdebb84818779e1f3af5e3098",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54082/index.cnxml"
+  },
+  "m54083.xml": {
+    "sha256": "7e05225ffebd7df4a4ce44095d917143372f270a5d726ad773adfd9efb975e99",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54083/index.cnxml"
+  },
+  "m54094.xml": {
+    "sha256": "5d7461cb71d6a250534a9821dbea5a396c7488bec6bb34c93670e2df86cb32f3",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54094/index.cnxml"
+  },
+  "m54097.xml": {
+    "sha256": "00ab10c57b589d23fcc3ad9c6b487a4f5fb48a3aa84fca3e230bf6e9fcf7498c",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54097/index.cnxml"
+  },
+  "m54104.xml": {
+    "sha256": "d2bea4d854fd7a6a884910b699723de950199c3a4007bbc97dce7f099fdb5e88",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54104/index.cnxml"
+  },
+  "m54108.xml": {
+    "sha256": "6f389f8616505eec6a1bc5ea69a983092901f48796ac8cedcad167635b416f05",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54108/index.cnxml"
+  },
+  "m54110.xml": {
+    "sha256": "2830a7698b77c532efd86ef354acc0c32b729aac204523000707d24af521ea2a",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54110/index.cnxml"
+  },
+  "m54116.xml": {
+    "sha256": "5e0921ef452c241b3f3d9553cf08e47e4e4347c4d02b21328e53cc4c919ababf",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54116/index.cnxml"
+  },
+  "m54119.xml": {
+    "sha256": "2e9d7b3b66dedf3c30be9509b802d32b41764646a97acac040b7132d4fc6cd0e",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54119/index.cnxml"
+  },
+  "m54123.xml": {
+    "sha256": "d0d464afad6e43c49f3fc563c291ded2b102c4d852e0b2409d3089a97ffcf3ff",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54123/index.cnxml"
+  },
+  "m54131.xml": {
+    "sha256": "790ea5758bd11c889d083ef8202e2f4fe27d90e6978735f93b635a66272baacd",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54131/index.cnxml"
+  },
+  "m54135.xml": {
+    "sha256": "3116e4a02adda4ccf042e6a0ecfd881f0d913d199181eace9214c1b002399a03",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54135/index.cnxml"
+  },
+  "m54138.xml": {
+    "sha256": "08b582b085a9d9728b489dfc06b9286d2de6d9dd0a1882f5b5ddcff8ebe60d8b",
+    "url": "https://api.github.com/repos/openstax/osbooks-physics/contents/modules/m54138/index.cnxml"
+  },
+  "ngspice": {
+    "sha256": "d9b5a0245acbaaa3baa75d915dbd59ff4f775a5703cd459bf646b687df30a90a",
+    "url": "https://api.github.com/repos/ngspice/ngspice/contents/src/spicelib/devices"
+  },
+  "nqdev": {
+    "sha256": "f15567f38099f3615f5b8a685c0aef449c11ad90d3da3735e8d1b98115b40616",
+    "url": "https://api.github.com/repos/google-research-datasets/natural-questions/contents/nq_open/NQ-open.dev.jsonl"
+  },
+  "nqtrain": {
+    "sha256": "0c93aaf13b12f855628489665e4ef85ffb8573ad444646f11f4fabdc57a0aabf",
+    "url": "https://api.github.com/repos/google-research-datasets/natural-questions/contents/nq_open/NQ-open.train.jsonl"
+  },
+  "pi-gpio.adoc": {
+    "sha256": "2c6d14324ae8e4972b63e93d7e653c7117189ec9f061d033631a99bf3ca2519f",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/raspberry-pi/gpio-on-raspberry-pi.adoc"
+  },
+  "picocode": {
+    "sha256": "65b15510e3dd463fdf386f05e53efd67a668c0cd6061d6fb93af0685f113fbbd",
+    "url": "https://api.github.com/repos/adafruit/Adafruit_Learning_System_Guides/contents/Getting_Started_With_Raspberry_Pi_Pico/button_and_led/code.py"
+  },
+  "poli": {
+    "sha256": "b11e88bbaac13c190eb8b5afccf96b5a7d384982ee09b2aea8778b655828d91c",
+    "url": "https://api.github.com/repos/poliastro/poliastro/contents/src/poliastro/constants/general.py"
+  },
+  "protocol.md": {
+    "sha256": "f27f8123d7ba9fd31b817324e81e6ccc936f63a1c7b5273ed03cc87628c73fd0",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/protocol/index.md"
+  },
+  "pub.py": {
+    "sha256": "7f95e98870ed91ee5e100bbc03641473f4c52d52a3d36f29a6ae1cd1e845bcd2",
+    "url": "https://api.github.com/repos/mcs07/PubChemPy/contents/pubchempy.py"
+  },
+  "py-gloss": {
+    "sha256": "58cf86f57a45e70dd5d501a08630e71d5e67223e09349c2c5425087be1f2455a",
+    "url": "https://api.github.com/repos/python/cpython/contents/Doc/glossary.rst?ref=3.11"
+  },
+  "pym.py": {
+    "sha256": "3a3f9e9132547b5c5088bc00131f423f3a7b0fb9c3405dcfa68a43d917036f1a",
+    "url": "https://api.github.com/repos/pymeasure/pymeasure/contents/pymeasure/instruments/keithley/keithley2400.py"
+  },
+  "pymat.gz": {
+    "sha256": "b11669f8ccb0a9fe7647d9026ecbd30ee15ded7c464df828820a15768556d0aa",
+    "url": "https://api.github.com/repos/materialsproject/pymatgen-core/contents/src/pymatgen/core/periodic_table.json.gz"
+  },
+  "pyspice.py": {
+    "sha256": "918cc78535ad16bb9598cda231a2fbee461c10083958d77836ea0011513839b1",
+    "url": "https://api.github.com/repos/PySpice-org/PySpice/contents/PySpice/Spice/BasicElement.py"
+  },
+  "qa2.zip": {
+    "sha256": "ed856433d16720b86d7e84e276825772cb7fda5d36e7a349657929019600fde4",
+    "url": "https://api.github.com/repos/allenai/unifiedqa/contents/files/arc-with-ir/ARC-OBQA-RegLivEnv-IR10V8.zip"
+  },
+  "rdkit.py": {
+    "sha256": "7b7ffb3178743ec60bc3a56cb1cfe8464c497cd7e6696e9fc8ea3c8b1d559abf",
+    "url": "https://api.github.com/repos/rdkit/rdkit/contents/rdkit/Chem/Descriptors.py"
+  },
+  "rosetta": {
+    "sha256": "21d897b69674c83c635ae4f633460e36e6daacbcebfc7e6f0df8c3be7f9c7e99",
+    "url": "https://api.github.com/repos/acmeism/RosettaCodeData/contents/Task"
+  },
+  "rp3a0.adoc": {
+    "sha256": "db699bdaaf1fc19957a6fbc0b3a07b0516191e69ebccb8f0972b0ef09afc9649",
+    "url": "https://api.github.com/repos/raspberrypi/documentation/contents/documentation/asciidoc/computers/processors/rp3a0.adoc?ref=master"
+  },
+  "sage.py": {
+    "sha256": "746cbe5bd449ee622eb4f53f26e7df927c2c30b9bed09af3eaf0faaddc820ed3",
+    "url": "https://api.github.com/repos/sagemath/sage/contents/src/sage/calculus/functional.py"
+  },
+  "server.md": {
+    "sha256": "92218e7f6e33ed32e5ff1e12873a49982a93efa281fa7869f583ed878dacbe94",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/server/index.md"
+  },
+  "skidl.py": {
+    "sha256": "820a1b60ead030b863945bb48ef9d8d8573de82730ea42f00837c98719f4a697",
+    "url": "https://api.github.com/repos/devbisme/skidl/contents/src/skidl/part.py"
+  },
+  "sky": {
+    "sha256": "dcec25fd19631245e4e5a8cf968fda019fc3e25b971e4b40ca09ead8346bcee0",
+    "url": "https://api.github.com/repos/skyfielders/python-skyfield/contents/skyfield/data/gravitational_parameters.py"
+  },
+  "tcp.md": {
+    "sha256": "ec166f0b6dabf946eec362635e246c77e6fa76ba10bc8f960c7f29e0cd47f374",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/tcp/index.md"
+  },
+  "thermo.py": {
+    "sha256": "06a47995a10e647e47b1e1b92db3fe04f32bedad4cb30f6337c0f1bbe6078f37",
+    "url": "https://api.github.com/repos/CalebBell/thermo/contents/thermo/chemical.py"
+  },
+  "tldr.tgz": {
+    "sha256": "ba24f0cd9d3415f054916d425bfcaae56b8e5b07c7afcfb9c30941936542473e",
+    "url": "https://codeload.github.com/tldr-pages/tldr/tar.gz/refs/heads/main"
+  },
+  "uberon-edit.obo": {
+    "sha256": "cfe57003f2a84e3302d4ef27cbd7079f437041260583213abbb68dab48993872",
+    "url": "https://api.github.com/repos/obophenotype/uberon/contents/src/ontology/uberon-edit.obo"
+  },
+  "uno.md": {
+    "sha256": "dcf051e4716dc3d4f21ff336aebaecb7053b2cbabbbdcc767dda500b305a5c22",
+    "url": "https://api.github.com/repos/arduino/docs-content/contents/content/hardware/uno/boards/uno-rev3/features.md"
+  },
+  "url.md": {
+    "sha256": "7d68bdcc102cd75cf83efa435e16fecb362c67cc5535633444491a998a58762b",
+    "url": "https://api.github.com/repos/mdn/content/contents/files/en-us/glossary/url/index.md"
+  },
+  "wiktex.py": {
+    "sha256": "658beb73cb03b5183ae9b44e5b0d8700c74d9e8ed84b185825b5b99b9031b0e1",
+    "url": "https://api.github.com/repos/tatuylonen/wiktextract/contents/src/wiktextract/extractor/en/page.py"
+  },
+  "wn.tgz": {
+    "sha256": "74e2ae4f89ba604cf229cc80a9fa38e294614b86e00d1d658ecfa63e21fd6665",
+    "url": "https://codeload.github.com/globalwordnet/english-wordnet/tar.gz/refs/heads/main"
+  }
+}

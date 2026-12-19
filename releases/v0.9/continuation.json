@@ -1,0 +1,38 @@
+{
+  "config": {
+    "preset": "base25",
+    "epochs": 1,
+    "threads": 2,
+    "batch": 4,
+    "length": 128,
+    "merges": 1024,
+    "sample": 200000,
+    "seed": 909,
+    "cuda": false,
+    "amp": false,
+    "chat": true,
+    "lr": 5e-05,
+    "train": "d361e0b8a25c6a85c717b607736b9c43a50cd390edd83fc67b549f19795edb88",
+    "valid": "f6e316c1c3375b6419f1d6521b2953f6971cc11811b14767c63b356ff7bac8f0",
+    "world": 1,
+    "base": "70b49971c11964bf14c6f4b75a7f876d332f4eba2c57684f1d47da965b40d880"
+  },
+  "history": [
+    {
+      "train": {
+        "loss": 6.801331610485901,
+        "tokens": 2806,
+        "gradient_max": 34.794677734375
+      },
+      "valid": {
+        "loss": 6.725744710832634,
+        "tokens": 745,
+        "gradient_max": null
+      }
+    }
+  ],
+  "parameters": 25953792,
+  "vocab": 771,
+  "int8_bytes": 27542358,
+  "int4_bytes": 17809370
+}

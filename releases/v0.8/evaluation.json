@@ -1,0 +1,91 @@
+{
+  "inventory": {
+    "adafruit": 1,
+    "algorithms": 309,
+    "arduino": 1,
+    "astropy": 37,
+    "chemicals": 607,
+    "conceptnet": 93,
+    "dbpedia": 785,
+    "deep": 12,
+    "devdocs": 243,
+    "elements": 118,
+    "elementwiki": 118,
+    "fluids": 274,
+    "footprints": 62,
+    "formulas": 30,
+    "geonames": 246,
+    "go": 67114,
+    "gpiozero": 175,
+    "hf": 94,
+    "hpo": 20606,
+    "kicad": 564,
+    "linux": 796,
+    "materials": 531,
+    "mathlib": 211,
+    "mathqa": 12000,
+    "mdn": 19,
+    "mpmath": 344,
+    "ngspice": 57,
+    "nq": 87925,
+    "oeis": 42,
+    "physics": 41,
+    "pi": 27,
+    "poliastro": 61,
+    "pub": 122,
+    "pym": 48,
+    "pyspice": 38,
+    "python": 129,
+    "rdkit": 13,
+    "rosetta": 1000,
+    "sage": 6,
+    "scipy": 445,
+    "skidl": 43,
+    "skyfield": 72,
+    "sympy": 825,
+    "thermo": 120,
+    "tldr": 6963,
+    "uberon": 19463,
+    "wiki": 3817,
+    "wikidata": 242,
+    "wiktex": 14,
+    "wordnet": 212697
+  },
+  "database_bytes": 285822976,
+  "country_json": {
+    "correct": 172,
+    "found": 221,
+    "total": 238,
+    "median_ms": 0.07124849980755243
+  },
+  "nq_open_dev": {
+    "correct": 190,
+    "attempted": 994,
+    "total": 1000,
+    "excluded": 0,
+    "median_ms": 1.7403514999614345
+  },
+  "hotpot_dev_two_supports": {
+    "correct": 9,
+    "total": 100
+  },
+  "facts_native": {
+    "training": {
+      "correct": 24,
+      "total": 24
+    },
+    "reworded": {
+      "correct": 20,
+      "total": 24
+    },
+    "untrained": {
+      "correct": 0,
+      "total": 94
+    }
+  },
+  "sha256": {
+    "capitals": "448e7c9be3b58ee5b85bea786e3688c13cb82298f072dcfc1e7bf5d83724ce52",
+    "nqdev": "f15567f38099f3615f5b8a685c0aef449c11ad90d3da3735e8d1b98115b40616",
+    "hotdev": "fe8f91b59c818792e404e0d4d110c5eb28d8b7de04bbf37694bdafa2d5025163"
+  }
+}

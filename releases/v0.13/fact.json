@@ -1,0 +1,13 @@
+{
+  "mode": "fact",
+  "seed": 1313,
+  "pool": 2610,
+  "scores": {
+    "total": 64,
+    "old": 14,
+    "new": 10,
+    "fixed": 1,
+    "regressed": 5
+  },
+  "median_seconds": 1.4122107289999803
+}

@@ -1,0 +1,32 @@
+{
+  "device": {
+    "board": "Linux",
+    "architecture": "x86_64",
+    "cores": 2,
+    "memory_mib": {
+      "MemTotal": 3939,
+      "MemAvailable": 3636
+    },
+    "suggested_training_flags": "--width 128 --context 128 --heads 2"
+  },
+  "model_bytes": 23891,
+  "first_call_ms": 5.304871000021194,
+  "runs": [
+    {
+      "chars": 53,
+      "median_ms": 0.30674650002993076,
+      "answer": "Ada Lovelace"
+    },
+    {
+      "chars": 633,
+      "median_ms": 0.8325580000132504,
+      "answer": "Ada Lovelace"
+    },
+    {
+      "chars": 2373,
+      "median_ms": 2.366647500025465,
+      "answer": "Ada Lovelace"
+    }
+  ],
+  "process_peak_rss_kib_linux": 36400
+}

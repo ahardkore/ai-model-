@@ -1,0 +1,30 @@
+{
+  "1": {
+    "total": 2610,
+    "old": 196,
+    "new": 262,
+    "fixed": 80,
+    "regressed": 14
+  },
+  "4": {
+    "total": 2610,
+    "old": 364,
+    "new": 460,
+    "fixed": 140,
+    "regressed": 44
+  },
+  "8": {
+    "total": 2610,
+    "old": 435,
+    "new": 579,
+    "fixed": 181,
+    "regressed": 37
+  },
+  "16": {
+    "total": 2610,
+    "old": 435,
+    "new": 648,
+    "fixed": 213,
+    "regressed": 0
+  }
+}

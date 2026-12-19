@@ -1,0 +1,518 @@
+{
+  "total": 64,
+  "passed": 64,
+  "results": [
+    {
+      "category": "colors",
+      "user": "A is green. B is gold. Give the color for A.",
+      "assistant": "green",
+      "evidence": "A is green. B is gold.",
+      "answer": "green",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 6. B has tag 2. Give the tag for B.",
+      "assistant": "2",
+      "evidence": "A has tag 6. B has tag 2.",
+      "answer": "2",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is black. B is white. Give the color for A.",
+      "assistant": "black",
+      "evidence": "A is black. B is white.",
+      "answer": "black",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Cairo. B is in Accra. Give the location of A.",
+      "assistant": "Cairo",
+      "evidence": "A is in Cairo. B is in Accra.",
+      "answer": "Cairo",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2004. B opened in 2005. Give the year A opened.",
+      "assistant": "2004",
+      "evidence": "A opened in 2004. B opened in 2005.",
+      "answer": "2004",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is gold. B is green. Give the color for A.",
+      "assistant": "gold",
+      "evidence": "A is gold. B is green.",
+      "answer": "gold",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 1991. B opened in 2003. Give the year A opened.",
+      "assistant": "1991",
+      "evidence": "A opened in 1991. B opened in 2003.",
+      "answer": "1991",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 1998. B opened in 2002. Give the year B opened.",
+      "assistant": "2002",
+      "evidence": "A opened in 1998. B opened in 2002.",
+      "answer": "2002",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 1. B has tag 4. Give the tag for A.",
+      "assistant": "1",
+      "evidence": "A has tag 1. B has tag 4.",
+      "answer": "1",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is black. B is white. Give the color for B.",
+      "assistant": "white",
+      "evidence": "A is black. B is white.",
+      "answer": "white",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is green. B is gray. Give the color for B.",
+      "assistant": "gray",
+      "evidence": "A is green. B is gray.",
+      "answer": "gray",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2005. B opened in 2004. Give the year A opened.",
+      "assistant": "2005",
+      "evidence": "A opened in 2005. B opened in 2004.",
+      "answer": "2005",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 2. B has tag 6. Give the tag for B.",
+      "assistant": "6",
+      "evidence": "A has tag 2. B has tag 6.",
+      "answer": "6",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Accra. B is in Cairo. Give the location of B.",
+      "assistant": "Cairo",
+      "evidence": "A is in Accra. B is in Cairo.",
+      "answer": "Cairo",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 9. B has tag 1. Give the tag for B.",
+      "assistant": "1",
+      "evidence": "A has tag 9. B has tag 1.",
+      "answer": "1",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 3. B has tag 6. Give the tag for A.",
+      "assistant": "3",
+      "evidence": "A has tag 3. B has tag 6.",
+      "answer": "3",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Accra. B is in Cairo. Give the location of A.",
+      "assistant": "Accra",
+      "evidence": "A is in Accra. B is in Cairo.",
+      "answer": "Accra",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 1998. B opened in 2002. Give the year A opened.",
+      "assistant": "1998",
+      "evidence": "A opened in 1998. B opened in 2002.",
+      "answer": "1998",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2004. B opened in 2005. Give the year B opened.",
+      "assistant": "2005",
+      "evidence": "A opened in 2004. B opened in 2005.",
+      "answer": "2005",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 6. B has tag 2. Give the tag for A.",
+      "assistant": "6",
+      "evidence": "A has tag 6. B has tag 2.",
+      "answer": "6",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 9. B has tag 1. Give the tag for A.",
+      "assistant": "9",
+      "evidence": "A has tag 9. B has tag 1.",
+      "answer": "9",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 1. B has tag 9. Give the tag for A.",
+      "assistant": "1",
+      "evidence": "A has tag 1. B has tag 9.",
+      "answer": "1",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2002. B opened in 1998. Give the year B opened.",
+      "assistant": "1998",
+      "evidence": "A opened in 2002. B opened in 1998.",
+      "answer": "1998",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is gold. B is pink. Give the color for A.",
+      "assistant": "gold",
+      "evidence": "A is gold. B is pink.",
+      "answer": "gold",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Lome. B is in Apia. Give the location of B.",
+      "assistant": "Apia",
+      "evidence": "A is in Lome. B is in Apia.",
+      "answer": "Apia",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Cairo. B is in Accra. Give the location of B.",
+      "assistant": "Accra",
+      "evidence": "A is in Cairo. B is in Accra.",
+      "answer": "Accra",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Doha. B is in Juba. Give the location of B.",
+      "assistant": "Juba",
+      "evidence": "A is in Doha. B is in Juba.",
+      "answer": "Juba",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is pink. B is gold. Give the color for A.",
+      "assistant": "pink",
+      "evidence": "A is pink. B is gold.",
+      "answer": "pink",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 1997. B opened in 2003. Give the year A opened.",
+      "assistant": "1997",
+      "evidence": "A opened in 1997. B opened in 2003.",
+      "answer": "1997",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 1. B has tag 4. Give the tag for B.",
+      "assistant": "4",
+      "evidence": "A has tag 1. B has tag 4.",
+      "answer": "4",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2003. B opened in 1997. Give the year B opened.",
+      "assistant": "1997",
+      "evidence": "A opened in 2003. B opened in 1997.",
+      "answer": "1997",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Juba. B is in Doha. Give the location of A.",
+      "assistant": "Juba",
+      "evidence": "A is in Juba. B is in Doha.",
+      "answer": "Juba",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Doha. B is in Juba. Give the location of A.",
+      "assistant": "Doha",
+      "evidence": "A is in Doha. B is in Juba.",
+      "answer": "Doha",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Male. B is in Lima. Give the location of A.",
+      "assistant": "Male",
+      "evidence": "A is in Male. B is in Lima.",
+      "answer": "Male",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 2. B has tag 6. Give the tag for A.",
+      "assistant": "2",
+      "evidence": "A has tag 2. B has tag 6.",
+      "answer": "2",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Apia. B is in Lome. Give the location of A.",
+      "assistant": "Apia",
+      "evidence": "A is in Apia. B is in Lome.",
+      "answer": "Apia",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 1. B has tag 9. Give the tag for B.",
+      "assistant": "9",
+      "evidence": "A has tag 1. B has tag 9.",
+      "answer": "9",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2003. B opened in 1997. Give the year A opened.",
+      "assistant": "2003",
+      "evidence": "A opened in 2003. B opened in 1997.",
+      "answer": "2003",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Lome. B is in Apia. Give the location of A.",
+      "assistant": "Lome",
+      "evidence": "A is in Lome. B is in Apia.",
+      "answer": "Lome",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2003. B opened in 1991. Give the year B opened.",
+      "assistant": "1991",
+      "evidence": "A opened in 2003. B opened in 1991.",
+      "answer": "1991",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Lima. B is in Male. Give the location of B.",
+      "assistant": "Male",
+      "evidence": "A is in Lima. B is in Male.",
+      "answer": "Male",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is gold. B is pink. Give the color for B.",
+      "assistant": "pink",
+      "evidence": "A is gold. B is pink.",
+      "answer": "pink",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Juba. B is in Doha. Give the location of B.",
+      "assistant": "Doha",
+      "evidence": "A is in Juba. B is in Doha.",
+      "answer": "Doha",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is pink. B is gold. Give the color for B.",
+      "assistant": "gold",
+      "evidence": "A is pink. B is gold.",
+      "answer": "gold",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is gold. B is green. Give the color for B.",
+      "assistant": "green",
+      "evidence": "A is gold. B is green.",
+      "answer": "green",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is gray. B is green. Give the color for B.",
+      "assistant": "green",
+      "evidence": "A is gray. B is green.",
+      "answer": "green",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Male. B is in Lima. Give the location of B.",
+      "assistant": "Lima",
+      "evidence": "A is in Male. B is in Lima.",
+      "answer": "Lima",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 1991. B opened in 2003. Give the year B opened.",
+      "assistant": "2003",
+      "evidence": "A opened in 1991. B opened in 2003.",
+      "answer": "2003",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 4. B has tag 1. Give the tag for A.",
+      "assistant": "4",
+      "evidence": "A has tag 4. B has tag 1.",
+      "answer": "4",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 3. B has tag 6. Give the tag for B.",
+      "assistant": "6",
+      "evidence": "A has tag 3. B has tag 6.",
+      "answer": "6",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Apia. B is in Lome. Give the location of B.",
+      "assistant": "Lome",
+      "evidence": "A is in Apia. B is in Lome.",
+      "answer": "Lome",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2002. B opened in 1998. Give the year A opened.",
+      "assistant": "2002",
+      "evidence": "A opened in 2002. B opened in 1998.",
+      "answer": "2002",
+      "passed": true
+    },
+    {
+      "category": "places",
+      "user": "A is in Lima. B is in Male. Give the location of A.",
+      "assistant": "Lima",
+      "evidence": "A is in Lima. B is in Male.",
+      "answer": "Lima",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 1997. B opened in 2003. Give the year B opened.",
+      "assistant": "2003",
+      "evidence": "A opened in 1997. B opened in 2003.",
+      "answer": "2003",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 6. B has tag 3. Give the tag for B.",
+      "assistant": "3",
+      "evidence": "A has tag 6. B has tag 3.",
+      "answer": "3",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 6. B has tag 3. Give the tag for A.",
+      "assistant": "6",
+      "evidence": "A has tag 6. B has tag 3.",
+      "answer": "6",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is green. B is gray. Give the color for A.",
+      "assistant": "green",
+      "evidence": "A is green. B is gray.",
+      "answer": "green",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is white. B is black. Give the color for A.",
+      "assistant": "white",
+      "evidence": "A is white. B is black.",
+      "answer": "white",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2005. B opened in 2004. Give the year B opened.",
+      "assistant": "2004",
+      "evidence": "A opened in 2005. B opened in 2004.",
+      "answer": "2004",
+      "passed": true
+    },
+    {
+      "category": "labels",
+      "user": "A has tag 4. B has tag 1. Give the tag for B.",
+      "assistant": "1",
+      "evidence": "A has tag 4. B has tag 1.",
+      "answer": "1",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is white. B is black. Give the color for B.",
+      "assistant": "black",
+      "evidence": "A is white. B is black.",
+      "answer": "black",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is green. B is gold. Give the color for B.",
+      "assistant": "gold",
+      "evidence": "A is green. B is gold.",
+      "answer": "gold",
+      "passed": true
+    },
+    {
+      "category": "years",
+      "user": "A opened in 2003. B opened in 1991. Give the year A opened.",
+      "assistant": "2003",
+      "evidence": "A opened in 2003. B opened in 1991.",
+      "answer": "2003",
+      "passed": true
+    },
+    {
+      "category": "colors",
+      "user": "A is gray. B is green. Give the color for A.",
+      "assistant": "gray",
+      "evidence": "A is gray. B is green.",
+      "answer": "gray",
+      "passed": true
+    }
+  ]
+}

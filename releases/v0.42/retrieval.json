@@ -1,0 +1,24 @@
+{
+  "training": 1377,
+  "dev": {
+    "total": 500,
+    "old": 394,
+    "new": 406,
+    "fixed": 23,
+    "regressed": 11,
+    "old_top4": 457,
+    "new_top4": 468,
+    "available": 480
+  },
+  "manual": {
+    "total": 20,
+    "old": 14,
+    "new": 17,
+    "fixed": 3,
+    "regressed": 0,
+    "old_top4": 18,
+    "new_top4": 20,
+    "available": 20
+  },
+  "sha256": "9aecc40264e97402e911c5aa3a586b0ad4a3bb8fb6dbe18ce83a665af466d5c5"
+}

@@ -14,7 +14,11 @@ else
   echo "No g++ found; install build-essential for native inference."
 fi
 python3 -m venv .venv
-.venv/bin/python -m pip install 'numpy<2' 'pypdf>=6,<8'
+.venv/bin/python -m pip install 'numpy<2' 'pypdf>=6,<8' 'sympy==1.14.0' 'periodictable==2.0.2' 'pint==0.25.2'
+# Preserve pack removals across upgrades. Install once unless explicitly skipped.
+if [ ! -e packs.db ] && [ "${GROVE_PACKS:-all}" = all ]; then
+  .venv/bin/python packs08.py install
+fi
 if [ "${1:-}" = --service ]; then
   dir="$HOME/.config/systemd/user"
   mkdir -p "$dir"

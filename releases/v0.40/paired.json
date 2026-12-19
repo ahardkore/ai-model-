@@ -1,0 +1,29 @@
+{
+  "broad": {
+    "total": 1319,
+    "old": 148,
+    "new": 109,
+    "fixed": 42,
+    "regressed": 81,
+    "attempts": 1289,
+    "old_attempts": 1283
+  },
+  "integer": {
+    "total": 1319,
+    "old": 148,
+    "new": 149,
+    "fixed": 1,
+    "regressed": 0,
+    "attempts": 1289,
+    "old_attempts": 1283
+  },
+  "either_oracle": {
+    "total": 1319,
+    "old": 148,
+    "new": 190,
+    "fixed": 42,
+    "regressed": 0,
+    "attempts": 1289,
+    "old_attempts": 1283
+  }
+}

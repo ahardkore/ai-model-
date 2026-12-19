@@ -1,0 +1,74 @@
+{
+  "config": {
+    "preset": "lite",
+    "epochs": 4,
+    "threads": 2,
+    "batch": 8,
+    "length": 128,
+    "merges": 1024,
+    "sample": 200000,
+    "seed": 21,
+    "cuda": false,
+    "amp": false,
+    "chat": false,
+    "lr": 0.001,
+    "train": "de5126af7b35d83adc889a50247ba6a8cedd8b016ddb9f54fb07993aa65c408d",
+    "valid": "8e39231745a0718894a323e632648ba5e45974f3380ca31dad6870c3f1c6d7b7",
+    "world": 1,
+    "base": null
+  },
+  "history": [
+    {
+      "train": {
+        "loss": 4.349499940993797,
+        "tokens": 515637,
+        "gradient_max": 9.336055755615234
+      },
+      "valid": {
+        "loss": 4.647300666054968,
+        "tokens": 55502,
+        "gradient_max": null
+      }
+    },
+    {
+      "train": {
+        "loss": 3.711498089463024,
+        "tokens": 515637,
+        "gradient_max": 6.4472784996032715
+      },
+      "valid": {
+        "loss": 4.228166276753681,
+        "tokens": 55502,
+        "gradient_max": null
+      }
+    },
+    {
+      "train": {
+        "loss": 3.385916437114244,
+        "tokens": 515637,
+        "gradient_max": 4.799759864807129
+      },
+      "valid": {
+        "loss": 3.9135520258472525,
+        "tokens": 55502,
+        "gradient_max": null
+      }
+    },
+    {
+      "train": {
+        "loss": 3.1867133463142054,
+        "tokens": 515637,
+        "gradient_max": 5.126760005950928
+      },
+      "valid": {
+        "loss": 3.7607586680478926,
+        "tokens": 55502,
+        "gradient_max": null
+      }
+    }
+  ],
+  "parameters": 655744,
+  "vocab": 1283,
+  "int8_bytes": 1331197,
+  "int4_bytes": 1085193
+}

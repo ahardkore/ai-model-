@@ -1,0 +1,5 @@
+# Semantic factual ranking
+
+`/fact63 who was the first president of the united states` uses [v48](../v0.48/README.md) resources and [MiniLM](../v0.41/README.md). Add 20 times question cosine similarity to the top six passage-assisted scores. Film and chart matches bypass this step. Quoted passages are not verification. `/fact` and `/fact48` remain available unchanged.
+
+Run `OPENBLAS_NUM_THREADS=1 python compare63.py /tmp/src08/nqdev 300 0 6` for the pilot and repeat with `300 0 20` for the selected weight. Weight 20 had the best pilot gain among five choices. `2310 300 20` evaluates the remainder. Reused NQ dev, same exclusions and normalized answer metric as v48. Pilot 80 → 86; remainder 551 → 609 (88 fixed, 30 lost). Combined 631 → 695 of 2610, not independent validation. Rest report originally used first sorted score as baseline; current script uses argmax like live v48 (ties may differ). Reachable counts apply only to reranked questions, not direct matches. New weights were not trained.

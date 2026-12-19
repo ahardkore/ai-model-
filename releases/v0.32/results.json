@@ -1,0 +1,25 @@
+{
+  "groups": {
+    "name": {
+      "attempts": 244,
+      "old_attempts": 235,
+      "total": 247,
+      "old": 224,
+      "new": 241,
+      "fixed": 20,
+      "regressed": 3,
+      "missing_reference": 5
+    },
+    "native": {
+      "attempts": 237,
+      "old_attempts": 121,
+      "total": 247,
+      "old": 115,
+      "new": 234,
+      "fixed": 120,
+      "regressed": 1,
+      "missing_reference": 5
+    }
+  },
+  "atlas": "04c422f1f0b169935b829d9be2123cd53b26e4071a5398c35f2e95fa96fd9ac4"
+}

@@ -149,7 +149,7 @@ def evaluate(w, ids, heads, mask=None):
     return total/(len(ids)-1 if mask is None else mask[1:].sum())
 
 
-def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False):
+def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False, aligned=False):
     if heads < 1 or width % heads:
         raise ValueError("heads must be a positive divisor of width")
     if min(steps, width, context, len(text)-1) < 1:
@@ -207,6 +207,14 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
     if chat:
         prefix = np.cumsum(mask,dtype=np.int64)
         starts = np.flatnonzero(prefix[n:] > prefix[:-n])
+    if aligned:
+        if not chat:
+            raise ValueError('Aligned samples require chat data')
+        # Train on complete exchanges, without leaking adjacent examples.
+        offsets=np.flatnonzero(data==256)
+        ends=np.r_[offsets[1:],len(data)]-1
+        if not len(offsets) or np.any(ends-offsets>n):
+            raise ValueError('Exchange exceeds aligned context')
     def snapshot():
         return dict(pairs=np.array(pairs,dtype=int).reshape(-1,2), chars=np.array(chars), heads=np.array(heads), **w)
     m = {key: np.zeros_like(value) for key,value in w.items()}
@@ -215,6 +223,8 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
     signature = json.dumps([hashlib.sha256(text.encode()).hexdigest(), width, context, heads])
     if byte or chat:
         signature += 'chat1' if chat else 'byte1'
+    if aligned:
+        signature+='aligned'
     if layers != 1 or merges:
         signature += json.dumps([layers, merges])
     if modern or clip or warmup:
@@ -239,8 +249,13 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
     elif checkpoint and checkpoint.exists():
         raise FileExistsError('Use --resume or choose a new checkpoint')
     for t in range(start+1, start+steps+1):
-        i = rng.choice(starts) if chat else rng.integers(len(data)-n)
-        loss, grad = forward(w, data[i:i+n], data[i+1:i+n+1], heads, mask[i+1:i+n+1] if chat else None)
+        if aligned:
+            idx=rng.integers(len(offsets))
+            i,end=offsets[idx],ends[idx]
+        else:
+            i = rng.choice(starts) if chat else rng.integers(len(data)-n)
+            end=i+n
+        loss, grad = forward(w, data[i:end], data[i+1:end+1], heads, mask[i+1:end+1] if chat else None)
         if clip:
             magnitude = np.sqrt(sum(np.sum(g*g) for g in grad.values()))
             if magnitude > clip:

@@ -1,0 +1,5 @@
+# Conversational recall
+
+Try “What did we discuss about solar batteries?”, “Do you remember solar batteries?” or “Remind me about solar batteries.” Grove quotes the closest session record without writing another copy into history. It does not infer speaker, verify old answers or reconcile conflicting records. `/recall topic` still lists up to three candidates. Ordinary factual questions are unchanged.
+
+`OPENBLAS_NUM_THREADS=1 python compare58.py /tmp/qq57` uses the [v57 sample and models](../v0.57/README.md). Store only the first 250 second questions, query all 500 first questions directly without conversational prefixes. Require nonempty content terms and either full query term coverage or cosine similarity ≥0.68 for the first candidate. Counts in open.json: compact 217 correct returns + 244 correct declines; hybrid 240 + 248. With no declines the corresponding first-match counts are 246 and 250. This reused diagnostic assumes withheld partners have no alternate valid match; other pairs are not exhaustively labeled. Results do not measure performance on real chat histories.

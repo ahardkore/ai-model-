@@ -1,0 +1,48 @@
+{
+  "groups": {
+    "qa15_basic-deduction": {
+      "attempts": 678,
+      "total": 678,
+      "old": 27,
+      "new": 678,
+      "fixed": 651,
+      "regressed": 0,
+      "excluded": 322
+    },
+    "qa16_basic-induction": {
+      "attempts": 936,
+      "total": 1000,
+      "old": 0,
+      "new": 936,
+      "fixed": 936,
+      "regressed": 0
+    },
+    "qa18_size-reasoning": {
+      "attempts": 602,
+      "total": 602,
+      "old": 0,
+      "new": 602,
+      "fixed": 602,
+      "regressed": 0,
+      "excluded": 398
+    }
+  },
+  "total": {
+    "attempts": 2216,
+    "total": 2280,
+    "old": 27,
+    "new": 2216,
+    "fixed": 2189,
+    "regressed": 0,
+    "excluded": 720
+  },
+  "sha256": {
+    "qa15_basic-deduction_train.txt": "0a86673f7fafa484f8ee394048f03de19405bdc40b58f21086969efad2862010",
+    "qa15_basic-deduction_test.txt": "32b77e117fe9acf5f94906684e3b5206de0108e646c76e1da3e022896ec7ee94",
+    "qa16_basic-induction_train.txt": "27fef347ce0b25dd148efea2b15f154926e0e9069d4ea6ab9cfca3add492ab35",
+    "qa16_basic-induction_test.txt": "4a11e55366f2a5a859b5a81f683ee23801bdbe71ef984e51adb976bd053e8dcf",
+    "qa18_size-reasoning_train.txt": "9e7c15107067d2070170ef12579a8bfe34dfc35a7ac9ebd13f2001dc1a7488f9",
+    "qa18_size-reasoning_test.txt": "d34f70eb7228a276fcb3a7854174fe562c5634f4fb454a39fc3d1ad9934be3ef"
+  },
+  "solver_sha256": "85d9b72a2536d8bbd636d98ac54f27eec0a29a3247368f59106e6de3c4f6b352"
+}

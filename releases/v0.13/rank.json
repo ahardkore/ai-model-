@@ -1,0 +1,13 @@
+{
+  "train_groups": 5423,
+  "scores": {
+    "total": 2610,
+    "old": 527,
+    "new": 599,
+    "fixed": 175,
+    "regressed": 103,
+    "old3": 650,
+    "new3": 833,
+    "pool40": 1033
+  }
+}

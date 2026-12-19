@@ -1,0 +1,163 @@
+{
+  "model": "v0.5 reading experiment, native INT8",
+  "startup_seconds": 0.0024929200000087803,
+  "rss_mib": 3.6,
+  "median_seconds": 0.0001881265000207577,
+  "passed": 4,
+  "total": 12,
+  "categories": {
+    "new wording": {
+      "correct": 4,
+      "total": 12
+    }
+  },
+  "results": [
+    {
+      "prompt": "Who constructed Arvon?",
+      "accept": [
+        "Nila"
+      ],
+      "category": "new wording",
+      "response": "1927",
+      "passed": false,
+      "seconds": 0.0003013140000120984,
+      "library": "Nila [archive.txt #1] Nila built Arvon in 1927.",
+      "library_correct": true
+    },
+    {
+      "prompt": "What year was Arvon built?",
+      "accept": [
+        "1927"
+      ],
+      "category": "new wording",
+      "response": "1927",
+      "passed": true,
+      "seconds": 0.00019045600001277307,
+      "library": "1927 [archive.txt #1] Nila built Arvon in 1927.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Where is Arvon situated?",
+      "accept": [
+        "Quito"
+      ],
+      "category": "new wording",
+      "response": "n",
+      "passed": false,
+      "seconds": 0.00012990299998705268,
+      "library": "Quito [atlas.txt #1] Arvon is located in Quito.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Where is the site Nila built?",
+      "accept": [
+        "Quito"
+      ],
+      "category": "new wording",
+      "response": "Quito",
+      "passed": true,
+      "seconds": 0.00022138899998935813,
+      "library": "Quito — Arvon\n[archive.txt #1] Nila built Arvon in 1927.\n[atlas.txt #1] Arvon is located in Quito.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Who constructed Belin?",
+      "accept": [
+        "Tomas"
+      ],
+      "category": "new wording",
+      "response": "1953",
+      "passed": false,
+      "seconds": 0.00015679899999554436,
+      "library": "Tomas [archive.txt #1] Tomas built Belin in 1935.",
+      "library_correct": true
+    },
+    {
+      "prompt": "What year was Belin built?",
+      "accept": [
+        "1935"
+      ],
+      "category": "new wording",
+      "response": "1953",
+      "passed": false,
+      "seconds": 0.00016477600001962855,
+      "library": "1935 [archive.txt #1] Tomas built Belin in 1935.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Where is Belin situated?",
+      "accept": [
+        "Bern"
+      ],
+      "category": "new wording",
+      "response": "Tomas",
+      "passed": false,
+      "seconds": 0.0001879000000144515,
+      "library": "Bern [atlas.txt #1] Belin is located in Bern.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Where is the site Tomas built?",
+      "accept": [
+        "Bern"
+      ],
+      "category": "new wording",
+      "response": "Bern",
+      "passed": true,
+      "seconds": 0.0002084680000109529,
+      "library": "Bern — Belin\n[archive.txt #1] Tomas built Belin in 1935.\n[atlas.txt #1] Belin is located in Bern.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Who constructed Corin?",
+      "accept": [
+        "Jana"
+      ],
+      "category": "new wording",
+      "response": "1953",
+      "passed": false,
+      "seconds": 0.0001847369999836701,
+      "library": "Jana [archive.txt #1] Jana built Corin in 1953.",
+      "library_correct": true
+    },
+    {
+      "prompt": "What year was Corin built?",
+      "accept": [
+        "1953"
+      ],
+      "category": "new wording",
+      "response": "1953",
+      "passed": true,
+      "seconds": 0.00016227600002594045,
+      "library": "1953 [archive.txt #1] Jana built Corin in 1953.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Where is Corin situated?",
+      "accept": [
+        "Lagos"
+      ],
+      "category": "new wording",
+      "response": "Tomas",
+      "passed": false,
+      "seconds": 0.0001883530000270639,
+      "library": "Lagos [atlas.txt #1] Corin is located in Lagos.",
+      "library_correct": true
+    },
+    {
+      "prompt": "Where is the site Jana built?",
+      "accept": [
+        "Lagos"
+      ],
+      "category": "new wording",
+      "response": "Bern",
+      "passed": false,
+      "seconds": 0.00020737500000223008,
+      "library": "Lagos — Corin\n[archive.txt #1] Jana built Corin in 1953.\n[atlas.txt #1] Corin is located in Lagos.",
+      "library_correct": true
+    }
+  ],
+  "training_examples": 24,
+  "npz_training_recall": 24,
+  "library_passed": 12
+}

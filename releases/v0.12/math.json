@@ -1,0 +1,14 @@
+{
+  "seed": 1212,
+  "sha256": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+  "scores": {
+    "attempts": 44,
+    "old_attempts": 63,
+    "total": 64,
+    "old": 8,
+    "new": 23,
+    "fixed": 17,
+    "regressed": 2
+  },
+  "median_seconds": 6.4700436099997205
+}

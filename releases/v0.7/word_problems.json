@@ -1,0 +1,8 @@
+{
+  "dataset": "GSM8K test",
+  "sha256": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14",
+  "total": 1000,
+  "recognized": 0,
+  "correct": 0,
+  "matched": []
+}

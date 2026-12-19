@@ -1,0 +1,26 @@
+{
+  "results": {
+    "changed": 58,
+    "quoted": 67,
+    "quoted_correct": 17,
+    "total": 300,
+    "old": 80,
+    "new": 83,
+    "fixed": 5,
+    "regressed": 2,
+    "attempts": 300
+  },
+  "diagnostic": {
+    "reachable": 113,
+    "2_fixed": 3,
+    "2_lost": 2,
+    "4_fixed": 4,
+    "4_lost": 3,
+    "6_fixed": 5,
+    "6_lost": 2,
+    "10_fixed": 7,
+    "10_lost": 2,
+    "20_fixed": 10,
+    "20_lost": 4
+  }
+}

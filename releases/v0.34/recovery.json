@@ -1,0 +1,16 @@
+{
+  "clean": {
+    "total": 4477,
+    "old": 4212,
+    "new": 4212,
+    "fixed": 0,
+    "regressed": 0
+  },
+  "noisy": {
+    "total": 4464,
+    "old": 3675,
+    "new": 4188,
+    "fixed": 553,
+    "regressed": 40
+  }
+}

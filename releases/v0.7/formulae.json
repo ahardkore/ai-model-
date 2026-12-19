@@ -1,0 +1,679 @@
+{
+  "total": 79,
+  "correct": 79,
+  "cases": [
+    {
+      "category": "math",
+      "input": "1/3+1/6",
+      "expected": "1/2",
+      "actual": "1/2",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "0.2+0.1",
+      "expected": "3/10",
+      "actual": "3/10",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "12.5% of 240",
+      "expected": "30",
+      "actual": "30",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "ratio 45,60",
+      "expected": "3:4",
+      "actual": "3:4",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "factor x^2-16",
+      "expected": "(x - 4)*(x + 4)",
+      "actual": "(x - 4)*(x + 4)",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "expand (x+1)^2",
+      "expected": "x**2 + 2*x + 1",
+      "actual": "x**2 + 2*x + 1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "solve x^2-5x+6=0",
+      "expected": "x = 2, 3 (verified by substitution)",
+      "actual": "x = 2, 3 (verified by substitution)",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "solve x^2+1=0",
+      "expected": "No real solutions",
+      "actual": "No real solutions",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "simplify sin(x)^2+cos(x)^2",
+      "expected": "1",
+      "actual": "1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "sind(30)",
+      "expected": "1/2",
+      "actual": "1/2",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "cos(pi)",
+      "expected": "-1",
+      "actual": "-1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "tand(45)",
+      "expected": "1",
+      "actual": "1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "circle 5",
+      "expected": "25*pi",
+      "actual": "25*pi",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "triangle 7,8",
+      "expected": "28",
+      "actual": "28",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "sphere 3",
+      "expected": "36*pi",
+      "actual": "36*pi",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "hypotenuse 5,12",
+      "expected": "13",
+      "actual": "13",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "distance 1,2,4,6",
+      "expected": "5",
+      "actual": "5",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "midpoint 1,2,3,6",
+      "expected": "(2, 4)",
+      "actual": "(2, 4)",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "slope 2,3,4,9",
+      "expected": "3",
+      "actual": "3",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "derivative cos(x)",
+      "expected": "-sin(x)",
+      "actual": "-sin(x)",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "derivative x^4",
+      "expected": "4*x**3",
+      "actual": "4*x**3",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "integrate 3*x^2,0,2",
+      "expected": "8",
+      "actual": "8",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "integrate 2*x",
+      "expected": "x**2 + C (verified by differentiation)",
+      "actual": "x**2 + C (verified by differentiation)",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "limit sin(x)/x,0",
+      "expected": "1",
+      "actual": "1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "det 1,2;3,4",
+      "expected": "-2",
+      "actual": "-2",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "rank 1,2;2,4",
+      "expected": "1",
+      "actual": "1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "inverse 2,0;0,4",
+      "expected": "1/2, 0; 0, 1/4",
+      "actual": "1/2, 0; 0, 1/4",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "transpose 1,2;3,4",
+      "expected": "1, 3; 2, 4",
+      "actual": "1, 3; 2, 4",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "dot 1,2,3|4,5,6",
+      "expected": "32",
+      "actual": "32",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "cross 1,0,0|0,1,0",
+      "expected": "0, 0, 1",
+      "actual": "0, 0, 1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "system 2,1;1,-1|5,1",
+      "expected": "2, 1 (verified by substitution)",
+      "actual": "2, 1 (verified by substitution)",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "matmul 1,2|3;4",
+      "expected": "11",
+      "actual": "11",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "median 3,7,1,9",
+      "expected": "5",
+      "actual": "5",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "mean 10,20,30",
+      "expected": "20",
+      "actual": "20",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "variance 2,4,6",
+      "expected": "8/3",
+      "actual": "8/3",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "stdev 2,4",
+      "expected": "1",
+      "actual": "1",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "choose 8,2",
+      "expected": "28",
+      "actual": "28",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "binomial 5,2,1/2",
+      "expected": "5/16",
+      "actual": "5/16",
+      "correct": true
+    },
+    {
+      "category": "math",
+      "input": "verify (x-2)*(x+2)=x^2-4",
+      "expected": "Equivalent where defined",
+      "actual": "Equivalent where defined",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "force 200 g,5 m/s^2",
+      "expected": [
+        1,
+        "N"
+      ],
+      "actual": "1 N \u00b7 F = m a",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "acceleration 18 N,6 kg",
+      "expected": [
+        3,
+        "m/s^2"
+      ],
+      "actual": "3 m/s^2 \u00b7 a = F / m",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "speed 1 km,100 s",
+      "expected": [
+        10,
+        "m/s"
+      ],
+      "actual": "10 m/s \u00b7 v = d / t",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "distance 25 m/s,2 min",
+      "expected": [
+        3000,
+        "m"
+      ],
+      "actual": "3000 m \u00b7 d = v t",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "momentum 3,7",
+      "expected": [
+        21,
+        "kg*m/s"
+      ],
+      "actual": "21 kg*m/s \u00b7 p = m v",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "kinetic 4,5",
+      "expected": [
+        50,
+        "J"
+      ],
+      "actual": "50 J \u00b7 K = m v\u00b2 / 2",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "potential 1,10",
+      "expected": [
+        98.0665,
+        "J"
+      ],
+      "actual": "98.0665 J \u00b7 E = m g h; g = 9.80665 m/s\u00b2",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "work 5 N,30 cm",
+      "expected": [
+        1.5,
+        "J"
+      ],
+      "actual": "1.5 J \u00b7 W = F d (parallel)",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "voltage 25 mA,1 kohm",
+      "expected": [
+        25,
+        "V"
+      ],
+      "actual": "25 V \u00b7 V = I R",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "current 12,6",
+      "expected": [
+        2,
+        "A"
+      ],
+      "actual": "2 A \u00b7 I = V / R",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "resistance 5 V,20 mA",
+      "expected": [
+        250,
+        "ohm"
+      ],
+      "actual": "250 ohm \u00b7 R = V / I",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "power 12 V,2 A",
+      "expected": [
+        24,
+        "W"
+      ],
+      "actual": "24 W \u00b7 P = V I (DC)",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "energy 1 kW,1 h",
+      "expected": [
+        3600000,
+        "J"
+      ],
+      "actual": "3600000 J \u00b7 E = P t",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "charge 2 A,1 min",
+      "expected": [
+        120,
+        "C"
+      ],
+      "actual": "120 C \u00b7 Q = I t",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "divider 12,3,1",
+      "expected": [
+        3,
+        "V"
+      ],
+      "actual": "3 V \u00b7 Vout = Vin R\u2082 / (R\u2081 + R\u2082), unloaded",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "rc 1 kohm,100 uF",
+      "expected": [
+        0.1,
+        "s"
+      ],
+      "actual": "0.1 s \u00b7 \u03c4 = R C",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "parallel 10,15",
+      "expected": [
+        6,
+        "ohm"
+      ],
+      "actual": "6 ohm",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "series 1 kohm,250 ohm",
+      "expected": [
+        1250,
+        "ohm"
+      ],
+      "actual": "1250 ohm",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "heat 0.5,4184,20",
+      "expected": [
+        41840,
+        "J"
+      ],
+      "actual": "41840 J \u00b7 Q = m c \u0394T",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "conduction 2,3,4,0.5",
+      "expected": [
+        48,
+        "W"
+      ],
+      "actual": "48 W \u00b7 P = k A \u0394T / L",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "density 1 kg,1 L",
+      "expected": [
+        1000,
+        "kg/m^3"
+      ],
+      "actual": "1000 kg/m^3 \u00b7 \u03c1 = m / V",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "pressure 100,0.2",
+      "expected": [
+        500,
+        "Pa"
+      ],
+      "actual": "500 Pa \u00b7 P = F / A",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "hydrostatic 1000,2",
+      "expected": [
+        19613.3,
+        "Pa"
+      ],
+      "actual": "19613.3 Pa \u00b7 Gauge P = \u03c1 g h",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "flow 0.1,5",
+      "expected": [
+        0.5,
+        "m^3/s"
+      ],
+      "actual": "0.5 m^3/s \u00b7 Q = A v",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "gas 1 mol,300 K,1 m^3",
+      "expected": [
+        2494.3387854,
+        "Pa"
+      ],
+      "actual": "2494.338785 Pa \u00b7 Ideal gas: P = n R T / V",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "molarity 0.1 mol,250 mL",
+      "expected": [
+        0.4,
+        "mol/L"
+      ],
+      "actual": "0.4 mol/L \u00b7 c = n / V",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "mass H2O",
+      "expected": [
+        18.015,
+        "g/mol"
+      ],
+      "actual": "18.015 g/mol",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "mass Ca(OH)2",
+      "expected": [
+        74.092,
+        "g/mol"
+      ],
+      "actual": "74.092 g/mol",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "moles H2O,36.03 g",
+      "expected": [
+        2,
+        "mol"
+      ],
+      "actual": "2 mol",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "gravity 1,1,1",
+      "expected": [
+        6.6743e-11,
+        "N"
+      ],
+      "actual": "6.6743e-11 N \u00b7 F = G m\u2081 m\u2082 / r\u00b2",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "escape 5.972e24,6371000",
+      "expected": [
+        11186,
+        "m/s"
+      ],
+      "actual": "11185.97789 m/s \u00b7 v = \u221a(2GM/r)",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "orbit 5.972e24,7000000",
+      "expected": [
+        5828.6,
+        "s"
+      ],
+      "actual": "5828.59886 s \u00b7 T = 2\u03c0\u221a(r\u00b3/GM), circular test orbit",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "lighttime 299792458 m",
+      "expected": [
+        1,
+        "s"
+      ],
+      "actual": "1 s \u00b7 t = d / c in vacuum",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "magnification 2 cm,1 mm",
+      "expected": [
+        20,
+        "dimensionless"
+      ],
+      "actual": "20 dimensionless \u00b7 M = image size / actual size",
+      "correct": true
+    },
+    {
+      "category": "science",
+      "input": "cardiac 70 mL,72 bpm",
+      "expected": [
+        5.04,
+        "L/min"
+      ],
+      "actual": "5.04 L/min \u00b7 Cardiac output = stroke volume \u00d7 heart rate",
+      "correct": true
+    },
+    {
+      "category": "conversion",
+      "input": "32 degF to degC",
+      "expected": [
+        0,
+        "degC"
+      ],
+      "actual": "0 degC",
+      "correct": true
+    },
+    {
+      "category": "conversion",
+      "input": "1 mile to m",
+      "expected": [
+        1609.344,
+        "m"
+      ],
+      "actual": "1609.344 m",
+      "correct": true
+    },
+    {
+      "category": "conversion",
+      "input": "72 km/h to m/s",
+      "expected": [
+        20,
+        "m/s"
+      ],
+      "actual": "20 m/s",
+      "correct": true
+    },
+    {
+      "category": "conversion",
+      "input": "2 L to mL",
+      "expected": [
+        2000,
+        "mL"
+      ],
+      "actual": "2000 mL",
+      "correct": true
+    },
+    {
+      "category": "conversion",
+      "input": "1 atm to Pa",
+      "expected": [
+        101325,
+        "Pa"
+      ],
+      "actual": "101325 Pa",
+      "correct": true
+    }
+  ]
+}

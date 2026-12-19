@@ -1,0 +1,4334 @@
+{
+  "initial": {
+    "practice": {
+      "model": "model.grove",
+      "startup_seconds": 0.0024239419999503298,
+      "rss_mib": 3.6,
+      "median_seconds": 0.0019452199999818731,
+      "passed": 12,
+      "total": 64,
+      "categories": {
+        "colors": {
+          "correct": 3,
+          "total": 16
+        },
+        "places": {
+          "correct": 0,
+          "total": 16
+        },
+        "years": {
+          "correct": 6,
+          "total": 16
+        },
+        "labels": {
+          "correct": 3,
+          "total": 16
+        }
+      },
+      "results": [
+        {
+          "prompt": "A is white. B is green. Which color is A?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.001818313000001126
+        },
+        {
+          "prompt": "A is gray. B is blue. Which color is A?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001632550000010724
+        },
+        {
+          "prompt": "A is in Bern. B is in Dili. Where is B located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0018646710000211897
+        },
+        {
+          "prompt": "A is in Accra. B is in Lima. Where is A located?",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0020920970000020134
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1997. When was A opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.002217746000042098
+        },
+        {
+          "prompt": "A opened in 2001. B opened in 2005. When was B opened?",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002206665000016983
+        },
+        {
+          "prompt": "A has tag 9. B has tag 5. Which tag belongs to A?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "whit",
+          "passed": false,
+          "seconds": 0.001986196000018481
+        },
+        {
+          "prompt": "A is green. B is blue. Which color is A?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "redan",
+          "passed": false,
+          "seconds": 0.0018020009999872855
+        },
+        {
+          "prompt": "A has tag 0. B has tag 3. Which tag belongs to B?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.0018495660000326097
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2001. When was B opened?",
+          "accept": [
+            "2001"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0022216800000478543
+        },
+        {
+          "prompt": "A has tag 3. B has tag 0. Which tag belongs to A?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.001846234000026925
+        },
+        {
+          "prompt": "A is blue. B is green. Which color is A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0016687589999833108
+        },
+        {
+          "prompt": "A is blue. B is gray. Which color is A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "baku",
+          "passed": false,
+          "seconds": 0.0016311139999629631
+        },
+        {
+          "prompt": "A is in Male. B is in Dili. Where is B located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0018823099999849546
+        },
+        {
+          "prompt": "A has tag 9. B has tag 5. Which tag belongs to B?",
+          "accept": [
+            "5"
+          ],
+          "category": "labels",
+          "response": "whit",
+          "passed": false,
+          "seconds": 0.002039389999993091
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2001. When was A opened?",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0022029819999715983
+        },
+        {
+          "prompt": "A has tag 9. B has tag 0. Which tag belongs to B?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "whit",
+          "passed": false,
+          "seconds": 0.002044458999989729
+        },
+        {
+          "prompt": "A has tag 0. B has tag 3. Which tag belongs to A?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": false,
+          "seconds": 0.001866882000001624
+        },
+        {
+          "prompt": "A is in Dili. B is in Bern. Where is B located?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.002115483000011409
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1999. When was B opened?",
+          "accept": [
+            "1999"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0022268350000445025
+        },
+        {
+          "prompt": "A is blue. B is gold. Which color is B?",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": false,
+          "seconds": 0.0016546399999697314
+        },
+        {
+          "prompt": "A is green. B is white. Which color is A?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0017576500000018314
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2004. When was A opened?",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002234117000000424
+        },
+        {
+          "prompt": "A is in Cairo. B is in Lome. Where is B located?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0020135260000415656
+        },
+        {
+          "prompt": "A is in Bern. B is in Dili. Where is A located?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0019217930000081651
+        },
+        {
+          "prompt": "A is in Dili. B is in Bern. Where is A located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0018846659999667281
+        },
+        {
+          "prompt": "A is green. B is blue. Which color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "bubu",
+          "passed": false,
+          "seconds": 0.001715157999967687
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2004. When was B opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.002183370000011564
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1999. When was A opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.002234128999987206
+        },
+        {
+          "prompt": "A has tag 0. B has tag 9. Which tag belongs to B?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "whit",
+          "passed": false,
+          "seconds": 0.0020311220000053254
+        },
+        {
+          "prompt": "A is white. B is green. Which color is B?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0018005510000307368
+        },
+        {
+          "prompt": "A is in Male. B is in Dili. Where is A located?",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0018906079999965186
+        },
+        {
+          "prompt": "A has tag 0. B has tag 9. Which tag belongs to A?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "whit",
+          "passed": false,
+          "seconds": 0.0020349349999833066
+        },
+        {
+          "prompt": "A has tag 5. B has tag 9. Which tag belongs to A?",
+          "accept": [
+            "5"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": true,
+          "seconds": 0.001842215000010583
+        },
+        {
+          "prompt": "A is gold. B is blue. Which color is A?",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001642733999972279
+        },
+        {
+          "prompt": "A opened in 1999. B opened in 2004. When was A opened?",
+          "accept": [
+            "1999"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002192333999971652
+        },
+        {
+          "prompt": "A is in Accra. B is in Lima. Where is B located?",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0020575490000283025
+        },
+        {
+          "prompt": "A is in Cairo. B is in Lome. Where is A located?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0020204869999815855
+        },
+        {
+          "prompt": "A has tag 2. B has tag 1. Which tag belongs to B?",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "bla",
+          "passed": false,
+          "seconds": 0.0019896430000017062
+        },
+        {
+          "prompt": "A is in Lima. B is in Accra. Where is B located?",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0019281900000009955
+        },
+        {
+          "prompt": "A is gold. B is blue. Which color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "bued",
+          "passed": false,
+          "seconds": 0.001702297000008457
+        },
+        {
+          "prompt": "A has tag 1. B has tag 2. Which tag belongs to B?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.001907801000015752
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2002. When was B opened?",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002317960000027597
+        },
+        {
+          "prompt": "A has tag 2. B has tag 1. Which tag belongs to A?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "whit",
+          "passed": false,
+          "seconds": 0.0020091570000317915
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2002. When was A opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.0022161169999890262
+        },
+        {
+          "prompt": "A is green. B is white. Which color is B?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.001761428000008891
+        },
+        {
+          "prompt": "A has tag 1. B has tag 2. Which tag belongs to A?",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.001878464000014901
+        },
+        {
+          "prompt": "A is blue. B is green. Which color is B?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "bluen",
+          "passed": false,
+          "seconds": 0.0017435350000027938
+        },
+        {
+          "prompt": "A has tag 5. B has tag 9. Which tag belongs to B?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.0019013119999726769
+        },
+        {
+          "prompt": "A is in Dili. B is in Male. Where is A located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0018961399999852802
+        },
+        {
+          "prompt": "A opened in 1999. B opened in 2004. When was B opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.0022734080000077483
+        },
+        {
+          "prompt": "A is in Lima. B is in Accra. Where is A located?",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0019622499999627507
+        },
+        {
+          "prompt": "A is gray. B is blue. Which color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "bued",
+          "passed": false,
+          "seconds": 0.001697984000031738
+        },
+        {
+          "prompt": "A is in Dili. B is in Male. Where is B located?",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001871970000024703
+        },
+        {
+          "prompt": "A opened in 2001. B opened in 2005. When was A opened?",
+          "accept": [
+            "2001"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0022513490000051206
+        },
+        {
+          "prompt": "A has tag 9. B has tag 0. Which tag belongs to A?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "whit",
+          "passed": false,
+          "seconds": 0.0020795270000348864
+        },
+        {
+          "prompt": "A is in Lome. B is in Cairo. Where is A located?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0019917490000125326
+        },
+        {
+          "prompt": "A is blue. B is gray. Which color is B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": false,
+          "seconds": 0.0016613349999943239
+        },
+        {
+          "prompt": "A is in Lome. B is in Cairo. Where is B located?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001965594000012061
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 2004. When was B opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.002218190999997205
+        },
+        {
+          "prompt": "A has tag 3. B has tag 0. Which tag belongs to B?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": false,
+          "seconds": 0.0019159290000061446
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1997. When was B opened?",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002216531999977178
+        },
+        {
+          "prompt": "A is blue. B is gold. Which color is A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.001710695999975087
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 2004. When was A opened?",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0021963809999760997
+        }
+      ]
+    },
+    "anchors": {
+      "model": "model.grove",
+      "startup_seconds": 0.0034207829999672867,
+      "rss_mib": 3.6,
+      "median_seconds": 0.0018730604999745992,
+      "passed": 28,
+      "total": 80,
+      "categories": {
+        "labels": {
+          "correct": 10,
+          "total": 19
+        },
+        "colors": {
+          "correct": 4,
+          "total": 21
+        },
+        "years": {
+          "correct": 4,
+          "total": 19
+        },
+        "places": {
+          "correct": 10,
+          "total": 21
+        }
+      },
+      "results": [
+        {
+          "prompt": "A has tag 7. B has tag 0. What tag does A have?",
+          "accept": [
+            "7"
+          ],
+          "category": "labels",
+          "response": "7",
+          "passed": true,
+          "seconds": 0.00308896899997535
+        },
+        {
+          "prompt": "A is pink. B is gray. What color is B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0027573339999662494
+        },
+        {
+          "prompt": "A is gray. B is red. Color of A?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.002226815999961218
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1993. Opening year of B?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0038138389999744504
+        },
+        {
+          "prompt": "A has tag 2. B has tag 5. Tag of A?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.002361086999997042
+        },
+        {
+          "prompt": "A is gray. B is white. What color is B?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.0028325670000413083
+        },
+        {
+          "prompt": "A has tag 6. B has tag 8. What tag does B have?",
+          "accept": [
+            "8"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": true,
+          "seconds": 0.0030002639999793246
+        },
+        {
+          "prompt": "A is in Alofi. B is in Hanoi. Where is A?",
+          "accept": [
+            "Alofi"
+          ],
+          "category": "places",
+          "response": "Hanoi",
+          "passed": false,
+          "seconds": 0.0020437439999909657
+        },
+        {
+          "prompt": "A is in Cairo. B is in Dili. Where is A?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": true,
+          "seconds": 0.0027327070000069398
+        },
+        {
+          "prompt": "A opened in 1994. B opened in 1995. Opening year of A?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "1992",
+          "passed": false,
+          "seconds": 0.0036994029999846134
+        },
+        {
+          "prompt": "A has tag 7. B has tag 0. Tag of B?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "7",
+          "passed": false,
+          "seconds": 0.0022879120000425246
+        },
+        {
+          "prompt": "A has tag 9. B has tag 4. Tag of B?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "4",
+          "passed": true,
+          "seconds": 0.002138123000008818
+        },
+        {
+          "prompt": "A is white. B is gray. Color of B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0023498660000313976
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 1993. When did B open?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0023058109999851695
+        },
+        {
+          "prompt": "A opened in 1993. B opened in 2005. Opening year of A?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0034311240000306498
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 2003. When did B open?",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": false,
+          "seconds": 0.0037995949999753975
+        },
+        {
+          "prompt": "A opened in 1992. B opened in 1995. When did B open?",
+          "accept": [
+            "1995"
+          ],
+          "category": "years",
+          "response": "1992",
+          "passed": false,
+          "seconds": 0.003564796999967257
+        },
+        {
+          "prompt": "A opened in 1994. B opened in 1993. Opening year of A?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "1993",
+          "passed": false,
+          "seconds": 0.0026698429999783
+        },
+        {
+          "prompt": "A is in Bern. B is in Doha. Where is B?",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "Alofi",
+          "passed": false,
+          "seconds": 0.001750944000036725
+        },
+        {
+          "prompt": "A is in Hanoi. B is in Apia. Location of A?",
+          "accept": [
+            "Hanoi"
+          ],
+          "category": "places",
+          "response": "Hanoi",
+          "passed": true,
+          "seconds": 0.00235898199997564
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1994. When did B open?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0035267729999759467
+        },
+        {
+          "prompt": "A has tag 8. B has tag 4. Tag of B?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "7",
+          "passed": false,
+          "seconds": 0.0022506859999680273
+        },
+        {
+          "prompt": "A is in Doha. B is in Bern. Where is A?",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "Bern",
+          "passed": false,
+          "seconds": 0.002742964999981723
+        },
+        {
+          "prompt": "A has tag 8. B has tag 0. Tag of A?",
+          "accept": [
+            "8"
+          ],
+          "category": "labels",
+          "response": "7",
+          "passed": false,
+          "seconds": 0.0018011430000228756
+        },
+        {
+          "prompt": "A is gold. B is red. What color is A?",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0019812209999940933
+        },
+        {
+          "prompt": "A is in Amman. B is in Dakar. Where is A?",
+          "accept": [
+            "Amman"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": true,
+          "seconds": 0.0018728449999798613
+        },
+        {
+          "prompt": "A opened in 2000. B opened in 1996. When did B open?",
+          "accept": [
+            "1996"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0021560139999792227
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2000. Opening year of A?",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0023061269999971046
+        },
+        {
+          "prompt": "A opened in 1998. B opened in 1996. When did B open?",
+          "accept": [
+            "1996"
+          ],
+          "category": "years",
+          "response": "1997",
+          "passed": false,
+          "seconds": 0.002149151000025995
+        },
+        {
+          "prompt": "A has tag 4. B has tag 2. What tag does B have?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.0018732759999693371
+        },
+        {
+          "prompt": "A has tag 0. B has tag 2. What tag does A have?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0018316759999947863
+        },
+        {
+          "prompt": "A is pink. B is blue. What color is A?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0016414380000355777
+        },
+        {
+          "prompt": "A is blue. B is pink. What color is B?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": false,
+          "seconds": 0.0016565130000003592
+        },
+        {
+          "prompt": "A is pink. B is black. Color of A?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0015083100000197192
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1994. When did B open?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": false,
+          "seconds": 0.0021978940000053626
+        },
+        {
+          "prompt": "A is in Hanoi. B is in Alofi. Location of A?",
+          "accept": [
+            "Hanoi"
+          ],
+          "category": "places",
+          "response": "Hanoi",
+          "passed": true,
+          "seconds": 0.0019073990000038066
+        },
+        {
+          "prompt": "A is gold. B is red. What color is B?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": true,
+          "seconds": 0.0016389410000101634
+        },
+        {
+          "prompt": "A is white. B is gray. What color is B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0017485860000192588
+        },
+        {
+          "prompt": "A has tag 3. B has tag 1. Tag of A?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.0014205029999629915
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1995. Opening year of B?",
+          "accept": [
+            "1995"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0022059700000340854
+        },
+        {
+          "prompt": "A is pink. B is gray. Color of B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0014060909999784599
+        },
+        {
+          "prompt": "A is in Bern. B is in Kyiv. Location of A?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "Acak",
+          "passed": false,
+          "seconds": 0.0017972730000224146
+        },
+        {
+          "prompt": "A has tag 2. B has tag 8. Tag of B?",
+          "accept": [
+            "8"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0013698870000098395
+        },
+        {
+          "prompt": "A is in Lome. B is in Kyiv. Location of A?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Lome",
+          "passed": true,
+          "seconds": 0.001839495000012903
+        },
+        {
+          "prompt": "A is in Lome. B is in Kyiv. Where is A?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Lome",
+          "passed": true,
+          "seconds": 0.0016472229999635601
+        },
+        {
+          "prompt": "A has tag 0. B has tag 8. What tag does A have?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "7",
+          "passed": false,
+          "seconds": 0.0018330090000517885
+        },
+        {
+          "prompt": "A has tag 2. B has tag 0. What tag does B have?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.001803698000003351
+        },
+        {
+          "prompt": "A is blue. B is black. Color of A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "bued",
+          "passed": false,
+          "seconds": 0.0015058660000022428
+        },
+        {
+          "prompt": "A is pink. B is red. What color is B?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": true,
+          "seconds": 0.0015695050000203992
+        },
+        {
+          "prompt": "A has tag 5. B has tag 2. Tag of B?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.0013849710000499726
+        },
+        {
+          "prompt": "A is white. B is blue. Color of A?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "whitwwhitw",
+          "passed": false,
+          "seconds": 0.0018584179999834305
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 1992. Opening year of A?",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "1991",
+          "passed": true,
+          "seconds": 0.0022443290000069283
+        },
+        {
+          "prompt": "A is red. B is black. Color of A?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": true,
+          "seconds": 0.0014464760000123533
+        },
+        {
+          "prompt": "A is gray. B is gold. Color of A?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001419359000010445
+        },
+        {
+          "prompt": "A has tag 4. B has tag 9. What tag does A have?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "4",
+          "passed": true,
+          "seconds": 0.0018372270000099888
+        },
+        {
+          "prompt": "A is gray. B is pink. What color is B?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0016456669999911355
+        },
+        {
+          "prompt": "A is blue. B is red. What color is B?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": false,
+          "seconds": 0.0015565799999990304
+        },
+        {
+          "prompt": "A is in Cairo. B is in Male. Location of A?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Bili",
+          "passed": false,
+          "seconds": 0.001809344000037072
+        },
+        {
+          "prompt": "A opened in 1999. B opened in 2001. Opening year of A?",
+          "accept": [
+            "1999"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002144789999988461
+        },
+        {
+          "prompt": "A opened in 1995. B opened in 1990. When did A open?",
+          "accept": [
+            "1995"
+          ],
+          "category": "years",
+          "response": "1995",
+          "passed": true,
+          "seconds": 0.0021337000000016815
+        },
+        {
+          "prompt": "A is in Alofi. B is in Baku. Location of A?",
+          "accept": [
+            "Alofi"
+          ],
+          "category": "places",
+          "response": "Baku",
+          "passed": false,
+          "seconds": 0.0020316879999882076
+        },
+        {
+          "prompt": "A has tag 3. B has tag 5. Tag of A?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.0013932269999941127
+        },
+        {
+          "prompt": "A has tag 6. B has tag 1. What tag does B have?",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": true,
+          "seconds": 0.0017884660000504482
+        },
+        {
+          "prompt": "A has tag 8. B has tag 7. What tag does B have?",
+          "accept": [
+            "7"
+          ],
+          "category": "labels",
+          "response": "7",
+          "passed": true,
+          "seconds": 0.0018833650000260604
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1993. Opening year of B?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002675295000017286
+        },
+        {
+          "prompt": "A is in Accra. B is in Baku. Location of B?",
+          "accept": [
+            "Baku"
+          ],
+          "category": "places",
+          "response": "Baku",
+          "passed": true,
+          "seconds": 0.0019445860000359971
+        },
+        {
+          "prompt": "A is black. B is blue. What color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "bued",
+          "passed": false,
+          "seconds": 0.001675906999992094
+        },
+        {
+          "prompt": "A is in Hanoi. B is in Kyiv. Where is B?",
+          "accept": [
+            "Kyiv"
+          ],
+          "category": "places",
+          "response": "Hanoi",
+          "passed": false,
+          "seconds": 0.0018307800000343377
+        },
+        {
+          "prompt": "A is in Baku. B is in Alofi. Location of A?",
+          "accept": [
+            "Baku"
+          ],
+          "category": "places",
+          "response": "Baku",
+          "passed": true,
+          "seconds": 0.001876829999957863
+        },
+        {
+          "prompt": "A has tag 2. B has tag 4. Tag of B?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0013685260000215749
+        },
+        {
+          "prompt": "A opened in 1995. B opened in 2004. When did B open?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.002224830999978167
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 1995. Opening year of A?",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "1991",
+          "passed": true,
+          "seconds": 0.002256545000022925
+        },
+        {
+          "prompt": "A is black. B is pink. What color is A?",
+          "accept": [
+            "black"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0016659720000120615
+        },
+        {
+          "prompt": "A is black. B is blue. Color of B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "bued",
+          "passed": false,
+          "seconds": 0.0014717829999995047
+        },
+        {
+          "prompt": "A is in Kyiv. B is in Amman. Where is A?",
+          "accept": [
+            "Kyiv"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.001804969000033907
+        },
+        {
+          "prompt": "A is in Male. B is in Cairo. Location of A?",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Bed",
+          "passed": false,
+          "seconds": 0.0017630379999786783
+        },
+        {
+          "prompt": "A is in Bern. B is in Kyiv. Where is A?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "Bern",
+          "passed": true,
+          "seconds": 0.0017188350000196806
+        },
+        {
+          "prompt": "A is in Male. B is in Cairo. Where is B?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": true,
+          "seconds": 0.001747868999984803
+        },
+        {
+          "prompt": "A is in Lome. B is in Kyiv. Where is B?",
+          "accept": [
+            "Kyiv"
+          ],
+          "category": "places",
+          "response": "Lome",
+          "passed": false,
+          "seconds": 0.0016994349999777114
+        },
+        {
+          "prompt": "A is in Apia. B is in Cairo. Where is B?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Areen",
+          "passed": false,
+          "seconds": 0.001764787000013257
+        }
+      ]
+    },
+    "test": {
+      "model": "model.grove",
+      "startup_seconds": 0.002472398999998404,
+      "rss_mib": 3.8,
+      "median_seconds": 0.002263441999986071,
+      "passed": 10,
+      "total": 64,
+      "categories": {
+        "colors": {
+          "correct": 1,
+          "total": 16
+        },
+        "labels": {
+          "correct": 6,
+          "total": 16
+        },
+        "places": {
+          "correct": 1,
+          "total": 16
+        },
+        "years": {
+          "correct": 2,
+          "total": 16
+        }
+      },
+      "results": [
+        {
+          "prompt": "A is green. B is gold. Give the color for A.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0020522450000157733
+        },
+        {
+          "prompt": "A has tag 6. B has tag 2. Give the tag for B.",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.0020935410000220145
+        },
+        {
+          "prompt": "A is black. B is white. Give the color for A.",
+          "accept": [
+            "black"
+          ],
+          "category": "colors",
+          "response": "whitwld",
+          "passed": false,
+          "seconds": 0.002088399000001573
+        },
+        {
+          "prompt": "A is in Cairo. B is in Accra. Give the location of A.",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Bedakakalore",
+          "passed": false,
+          "seconds": 0.002647112999966339
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2005. Give the year A opened.",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": true,
+          "seconds": 0.002497673999982908
+        },
+        {
+          "prompt": "A is gold. B is green. Give the color for A.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001788701000009496
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 2003. Give the year A opened.",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "1999ubububub",
+          "passed": false,
+          "seconds": 0.002867125000022952
+        },
+        {
+          "prompt": "A opened in 1998. B opened in 2002. Give the year B opened.",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0023661480000214397
+        },
+        {
+          "prompt": "A has tag 1. B has tag 4. Give the tag for A.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": true,
+          "seconds": 0.001784151999970618
+        },
+        {
+          "prompt": "A is black. B is white. Give the color for B.",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.0018822960000193234
+        },
+        {
+          "prompt": "A is green. B is gray. Give the color for B.",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001781055999970249
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2004. Give the year A opened.",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "2004k",
+          "passed": false,
+          "seconds": 0.0023873139999750492
+        },
+        {
+          "prompt": "A has tag 2. B has tag 6. Give the tag for B.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0017474119999860704
+        },
+        {
+          "prompt": "A is in Accra. B is in Cairo. Give the location of B.",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Beolofd",
+          "passed": false,
+          "seconds": 0.002292810999961148
+        },
+        {
+          "prompt": "A has tag 9. B has tag 1. Give the tag for B.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": true,
+          "seconds": 0.0017416580000144677
+        },
+        {
+          "prompt": "A has tag 3. B has tag 6. Give the tag for A.",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.001670114999967609
+        },
+        {
+          "prompt": "A is in Accra. B is in Cairo. Give the location of A.",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "Beolofd",
+          "passed": false,
+          "seconds": 0.0023644170000238773
+        },
+        {
+          "prompt": "A opened in 1998. B opened in 2002. Give the year A opened.",
+          "accept": [
+            "1998"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.0023814580000021124
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2005. Give the year B opened.",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "2004",
+          "passed": false,
+          "seconds": 0.002360102000011466
+        },
+        {
+          "prompt": "A has tag 6. B has tag 2. Give the tag for A.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.0016737020000050506
+        },
+        {
+          "prompt": "A has tag 9. B has tag 1. Give the tag for A.",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": false,
+          "seconds": 0.001681773000029807
+        },
+        {
+          "prompt": "A has tag 1. B has tag 9. Give the tag for A.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": true,
+          "seconds": 0.0016837690000102157
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1998. Give the year B opened.",
+          "accept": [
+            "1998"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": false,
+          "seconds": 0.002376564000030612
+        },
+        {
+          "prompt": "A is gold. B is pink. Give the color for A.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "wh200",
+          "passed": false,
+          "seconds": 0.001857671000038863
+        },
+        {
+          "prompt": "A is in Lome. B is in Apia. Give the location of B.",
+          "accept": [
+            "Apia"
+          ],
+          "category": "places",
+          "response": "pinanemmmmmm",
+          "passed": false,
+          "seconds": 0.0025475859999914974
+        },
+        {
+          "prompt": "A is in Cairo. B is in Accra. Give the location of B.",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "Bedakakalore",
+          "passed": false,
+          "seconds": 0.0025451569999859203
+        },
+        {
+          "prompt": "A is in Doha. B is in Juba. Give the location of B.",
+          "accept": [
+            "Juba"
+          ],
+          "category": "places",
+          "response": "bubububububu",
+          "passed": false,
+          "seconds": 0.0024284979999720235
+        },
+        {
+          "prompt": "A is pink. B is gold. Give the color for A.",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.00176974800001517
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2003. Give the year A opened.",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0023575129999926503
+        },
+        {
+          "prompt": "A has tag 1. B has tag 4. Give the tag for B.",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": false,
+          "seconds": 0.0017095899999617359
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1997. Give the year B opened.",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0023839149999957954
+        },
+        {
+          "prompt": "A is in Juba. B is in Doha. Give the location of A.",
+          "accept": [
+            "Juba"
+          ],
+          "category": "places",
+          "response": "Bren",
+          "passed": false,
+          "seconds": 0.0021847020000222983
+        },
+        {
+          "prompt": "A is in Doha. B is in Juba. Give the location of A.",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "bakububububu",
+          "passed": false,
+          "seconds": 0.002715561999991678
+        },
+        {
+          "prompt": "A is in Male. B is in Lima. Give the location of A.",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Male",
+          "passed": true,
+          "seconds": 0.0022340730000109943
+        },
+        {
+          "prompt": "A has tag 2. B has tag 6. Give the tag for A.",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.001915387999986251
+        },
+        {
+          "prompt": "A is in Apia. B is in Lome. Give the location of A.",
+          "accept": [
+            "Apia"
+          ],
+          "category": "places",
+          "response": "remmmmmmmmmm",
+          "passed": false,
+          "seconds": 0.002580470999987483
+        },
+        {
+          "prompt": "A has tag 1. B has tag 9. Give the tag for B.",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": false,
+          "seconds": 0.0019359140000005937
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1997. Give the year A opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.002493514999969193
+        },
+        {
+          "prompt": "A is in Lome. B is in Apia. Give the location of A.",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "200mmmmmmmmm",
+          "passed": false,
+          "seconds": 0.0025374530000021878
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1991. Give the year B opened.",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0026098929999989195
+        },
+        {
+          "prompt": "A is in Lima. B is in Male. Give the location of B.",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Ammmmmmmmmmm",
+          "passed": false,
+          "seconds": 0.0028419480000252406
+        },
+        {
+          "prompt": "A is gold. B is pink. Give the color for B.",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "wh200",
+          "passed": false,
+          "seconds": 0.0019050269999638658
+        },
+        {
+          "prompt": "A is in Juba. B is in Doha. Give the location of B.",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "Bren",
+          "passed": false,
+          "seconds": 0.002147767999986172
+        },
+        {
+          "prompt": "A is pink. B is gold. Give the color for B.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0017612190000022565
+        },
+        {
+          "prompt": "A is gold. B is green. Give the color for B.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001795890000039435
+        },
+        {
+          "prompt": "A is gray. B is green. Give the color for B.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.001825528999972903
+        },
+        {
+          "prompt": "A is in Male. B is in Lima. Give the location of B.",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "Malmmmmmmmmm",
+          "passed": false,
+          "seconds": 0.0026076469999907204
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 2003. Give the year B opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "1999ubububub",
+          "passed": false,
+          "seconds": 0.0036373780000076295
+        },
+        {
+          "prompt": "A has tag 4. B has tag 1. Give the tag for A.",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.0019475639999768646
+        },
+        {
+          "prompt": "A has tag 3. B has tag 6. Give the tag for B.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": false,
+          "seconds": 0.0019113250000373228
+        },
+        {
+          "prompt": "A is in Apia. B is in Lome. Give the location of B.",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "blmmmmmmmmmm",
+          "passed": false,
+          "seconds": 0.0027963420000105543
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1998. Give the year A opened.",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": true,
+          "seconds": 0.002663773999984187
+        },
+        {
+          "prompt": "A is in Lima. B is in Male. Give the location of A.",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "Ammmmmmmmmmm",
+          "passed": false,
+          "seconds": 0.002873350000015762
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2003. Give the year B opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0026203749999922366
+        },
+        {
+          "prompt": "A has tag 6. B has tag 3. Give the tag for B.",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.0018329179999909684
+        },
+        {
+          "prompt": "A has tag 6. B has tag 3. Give the tag for A.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": false,
+          "seconds": 0.001999764000004234
+        },
+        {
+          "prompt": "A is green. B is gray. Give the color for A.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0018339100000162034
+        },
+        {
+          "prompt": "A is white. B is black. Give the color for A.",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "blacink",
+          "passed": false,
+          "seconds": 0.0023997210000175073
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2004. Give the year B opened.",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2004k",
+          "passed": false,
+          "seconds": 0.0028298749999748907
+        },
+        {
+          "prompt": "A has tag 4. B has tag 1. Give the tag for B.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.001914112000008572
+        },
+        {
+          "prompt": "A is white. B is black. Give the color for B.",
+          "accept": [
+            "black"
+          ],
+          "category": "colors",
+          "response": "blacink",
+          "passed": false,
+          "seconds": 0.0022995449999712037
+        },
+        {
+          "prompt": "A is green. B is gold. Give the color for B.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.002635537999992721
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1991. Give the year A opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0023983279999697515
+        },
+        {
+          "prompt": "A is gray. B is green. Give the color for A.",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0018176699999798984
+        }
+      ]
+    }
+  },
+  "review": {
+    "practice": {
+      "model": "model.grove",
+      "startup_seconds": 0.0027433319999659034,
+      "rss_mib": 3.6,
+      "median_seconds": 0.0029276519999825723,
+      "passed": 32,
+      "total": 64,
+      "categories": {
+        "colors": {
+          "correct": 12,
+          "total": 16
+        },
+        "places": {
+          "correct": 8,
+          "total": 16
+        },
+        "years": {
+          "correct": 4,
+          "total": 16
+        },
+        "labels": {
+          "correct": 8,
+          "total": 16
+        }
+      },
+      "results": [
+        {
+          "prompt": "A is white. B is green. Which color is A?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.003011151000009704
+        },
+        {
+          "prompt": "A is gray. B is blue. Which color is A?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "gray",
+          "passed": true,
+          "seconds": 0.002871276000007583
+        },
+        {
+          "prompt": "A is in Bern. B is in Dili. Where is B located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "Dili",
+          "passed": true,
+          "seconds": 0.0034879500000215558
+        },
+        {
+          "prompt": "A is in Accra. B is in Lima. Where is A located?",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": false,
+          "seconds": 0.0022428010000226095
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1997. When was A opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "19",
+          "passed": false,
+          "seconds": 0.00208194800001138
+        },
+        {
+          "prompt": "A opened in 2001. B opened in 2005. When was B opened?",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "1995",
+          "passed": false,
+          "seconds": 0.0027869689999988623
+        },
+        {
+          "prompt": "A has tag 9. B has tag 5. Which tag belongs to A?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": true,
+          "seconds": 0.0030906989999834877
+        },
+        {
+          "prompt": "A is green. B is blue. Which color is A?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "green",
+          "passed": true,
+          "seconds": 0.003213974999994207
+        },
+        {
+          "prompt": "A has tag 0. B has tag 3. Which tag belongs to B?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "0",
+          "passed": false,
+          "seconds": 0.0021275000000287037
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2001. When was B opened?",
+          "accept": [
+            "2001"
+          ],
+          "category": "years",
+          "response": "1995",
+          "passed": false,
+          "seconds": 0.0023056559999758974
+        },
+        {
+          "prompt": "A has tag 3. B has tag 0. Which tag belongs to A?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "0",
+          "passed": false,
+          "seconds": 0.0018532340000092518
+        },
+        {
+          "prompt": "A is blue. B is green. Which color is A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.001768081000022903
+        },
+        {
+          "prompt": "A is blue. B is gray. Which color is A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.0025629399999616
+        },
+        {
+          "prompt": "A is in Male. B is in Dili. Where is B located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "Male",
+          "passed": false,
+          "seconds": 0.004311669999992773
+        },
+        {
+          "prompt": "A has tag 9. B has tag 5. Which tag belongs to B?",
+          "accept": [
+            "5"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": false,
+          "seconds": 0.003391865000025973
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2001. When was A opened?",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "1995",
+          "passed": false,
+          "seconds": 0.002685340000027736
+        },
+        {
+          "prompt": "A has tag 9. B has tag 0. Which tag belongs to B?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": false,
+          "seconds": 0.0030211119999989933
+        },
+        {
+          "prompt": "A has tag 0. B has tag 3. Which tag belongs to A?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "0",
+          "passed": true,
+          "seconds": 0.001917632000015601
+        },
+        {
+          "prompt": "A is in Dili. B is in Bern. Where is B located?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "Dili",
+          "passed": false,
+          "seconds": 0.002057900000011159
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1999. When was B opened?",
+          "accept": [
+            "1999"
+          ],
+          "category": "years",
+          "response": "19",
+          "passed": false,
+          "seconds": 0.0022356750000085412
+        },
+        {
+          "prompt": "A is blue. B is gold. Which color is B?",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "gold",
+          "passed": true,
+          "seconds": 0.0029587299999889183
+        },
+        {
+          "prompt": "A is green. B is white. Which color is A?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "green",
+          "passed": true,
+          "seconds": 0.002970021999999517
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2004. When was A opened?",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "1997",
+          "passed": true,
+          "seconds": 0.0029667869999912
+        },
+        {
+          "prompt": "A is in Cairo. B is in Lome. Where is B located?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": false,
+          "seconds": 0.0021710400000074515
+        },
+        {
+          "prompt": "A is in Bern. B is in Dili. Where is A located?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "Bern",
+          "passed": true,
+          "seconds": 0.002319354000007934
+        },
+        {
+          "prompt": "A is in Dili. B is in Bern. Where is A located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "Dili",
+          "passed": true,
+          "seconds": 0.0023283159999891723
+        },
+        {
+          "prompt": "A is green. B is blue. Which color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.002159194999990177
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2004. When was B opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "1997",
+          "passed": false,
+          "seconds": 0.0025792780000415405
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1999. When was A opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "19",
+          "passed": false,
+          "seconds": 0.0024270669999850725
+        },
+        {
+          "prompt": "A has tag 0. B has tag 9. Which tag belongs to B?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": true,
+          "seconds": 0.003232693000029485
+        },
+        {
+          "prompt": "A is white. B is green. Which color is B?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0018077530000368824
+        },
+        {
+          "prompt": "A is in Male. B is in Dili. Where is A located?",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Male",
+          "passed": true,
+          "seconds": 0.002043544999992264
+        },
+        {
+          "prompt": "A has tag 0. B has tag 9. Which tag belongs to A?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": false,
+          "seconds": 0.0020305520000079014
+        },
+        {
+          "prompt": "A has tag 5. B has tag 9. Which tag belongs to A?",
+          "accept": [
+            "5"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": false,
+          "seconds": 0.0027190290000476125
+        },
+        {
+          "prompt": "A is gold. B is blue. Which color is A?",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "gold",
+          "passed": true,
+          "seconds": 0.0018966839999734475
+        },
+        {
+          "prompt": "A opened in 1999. B opened in 2004. When was A opened?",
+          "accept": [
+            "1999"
+          ],
+          "category": "years",
+          "response": "1999",
+          "passed": true,
+          "seconds": 0.002690658999995321
+        },
+        {
+          "prompt": "A is in Accra. B is in Lima. Where is B located?",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "Lima",
+          "passed": true,
+          "seconds": 0.00233342899997524
+        },
+        {
+          "prompt": "A is in Cairo. B is in Lome. Where is A located?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": true,
+          "seconds": 0.003339660000051481
+        },
+        {
+          "prompt": "A has tag 2. B has tag 1. Which tag belongs to B?",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0032478840000180753
+        },
+        {
+          "prompt": "A is in Lima. B is in Accra. Where is B located?",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "Accra",
+          "passed": true,
+          "seconds": 0.0034609570000156964
+        },
+        {
+          "prompt": "A is gold. B is blue. Which color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.002575048999972296
+        },
+        {
+          "prompt": "A has tag 1. B has tag 2. Which tag belongs to B?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.002182823999987704
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2002. When was B opened?",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": true,
+          "seconds": 0.0036813450000181547
+        },
+        {
+          "prompt": "A has tag 2. B has tag 1. Which tag belongs to A?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.0031598520000102326
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2002. When was A opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": false,
+          "seconds": 0.0037886759999992137
+        },
+        {
+          "prompt": "A is green. B is white. Which color is B?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.0029938670000433376
+        },
+        {
+          "prompt": "A has tag 1. B has tag 2. Which tag belongs to A?",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.00277242900000374
+        },
+        {
+          "prompt": "A is blue. B is green. Which color is B?",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": false,
+          "seconds": 0.0028965739999762263
+        },
+        {
+          "prompt": "A has tag 5. B has tag 9. Which tag belongs to B?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": true,
+          "seconds": 0.003176735000010922
+        },
+        {
+          "prompt": "A is in Dili. B is in Male. Where is A located?",
+          "accept": [
+            "Dili"
+          ],
+          "category": "places",
+          "response": "Dili",
+          "passed": true,
+          "seconds": 0.0033931799999891155
+        },
+        {
+          "prompt": "A opened in 1999. B opened in 2004. When was B opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "1999",
+          "passed": false,
+          "seconds": 0.0036956429999577267
+        },
+        {
+          "prompt": "A is in Lima. B is in Accra. Where is A located?",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "Accra",
+          "passed": false,
+          "seconds": 0.003442932999973891
+        },
+        {
+          "prompt": "A is gray. B is blue. Which color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.002634444000022995
+        },
+        {
+          "prompt": "A is in Dili. B is in Male. Where is B located?",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Dili",
+          "passed": false,
+          "seconds": 0.0035113480000177333
+        },
+        {
+          "prompt": "A opened in 2001. B opened in 2005. When was A opened?",
+          "accept": [
+            "2001"
+          ],
+          "category": "years",
+          "response": "1999",
+          "passed": false,
+          "seconds": 0.0038236190000020542
+        },
+        {
+          "prompt": "A has tag 9. B has tag 0. Which tag belongs to A?",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": true,
+          "seconds": 0.003092498999990312
+        },
+        {
+          "prompt": "A is in Lome. B is in Cairo. Where is A located?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0033374059999573547
+        },
+        {
+          "prompt": "A is blue. B is gray. Which color is B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": false,
+          "seconds": 0.0027111069999818938
+        },
+        {
+          "prompt": "A is in Lome. B is in Cairo. Where is B located?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0033609989999945356
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 2004. When was B opened?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": false,
+          "seconds": 0.003751748000013322
+        },
+        {
+          "prompt": "A has tag 3. B has tag 0. Which tag belongs to B?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "0",
+          "passed": true,
+          "seconds": 0.002993978999995761
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1997. When was B opened?",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "19",
+          "passed": false,
+          "seconds": 0.0037035960000366686
+        },
+        {
+          "prompt": "A is blue. B is gold. Which color is A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "gold",
+          "passed": false,
+          "seconds": 0.0030030199999941942
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 2004. When was A opened?",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": true,
+          "seconds": 0.0037259259999586902
+        }
+      ]
+    },
+    "anchors": {
+      "model": "model.grove",
+      "startup_seconds": 0.0023292729999866424,
+      "rss_mib": 3.6,
+      "median_seconds": 0.001783003999975108,
+      "passed": 43,
+      "total": 80,
+      "categories": {
+        "labels": {
+          "correct": 10,
+          "total": 19
+        },
+        "colors": {
+          "correct": 14,
+          "total": 21
+        },
+        "years": {
+          "correct": 9,
+          "total": 19
+        },
+        "places": {
+          "correct": 10,
+          "total": 21
+        }
+      },
+      "results": [
+        {
+          "prompt": "A has tag 7. B has tag 0. What tag does A have?",
+          "accept": [
+            "7"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.0019168189999732022
+        },
+        {
+          "prompt": "A is pink. B is gray. What color is B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "pink",
+          "passed": false,
+          "seconds": 0.001652749000015774
+        },
+        {
+          "prompt": "A is gray. B is red. Color of A?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "gray",
+          "passed": true,
+          "seconds": 0.001417965000030108
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1993. Opening year of B?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "1993",
+          "passed": true,
+          "seconds": 0.0023152219999929002
+        },
+        {
+          "prompt": "A has tag 2. B has tag 5. Tag of A?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.0016110669999989113
+        },
+        {
+          "prompt": "A is gray. B is white. What color is B?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.0017714140000180123
+        },
+        {
+          "prompt": "A has tag 6. B has tag 8. What tag does B have?",
+          "accept": [
+            "8"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": true,
+          "seconds": 0.002125831000000744
+        },
+        {
+          "prompt": "A is in Alofi. B is in Hanoi. Where is A?",
+          "accept": [
+            "Alofi"
+          ],
+          "category": "places",
+          "response": "Alofi",
+          "passed": true,
+          "seconds": 0.0017922029999795086
+        },
+        {
+          "prompt": "A is in Cairo. B is in Dili. Where is A?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": true,
+          "seconds": 0.0021000039999989895
+        },
+        {
+          "prompt": "A opened in 1994. B opened in 1995. Opening year of A?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "1992",
+          "passed": false,
+          "seconds": 0.0023144989999650534
+        },
+        {
+          "prompt": "A has tag 7. B has tag 0. Tag of B?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "7",
+          "passed": false,
+          "seconds": 0.0014719050000167044
+        },
+        {
+          "prompt": "A has tag 9. B has tag 4. Tag of B?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "4",
+          "passed": true,
+          "seconds": 0.0013743740000222715
+        },
+        {
+          "prompt": "A is white. B is gray. Color of B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0016297260000328606
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 1993. When did B open?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "1993",
+          "passed": true,
+          "seconds": 0.0024332550000281117
+        },
+        {
+          "prompt": "A opened in 1993. B opened in 2005. Opening year of A?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "1993",
+          "passed": true,
+          "seconds": 0.0023119219999898633
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 2003. When did B open?",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "2002",
+          "passed": false,
+          "seconds": 0.0028090620000398303
+        },
+        {
+          "prompt": "A opened in 1992. B opened in 1995. When did B open?",
+          "accept": [
+            "1995"
+          ],
+          "category": "years",
+          "response": "1992",
+          "passed": false,
+          "seconds": 0.002310050999994928
+        },
+        {
+          "prompt": "A opened in 1994. B opened in 1993. Opening year of A?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "1993",
+          "passed": false,
+          "seconds": 0.0022255920000020524
+        },
+        {
+          "prompt": "A is in Bern. B is in Doha. Where is B?",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": false,
+          "seconds": 0.002000056000042605
+        },
+        {
+          "prompt": "A is in Hanoi. B is in Apia. Location of A?",
+          "accept": [
+            "Hanoi"
+          ],
+          "category": "places",
+          "response": "Apia",
+          "passed": false,
+          "seconds": 0.0018390570000406115
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1994. When did B open?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "1997",
+          "passed": false,
+          "seconds": 0.0023014330000137306
+        },
+        {
+          "prompt": "A has tag 8. B has tag 4. Tag of B?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.0014525999999932537
+        },
+        {
+          "prompt": "A is in Doha. B is in Bern. Where is A?",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "Bern",
+          "passed": false,
+          "seconds": 0.0026773660000003474
+        },
+        {
+          "prompt": "A has tag 8. B has tag 0. Tag of A?",
+          "accept": [
+            "8"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": true,
+          "seconds": 0.0017710040000338267
+        },
+        {
+          "prompt": "A is gold. B is red. What color is A?",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "gold",
+          "passed": true,
+          "seconds": 0.0017210240000054
+        },
+        {
+          "prompt": "A is in Amman. B is in Dakar. Where is A?",
+          "accept": [
+            "Amman"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": true,
+          "seconds": 0.0018521889999760788
+        },
+        {
+          "prompt": "A opened in 2000. B opened in 1996. When did B open?",
+          "accept": [
+            "1996"
+          ],
+          "category": "years",
+          "response": "1997",
+          "passed": false,
+          "seconds": 0.0022623890000090796
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2000. Opening year of A?",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "1997",
+          "passed": true,
+          "seconds": 0.0023303510000118877
+        },
+        {
+          "prompt": "A opened in 1998. B opened in 1996. When did B open?",
+          "accept": [
+            "1996"
+          ],
+          "category": "years",
+          "response": "1996",
+          "passed": true,
+          "seconds": 0.002289356999995107
+        },
+        {
+          "prompt": "A has tag 4. B has tag 2. What tag does B have?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.0018119389999924351
+        },
+        {
+          "prompt": "A has tag 0. B has tag 2. What tag does A have?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0018220879999830686
+        },
+        {
+          "prompt": "A is pink. B is blue. What color is A?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "pink",
+          "passed": true,
+          "seconds": 0.0016763730000093346
+        },
+        {
+          "prompt": "A is blue. B is pink. What color is B?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "pink",
+          "passed": true,
+          "seconds": 0.0017369340000072953
+        },
+        {
+          "prompt": "A is pink. B is black. Color of A?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "pink",
+          "passed": true,
+          "seconds": 0.0015820429999848784
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1994. When did B open?",
+          "accept": [
+            "1994"
+          ],
+          "category": "years",
+          "response": "1997",
+          "passed": false,
+          "seconds": 0.0022408590000395634
+        },
+        {
+          "prompt": "A is in Hanoi. B is in Alofi. Location of A?",
+          "accept": [
+            "Hanoi"
+          ],
+          "category": "places",
+          "response": "Aloli",
+          "passed": false,
+          "seconds": 0.0018834619999665847
+        },
+        {
+          "prompt": "A is gold. B is red. What color is B?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "gold",
+          "passed": false,
+          "seconds": 0.0016429279999670143
+        },
+        {
+          "prompt": "A is white. B is gray. What color is B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0017481109999835098
+        },
+        {
+          "prompt": "A has tag 3. B has tag 1. Tag of A?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.0014157400000271991
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1995. Opening year of B?",
+          "accept": [
+            "1995"
+          ],
+          "category": "years",
+          "response": "1999",
+          "passed": false,
+          "seconds": 0.0022458839999899283
+        },
+        {
+          "prompt": "A is pink. B is gray. Color of B?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "gray",
+          "passed": true,
+          "seconds": 0.0014573589999713477
+        },
+        {
+          "prompt": "A is in Bern. B is in Kyiv. Location of A?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "Kyiv",
+          "passed": false,
+          "seconds": 0.0018446099999778198
+        },
+        {
+          "prompt": "A has tag 2. B has tag 8. Tag of B?",
+          "accept": [
+            "8"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0014097019999894655
+        },
+        {
+          "prompt": "A is in Lome. B is in Kyiv. Location of A?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0019111579999844253
+        },
+        {
+          "prompt": "A is in Lome. B is in Kyiv. Where is A?",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.00171248200001628
+        },
+        {
+          "prompt": "A has tag 0. B has tag 8. What tag does A have?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.001803805999998076
+        },
+        {
+          "prompt": "A has tag 2. B has tag 0. What tag does B have?",
+          "accept": [
+            "0"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0017819609999492059
+        },
+        {
+          "prompt": "A is blue. B is black. Color of A?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.0015136879999886332
+        },
+        {
+          "prompt": "A is pink. B is red. What color is B?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": true,
+          "seconds": 0.0015700450000508681
+        },
+        {
+          "prompt": "A has tag 5. B has tag 2. Tag of B?",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.0013679709999792067
+        },
+        {
+          "prompt": "A is white. B is blue. Color of A?",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.0015900139999871499
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 1992. Opening year of A?",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "1991",
+          "passed": true,
+          "seconds": 0.0021962079999866546
+        },
+        {
+          "prompt": "A is red. B is black. Color of A?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "green",
+          "passed": false,
+          "seconds": 0.001541690000010476
+        },
+        {
+          "prompt": "A is gray. B is gold. Color of A?",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "gray",
+          "passed": true,
+          "seconds": 0.0014336450000200784
+        },
+        {
+          "prompt": "A has tag 4. B has tag 9. What tag does A have?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "4",
+          "passed": true,
+          "seconds": 0.001788760000010825
+        },
+        {
+          "prompt": "A is gray. B is pink. What color is B?",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": false,
+          "seconds": 0.0016145499999993262
+        },
+        {
+          "prompt": "A is blue. B is red. What color is B?",
+          "accept": [
+            "red"
+          ],
+          "category": "colors",
+          "response": "red",
+          "passed": true,
+          "seconds": 0.0015633670000170241
+        },
+        {
+          "prompt": "A is in Cairo. B is in Male. Location of A?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": true,
+          "seconds": 0.0019172720000142363
+        },
+        {
+          "prompt": "A opened in 1999. B opened in 2001. Opening year of A?",
+          "accept": [
+            "1999"
+          ],
+          "category": "years",
+          "response": "1999",
+          "passed": true,
+          "seconds": 0.002233130000035999
+        },
+        {
+          "prompt": "A opened in 1995. B opened in 1990. When did A open?",
+          "accept": [
+            "1995"
+          ],
+          "category": "years",
+          "response": "1992",
+          "passed": false,
+          "seconds": 0.002158404999988761
+        },
+        {
+          "prompt": "A is in Alofi. B is in Baku. Location of A?",
+          "accept": [
+            "Alofi"
+          ],
+          "category": "places",
+          "response": "Baku",
+          "passed": false,
+          "seconds": 0.0017648909999934403
+        },
+        {
+          "prompt": "A has tag 3. B has tag 5. Tag of A?",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.001412823999999091
+        },
+        {
+          "prompt": "A has tag 6. B has tag 1. What tag does B have?",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": true,
+          "seconds": 0.00178404700000101
+        },
+        {
+          "prompt": "A has tag 8. B has tag 7. What tag does B have?",
+          "accept": [
+            "7"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.0017597500000192667
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 1993. Opening year of B?",
+          "accept": [
+            "1993"
+          ],
+          "category": "years",
+          "response": "1993",
+          "passed": true,
+          "seconds": 0.0022641650000423397
+        },
+        {
+          "prompt": "A is in Accra. B is in Baku. Location of B?",
+          "accept": [
+            "Baku"
+          ],
+          "category": "places",
+          "response": "Baku",
+          "passed": true,
+          "seconds": 0.001829510999982631
+        },
+        {
+          "prompt": "A is black. B is blue. What color is B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.0016772900000319169
+        },
+        {
+          "prompt": "A is in Hanoi. B is in Kyiv. Where is B?",
+          "accept": [
+            "Kyiv"
+          ],
+          "category": "places",
+          "response": "Kyiv",
+          "passed": true,
+          "seconds": 0.0016935400000193113
+        },
+        {
+          "prompt": "A is in Baku. B is in Alofi. Location of A?",
+          "accept": [
+            "Baku"
+          ],
+          "category": "places",
+          "response": "Baku",
+          "passed": true,
+          "seconds": 0.001887959999976374
+        },
+        {
+          "prompt": "A has tag 2. B has tag 4. Tag of B?",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0013399680000247827
+        },
+        {
+          "prompt": "A opened in 1995. B opened in 2004. When did B open?",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "199",
+          "passed": false,
+          "seconds": 0.002123047999987193
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 1995. Opening year of A?",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "1991",
+          "passed": true,
+          "seconds": 0.0022507409999548145
+        },
+        {
+          "prompt": "A is black. B is pink. What color is A?",
+          "accept": [
+            "black"
+          ],
+          "category": "colors",
+          "response": "pink",
+          "passed": false,
+          "seconds": 0.0016974549999986266
+        },
+        {
+          "prompt": "A is black. B is blue. Color of B?",
+          "accept": [
+            "blue"
+          ],
+          "category": "colors",
+          "response": "blue",
+          "passed": true,
+          "seconds": 0.0015345220000426707
+        },
+        {
+          "prompt": "A is in Kyiv. B is in Amman. Where is A?",
+          "accept": [
+            "Kyiv"
+          ],
+          "category": "places",
+          "response": "Kyiv",
+          "passed": true,
+          "seconds": 0.001741773999981433
+        },
+        {
+          "prompt": "A is in Male. B is in Cairo. Location of A?",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Male",
+          "passed": true,
+          "seconds": 0.0018699229999583622
+        },
+        {
+          "prompt": "A is in Bern. B is in Kyiv. Where is A?",
+          "accept": [
+            "Bern"
+          ],
+          "category": "places",
+          "response": "Kyiv",
+          "passed": false,
+          "seconds": 0.001654227000017272
+        },
+        {
+          "prompt": "A is in Male. B is in Cairo. Where is B?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Cairo",
+          "passed": true,
+          "seconds": 0.0018000270000015917
+        },
+        {
+          "prompt": "A is in Lome. B is in Kyiv. Where is B?",
+          "accept": [
+            "Kyiv"
+          ],
+          "category": "places",
+          "response": "Amman",
+          "passed": false,
+          "seconds": 0.0017103659999975207
+        },
+        {
+          "prompt": "A is in Apia. B is in Cairo. Where is B?",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Apia",
+          "passed": false,
+          "seconds": 0.0017092630000092868
+        }
+      ]
+    },
+    "test": {
+      "model": "model.grove",
+      "startup_seconds": 0.002320544000042446,
+      "rss_mib": 3.8,
+      "median_seconds": 0.0022975804999987304,
+      "passed": 9,
+      "total": 64,
+      "categories": {
+        "colors": {
+          "correct": 4,
+          "total": 16
+        },
+        "labels": {
+          "correct": 5,
+          "total": 16
+        },
+        "places": {
+          "correct": 0,
+          "total": 16
+        },
+        "years": {
+          "correct": 0,
+          "total": 16
+        }
+      },
+      "results": [
+        {
+          "prompt": "A is green. B is gold. Give the color for A.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "Malolored",
+          "passed": false,
+          "seconds": 0.0021715510000035465
+        },
+        {
+          "prompt": "A has tag 6. B has tag 2. Give the tag for B.",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.0016625570000314838
+        },
+        {
+          "prompt": "A is black. B is white. Give the color for A.",
+          "accept": [
+            "black"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.002069850999987466
+        },
+        {
+          "prompt": "A is in Cairo. B is in Accra. Give the location of A.",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "Berneeaireee",
+          "passed": false,
+          "seconds": 0.002689185000008365
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2005. Give the year A opened.",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0024361179999914384
+        },
+        {
+          "prompt": "A is gold. B is green. Give the color for A.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "gold",
+          "passed": true,
+          "seconds": 0.0018948320000049534
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 2003. Give the year A opened.",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "1999",
+          "passed": false,
+          "seconds": 0.002384140000003754
+        },
+        {
+          "prompt": "A opened in 1998. B opened in 2002. Give the year B opened.",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "1999a",
+          "passed": false,
+          "seconds": 0.002494377000004988
+        },
+        {
+          "prompt": "A has tag 1. B has tag 4. Give the tag for A.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.0016918879999821002
+        },
+        {
+          "prompt": "A is black. B is white. Give the color for B.",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.0019477509999887843
+        },
+        {
+          "prompt": "A is green. B is gray. Give the color for B.",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "greeeeerneee",
+          "passed": false,
+          "seconds": 0.0021884739999791236
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2004. Give the year A opened.",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0024549450000108664
+        },
+        {
+          "prompt": "A has tag 2. B has tag 6. Give the tag for B.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": false,
+          "seconds": 0.0017039439999848582
+        },
+        {
+          "prompt": "A is in Accra. B is in Cairo. Give the location of B.",
+          "accept": [
+            "Cairo"
+          ],
+          "category": "places",
+          "response": "C2ologrereee",
+          "passed": false,
+          "seconds": 0.0026378400000339752
+        },
+        {
+          "prompt": "A has tag 9. B has tag 1. Give the tag for B.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": true,
+          "seconds": 0.001763374000006479
+        },
+        {
+          "prompt": "A has tag 3. B has tag 6. Give the tag for A.",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.001816479000012805
+        },
+        {
+          "prompt": "A is in Accra. B is in Cairo. Give the location of A.",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "C2ohcCaireee",
+          "passed": false,
+          "seconds": 0.002623196000001826
+        },
+        {
+          "prompt": "A opened in 1998. B opened in 2002. Give the year A opened.",
+          "accept": [
+            "1998"
+          ],
+          "category": "years",
+          "response": "1999a",
+          "passed": false,
+          "seconds": 0.0025193490000106067
+        },
+        {
+          "prompt": "A opened in 2004. B opened in 2005. Give the year B opened.",
+          "accept": [
+            "2005"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.0024198300000080053
+        },
+        {
+          "prompt": "A has tag 6. B has tag 2. Give the tag for A.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "8",
+          "passed": false,
+          "seconds": 0.0017429559999868616
+        },
+        {
+          "prompt": "A has tag 9. B has tag 1. Give the tag for A.",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": false,
+          "seconds": 0.0017468849999886515
+        },
+        {
+          "prompt": "A has tag 1. B has tag 9. Give the tag for A.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": true,
+          "seconds": 0.0016901749999647109
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1998. Give the year B opened.",
+          "accept": [
+            "1998"
+          ],
+          "category": "years",
+          "response": "1999y",
+          "passed": false,
+          "seconds": 0.0024781299999858675
+        },
+        {
+          "prompt": "A is gold. B is pink. Give the color for A.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "greneeed",
+          "passed": false,
+          "seconds": 0.0020008810000149424
+        },
+        {
+          "prompt": "A is in Lome. B is in Apia. Give the location of B.",
+          "accept": [
+            "Apia"
+          ],
+          "category": "places",
+          "response": "pinommmmmmmm",
+          "passed": false,
+          "seconds": 0.002513226000019131
+        },
+        {
+          "prompt": "A is in Cairo. B is in Accra. Give the location of B.",
+          "accept": [
+            "Accra"
+          ],
+          "category": "places",
+          "response": "Bernoiaireee",
+          "passed": false,
+          "seconds": 0.002563516999998683
+        },
+        {
+          "prompt": "A is in Doha. B is in Juba. Give the location of B.",
+          "accept": [
+            "Juba"
+          ],
+          "category": "places",
+          "response": "bakublubluba",
+          "passed": false,
+          "seconds": 0.002492950000032579
+        },
+        {
+          "prompt": "A is pink. B is gold. Give the color for A.",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "pink",
+          "passed": true,
+          "seconds": 0.001825097000050846
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2003. Give the year A opened.",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "1999a19",
+          "passed": false,
+          "seconds": 0.002602770999999393
+        },
+        {
+          "prompt": "A has tag 1. B has tag 4. Give the tag for B.",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "5",
+          "passed": false,
+          "seconds": 0.0017532839999603311
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1997. Give the year B opened.",
+          "accept": [
+            "1997"
+          ],
+          "category": "years",
+          "response": "1999ic1999ub",
+          "passed": false,
+          "seconds": 0.0028296149999960107
+        },
+        {
+          "prompt": "A is in Juba. B is in Doha. Give the location of A.",
+          "accept": [
+            "Juba"
+          ],
+          "category": "places",
+          "response": "Bed",
+          "passed": false,
+          "seconds": 0.0020493750000127875
+        },
+        {
+          "prompt": "A is in Doha. B is in Juba. Give the location of A.",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "bakublubluba",
+          "passed": false,
+          "seconds": 0.002871362999997018
+        },
+        {
+          "prompt": "A is in Male. B is in Lima. Give the location of A.",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Malolialilom",
+          "passed": false,
+          "seconds": 0.0025458810000031917
+        },
+        {
+          "prompt": "A has tag 2. B has tag 6. Give the tag for A.",
+          "accept": [
+            "2"
+          ],
+          "category": "labels",
+          "response": "2",
+          "passed": true,
+          "seconds": 0.0017831939999837232
+        },
+        {
+          "prompt": "A is in Apia. B is in Lome. Give the location of A.",
+          "accept": [
+            "Apia"
+          ],
+          "category": "places",
+          "response": "Apiak",
+          "passed": false,
+          "seconds": 0.0021652990000120553
+        },
+        {
+          "prompt": "A has tag 1. B has tag 9. Give the tag for B.",
+          "accept": [
+            "9"
+          ],
+          "category": "labels",
+          "response": "1",
+          "passed": false,
+          "seconds": 0.001901173000021572
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1997. Give the year A opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "1999i19999ub",
+          "passed": false,
+          "seconds": 0.003059647999975823
+        },
+        {
+          "prompt": "A is in Lome. B is in Apia. Give the location of A.",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "0000",
+          "passed": false,
+          "seconds": 0.002093695999974443
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1991. Give the year B opened.",
+          "accept": [
+            "1991"
+          ],
+          "category": "years",
+          "response": "1999ree31",
+          "passed": false,
+          "seconds": 0.0027351989999715443
+        },
+        {
+          "prompt": "A is in Lima. B is in Male. Give the location of B.",
+          "accept": [
+            "Male"
+          ],
+          "category": "places",
+          "response": "Malekalmmmmm",
+          "passed": false,
+          "seconds": 0.002907295999989401
+        },
+        {
+          "prompt": "A is gold. B is pink. Give the color for B.",
+          "accept": [
+            "pink"
+          ],
+          "category": "colors",
+          "response": "grenk",
+          "passed": false,
+          "seconds": 0.0019023969999807377
+        },
+        {
+          "prompt": "A is in Juba. B is in Doha. Give the location of B.",
+          "accept": [
+            "Doha"
+          ],
+          "category": "places",
+          "response": "Jloloak",
+          "passed": false,
+          "seconds": 0.002474557000027744
+        },
+        {
+          "prompt": "A is pink. B is gold. Give the color for B.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "pink",
+          "passed": false,
+          "seconds": 0.0024462069999913183
+        },
+        {
+          "prompt": "A is gold. B is green. Give the color for B.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "greeeeed",
+          "passed": false,
+          "seconds": 0.002250345999982528
+        },
+        {
+          "prompt": "A is gray. B is green. Give the color for B.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "greeeeed",
+          "passed": false,
+          "seconds": 0.0021307469999669593
+        },
+        {
+          "prompt": "A is in Male. B is in Lima. Give the location of B.",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "Male",
+          "passed": false,
+          "seconds": 0.002537989000018115
+        },
+        {
+          "prompt": "A opened in 1991. B opened in 2003. Give the year B opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "1999",
+          "passed": false,
+          "seconds": 0.0031594810000115103
+        },
+        {
+          "prompt": "A has tag 4. B has tag 1. Give the tag for A.",
+          "accept": [
+            "4"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": false,
+          "seconds": 0.0017446759999870665
+        },
+        {
+          "prompt": "A has tag 3. B has tag 6. Give the tag for B.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": false,
+          "seconds": 0.0017491279999717335
+        },
+        {
+          "prompt": "A is in Apia. B is in Lome. Give the location of B.",
+          "accept": [
+            "Lome"
+          ],
+          "category": "places",
+          "response": "Apile",
+          "passed": false,
+          "seconds": 0.0021500740000419682
+        },
+        {
+          "prompt": "A opened in 2002. B opened in 1998. Give the year A opened.",
+          "accept": [
+            "2002"
+          ],
+          "category": "years",
+          "response": "1999y",
+          "passed": false,
+          "seconds": 0.003417298000044866
+        },
+        {
+          "prompt": "A is in Lima. B is in Male. Give the location of A.",
+          "accept": [
+            "Lima"
+          ],
+          "category": "places",
+          "response": "Malolialeay",
+          "passed": false,
+          "seconds": 0.0026787689999991926
+        },
+        {
+          "prompt": "A opened in 1997. B opened in 2003. Give the year B opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "1999a3",
+          "passed": false,
+          "seconds": 0.0029161780000208637
+        },
+        {
+          "prompt": "A has tag 6. B has tag 3. Give the tag for B.",
+          "accept": [
+            "3"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": true,
+          "seconds": 0.0017544169999723636
+        },
+        {
+          "prompt": "A has tag 6. B has tag 3. Give the tag for A.",
+          "accept": [
+            "6"
+          ],
+          "category": "labels",
+          "response": "3",
+          "passed": false,
+          "seconds": 0.001975388000005296
+        },
+        {
+          "prompt": "A is green. B is gray. Give the color for A.",
+          "accept": [
+            "green"
+          ],
+          "category": "colors",
+          "response": "greeeeerneee",
+          "passed": false,
+          "seconds": 0.0023830069999917214
+        },
+        {
+          "prompt": "A is white. B is black. Give the color for A.",
+          "accept": [
+            "white"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": true,
+          "seconds": 0.0023448150000149326
+        },
+        {
+          "prompt": "A opened in 2005. B opened in 2004. Give the year B opened.",
+          "accept": [
+            "2004"
+          ],
+          "category": "years",
+          "response": "2000",
+          "passed": false,
+          "seconds": 0.002432461000012154
+        },
+        {
+          "prompt": "A has tag 4. B has tag 1. Give the tag for B.",
+          "accept": [
+            "1"
+          ],
+          "category": "labels",
+          "response": "9",
+          "passed": false,
+          "seconds": 0.001736889000028441
+        },
+        {
+          "prompt": "A is white. B is black. Give the color for B.",
+          "accept": [
+            "black"
+          ],
+          "category": "colors",
+          "response": "white",
+          "passed": false,
+          "seconds": 0.0020800690000442046
+        },
+        {
+          "prompt": "A is green. B is gold. Give the color for B.",
+          "accept": [
+            "gold"
+          ],
+          "category": "colors",
+          "response": "Malolored",
+          "passed": false,
+          "seconds": 0.002222599999981867
+        },
+        {
+          "prompt": "A opened in 2003. B opened in 1991. Give the year A opened.",
+          "accept": [
+            "2003"
+          ],
+          "category": "years",
+          "response": "1999ree31",
+          "passed": false,
+          "seconds": 0.003603708000014194
+        },
+        {
+          "prompt": "A is gray. B is green. Give the color for A.",
+          "accept": [
+            "gray"
+          ],
+          "category": "colors",
+          "response": "greay",
+          "passed": false,
+          "seconds": 0.00251789800000779
+        }
+      ]
+    }
+  }
+}

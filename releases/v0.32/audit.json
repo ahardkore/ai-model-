@@ -1,0 +1,407 @@
+{
+  "results": {
+    "Exact decimal arithmetic": {
+      "task": "calculation",
+      "source": "v0.23/calculation.json",
+      "total": 585,
+      "baseline": 336,
+      "correct": 585,
+      "fixed": 249,
+      "lost": 0,
+      "wrong": 0,
+      "unanswered": 0,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.9934760044127318,
+        1
+      ],
+      "retention": 1.0,
+      "target_percent": 98,
+      "blocked": []
+    },
+    "Controlled English logic (bAbI)": {
+      "task": "logic",
+      "source": "v0.25/logic.json",
+      "total": 2280,
+      "baseline": 27,
+      "correct": 2216,
+      "fixed": 2189,
+      "lost": 0,
+      "wrong": 0,
+      "unanswered": 64,
+      "accuracy": 0.9719298245614035,
+      "wilson95": [
+        0.9643153701570513,
+        0.9779566332953775
+      ],
+      "retention": 1.0,
+      "target_percent": 80,
+      "blocked": []
+    },
+    "Physical unit conversions (frozen)": {
+      "task": "units",
+      "source": "v0.26/frozen.json",
+      "total": 487,
+      "baseline": 318,
+      "correct": 460,
+      "fixed": 142,
+      "lost": 0,
+      "wrong": 9,
+      "unanswered": 18,
+      "accuracy": 0.944558521560575,
+      "wilson95": [
+        0.9205373734207357,
+        0.9616209440486884
+      ],
+      "retention": 1.0,
+      "target_percent": 80,
+      "blocked": []
+    },
+    "Physical unit conversions (retest)": {
+      "task": "units",
+      "source": "v0.26/units.json",
+      "total": 487,
+      "baseline": 318,
+      "correct": 481,
+      "fixed": 163,
+      "lost": 0,
+      "wrong": 6,
+      "unanswered": 0,
+      "accuracy": 0.9876796714579056,
+      "wilson95": [
+        0.9733839764918235,
+        0.9943416604550042
+      ],
+      "retention": 1.0,
+      "target_percent": 80,
+      "blocked": [
+        "not independent"
+      ]
+    },
+    "CLINC150 intent recognition": {
+      "task": "commands",
+      "source": "v0.27/intents.json",
+      "total": 4477,
+      "baseline": 3341,
+      "correct": 4212,
+      "fixed": 942,
+      "lost": 71,
+      "wrong": 265,
+      "unanswered": 0,
+      "accuracy": 0.9408085771722136,
+      "wilson95": [
+        0.9335106733516463,
+        0.9473506362737598
+      ],
+      "retention": 0.9787488775815624,
+      "target_percent": 98,
+      "blocked": [
+        "lower confidence bound below target"
+      ]
+    },
+    "12 utility intents": {
+      "task": "commands",
+      "source": "v0.27/intents.json",
+      "total": 359,
+      "baseline": 321,
+      "correct": 356,
+      "fixed": 36,
+      "lost": 1,
+      "wrong": 3,
+      "unanswered": 0,
+      "accuracy": 0.9916434540389972,
+      "wilson95": [
+        0.9757222359487117,
+        0.9971540825329619
+      ],
+      "retention": 0.9968847352024922,
+      "target_percent": 98,
+      "blocked": [
+        "lower confidence bound below target"
+      ]
+    },
+    "Location tracking (synthetic)": {
+      "task": "reading",
+      "source": "v0.24/tracking.json",
+      "total": 2983,
+      "baseline": 638,
+      "correct": 2983,
+      "fixed": 2345,
+      "lost": 0,
+      "wrong": 0,
+      "unanswered": 0,
+      "accuracy": 1.0,
+      "wilson95": [
+        0.9987138253330877,
+        1
+      ],
+      "retention": 1.0,
+      "target_percent": 85,
+      "blocked": [
+        "not independent"
+      ]
+    },
+    "Grove v0.19": {
+      "task": "reading",
+      "source": "v0.19/reading.json",
+      "total": 10570,
+      "baseline": 4871,
+      "correct": 4954,
+      "fixed": 197,
+      "lost": 114,
+      "wrong": null,
+      "unanswered": null,
+      "accuracy": 0.46868495742667926,
+      "wilson95": [
+        0.45918466956383247,
+        0.4782079995300567
+      ],
+      "retention": 0.9765961814822418,
+      "target_percent": 85,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "MobileBERT": {
+      "task": "reading",
+      "source": "v0.20/reading.json",
+      "total": 1000,
+      "baseline": 460,
+      "correct": 836,
+      "fixed": 409,
+      "lost": 33,
+      "wrong": null,
+      "unanswered": null,
+      "accuracy": 0.836,
+      "wilson95": [
+        0.8117721376883166,
+        0.8576561864616289
+      ],
+      "retention": 0.9282608695652174,
+      "target_percent": 85,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "Capitals \u00b7 English names": {
+      "task": "capitals",
+      "source": "v0.32/results.json",
+      "total": 247,
+      "baseline": 224,
+      "correct": 241,
+      "fixed": 20,
+      "lost": 3,
+      "wrong": 3,
+      "unanswered": 3,
+      "accuracy": 0.9757085020242915,
+      "wilson95": [
+        0.9480255357897338,
+        0.9888206651593912
+      ],
+      "retention": 0.9866071428571429,
+      "target_percent": 75,
+      "blocked": []
+    },
+    "Capitals \u00b7 local names": {
+      "task": "capitals",
+      "source": "v0.32/results.json",
+      "total": 247,
+      "baseline": 115,
+      "correct": 234,
+      "fixed": 120,
+      "lost": 1,
+      "wrong": 3,
+      "unanswered": 10,
+      "accuracy": 0.9473684210526315,
+      "wilson95": [
+        0.9120466656387661,
+        0.9689874212112618
+      ],
+      "retention": 0.991304347826087,
+      "target_percent": 75,
+      "blocked": []
+    },
+    "Historical legislator birth years": {
+      "task": "facts",
+      "source": "v0.30/years.json",
+      "total": 11690,
+      "baseline": 5034,
+      "correct": 5066,
+      "fixed": 32,
+      "lost": 0,
+      "wrong": 37,
+      "unanswered": 6587,
+      "accuracy": 0.4333618477331052,
+      "wilson95": [
+        0.4244020712742745,
+        0.44236540743007186
+      ],
+      "retention": 1.0,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "Two-source legislator birth years": {
+      "task": "facts",
+      "source": "v0.31/years.json",
+      "total": 11690,
+      "baseline": 5066,
+      "correct": 5121,
+      "fixed": 56,
+      "lost": 1,
+      "wrong": 38,
+      "unanswered": 6531,
+      "accuracy": 0.43806672369546623,
+      "wilson95": [
+        0.4290943493635845,
+        0.44707979002274
+      ],
+      "retention": 0.9998026056060008,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "NQ dense transfer": {
+      "task": "facts",
+      "source": "v0.28/facts.json",
+      "total": 2610,
+      "baseline": 615,
+      "correct": 624,
+      "fixed": 61,
+      "lost": 52,
+      "wrong": 1986,
+      "unanswered": 0,
+      "accuracy": 0.23908045977011494,
+      "wilson95": [
+        0.22310793146727276,
+        0.2558199423564509
+      ],
+      "retention": 0.9154471544715447,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "NQ transfer": {
+      "task": "facts",
+      "source": "v0.15/facts.json",
+      "total": 2610,
+      "baseline": 614,
+      "correct": 615,
+      "fixed": 3,
+      "lost": 2,
+      "wrong": null,
+      "unanswered": null,
+      "accuracy": 0.23563218390804597,
+      "wilson95": [
+        0.2197461881463754,
+        0.252295269912904
+      ],
+      "retention": 0.996742671009772,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "GSM8K": {
+      "task": "word",
+      "source": "v0.12/math.json",
+      "total": 64,
+      "baseline": 8,
+      "correct": 23,
+      "fixed": 17,
+      "lost": 2,
+      "wrong": 21,
+      "unanswered": 20,
+      "accuracy": 0.359375,
+      "wilson95": [
+        0.2528823053221461,
+        0.48179376363849163
+      ],
+      "retention": 0.75,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "Balanced choice": {
+      "task": "choice",
+      "source": "v0.11/teacher.json",
+      "total": 100,
+      "baseline": 38,
+      "correct": 66,
+      "fixed": 40,
+      "lost": 12,
+      "wrong": null,
+      "unanswered": null,
+      "accuracy": 0.66,
+      "wilson95": [
+        0.5627754565831095,
+        0.74538620502457
+      ],
+      "retention": 0.6842105263157895,
+      "target_percent": 80,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "Hotpot supports": {
+      "task": "multi",
+      "source": "v0.11/supports.json",
+      "total": 100,
+      "baseline": 10,
+      "correct": 55,
+      "fixed": 47,
+      "lost": 2,
+      "wrong": null,
+      "unanswered": null,
+      "accuracy": 0.55,
+      "wilson95": [
+        0.45244427031643447,
+        0.6438562489359654
+      ],
+      "retention": 0.8,
+      "target_percent": 75,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    },
+    "Manual supplied passage": {
+      "task": "manual",
+      "source": "v0.22/manual.json",
+      "total": 20,
+      "baseline": 8,
+      "correct": 16,
+      "fixed": 9,
+      "lost": 1,
+      "wrong": 4,
+      "unanswered": 0,
+      "accuracy": 0.8,
+      "wilson95": [
+        0.5839782779742401,
+        0.9193436467288
+      ],
+      "retention": 0.875,
+      "target_percent": 90,
+      "blocked": [
+        "not independent",
+        "lower confidence bound below target"
+      ]
+    }
+  },
+  "unassessed": {
+    "science": 80,
+    "citation": 95
+  }
+}

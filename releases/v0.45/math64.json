@@ -1,0 +1,14 @@
+{
+  "start": 0,
+  "end": 64,
+  "digest": "f5a94b9a2284c2b26635b3b43b490861da05420fa8b516c636d93dd102096a0b",
+  "scores": {
+    "attempts": 58,
+    "old_attempts": 44,
+    "total": 64,
+    "old": 24,
+    "new": 26,
+    "fixed": 9,
+    "regressed": 7
+  }
+}

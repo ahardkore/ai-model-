@@ -1,0 +1,10 @@
+{
+  "total": 20,
+  "old": 14,
+  "new": 11,
+  "fixed": 0,
+  "regressed": 3,
+  "old_top4": 18,
+  "new_top4": 18,
+  "pool": 20
+}

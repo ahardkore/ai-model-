@@ -17,7 +17,7 @@ def example(path, q):
 
 def prose(q):
     rows = expand99.candidates(q, evidence97.shortlist(q))
-    # Optional full-article index built from json-wikipedia JSONL; never required.
+    # Optional local Wikipedia text index (JSONL/XML/Parquet/CoDEx); never required.
     try:
         import wikipedia99
         if wikipedia99.INDEX.is_file():

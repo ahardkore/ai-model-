@@ -136,6 +136,63 @@ class Tiny(unittest.TestCase):
                 value[idx] = old
                 self.assertAlmostEqual(grad[key][idx], (plus-minus)/2e-5, places=5)
 
+    def test_architecture_flags(self):
+        from tiny import Engine, forward, train
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        opts = dict(width=8, context=6, heads=2, layers=2, rope=True, scaled_init=True,
+                    qk_norm=True, relu2=True, embed_norm=True)
+        model = train('abcabcabcabd', 4, **opts)
+        self.assertEqual({k for k in model if model[k].dtype.kind == 'i'},
+                         {'qk_norm', 'squared', 'embed_norm', 'heads', 'pairs'})
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/'flags.npz'
+            np.savez(path, **model)
+            engine = Engine(path)
+            cache = {}
+            for ids in ([0,1,2], [0,1,2,0,1], [2,0,1,2]):
+                np.testing.assert_allclose(engine.logits(ids, cache), forward(engine.w, ids, heads=2)[-1], atol=3e-6)
+            packed = Path(folder)/'packed.npz'
+            np.savez(packed, **__import__('tiny').quantize(model))
+            self.assertEqual(len(Engine(packed).generate('ab', 3)), 5)
+            w = {k: v.astype(float) if v.dtype.kind == 'f' else v for k,v in engine.w.items()}
+            def run():
+                return forward(w, ids[:-1], ids[1:], heads=2)
+            _, grad = run()
+            for name in ('Q','K','F','G','E','O'):
+                index = np.unravel_index(abs(grad[name]).argmax(), w[name].shape)
+                old = w[name][index]
+                w[name][index] = old+1e-4
+                plus = run()[0]
+                w[name][index] = old-1e-4
+                minus = run()[0]
+                w[name][index] = old
+                self.assertAlmostEqual(grad[name][index], (plus-minus)/2e-4, places=4)
+
+    def test_scaled_init(self):
+        from tiny import initialize
+        w = initialize('abc', 4, 3, np.random.default_rng(0), scaled=True)
+        self.assertFalse(w['G'].any())
+        self.assertLess(abs(w['O']).max(), .01)
+        self.assertGreater(abs(w['E']).max(), .5)
+        self.assertEqual(set(w), set(initialize('abc', 4, 3, np.random.default_rng(0))))
+
+    def test_muon_resume(self):
+        from tiny import train
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as folder:
+            checkpoint = Path(folder)/'state.npz'
+            opts = dict(width=8, layers=2, heads=2, modern=True, muon=True,
+                        weight_decay=.02, warmdown=.5, warmup=2, horizon=4)
+            train('abcdeabcdeabc', 2, checkpoint=checkpoint, **opts)
+            model = train('abcdeabcdeabc', 2, checkpoint=checkpoint, resume=True, **opts)
+            for key, value in train('abcdeabcdeabc', 4, **opts).items():
+                np.testing.assert_array_equal(model[key], value)
+            for change in (dict(muon=False), dict(weight_decay=.01), dict(warmdown=0.), dict(qk_norm=True)):
+                with self.assertRaises(ValueError):
+                    train('abcdeabcdeabc', 1, checkpoint=checkpoint, resume=True, **dict(opts, **change))
+
     def test_native(self):
         from pathlib import Path
         if not Path(__file__).with_name('grove.so').exists():

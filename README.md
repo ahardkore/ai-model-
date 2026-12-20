@@ -98,6 +98,28 @@ python pi_ai.py complete Hello --model stacked.npz --temperature .7 --top-k 10 -
 
 The corpus may also be a directory of UTF-8 `.txt` files, loaded recursively in sorted order into RAM. `--merges` learns up to that many repeated adjacent token merges over characters (not raw bytes). Keep merges and layers unchanged on resume. `--validation separate.txt` reports final pre-quantization mean next-token loss on separate text with known characters. Compare losses only with the same tokenizer. Stacked models normalize inputs per block and cache each layer until the window slides. Intermediate layers require quadratic attention space during full window rebuilds. Length and benchmark throughput count tokens, not characters. Temperature zero is greedy. For GGUF personality profiles use `--policy` with different text files.
 
+## Modern training options
+
+```sh
+python tiny.py example.txt tuned.npz --qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006
+```
+
+`--qk-norm` RMS-normalizes the queries and keys of each head and sharpens both by 1.2, `--relu2` swaps the tanh MLP for a squared ReLU, and `--embed-norm` normalizes token embeddings before the blocks. `--scaled-init` uses wider embeddings, a tiny output head, uniform projections and zeroed residual writes. These follow the model and initialization choices in [nanochat](https://github.com/karpathy/nanochat) (`nanochat/gpt.py`, MIT).
+
+`--warmdown .8` decays the learning rate linearly over the last 80% of the run to `--final-lr-frac`, and `--weight-decay .1` adds decoupled decay on a cosine schedule. Both scale with `--horizon`, which defaults to the steps of this invocation and is stored in the checkpoint, so a resume finishes the same schedule instead of stretching it. Pass `--horizon` explicitly to interrupt and resume a run and still match one uninterrupted run.
+
+`--muon` moves every 2D matrix to Muon: Nesterov momentum, a Polar Express orthogonalized update with factored second moments, and cautious decay, with embeddings and the head left in AdamW. It is opt-in because it needs about three times the compute per step in NumPy and did not beat the tuned AdamW recipe below on CPU at these sizes.
+
+Measured validation loss, three corpus crops, width 64, two layers, context 64, 800 steps, same tokenizer:
+
+| Recipe | Loss | Seconds |
+| --- | --- | --- |
+| default, `--learning-rate .003` | 2.660 | 2.4 |
+| `--qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006` | 2.437 | 2.7 |
+| the same with `--muon --learning-rate .02` | 2.482 | 7.4 |
+
+The gap widened to 11% at width 128 with three layers and narrowed to 3% at width 32 with one layer. Without the flags every result stays bit-identical to before, and archived flags travel in the NPZ so `pi_ai.py` and the dashboard rebuild the same graph.
+
 ## Offline voice and still camera (optional, Raspberry Pi OS Bookworm)
 
 Install `alsa-utils`, `espeak-ng` and `rpicam-apps` with apt as needed. For microphone input install `pip install vosk` in the environment and unpack a compatible Vosk language model locally. Configure ALSA default capture for 16 kHz mono PCM and default playback. Camera classification needs the image backend, weights and labels described above.

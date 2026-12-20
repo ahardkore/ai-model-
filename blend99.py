@@ -21,7 +21,7 @@ def prose(q):
     try:
         import wikipedia99
         if wikipedia99.INDEX.is_file():
-            rows = list(dict.fromkeys(rows + wikipedia99.shortlist(q, limit=4)))
+            rows = list(dict.fromkeys(rows + wikipedia99.shortlist(q, limit=8)))
     except (ImportError, FileNotFoundError):
         pass
     if not rows:
@@ -36,7 +36,20 @@ def prose(q):
         if value in quote and quote in full:
             import verify99
             support = verify99.estimate(q, value, quote)
-            return value, f"{title} · {source}\n“{quote}”", score, reader, confidence, support
+            result = (value, f"{title} · {source}\n“{quote}”", score, reader, confidence, support)
+            # Never expose raw span-reader guesses through the public prose API.
+            return result if supported(result) else None
+
+
+def supported(hit):
+    """Apply the production abstention policy to a passage-reader result."""
+    return bool(
+        hit
+        and len(hit) > 5
+        and hit[2] >= 3
+        and hit[4] >= 1.5
+        and hit[5] >= 0.5
+    )
 
 
 def answer(path, q):
@@ -51,7 +64,7 @@ def answer(path, q):
             span = prose(q)
         except (ImportError, FileNotFoundError):
             span = None
-        if span and (not aligned or hit[2] < -4 or span[2] >= 3):
+        if supported(span) and (not aligned or hit[2] < -4 or span[2] >= 3):
             return f"{span[0]}\n\nSuggested extract · {span[1]}"
     if aligned:
         label = "Close" if hit[2] >= 0 else "Tentative"

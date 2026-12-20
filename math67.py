@@ -7,13 +7,14 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np
 import program10
+from number_words import normalize_number_words
 
 MODEL = Path(__file__).resolve().parent / "models/Grove-Arithmetic-v0.67.npz"
 OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 
 
 def parse(text):
-    text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text.lower())
+    text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", normalize_number_words(text).lower())
     t = re.findall(r"\d+(?:\.\d+)?|[a-z]+|[$%?]", text)
     nums = []
     for i, w in enumerate(t):

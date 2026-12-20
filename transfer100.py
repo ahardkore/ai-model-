@@ -2,6 +2,8 @@
 
 import re
 import dense28, dense64, semantic41, select65, packs08
+
+MIN_SCORE = 0.0
 from train06 import normalize
 
 
@@ -42,5 +44,5 @@ def answer(path, q):
             hit = pick(db, q)
     except (ImportError, FileNotFoundError):
         return
-    if hit and hit[2] >= 0:
+    if hit and hit[2] >= MIN_SCORE:
         return f"{hit[0]}\nRelated Natural Questions training example · {hit[1]}"

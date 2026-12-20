@@ -1,5 +1,7 @@
 # Accuracy-focused repository audit
 
+A broad metadata-level scan and focused repository review of Facebook Research's public catalog are documented in [FAIR-REPOSITORY-AUDIT.md](FAIR-REPOSITORY-AUDIT.md), with a complete point-in-time inventory in [facebookresearch-repository-inventory.csv](facebookresearch-repository-inventory.csv). The practical priority is QA leakage hygiene, abstention/factuality evaluation, then focused evidence/reranking work—not importing their large or noncommercial research stacks.
+
 Reviewed 2026-12-20. Grove's measured weakness is coverage: its Local tools profile can answer supported routes, then usually returns Guide. External repositories are most valuable when they isolate whether failures come from missing facts, retrieval, multi-hop reasoning, or generation. Benchmark questions/answers must not be used as training data for the same reported evaluation.
 
 ## Ranked fit
@@ -20,6 +22,8 @@ The official TSV was cloned to `/tmp` only, not added to Git. Upstream revision 
 
 Fixed diagnostic run: seed 12018, 500 questions, **3 exact normalized NQ training-question overlaps removed**, Local tools / Default / current preview packs. **32/500 correct (6.4% overall); 43/500 routed to a non-Guide answer path (8.6% coverage), of which 32/43 matched an accepted answer (74.4%). 457/500 returned Guide.** Alias scoring uses normalized token-boundary containment. Top relation misses included screenwriter (76), director (62), producer (62), genre (56), author (51), composer (35); this is a clue about unsupported relation coverage, not a new test set for training. Exact duplicates were excluded; paraphrase/answer leakage may remain. PopQA is a known, possibly pretraining-exposed dataset—not a blind estimate of broad accuracy.
 
+**Fresh non-overlapping sample:** `evaluate_popqa_facts_ab99.py` excludes those first 500 sampled questions, exact NQ-train overlaps, and then compares the same new 300-question sample with and without the movie/Wikidata/infobox routes. Seed 20261222: **32/300 exact, 73/300 attempted** without the new fact routes; **67/300 exact, 120/300 attempted** with them. This +35 exact and +47 attempted is a meaningful entity-centric coverage/accuracy gain on the disjoint sample, with attempted accuracy 43.8%→55.8%. It is not an independent dataset-level evaluation: earlier PopQA results informed this line of work, PopQA overlaps Wikidata and may be pretraining-exposed. Do not generalize to broad QA; the disjoint sample was not used to tune the routes.
+
 Reproduce on the same local state:
 
 ```sh
@@ -28,9 +32,24 @@ python fetch08.py /tmp/grove08 nqtrain
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   .venv/bin/python evaluate_popqa100.py /tmp/adaptive-retrieval/data/popQA.tsv \
   --db preview-packs.db --nq-data /tmp/grove08 --count 500 --seed 12018
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python evaluate_popqa_facts_ab99.py /tmp/adaptive-retrieval/data/popQA.tsv \
+  --db preview-packs.db --nq-data /tmp/grove08 --count 300 --seed 20261222
 ```
 
 The concrete gap is not a weak answer generator on the 43 answered cases alone; Grove's ordinary Local tools setup currently has no fallback knowledge for most entity relations. The most evidence-based improvement target is expanding licensed, source-attributed fact coverage and evaluating retrieval recall by relation, before tuning answer ranking. HotpotQA/FRAMES should be the follow-up evaluation for multi-source synthesis once official data is available. This diagnostic is one sampled 500-question slice on a pre-existing/populated database; it is not a blind benchmark, does not establish general accuracy, and has not been used to tune the system.
+
+## GitHub-hosted training-data shortlist
+
+The ranked dataset audit and training plan are in [GITHUB-TRAINING-DATASETS.md](GITHUB-TRAINING-DATASETS.md). A GSM8K-train-only conversion pilot grew the Grove arithmetic retrieval corpus; a fresh SHA-256 question split (modulo 7, bucket 6) yielded 80/1,072 exact (7.46%) versus 27/1,072 (2.52%) for v0.68 after adding spelled-number normalization, but remains an exploratory within-dataset math result with low absolute accuracy and no general-QA evidence. It was not integrated. SQuAD 2.0 remains the best candidate for a separate answerability experiment, not a broad factual-knowledge fix. No single eligible dataset found is likely to drastically improve general factual accuracy by fine-tuning alone.
+
+## Requested training sources
+
+Review of Kronium-Data-Field and EleutherAI/math-lm (Llemma) is in [TRAINING-SOURCE-REVIEW.md](TRAINING-SOURCE-REVIEW.md). No training was run: Kronium's own README says its generated facts are not fully fact-checked, while Llemma is a math-specialist 7B/34B stack requiring external artifacts and accelerator resources unavailable here. The review gives a conditional, evaluation-safe plan rather than treating either as a general factual-accuracy fix.
+
+## Independent NQ-Open dev-sample diagnostic
+
+A reproducible evaluator now runs the complete Local tools / Default route on a deterministic NQ-Open dev sample, excluding exact normalized question overlaps with Grove's local NQ training pack; reference answers are never passed into the assistant. See [NQ-OPEN-EVALUATION.md](NQ-OPEN-EVALUATION.md) and `evaluate_nq_open99.py`. On seed 812, 100 questions: **9/100 exact overall**, **18% answer coverage**, **9/18 exact among attempted** (50%), mean token F1 **0.1058**. All nine seed-812 exact matches were made by Semantic transfer (**9/15 attempted, 60%**); the single Reference passages and two Literature outputs were not exact. A second seed-202612 sample scored **18/100 exact**, with **22% coverage** and **18/22 exact attempted (81.8%)**. There were two overlapping questions, and results vary materially across samples. This is descriptive, not a reason to tune on these examples. The benchmark may have pretrained-model exposure and establishes no gain against a paired baseline; it confirms supported-route coverage remains limited. A train-only selector calibration also failed to improve overall NQ dev exact accuracy: a frozen candidate reached 86.7% among 15 answered examples, but only 13/300 exact overall versus the current selector's 50/300. It was not integrated. See the detailed disjoint-sample protocol and failures in [NQ-OPEN-EVALUATION.md](NQ-OPEN-EVALUATION.md).
 
 ## Controlled retrieval-fallback pilot
 
@@ -62,7 +81,7 @@ git -C /tmp/KGConv checkout b742dfe733f9d4951c00ba06f044a51cdabb7f5d
 python kgconv99.py /tmp/KGConv
 ```
 
-The first implementation was tested on that same sample, but its integration into the full fallback stack **reduced** results relative to the passage-only run: **42/500 matches (8.4%), coverage 82/500 (16.4%), attempted accuracy 42/82 (51.2%)**. This does not establish a net benefit. The direct lookup got three exact aliases among four attempted PopQA questions (the fourth, a media-title composer fact, was wrong); the full stack lost other correct answers to competing fallbacks. In a counterfactual harness run with both new routes disabled, results were 26/500 (5.2%), 38 attempts (7.6% coverage), 26/38 (68.4%). Routes interact, and neither the small sample nor PopQA's overlap with Wikidata establishes broad generalization. The lookup does not train on PopQA question or answer text; no safety behavior was changed. Treat this change as a prototype with a measured route-interaction regression, not a proven coverage improvement or breakthrough.
+The first integration run on seed 12018 had a regression versus the passage-only run: **42/500 matches (8.4%), coverage 82/500 (16.4%), attempted accuracy 42/82 (51.2%)**. A fresh, non-overlapping 300-question sample (seed 20261222; the earlier 500 sampled questions and three exact NQ-train overlaps excluded) gave a paired stack-level comparison: without movie/Wikidata/infobox routes, **32/300 exact (10.7%), coverage 73/300 (24.3%)**; with them, **67/300 exact (22.3%), coverage 120/300 (40.0%)**. Attempted accuracy was 43.8% versus 55.8%. Paired results show **35 questions fixed by the new routes, zero previously correct answers lost, 32 correct in both arms**; the new routes produced 37/53 exact responses (35/51 Movie facts, 2/2 Wikidata facts). This is a promising **+35 exact answers / +11.7 percentage points** on one disjoint sample of the same entity-centric PopQA dataset, largely through Movie facts; it is not an independent benchmark. The new sample was not used to train, design, or tune routes or thresholds. Earlier work did inspect another PopQA sample, so benchmark-level selection exposure is possible; PopQA is Wikidata-overlapping and may be pretraining-exposed. Do not generalize this result to broad QA. The standalone `kgconv99.py` lookup also now supports exact graph property aliases in simple possessive/of forms (e.g. “What was Hans Bernhardt's career?”), with ambiguous entity/property cases abstaining.
 
 ## Movie fact index (targeted coverage expansion)
 

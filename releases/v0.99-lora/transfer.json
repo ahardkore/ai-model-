@@ -1,0 +1,45 @@
+{
+  "start": 120,
+  "count": 80,
+  "base": {
+    "exact": 0,
+    "contains": 4,
+    "f1": 0.024098124098124098
+  },
+  "retrieval": {
+    "exact": 22,
+    "contains": 25,
+    "f1": 0.3129761904761905
+  },
+  "prompt": {
+    "exact": 21,
+    "contains": 24,
+    "f1": 0.30585555375996554
+  },
+  "adapter_prompt": {
+    "exact": 21,
+    "contains": 25,
+    "f1": 0.312281746031746
+  },
+  "base_to_prompt": {
+    "total": 80,
+    "old": 0,
+    "new": 21,
+    "fixed": 21,
+    "regressed": 0
+  },
+  "prompt_to_adapter_prompt": {
+    "total": 80,
+    "old": 21,
+    "new": 21,
+    "fixed": 2,
+    "regressed": 2
+  },
+  "retrieval_to_adapter_prompt": {
+    "total": 80,
+    "old": 22,
+    "new": 21,
+    "fixed": 2,
+    "regressed": 3
+  }
+}

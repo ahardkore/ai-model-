@@ -1,0 +1,56 @@
+{
+  "ARCCH": {
+    "forward": {
+      "total": 32,
+      "old": 21,
+      "new": 20,
+      "fixed": 1,
+      "regressed": 2
+    },
+    "reverse": {
+      "total": 32,
+      "old": 16,
+      "new": 18,
+      "fixed": 5,
+      "regressed": 3
+    },
+    "paired": {
+      "total": 32,
+      "old": 22,
+      "new": 22,
+      "fixed": 1,
+      "regressed": 1
+    },
+    "changed": [
+      15,
+      9
+    ]
+  },
+  "ARCEZ": {
+    "forward": {
+      "total": 32,
+      "old": 20,
+      "new": 23,
+      "fixed": 5,
+      "regressed": 2
+    },
+    "reverse": {
+      "total": 32,
+      "old": 16,
+      "new": 18,
+      "fixed": 3,
+      "regressed": 1
+    },
+    "paired": {
+      "total": 32,
+      "old": 20,
+      "new": 23,
+      "fixed": 4,
+      "regressed": 1
+    },
+    "changed": [
+      14,
+      10
+    ]
+  }
+}

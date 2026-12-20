@@ -1,0 +1,23 @@
+{
+  "lexical": {
+    "goal_top1": 12,
+    "total": 22,
+    "old": 0,
+    "new": 9,
+    "fixed": 9,
+    "regressed": 0
+  },
+  "semantic": {
+    "goal_top1": 17,
+    "total": 22,
+    "old": 0,
+    "new": 16,
+    "fixed": 16,
+    "regressed": 0
+  },
+  "books": {
+    "total": 10,
+    "exact": 10,
+    "cited": 10
+  }
+}

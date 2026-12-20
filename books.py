@@ -41,7 +41,7 @@ class Chapter(HTMLParser):
 
 def sections(path,name):
     ext=Path(name).suffix.lower()
-    if ext in ('.txt','.md'):
+    if ext in ('.txt','.md','.csv'):
         with path.open(encoding='utf-8-sig') as stream:
             while block:=stream.read(65536):
                 yield 'text',block
@@ -74,7 +74,7 @@ def sections(path,name):
                 parser.close()
                 yield f'section {i}',''.join(parser.parts)
     else:
-        raise ValueError('Choose TXT, Markdown, PDF, EPUB or DOCX')
+        raise ValueError('Choose TXT, Markdown, CSV, PDF, EPUB or DOCX')
 
 
 def chunks(parts):

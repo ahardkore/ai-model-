@@ -1,0 +1,16 @@
+{
+  "nq": {
+    "total": 3608,
+    "triggers": 3,
+    "old_exact": 0,
+    "new_exact": 3,
+    "routed": 3
+  },
+  "trivia": {
+    "total": 1288,
+    "triggers": 3,
+    "old_exact": 0,
+    "new_exact": 1,
+    "routed": 1
+  }
+}

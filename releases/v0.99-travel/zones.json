@@ -1,0 +1,24 @@
+[
+  {
+    "start": 0,
+    "stats": {
+      "total": 1000,
+      "returned": 707,
+      "exact": 620,
+      "proxy": 82,
+      "proxy_exact": 69,
+      "offsets": 696
+    }
+  },
+  {
+    "start": 1000,
+    "stats": {
+      "total": 1000,
+      "returned": 686,
+      "exact": 585,
+      "proxy": 64,
+      "proxy_exact": 55,
+      "offsets": 672
+    }
+  }
+]

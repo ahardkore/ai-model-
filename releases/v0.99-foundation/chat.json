@@ -1,0 +1,18 @@
+{
+  "scores": {
+    "total": 48,
+    "old": 7,
+    "new": 8,
+    "fixed": 1,
+    "regressed": 0
+  },
+  "checks": {
+    "consulted": 34,
+    "scored_span": 24,
+    "exact": 8
+  },
+  "routes": {
+    "Reference QA \u00b7 Qwen2.5 Coder 1.5B \u00b7 Q4": 34,
+    "Qwen2.5 Coder 1.5B \u00b7 Q4": 14
+  }
+}

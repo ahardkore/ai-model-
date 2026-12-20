@@ -1,0 +1,11 @@
+{
+  "start": 800,
+  "end": 1000,
+  "scores": {
+    "total": 200,
+    "estimated": 42,
+    "exact": 19,
+    "baseline": 0,
+    "contained": 22
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "simple": {
+    "checked": 160,
+    "max_error": 3.13951087349551e-11,
+    "mask_preserved": false,
+    "loss_error": 0.0
+  },
+  "stack": {
+    "checked": 272,
+    "max_error": 3.6238290146428653e-10,
+    "mask_preserved": false,
+    "loss_error": 0.0
+  },
+  "rope-gqa-swiglu": {
+    "checked": 288,
+    "max_error": 4.871908210191123e-09,
+    "mask_preserved": false,
+    "loss_error": 0.0
+  },
+  "extreme": {
+    "loss": 69.07755278982137,
+    "reference": 2206.949003367379
+  }
+}

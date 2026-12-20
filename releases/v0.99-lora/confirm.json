@@ -1,0 +1,34 @@
+{
+  "start": 700,
+  "direct_to_hybrid": {
+    "total": 100,
+    "old": 27,
+    "new": 25,
+    "fixed": 3,
+    "regressed": 5
+  },
+  "exact": {
+    "total": 100,
+    "old": 0,
+    "new": 25,
+    "fixed": 25,
+    "regressed": 0
+  },
+  "contains": {
+    "total": 100,
+    "old": 6,
+    "new": 29,
+    "fixed": 26,
+    "regressed": 3
+  },
+  "routes": {
+    "Related example \u00b7": 44,
+    "Qwen3 0.6B \u00b7 Q4": 32,
+    "Reference consulted:": 24
+  },
+  "correct_by_route": {
+    "Related example \u00b7": 22,
+    "Qwen3 0.6B \u00b7 Q4": 0,
+    "Reference consulted:": 3
+  }
+}

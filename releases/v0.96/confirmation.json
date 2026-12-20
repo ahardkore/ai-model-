@@ -1,0 +1,41 @@
+{
+  "start": 1600,
+  "report": {
+    "exact": {
+      "total": 600,
+      "old": 490,
+      "new": 533,
+      "fixed": 44,
+      "regressed": 1
+    },
+    "quote": {
+      "total": 600,
+      "old": 367,
+      "new": 415,
+      "fixed": 58,
+      "regressed": 10
+    },
+    "joint": {
+      "total": 600,
+      "old": 364,
+      "new": 412,
+      "fixed": 58,
+      "regressed": 10
+    },
+    "full": {
+      "total": 600,
+      "old": 359,
+      "new": 407,
+      "fixed": 58,
+      "regressed": 10
+    },
+    "cited": {
+      "total": 600,
+      "old": 528,
+      "new": 561,
+      "fixed": 33,
+      "regressed": 0
+    }
+  },
+  "seconds": 207.81946308399984
+}

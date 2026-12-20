@@ -1,0 +1,18 @@
+--- library93.py
++++ library93.py
+@@ -29,3 +29,3 @@
+ 
+-def answer(path, session, text, automatic=False, *, rerank=True):
++def answer(path, session, text, automatic=False):
+     q = text.strip()
+@@ -48,9 +48,3 @@
+             return
+-        net = mobile20.load()
+-        if rerank:
+-            import spans94
+-
+-            hit = spans94.choose(*spans94.candidates(net, q, rows))
+-        else:
+-            hit = book81.read(net, q, rows)
++        hit = book81.read(mobile20.load(), q, rows)
+     except (FileNotFoundError, ImportError):

@@ -1,0 +1,20 @@
+--- numpy99.py
++++ numpy99.py
+@@ -36,3 +36,3 @@
+ 
+-def forward(path, batch, override=None, *, tap=None):
++def forward(path, batch, override=None):
+     import gguf
+@@ -79,8 +79,7 @@
+         gate = h @ w("ffn_gate").T
+-        intermediate = (gate / (1 + np.exp(-np.clip(gate, -80, 80)))) * (
+-            h @ w("ffn_up").T
++        x = (
++            x
++            + ((gate / (1 + np.exp(-np.clip(gate, -80, 80)))) * (h @ w("ffn_up").T))
++            @ w("ffn_down").T
+         )
+-        x = x + intermediate @ w("ffn_down").T
+-    if tap is not None:
+-        return tap(intermediate, x, bounds)
+     last = norm(x[bounds[1:] - 1], weight("output_norm"), eps)

@@ -1,0 +1,10 @@
+--- sources98.py
++++ sources98.py
+@@ -3,3 +3,2 @@
+ from urllib.parse import quote
+-import expand99
+ import evidence97, library47, cross74, evidence16
+@@ -9,3 +8,2 @@
+     rows = list(dict.fromkeys(evidence97.shortlist(q) + library47.lookup(q)[:4]))
+-    rows = expand99.candidates(q, rows)
+     if not rows:

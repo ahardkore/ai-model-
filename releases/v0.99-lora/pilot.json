@@ -1,0 +1,30 @@
+{
+  "start": 0,
+  "count": 120,
+  "base": {
+    "seconds": 90.72,
+    "mean_words": 7.341666666666667,
+    "empty": 0,
+    "mean_f1": 0.09069387595922122
+  },
+  "adapted": {
+    "seconds": 74.58,
+    "mean_words": 4.366666666666666,
+    "empty": 0,
+    "mean_f1": 0.10927521989247997
+  },
+  "exact": {
+    "total": 120,
+    "old": 3,
+    "new": 4,
+    "fixed": 2,
+    "regressed": 1
+  },
+  "contains": {
+    "total": 120,
+    "old": 9,
+    "new": 8,
+    "fixed": 2,
+    "regressed": 3
+  }
+}

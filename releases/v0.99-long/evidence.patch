@@ -1,0 +1,14 @@
+--- evidence_chat99.py
++++ evidence_chat99.py
+@@ -4,3 +4,3 @@
+ import reliability99
+-import long99, multiread99
++import adapt99, multiread99
+ 
+@@ -27,3 +27,5 @@
+         if body:
+-            hit = long99.extract(q, body)
++            hit = adapt99.select(
++                adapt99.candidates(q, [("Pasted passage", "this message", body)])
++            )
+         else:

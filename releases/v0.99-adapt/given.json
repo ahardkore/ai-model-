@@ -1,0 +1,19 @@
+{
+  "mode": "given",
+  "start": 0,
+  "exact": {
+    "total": 200,
+    "old": 170,
+    "new": 174,
+    "fixed": 4,
+    "regressed": 0
+  },
+  "checks": {
+    "old_f1_sum": 183.60293010223356,
+    "new_f1_sum": 185.36588528430636,
+    "first_source": 200,
+    "selected_source": 200,
+    "candidate_exact": 192,
+    "answered": 200
+  }
+}

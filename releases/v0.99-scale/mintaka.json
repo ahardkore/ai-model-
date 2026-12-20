@@ -1,0 +1,30 @@
+{
+  "split": "mintaka",
+  "exact": {
+    "total": 4000,
+    "old": 12,
+    "new": 18,
+    "fixed": 6,
+    "lost": 0,
+    "atlas_correct": 6
+  },
+  "routes": {
+    "Guide": 3878,
+    "Local atlas": 61,
+    "Semantic planner": 11,
+    "Comparison": 22,
+    "History": 13,
+    "Biography": 7,
+    "Literature": 6,
+    "Dictionary": 1,
+    "Geography": 1
+  },
+  "atlas_errors": {
+    "excerpt": 15,
+    "country": 20,
+    "population": 7,
+    "state": 9,
+    "death date": 3,
+    "birth date": 1
+  }
+}

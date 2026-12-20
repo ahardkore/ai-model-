@@ -1,0 +1,138 @@
+--- rank_scale99.py
++++ rank_scale99.py
+@@ -9,3 +9,3 @@
+ import numpy as np
+-import travel99, geo32, scale99, semantic41, mobile20, planner99
++import geo32, scale99, semantic41, mobile20, planner99
+ 
+@@ -166,9 +166,2 @@
+ 
+-@lru_cache(1)
+-def homonyms():
+-    return {geo32.key(n) for n in travel99.states().values()} | {
+-        geo32.key(lang) for c in geo32.atlas()[0].values() for lang in c["languages"]
+-    }
+-
+-
+ def candidates(db, q, reader=True, *, direct=False):
+@@ -185,52 +178,2 @@
+     goal = intent(masked, kind) if direct else None
+-    if direct:
+-        words = set(masked.split())
+-        if words & {
+-            "before",
+-            "after",
+-            "next",
+-            "largest",
+-            "least",
+-            "more",
+-            "most",
+-            "than",
+-            "not",
+-            "and",
+-            "or",
+-            "between",
+-        } or re.search(r"\b(?:1[0-9]{3}|20[0-9]{2})\b", masked):
+-            return
+-        if kind == "city":
+-            # A country, state or language can also name a small town abroad.
+-            # Never silently project that town's facts onto the larger entity.
+-            if "," not in q and (geo32.resolve(name) or geo32.key(name) in homonyms()):
+-                return
+-            if (
+-                goal
+-                and goal in ("state", "country")
+-                and not re.fullmatch(
+-                    r"(?:(?:what|which|in what|in which) (?:us )?(?:state|country|nation) (?:is |contains |does )?(?:the city of )?entity(?: (?:located|found|belong|lie|sit|situated))?(?: in| to)?|(?:state|country|nation) (?:of |containing )?entity)",
+-                    masked,
+-                )
+-            ):
+-                return
+-            if goal in (
+-                "currency",
+-                "currency code",
+-                "language",
+-                "capital",
+-            ) and not re.search(
+-                r"\b(?:in|of|at|near|for|where) (?:the (?:city|country) of )?entity\b",
+-                masked,
+-            ):
+-                return
+-        if goal in ("death date", "birth date") and words & {
+-            "where",
+-            "why",
+-            "how",
+-            "who",
+-            "age",
+-            "old",
+-        }:
+-            return
+     if goal:
+@@ -415,60 +358,2 @@
+ 
+-@lru_cache(1)
+-def municipalities():
+-    from collections import defaultdict
+-
+-    result = defaultdict(dict)
+-    for port in travel99.airports()[0].values():
+-        if port.municipality:
+-            result[geo32.key(port.municipality)].setdefault(port.country, port)
+-    return result
+-
+-
+-def local_code(db, q):
+-    # Only country-level facts can be inferred from several namesakes with
+-    # the same country. Never infer a population or coordinates this way.
+-    match = re.fullmatch(
+-        r"(?:(?:what|which) (?:is the )?)?(?:iso )?currency code (?:is used in|in|for|of) (.{2,65})",
+-        q.strip().rstrip("?."),
+-        re.I,
+-    )
+-    if not match:
+-        return
+-    name = match[1]
+-    key = geo32.key(name)
+-    if not key or geo32.resolve(name) or key in homonyms() or "," in name:
+-        return
+-    cities = travel99.city_candidates(name)
+-    ports = municipalities().get(key, {})
+-    codes = {c.country for c in cities} | set(ports)
+-    alias_count = 0
+-    if (
+-        not codes
+-        and db.execute("SELECT 1 FROM sqlite_master WHERE name='aliases'").fetchone()
+-    ):
+-        for (target,) in db.execute(
+-            "SELECT target FROM aliases a JOIN edges e ON e.subject=a.subject WHERE a.name=? AND e.relation='country'",
+-            (key,),
+-        ):
+-            codes.add(target.removeprefix("iso:"))
+-            alias_count += 1
+-    if len(codes) != 1:
+-        return
+-    country = codes.pop()
+-    text = scale99.follow(db, "iso:" + country, ["currency code"])
+-    if not text or "\n" not in text:
+-        return
+-    value, proof = text.split("\n", 1)
+-    if alias_count:
+-        source = f"{travel99.GEO} · {alias_count} matching alternate names"
+-    elif cities:
+-        source = f"{travel99.GEO} · {len(cities)} matching places"
+-    else:
+-        port = ports[country]
+-        source = f"{travel99.AIR} · municipality for {port.code}"
+-    return (
+-        f"{value}\n{name} → country → {travel99.country(country)} [{source}]\n{proof}"
+-    )
+-
+-
+ def answer(q, semantic=True):
+@@ -478,4 +363,4 @@
+         hit = candidates(db, q, direct=True)
+-        if not hit:
+-            return local_code(db, q)
++    if not hit:
++        return
+     masked, kind, options = hit

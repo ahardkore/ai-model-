@@ -1,0 +1,21 @@
+{
+  "start": 705,
+  "width": 8,
+  "exact": {
+    "total": 100,
+    "old": 79,
+    "new": 84,
+    "fixed": 9,
+    "regressed": 4
+  },
+  "stats": {
+    "characters": 620415,
+    "old_seconds": 200.34193119899464,
+    "new_seconds": 171.09736390699254,
+    "answered": 100,
+    "source": 97,
+    "old_f1": 84.77625903508255,
+    "new_f1": 89.5798011070457,
+    "joint": 84
+  }
+}

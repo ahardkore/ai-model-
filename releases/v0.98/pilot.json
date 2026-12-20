@@ -1,0 +1,19 @@
+{
+  "start": 0,
+  "results": {
+    "total": 100,
+    "available": 26,
+    "exact": 9,
+    "f1_sum": 12.895739348370928,
+    "at_-5": 77,
+    "correct_-5": 9,
+    "at_0": 52,
+    "correct_0": 9,
+    "at_3": 32,
+    "correct_3": 9,
+    "at_5": 21,
+    "correct_5": 7,
+    "at_7": 6,
+    "correct_7": 3
+  }
+}

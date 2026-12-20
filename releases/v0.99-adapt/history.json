@@ -1,0 +1,11 @@
+{
+  "mode": "history",
+  "start": 0,
+  "scores": {
+    "total": 48,
+    "exact": 7,
+    "f1_sum": 12.136694677871148,
+    "answered": 48
+  },
+  "checks": {}
+}

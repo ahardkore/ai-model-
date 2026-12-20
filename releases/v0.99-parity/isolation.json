@@ -1,0 +1,28 @@
+{
+  "start": 900,
+  "count": 24,
+  "scores": {
+    "raw": {
+      "exact": 0,
+      "contains": 0
+    },
+    "chat": {
+      "exact": 0,
+      "contains": 1
+    },
+    "retrieval": {
+      "exact": 5,
+      "contains": 6
+    },
+    "full": {
+      "exact": 5,
+      "contains": 6
+    }
+  },
+  "diagnostic": {
+    "specialist": 1,
+    "retrieved": 12,
+    "raw_chat_identical": 23,
+    "retrieval_full_identical": 24
+  }
+}

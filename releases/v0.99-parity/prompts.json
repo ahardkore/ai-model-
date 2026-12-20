@@ -1,0 +1,75 @@
+{
+  "runtime": "0.3.16",
+  "teacher11": {
+    "template_sha256": "d5495a1e5db0611132a97e46a65dbb64a642a499421228b9c8b93229097fa9a4",
+    "bos": 151643,
+    "eos": 151645,
+    "default": {
+      "native": 34,
+      "grove": 13,
+      "identical": false,
+      "automatic_bos_matches": true,
+      "same_output": true
+    },
+    "short": {
+      "native": 39,
+      "grove": 39,
+      "identical": true,
+      "automatic_bos_matches": true,
+      "same_output": true
+    },
+    "multi": {
+      "native": 53,
+      "grove": 32,
+      "identical": false,
+      "automatic_bos_matches": true,
+      "same_output": true
+    }
+  },
+  "qwen09": {
+    "template_sha256": "5da44855ab7e0641774d5ed0ff0b4f89671d01df7d316e54d06557a962211cb4",
+    "bos": 11,
+    "eos": 151645,
+    "default": {
+      "native": 17,
+      "grove": 17,
+      "identical": true,
+      "automatic_bos_matches": true
+    },
+    "short": {
+      "native": 43,
+      "grove": 43,
+      "identical": true,
+      "automatic_bos_matches": true
+    },
+    "multi": {
+      "native": 36,
+      "grove": 36,
+      "identical": true,
+      "automatic_bos_matches": true
+    }
+  },
+  "general99": {
+    "template_sha256": "ea663864491de7ade391839479860ca95541f892f72665c73251fbd4643b1bef",
+    "bos": 124894,
+    "eos": 124900,
+    "default": {
+      "native": 15,
+      "grove": 18,
+      "identical": false,
+      "automatic_bos_matches": true
+    },
+    "short": {
+      "native": 41,
+      "grove": 44,
+      "identical": false,
+      "automatic_bos_matches": true
+    },
+    "multi": {
+      "native": 34,
+      "grove": 37,
+      "identical": false,
+      "automatic_bos_matches": true
+    }
+  }
+}

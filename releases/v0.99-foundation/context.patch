@@ -1,0 +1,11 @@
+--- context99.py
++++ context99.py
+@@ -3,3 +3,2 @@
+ import re
+-import expand99
+ import evidence97, cross74, sources98
+@@ -12,3 +11,3 @@
+         return
+-    rows = expand99.candidates(q, evidence97.shortlist(q))
++    rows = evidence97.shortlist(q)
+     if not rows:

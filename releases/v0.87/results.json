@@ -1,0 +1,243 @@
+{
+  "total": {
+    "total": 487,
+    "old": 0,
+    "new": 481,
+    "fixed": 481,
+    "regressed": 0,
+    "attempts": 487
+  },
+  "excluded": {
+    "identity": 72,
+    "outside_scope_or_previewed": 131,
+    "duplicate": 37
+  },
+  "groups": {
+    "acceleration": {
+      "total": 4,
+      "old": 0,
+      "new": 4,
+      "fixed": 4,
+      "regressed": 0,
+      "attempts": 4
+    },
+    "angle": {
+      "total": 9,
+      "old": 0,
+      "new": 9,
+      "fixed": 9,
+      "regressed": 0,
+      "attempts": 9
+    },
+    "apparentPower": {
+      "total": 10,
+      "old": 0,
+      "new": 10,
+      "fixed": 10,
+      "regressed": 0,
+      "attempts": 10
+    },
+    "area": {
+      "total": 25,
+      "old": 0,
+      "new": 25,
+      "fixed": 25,
+      "regressed": 0,
+      "attempts": 25
+    },
+    "charge": {
+      "total": 8,
+      "old": 0,
+      "new": 8,
+      "fixed": 8,
+      "regressed": 0,
+      "attempts": 8
+    },
+    "current": {
+      "total": 10,
+      "old": 0,
+      "new": 10,
+      "fixed": 10,
+      "regressed": 0,
+      "attempts": 10
+    },
+    "electricalConductivity": {
+      "total": 132,
+      "old": 0,
+      "new": 130,
+      "fixed": 130,
+      "regressed": 0,
+      "attempts": 132
+    },
+    "energy": {
+      "total": 46,
+      "old": 0,
+      "new": 44,
+      "fixed": 44,
+      "regressed": 0,
+      "attempts": 46
+    },
+    "force": {
+      "total": 7,
+      "old": 0,
+      "new": 6,
+      "fixed": 6,
+      "regressed": 0,
+      "attempts": 7
+    },
+    "frequency": {
+      "total": 5,
+      "old": 0,
+      "new": 5,
+      "fixed": 5,
+      "regressed": 0,
+      "attempts": 5
+    },
+    "illuminance": {
+      "total": 2,
+      "old": 0,
+      "new": 2,
+      "fixed": 2,
+      "regressed": 0,
+      "attempts": 2
+    },
+    "mass": {
+      "total": 11,
+      "old": 0,
+      "new": 11,
+      "fixed": 11,
+      "regressed": 0,
+      "attempts": 11
+    },
+    "massConcentration": {
+      "total": 13,
+      "old": 0,
+      "new": 13,
+      "fixed": 13,
+      "regressed": 0,
+      "attempts": 13
+    },
+    "massFlowRate": {
+      "total": 12,
+      "old": 0,
+      "new": 12,
+      "fixed": 12,
+      "regressed": 0,
+      "attempts": 12
+    },
+    "pace": {
+      "total": 4,
+      "old": 0,
+      "new": 4,
+      "fixed": 4,
+      "regressed": 0,
+      "attempts": 4
+    },
+    "power": {
+      "total": 13,
+      "old": 0,
+      "new": 13,
+      "fixed": 13,
+      "regressed": 0,
+      "attempts": 13
+    },
+    "pressure": {
+      "total": 22,
+      "old": 0,
+      "new": 22,
+      "fixed": 22,
+      "regressed": 0,
+      "attempts": 22
+    },
+    "speed": {
+      "total": 12,
+      "old": 0,
+      "new": 12,
+      "fixed": 12,
+      "regressed": 0,
+      "attempts": 12
+    },
+    "temperature": {
+      "total": 9,
+      "old": 0,
+      "new": 9,
+      "fixed": 9,
+      "regressed": 0,
+      "attempts": 9
+    },
+    "time": {
+      "total": 17,
+      "old": 0,
+      "new": 17,
+      "fixed": 17,
+      "regressed": 0,
+      "attempts": 17
+    },
+    "torque": {
+      "total": 10,
+      "old": 0,
+      "new": 10,
+      "fixed": 10,
+      "regressed": 0,
+      "attempts": 10
+    },
+    "voltage": {
+      "total": 10,
+      "old": 0,
+      "new": 10,
+      "fixed": 10,
+      "regressed": 0,
+      "attempts": 10
+    },
+    "volume": {
+      "total": 44,
+      "old": 0,
+      "new": 44,
+      "fixed": 44,
+      "regressed": 0,
+      "attempts": 44
+    },
+    "volumeFlowRate": {
+      "total": 52,
+      "old": 0,
+      "new": 51,
+      "fixed": 51,
+      "regressed": 0,
+      "attempts": 52
+    }
+  },
+  "errors": [
+    {
+      "query": "1.0 \u03bcS/m to mS/cm",
+      "expected": 0.0001,
+      "actual": 1e-05
+    },
+    {
+      "query": "1.0 nS/m to mS/cm",
+      "expected": 1e-07,
+      "actual": 1e-08
+    },
+    {
+      "query": "1.0 Ws to kWh",
+      "expected": 0.000277778,
+      "actual": 2.777777778e-07
+    },
+    {
+      "query": "1.0 Ws to MWh",
+      "expected": 2.77778e-07,
+      "actual": 2.777777778e-10
+    },
+    {
+      "query": "1.0 N to lbf",
+      "expected": 0.2224809,
+      "actual": 0.2248089431
+    },
+    {
+      "query": "1.0 m3/a to l/s",
+      "expected": 3.16881e-08,
+      "actual": 3.168808781e-05
+    }
+  ],
+  "sha256": "c7c7cfc4fd7985b014edcbc59acd63c1289cfe2381a2671323bad457d80fc4df",
+  "chat_calls": 974
+}

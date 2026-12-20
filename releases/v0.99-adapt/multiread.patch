@@ -1,0 +1,12 @@
+--- multiread99.py
++++ multiread99.py
+@@ -6,3 +6,3 @@
+ 
+-def retrieve(path, session, q, *, status=None):
++def retrieve(path, session, q):
+     lex = paragraph83.candidates(path, session, q)
+@@ -25,4 +25,2 @@
+         cross = cross74.scores(q, [r[-1] for r in pool])
+-        if status is not None:
+-            status["indexed"] = bool(dense)
+     except (FileNotFoundError, ImportError):

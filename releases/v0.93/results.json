@@ -1,0 +1,37 @@
+{
+  "top1": {
+    "total": 275,
+    "old": 187,
+    "new": 211,
+    "fixed": 29,
+    "regressed": 5
+  },
+  "top3": {
+    "total": 275,
+    "old": 238,
+    "new": 254,
+    "fixed": 17,
+    "regressed": 1
+  },
+  "exact": {
+    "total": 300,
+    "old": 186,
+    "new": 191,
+    "fixed": 13,
+    "regressed": 8
+  },
+  "joint": {
+    "total": 300,
+    "old": 159,
+    "new": 162,
+    "fixed": 12,
+    "regressed": 9
+  },
+  "quote": {
+    "total": 300,
+    "old": 212,
+    "new": 220,
+    "fixed": 17,
+    "regressed": 9
+  }
+}

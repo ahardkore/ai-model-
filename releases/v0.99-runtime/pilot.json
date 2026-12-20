@@ -1,0 +1,14 @@
+{
+  "start": 40,
+  "questions": 4,
+  "prompts": 8,
+  "vocab": 151936,
+  "numpy_seconds": 16.6,
+  "cos_mean": 0.9904863834381104,
+  "cos_min": 0.976265549659729,
+  "top1": 8,
+  "label_agreement": 8,
+  "llama_correct": 6,
+  "numpy_correct": 6,
+  "mean_abs": 0.3729889392852783
+}

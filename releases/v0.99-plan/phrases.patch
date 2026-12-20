@@ -1,0 +1,35 @@
+--- planner99.py
++++ planner99.py
+@@ -111,11 +111,2 @@
+                 continue
+-            # An all-caps standards acronym immediately preceding its noun is
+-            # not a stock or airport code (several such codes actually exist).
+-            if (
+-                alias in ("iso", "gics", "iata", "icao")
+-                and end < len(words)
+-                and words[end]
+-                in ("code", "currency", "industry", "sector", "number", "symbol")
+-            ):
+-                continue
+             valid = []
+@@ -225,17 +216,8 @@
+     for kind, key in nodes:
+-        target = goal
+-        # A known stock symbol as the entity already supplies the ticker.
+-        # If the question asks for the other endpoint, traverse in reverse.
+-        if (
+-            kind == "ticker"
+-            and goal == "ticker"
+-            and re.search(r"\b(company|corporation|firm|business)\b", masked)
+-        ):
+-            target = "company"
+-        path = plan(kind, target)
++        path = plan(kind, goal)
+         if path:
+-            candidates.append((kind, key, path, target))
++            candidates.append((kind, key, path))
+     if len(candidates) != 1:
+         return
+-    kind, key, path, goal = candidates[0]
++    kind, key, path = candidates[0]
+     g = graph99.builtin()

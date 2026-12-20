@@ -1,0 +1,24 @@
+{
+  "aliases": 449765,
+  "nodes": 265548,
+  "edges": 1288982,
+  "relations": {
+    "birth country": 42713,
+    "birth date": 42428,
+    "birth place": 42327,
+    "capital": 249,
+    "country": 223424,
+    "currency": 274,
+    "currency code": 274,
+    "death date": 9723,
+    "description": 41870,
+    "language": 412,
+    "latitude": 223424,
+    "longitude": 223424,
+    "population": 192836,
+    "region": 250,
+    "state": 21685,
+    "subregion": 245,
+    "time zone": 223424
+  }
+}

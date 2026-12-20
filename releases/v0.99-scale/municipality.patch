@@ -1,0 +1,23 @@
+--- rank_scale99.py
++++ rank_scale99.py
+@@ -443,13 +443,2 @@
+     codes = {c.country for c in cities} | set(ports)
+-    alias_count = 0
+-    if (
+-        not codes
+-        and db.execute("SELECT 1 FROM sqlite_master WHERE name='aliases'").fetchone()
+-    ):
+-        for (target,) in db.execute(
+-            "SELECT target FROM aliases a JOIN edges e ON e.subject=a.subject WHERE a.name=? AND e.relation='country'",
+-            (key,),
+-        ):
+-            codes.add(target.removeprefix("iso:"))
+-            alias_count += 1
+     if len(codes) != 1:
+@@ -461,5 +450,3 @@
+     value, proof = text.split("\n", 1)
+-    if alias_count:
+-        source = f"{travel99.GEO} · {alias_count} matching alternate names"
+-    elif cities:
++    if cities:
+         source = f"{travel99.GEO} · {len(cities)} matching places"

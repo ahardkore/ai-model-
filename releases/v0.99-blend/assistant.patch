@@ -1,0 +1,10 @@
+--- assistant.py
++++ assistant.py
+@@ -370,7 +370,2 @@
+         if saved is None:
+-            if not grounding and profile == 'Reference QA' and model == 'Local tools':
+-                import blend99
+-                if suggestion := blend99.answer(self.packs, text):
+-                    history(self.db, session, append=(text, suggestion))
+-                    return 'Reference QA · Local tools', suggestion
+             if not grounding and profile == 'Evidence reader':

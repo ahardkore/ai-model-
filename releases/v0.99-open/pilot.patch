@@ -1,0 +1,13 @@
+--- open99.py
++++ open99.py
+@@ -27,9 +27,3 @@
+         return
+-    title, body, source = rows[idx]
+-    if not body.strip():
+-        return
+-    second, value, excerpt = mobile20.load().scored(body, q)
+-    if second < 8 or value.casefold() != span.casefold() or value not in excerpt:
+-        return
+-    span, quote = value, excerpt
++    title, _, source = rows[idx]
+     return f"{span}\nPossible answer from {title} · {source}\n“{quote}”"

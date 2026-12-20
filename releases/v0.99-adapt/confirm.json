@@ -1,0 +1,21 @@
+{
+  "start": 400,
+  "mode": "books",
+  "exact": {
+    "total": 200,
+    "old": 158,
+    "new": 162,
+    "fixed": 6,
+    "regressed": 2
+  },
+  "checks": {
+    "strong": 58,
+    "strong_exact": 57,
+    "strong_source": 58,
+    "strong_joint": 57,
+    "f1_sum": 174.94343434343435,
+    "answered": 198,
+    "source": 188,
+    "joint": 161
+  }
+}

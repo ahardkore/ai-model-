@@ -1,0 +1,12 @@
+--- numpy99.py
++++ numpy99.py
+@@ -36,3 +36,3 @@
+ 
+-def forward(path, batch, override=None):
++def forward(path, batch):
+     import gguf
+@@ -49,4 +49,2 @@
+ 
+-    if override is not None:
+-        weight = override
+     eps = field("attention.layer_norm_rms_epsilon")

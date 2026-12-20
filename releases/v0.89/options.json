@@ -1,0 +1,33 @@
+{
+  "start": 0,
+  "requested": 100,
+  "models": {
+    "Qwen3 0.6B \u00b7 Q4": {
+      "total": 100,
+      "old": 27,
+      "new": 37,
+      "fixed": 25,
+      "regressed": 15,
+      "reverse_correct": 27,
+      "changed": 56,
+      "both_correct": 18
+    },
+    "Qwen2.5 Coder 1.5B \u00b7 Q4": {
+      "total": 100,
+      "old": 27,
+      "new": 45,
+      "fixed": 33,
+      "regressed": 15,
+      "reverse_correct": 41,
+      "changed": 64,
+      "both_correct": 23
+    }
+  },
+  "small_vs_coder": {
+    "total": 100,
+    "old": 37,
+    "new": 45,
+    "fixed": 28,
+    "regressed": 20
+  }
+}

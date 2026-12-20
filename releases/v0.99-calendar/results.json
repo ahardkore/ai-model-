@@ -1,0 +1,27 @@
+{
+  "weekday": {
+    "total": 200,
+    "before": 0,
+    "after": 200
+  },
+  "difference": {
+    "total": 200,
+    "before": 0,
+    "after": 200
+  },
+  "offset": {
+    "total": 200,
+    "before": 0,
+    "after": 200
+  },
+  "leap": {
+    "total": 200,
+    "before": 0,
+    "after": 200
+  },
+  "month": {
+    "total": 200,
+    "before": 0,
+    "after": 200
+  }
+}

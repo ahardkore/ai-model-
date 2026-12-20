@@ -1,0 +1,26 @@
+{
+  "llama_positions": {
+    "picked_A": 29,
+    "changed": 9,
+    "forward": 14,
+    "mirrored": 10
+  },
+  "numpy_positions": {
+    "picked_A": 31,
+    "changed": 9,
+    "forward": 14,
+    "mirrored": 10
+  },
+  "start": 44,
+  "questions": 32,
+  "prompts": 64,
+  "vocab": 151936,
+  "numpy_seconds": 38.84,
+  "cos_mean": 0.9938240051269531,
+  "cos_min": 0.9690630435943604,
+  "top1": 62,
+  "label_agreement": 62,
+  "llama_correct": 25,
+  "numpy_correct": 25,
+  "mean_abs": 0.3089001178741455
+}

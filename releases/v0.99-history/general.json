@@ -1,0 +1,17 @@
+{
+  "scores": {
+    "total": 588,
+    "before": 0,
+    "after": 0,
+    "contains_before": 6,
+    "contains_after": 6,
+    "changed": 0
+  },
+  "routes": {
+    "Guide": 580,
+    "Dictionary": 5,
+    "Unit conversion": 1,
+    "Geography": 1,
+    "Literature": 1
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "split": "test",
+  "exact": {
+    "total": 2032,
+    "old": 25,
+    "new": 32,
+    "fixed": 7,
+    "lost": 0,
+    "atlas_correct": 7
+  },
+  "routes": {
+    "Guide": 1893,
+    "Read": 2,
+    "Local atlas": 57,
+    "Semantic planner": 69,
+    "Dictionary": 5,
+    "Geography": 6
+  },
+  "atlas_errors": {
+    "birth place": 7,
+    "description": 6,
+    "country": 31,
+    "state": 1,
+    "birth country": 1,
+    "time zone": 2,
+    "birth date": 1,
+    "excerpt": 1
+  }
+}

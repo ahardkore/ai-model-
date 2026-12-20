@@ -1,0 +1,28 @@
+--- evidence_chat99.py
++++ evidence_chat99.py
+@@ -3,3 +3,2 @@
+ import re
+-import reliability99
+ import adapt99, multiread99
+@@ -24,3 +23,2 @@
+         return
+-    label = ""
+     try:
+@@ -31,11 +29,6 @@
+         else:
+-            status = {}
+-            rows = multiread99.retrieve(path, session, q, status=status)
++            rows = multiread99.retrieve(path, session, q)
+             if not rows:
+                 return
+-            candidates = multiread99.read(q, rows)
+-            hit = multiread99.choose(candidates)
+-            if hit and status.get("indexed"):
+-                winner = next(c for c in candidates if c[0] is hit)
+-                label = " · " + reliability99.band(winner)
++            hit = multiread99.choose(multiread99.read(q, rows))
+     except (FileNotFoundError, ImportError):
+@@ -45,2 +38,2 @@
+         if value in quote and quote in passage:
+-            return f"{value}\nSuggested extract · {name} · {source}{label}\n“{quote}”"
++            return f"{value}\nSuggested extract · {name} · {source}\n“{quote}”"

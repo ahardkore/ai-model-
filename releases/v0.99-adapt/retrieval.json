@@ -1,0 +1,21 @@
+{
+  "total": 200,
+  "lex_first": 144,
+  "lex_available": 189,
+  "semantic_first": 124,
+  "semantic_available": 191,
+  "learned_first": 147,
+  "learned_available": 196,
+  "pool_first": 144,
+  "pool_available": 194,
+  "blend_0_top1": 167,
+  "blend_0_top3": 187,
+  "blend_0.25_top1": 167,
+  "blend_0.25_top3": 189,
+  "blend_0.5_top1": 164,
+  "blend_0.5_top3": 189,
+  "blend_1_top1": 161,
+  "blend_1_top3": 189,
+  "blend_2_top1": 155,
+  "blend_2_top3": 187
+}

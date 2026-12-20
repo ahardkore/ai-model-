@@ -1,0 +1,48 @@
+--- assistant.py
++++ assistant.py
+@@ -12,2 +12,8 @@
+ import civic99
++import graph99
++import planner99
++import zebra99
++import rank_scale99
++import transfer100
++import scale99
+ import prizes99
+@@ -81,2 +87,22 @@
+         policy = self.cfg['profiles'][profile]
++        if zebra := zebra99.answer(text):
++            history(self.db, session, append=(text, zebra))
++            return 'AIMA Zebra solver', zebra
++        if text.partition(' ')[0] == '/plan':
++            query = text.partition(' ')[2].strip()
++            if query.startswith('books '):
++                import book_plan99
++                answer = book_plan99.answer(self.db,session,query[6:])
++            else:
++                answer = planner99.answer(query)
++            answer = answer or 'No supported graph plan. Try /graph relations.'
++            history(self.db, session, append=(text,answer))
++            return 'Semantic planner', answer
++        if text.partition(' ')[0] == '/graph':
++            if text.startswith('/graph atlas '):
++                answer = scale99.query(text[13:].strip())
++            else:
++                answer = graph99.answer(text,self.packs,self.db,session) or graph99.HELP
++            history(self.db,session,append=(text,answer))
++            return 'Knowledge graph',answer
+         if text.partition(' ')[0] == '/sources':
+@@ -452,2 +478,4 @@
+                 route,answer='Knowledge packs','\n'.join(body+' '+src for src,body in refs[:2])
++            elif not grounding and (linked := graph99.answer(text,self.packs)):
++                route, answer = 'Knowledge graph', linked
+             elif not grounding and (civic := civic99.answer(text)):
+@@ -468,2 +496,8 @@
+                 route, answer = 'Hybrid library', hit
++            elif not grounding and profile == 'Default' and (planned := planner99.answer(text)):
++                route, answer = 'Semantic planner', planned
++            elif not grounding and model == 'Local tools' and profile == 'Default' and (atlas := rank_scale99.answer(text)):
++                route, answer = 'Local atlas', atlas
++            elif not grounding and model == 'Local tools' and profile == 'Default' and (related := transfer100.answer(self.packs,text)):
++                route, answer = 'Semantic transfer', related
+             elif model == 'Local tools':

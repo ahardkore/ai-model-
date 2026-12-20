@@ -1,0 +1,12 @@
+--- books.py
++++ books.py
+@@ -43,3 +43,3 @@
+     ext=Path(name).suffix.lower()
+-    if ext in ('.txt','.md','.csv'):
++    if ext in ('.txt','.md'):
+         with path.open(encoding='utf-8-sig') as stream:
+@@ -76,3 +76,3 @@
+     else:
+-        raise ValueError('Choose TXT, Markdown, CSV, PDF, EPUB or DOCX')
++        raise ValueError('Choose TXT, Markdown, PDF, EPUB or DOCX')
+ 

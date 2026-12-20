@@ -1,0 +1,30 @@
+{
+  "start": 700,
+  "count": 100,
+  "results": {
+    "coder": {
+      "seconds": 80.18,
+      "mean_f1": 0.1568,
+      "mean_words": 3.3
+    },
+    "general": {
+      "seconds": 241.26,
+      "mean_f1": 0.1837,
+      "mean_words": 5.04
+    },
+    "exact": {
+      "total": 100,
+      "old": 10,
+      "new": 13,
+      "fixed": 5,
+      "regressed": 2
+    },
+    "contains": {
+      "total": 100,
+      "old": 11,
+      "new": 15,
+      "fixed": 7,
+      "regressed": 3
+    }
+  }
+}

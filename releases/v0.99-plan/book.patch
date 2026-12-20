@@ -1,0 +1,21 @@
+--- book_plan99.py
++++ book_plan99.py
+@@ -119,13 +119,2 @@
+     options = paths(g, entity)
+-    # A request for a location must end at a location, not at the
+-    # organization mentioned as an intermediate subject.
+-    if re.match(
+-        r"^(where\b|(?:in )?(?:what|which) (?:city|country|place|town|location)\b)",
+-        masked,
+-    ):
+-        options = [path for path in options if path[-1] == "location"]
+-    elif re.match(r"^(when|(?:in )?(?:which|what) year)\b", masked):
+-        options = [path for path in options if path[-1].endswith(" year")]
+-    elif masked.startswith("who "):
+-        options = [path for path in options if path[-1] in VERBS]
+     try:
+@@ -140,2 +129,4 @@
+         score = float(s) - 0.035 * (len(path) - 1)
++        if masked.startswith("who ") and path[-1] not in VERBS:
++            score -= 0.16
+         scores[path] = max(score, scores.get(path, -1))

@@ -69,3 +69,16 @@ grove.so
 
 !models/Grove-School-v0.70.npz
 /models/cross74/
+!models/Grove-Rank-v0.93.npz
+!models/Grove-Spans-v0.94.npz
+!models/Grove-Tables-v0.99.npz
+
+!models/Grove-Verify-v0.99.npz
+
+!models/Grove-Adapt-v0.99.npz
+
+!releases/v0.99-lora/adapter99.gguf
+
+!models/Grove-Planner-v0.99.npz
+
+!models/Grove-Scale-v0.99.npz

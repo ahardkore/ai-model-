@@ -6,11 +6,22 @@ import json
 import tempfile
 from pathlib import Path
 import numpy as np
+import optimizer
 from language import fit, encode, sample
 
 
-def initialize(chars, width, context, rng):
+def initialize(chars, width, context, rng, scaled=False):
     v = len(chars)
+    if scaled:
+        # nanochat init_weights: wide embedding, tiny output head, uniform projections,
+        # zeroed residual writes and a 0.4x first MLP layer.
+        s = 3**.5*width**-.5
+        w = dict(E=rng.normal(0, .8, (v,width)), P=rng.normal(0, .25, (context,width)),
+                 O=rng.normal(0, .001, (width,v)), G=np.zeros((width*2,width)),
+                 F=rng.uniform(-.4*s, .4*s, (width,width*2)))
+        for key in 'QKV':
+            w[key] = rng.uniform(-s, s, (width,width))
+        return {k: value.astype('f') for k, value in w.items()}
     shapes = dict(E=(v,width), P=(context,width), Q=(width,width), K=(width,width),
                   V=(width,width), F=(width,width*2), G=(width*2,width), O=(width,v))
     return {k: rng.normal(0, .25 if k in ('E','P') else a**-.5, (a,b)).astype('f')
@@ -22,9 +33,37 @@ def softmax(x):
     return e / e.sum(axis=-1, keepdims=True)
 
 
-def hidden(h, w, suffix=''):
+def normalize(t, scale=1.):
+    """RMS-normalize the last axis and optionally sharpen it, with its own backward."""
+    inv = ((t*t).mean(axis=-1, keepdims=True)+1e-5)**-.5
+    x = t*inv
+    def backward(dy):
+        dy = dy*scale
+        return inv*(dy - x*(dy*x).mean(axis=-1, keepdims=True))
+    return x*scale, backward
+
+
+def lr_multiplier(step, total, warmup, warmdown, final=.0):
+    """Linear warmup, then a linear warmdown to final times the peak rate."""
+    if warmup and step <= warmup:
+        return step/warmup
+    left = round(warmdown*total)
+    if left and step > total-left:
+        progress = (total-step)/left
+        return progress + (1-progress)*final
+    return 1.
+
+
+def decay_multiplier(step, total):
+    """Cosine decay from full strength to zero over the run."""
+    return .5*(1+np.cos(np.pi*(step-1)/max(1, total)))
+
+
+def hidden(h, w, suffix='', squared=False):
     gate = h @ w['F'+suffix]
     if 'U'+suffix not in w:
+        if squared:
+            return np.maximum(gate, 0)**2, gate
         return np.tanh(gate), None
     up = h @ w['U'+suffix]
     sigmoid = .5 + .5*np.tanh(.5*gate)
@@ -43,7 +82,7 @@ def rotate(x, start=0, inverse=False):
     return out
 
 
-def block(w, x, heads, norm, rope=False):
+def block(w, x, heads, norm, rope=False, qk=False, squared=False):
     n = len(x)
     rms = 'U' in w
     if norm or rms:
@@ -61,6 +100,10 @@ def block(w, x, heads, norm, rope=False):
     groups = heads // k.shape[1]
     if rope:
         q, k = rotate(q), rotate(k)
+    if qk:
+        # nanochat normalizes queries and keys per head and then sharpens both by 1.2.
+        q, undo_q = normalize(q, 1.2)
+        k, undo_k = normalize(k, 1.2)
     q = q.swapaxes(0,1)
     k, v = (np.repeat(t, groups, axis=1).swapaxes(0,1) for t in (k,v))
 
@@ -72,26 +115,31 @@ def block(w, x, heads, norm, rope=False):
     scores[:, rows, cols] = -np.inf
     a = softmax(scores)
     h = x + merge(a @ v)
-    f, gated = hidden(h, w)
+    squared = squared and 'U' not in w
+    f, gated = hidden(h, w, squared=squared)
     z = h + f @ w['G']
     def backward(dz):
         df = dz @ w['G'].T
         dh = dz
         extra = {}
-        if gated:
+        if squared:
+            df = df*(2*np.maximum(gated, 0))
+        elif gated is None:
+            df = df*(1-f*f)
+        else:
             up, gate, sigmoid = gated
             du = df * gate * sigmoid
             extra['U'] = h.T @ du
             dh = dh + du @ w['U'].T
             df = df * up * sigmoid * (1 + gate*(1-sigmoid))
-        else:
-            df = df * (1 - f*f)
         dh = dh + df @ w['F'].T
         da = split(dh) @ v.swapaxes(1, 2)
         ds = scale * a * (da - (a * da).sum(axis=-1, keepdims=True))
         dq = (ds @ k).swapaxes(0,1)
         dk = reduce_heads(ds.swapaxes(1,2) @ q)
         dv = reduce_heads(a.swapaxes(1,2) @ split(dh))
+        if qk:
+            dq, dk = undo_q(dq), undo_k(dk)
         if rope:
             dq, dk = rotate(dq, inverse=True), rotate(dk, inverse=True)
         dq, dk, dv = (t.reshape(n,-1) for t in (dq,dk,dv))
@@ -107,12 +155,16 @@ def block(w, x, heads, norm, rope=False):
 def forward(w, ids, targets=None, heads=1, mask=None):
     n = len(ids)
     rope = not w['P'].size
+    qk, squared, embed = 'qk_norm' in w, 'squared' in w, 'embed_norm' in w
     z = w['E'][ids] if rope else w['E'][ids] + w['P'][:n]
+    undo_embed = None
+    if embed:
+        z, undo_embed = normalize(z)
     stack = []
     suffix = ''
     while 'Q'+suffix in w:
         layer = {key:w[key+suffix] for key in 'QKVFGU' if key+suffix in w}
-        z, backward = block(layer, z, heads, 'Q1' in w, rope)
+        z, backward = block(layer, z, heads, 'Q1' in w, rope, qk, squared)
         stack.append((suffix, backward))
         suffix = str(len(stack))
     logits = z @ w['O']
@@ -135,6 +187,8 @@ def forward(w, ids, targets=None, heads=1, mask=None):
     for suffix, backward in reversed(stack):
         dx, partial = backward(dx)
         grad.update({key+suffix:value for key,value in partial.items()})
+    if embed:
+        dx = undo_embed(dx)
     np.add.at(grad['E'], ids, dx)
     if not rope:
         grad['P'][:n] = dx
@@ -152,7 +206,8 @@ def evaluate(w, ids, heads, mask=None):
     return total/(len(ids)-1 if mask is None else mask[1:].sum())
 
 
-def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False, aligned=False):
+def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False, aligned=False,
+          scaled_init=False, qk_norm=False, relu2=False, embed_norm=False, muon=False, weight_decay=0., warmdown=0., final_lr_frac=0., horizon=None):
     if heads < 1 or width % heads:
         raise ValueError("heads must be a positive divisor of width")
     if min(steps, width, context, len(text)-1) < 1:
@@ -162,6 +217,8 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
         raise ValueError('Need positive layers and nonnegative merges')
     if clip < 0 or warmup < 0 or not np.isfinite(learning_rate) or learning_rate <= 0:
         raise ValueError('Need positive learning rate and nonnegative clip and warmup')
+    if weight_decay < 0 or not 0 <= warmdown < 1 or not 0 <= final_lr_frac <= 1:
+        raise ValueError('Need nonnegative weight decay, warmdown fraction below 1 and final fraction in [0, 1]')
     if best and (validation is None or best.exists() or best == checkpoint):
         raise ValueError('Best export needs validation and a fresh separate destination')
     best_loss = float('inf')
@@ -182,9 +239,9 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
     else:
         chars, pairs, data = fit(text, merges, byte, chat)
         n = min(context, len(data)-1)
-        w = initialize(chars, width, n, rng)
+        w = initialize(chars, width, n, rng, scaled_init)
         for i in range(1, layers):
-            extra = initialize(chars, width, n, rng)
+            extra = initialize(chars, width, n, rng, scaled_init)
             w.update({key+str(i):extra[key] for key in 'QKVFG'})
         if kv_heads is None:
             kv_heads = heads
@@ -202,6 +259,10 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
         if modern:
             for i in range(layers):
                 w['U'+str(i or '')] = rng.normal(0, width**-.5, (width, 2*width)).astype('f')
+    # Architecture markers ride along in the archive so inference rebuilds the same graph.
+    for name, enabled in (('embed_norm', embed_norm), ('qk_norm', qk_norm), ('squared', relu2)):
+        if enabled:
+            w[name] = np.array(1)
     if validation is not None:
         heldout = encode(validation, chars, pairs)
         if len(heldout)<2:
@@ -222,6 +283,8 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
         return dict(pairs=np.array(pairs,dtype=int).reshape(-1,2), chars=np.array(chars), heads=np.array(heads), **w)
     m = {key: np.zeros_like(value) for key,value in w.items()}
     r = {key: np.zeros_like(value) for key,value in w.items()}
+    v = {key: optimizer.second_moment(value) for key,value in w.items()
+         if muon and key[0] in 'QKVFGU'}
     start = 0
     signature = json.dumps([hashlib.sha256(text.encode()).hexdigest(), width, context, heads])
     if byte or chat:
@@ -239,7 +302,12 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
             signature += hashlib.file_digest(source, 'sha256').hexdigest()
     if learning_rate != .003:
         signature += json.dumps(learning_rate)
+    if scaled_init or qk_norm or relu2 or embed_norm or muon or weight_decay or warmdown or final_lr_frac:
+        signature += json.dumps([scaled_init, qk_norm, relu2, embed_norm, muon,
+                                 float(weight_decay), float(warmdown), float(final_lr_frac)])
     groups = {'w': w, 'm': m, 'r': r}
+    if muon:
+        groups['v'] = v
     if resume:
         with np.load(checkpoint, allow_pickle=False) as saved:
             if str(saved['signature']) != signature:
@@ -251,6 +319,12 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
                     group[key] = saved[prefix + key]
     elif checkpoint and checkpoint.exists():
         raise FileExistsError('Use --resume or choose a new checkpoint')
+    if resume:
+        # Schedules end at the run horizon, so a resume inherits it instead of restretching it.
+        with np.load(checkpoint, allow_pickle=False) as saved:
+            if 'horizon' in saved.files and horizon is None:
+                horizon = int(saved['horizon'])
+    horizon = max(horizon or steps, start+steps)
     for t in range(start+1, start+steps+1):
         if aligned:
             idx=rng.integers(len(offsets))
@@ -264,16 +338,21 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
             if magnitude > clip:
                 for g in grad.values():
                     g *= clip/magnitude
-        rate = learning_rate * min(1., t/max(1, warmup))
-        for key,g in grad.items():
-            m[key] = .9*m[key] + .1*g
-            r[key] = .999*r[key] + .001*g*g
-            w[key] -= rate * (m[key]/(1-.9**t)) / (np.sqrt(r[key]/(1-.999**t))+1e-8)
+        rate = learning_rate * lr_multiplier(t, horizon, warmup, warmdown, final_lr_frac)
+        decay = weight_decay * decay_multiplier(t, horizon)
+        if muon:
+            # nanochat keeps 2D matrices in Muon and everything else in AdamW.
+            matrices = [key for key in grad if key[0] in 'QKVFGU']
+            optimizer.muon(w, grad, m, v, matrices, rate, weight_decay=decay)
+            optimizer.adamw(w, grad, m, r, [key for key in grad if key not in matrices],
+                            rate, t, weight_decay=decay)
+        else:
+            optimizer.adamw(w, grad, m, r, list(grad), rate, t, weight_decay=decay)
         if checkpoint and (t % 500 == 0 or t == start + steps):
             arrays = {prefix+k:v for prefix,g in groups.items() for k,v in g.items()}
             with tempfile.TemporaryDirectory(dir=checkpoint.parent) as folder:
                 tmp = Path(folder) / 'state.npz'
-                np.savez(tmp, signature=signature, step=t,
+                np.savez(tmp, signature=signature, step=t, horizon=horizon,
                          rng=json.dumps(rng.bit_generator.state), **arrays)
                 tmp.replace(checkpoint)
         if t in (1, start+steps) or t % 500 == 0:
@@ -343,6 +422,8 @@ class Engine:
         x = w['E'][ids[start:]]
         if not rope:
             x = x + w['P'][start:n]
+        if 'embed_norm' in w:
+            x = x*((x*x).mean(-1, keepdims=True)+1e-5)**-.5
         dim = x.shape[1] // self.heads
         suffix = ''
         depth = 0
@@ -355,7 +436,11 @@ class Engine:
                     cols = w[key].shape[1]
                     cache[key] = np.empty((self.context, cols//dim, dim), dtype='f')
                 values = (x @ w[key]).reshape(len(x),-1,dim)
-                cache[key][start:n] = rotate(values,start) if rope and key.startswith('K') else values
+                if rope and key.startswith('K'):
+                    values = rotate(values, start)
+                if 'qk_norm' in w and key.startswith('K'):
+                    values = values*((values*values).mean(-1, keepdims=True)+1e-5)**-.5*1.2
+                cache[key][start:n] = values
             k, v = (cache[key+suffix][:n] for key in ('K','V'))
             depth += 1
             # Intermediate layers need every newly appended position. The last
@@ -365,6 +450,8 @@ class Engine:
             q = (x @ w['Q'+suffix]).reshape(len(x), self.heads, -1)
             if rope:
                 q = rotate(q, n-len(q))
+            if 'qk_norm' in w:
+                q = q*((q*q).mean(-1, keepdims=True)+1e-5)**-.5*1.2
             if self.native:
                 from native import attention
                 attended = attention(q,k,v)
@@ -375,7 +462,7 @@ class Engine:
                     scores[..., np.arange(n)[None,:] > np.arange(start,n)[:,None]] = -np.inf
                 attended = np.einsum('hgtn,nhd->thgd', softmax(scores), v)
             h = x + attended.reshape(x.shape)
-            x = h + hidden(h, w, suffix)[0] @ w['G'+suffix]
+            x = h + hidden(h, w, suffix, 'squared' in w)[0] @ w['G'+suffix]
             suffix = str(depth)
         cache['ids'] = ids.copy()
         return x[-1] @ w['O']
@@ -424,6 +511,15 @@ if __name__ == '__main__':
     parser.add_argument('--learning-rate', type=float, default=.003)
     parser.add_argument('--byte',action='store_true',help='Use UTF-8 byte BPE')
     parser.add_argument('--chat',action='store_true',help='Train on dialogue JSONL with response-only loss')
+    parser.add_argument('--scaled-init',action='store_true',help='nanochat initialization: small head, zeroed residual writes')
+    parser.add_argument('--qk-norm',action='store_true',help='RMS-normalize queries and keys per head')
+    parser.add_argument('--relu2',action='store_true',help='Squared-ReLU MLP instead of tanh or SwiGLU')
+    parser.add_argument('--embed-norm',action='store_true',help='RMS-normalize token embeddings before the blocks')
+    parser.add_argument('--muon',action='store_true',help='Muon for matrices, AdamW for embeddings and head')
+    parser.add_argument('--weight-decay',type=float,default=0.,help='Cosine-decayed weight decay')
+    parser.add_argument('--warmdown',type=float,default=0.,help='Fraction of steps that decay to the final rate')
+    parser.add_argument('--final-lr-frac',type=float,default=0.,help='Warmdown floor as a fraction of the peak rate')
+    parser.add_argument('--horizon',type=int,default=None,help='Step the warmdown and decay schedules end at; stored in the checkpoint')
     args = parser.parse_args()
     if args.best and args.best.resolve() in [p.resolve() for p in (args.output,args.checkpoint) if p]:
         parser.error('Use separate paths for best, output and checkpoint')
@@ -437,7 +533,9 @@ if __name__ == '__main__':
     text = '\n'.join(p.read_text(encoding='utf8') for p in files)
     model = train(text, args.steps, args.width, args.context, args.heads, args.checkpoint, args.resume, args.layers, args.merges, args.modern, args.clip, args.warmup, args.rope, args.kv_heads,
                   validation=args.validation.read_text(encoding='utf8') if args.validation else None,
-                  base=args.base, best=args.best, learning_rate=args.learning_rate, byte=args.byte, chat=args.chat)
+                  base=args.base, best=args.best, learning_rate=args.learning_rate, byte=args.byte, chat=args.chat,
+                  scaled_init=args.scaled_init, qk_norm=args.qk_norm, relu2=args.relu2, embed_norm=args.embed_norm,
+                  muon=args.muon, weight_decay=args.weight_decay, warmdown=args.warmdown, final_lr_frac=args.final_lr_frac, horizon=args.horizon)
     if args.int8:
         model = quantize(model)
     with args.output.open('xb') as file:

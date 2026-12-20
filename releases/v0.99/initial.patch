@@ -1,0 +1,26 @@
+--- compare_facts99.py
++++ compare_facts99.py
+@@ -12,3 +12,2 @@
+     "population": "people",
+-    "projected": "people",
+     "height": "m above sea level",
+@@ -75,4 +74,2 @@
+         values["population"] = pop[1]
+-    if code in table("un"):
+-        values["projected"] = table("un")[code]
+     return row["name"], values
+@@ -88,4 +85,3 @@
+             return peak, {"height": value}
+-    aliases = {"turkey": "TUR", "fiji islands": "FJI", "u s virgin islands": "VIR"}
+-    row = geo32.resolve(aliases.get(name, name))
++    row = geo32.resolve(name)
+     if row:
+@@ -96,4 +92,2 @@
+     field = spec.lstrip("-")
+-    if field == "population" and any("population" not in v for _, v in items):
+-        field = "projected"
+     if field == "size":
+@@ -113,3 +107,2 @@
+         "population": "World Bank 2025",
+-        "projected": "UN WPP 2024, medium projection for 2025",
+         "height": "HighestMountains snapshot",

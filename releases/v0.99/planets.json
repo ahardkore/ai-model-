@@ -1,0 +1,66 @@
+{
+  "Mercury": {
+    "diameter": 4879.0,
+    "mass": 0.33,
+    "distance_from_sun": 57.9,
+    "mean_temperature": 167.0,
+    "orbital_period": 88.0,
+    "density": 5427.0
+  },
+  "Venus": {
+    "diameter": 12104.0,
+    "mass": 4.87,
+    "distance_from_sun": 108.2,
+    "mean_temperature": 464.0,
+    "orbital_period": 224.7,
+    "density": 5243.0
+  },
+  "Earth": {
+    "diameter": 12756.0,
+    "mass": 5.97,
+    "distance_from_sun": 149.6,
+    "mean_temperature": 15.0,
+    "orbital_period": 365.2,
+    "density": 5514.0
+  },
+  "Mars": {
+    "diameter": 6792.0,
+    "mass": 0.642,
+    "distance_from_sun": 227.9,
+    "mean_temperature": -65.0,
+    "orbital_period": 687.0,
+    "density": 3933.0
+  },
+  "Jupiter": {
+    "diameter": 142984.0,
+    "mass": 1898.0,
+    "distance_from_sun": 778.6,
+    "mean_temperature": -110.0,
+    "orbital_period": 4331.0,
+    "density": 1326.0
+  },
+  "Saturn": {
+    "diameter": 120536.0,
+    "mass": 568.0,
+    "distance_from_sun": 1433.5,
+    "mean_temperature": -140.0,
+    "orbital_period": 10747.0,
+    "density": 687.0
+  },
+  "Uranus": {
+    "diameter": 51118.0,
+    "mass": 86.8,
+    "distance_from_sun": 2872.5,
+    "mean_temperature": -195.0,
+    "orbital_period": 30589.0,
+    "density": 1271.0
+  },
+  "Neptune": {
+    "diameter": 49528.0,
+    "mass": 102.0,
+    "distance_from_sun": 4495.1,
+    "mean_temperature": -200.0,
+    "orbital_period": 59800.0,
+    "density": 1638.0
+  }
+}

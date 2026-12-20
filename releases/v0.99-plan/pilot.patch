@@ -1,0 +1,73 @@
+--- planner99.py
++++ planner99.py
+@@ -53,9 +53,3 @@
+         if kind in GOALS.get(goal, {}):
+-            result = path + GOALS[goal][kind]
+-            if any(
+-                a.lstrip("^") == b.lstrip("^") and a != b
+-                for a, b in zip(result, result[1:])
+-            ):
+-                return
+-            return result
++            return path + GOALS[goal][kind]
+         if kind not in BRIDGES:
+@@ -111,11 +105,2 @@
+                 continue
+-            # An all-caps standards acronym immediately preceding its noun is
+-            # not a stock or airport code (several such codes actually exist).
+-            if (
+-                alias in ("iso", "gics", "iata", "icao")
+-                and end < len(words)
+-                and words[end]
+-                in ("code", "currency", "industry", "sector", "number", "symbol")
+-            ):
+-                continue
+             valid = []
+@@ -197,20 +182,5 @@
+     alias, nodes, masked = match
+-    if alias in (
+-        "not",
+-        "and",
+-        "the",
+-        "for",
+-        "who",
+-        "why",
+-        "are",
+-        "was",
+-        "how",
+-        "can",
+-        "did",
+-        "its",
+-    ):
+-        return
+     # Built-in facts are snapshots, without historical or directional qualifiers.
+     if re.search(
+-        r"\b(?:1[0-9]{3}|20[0-9]{2}|before|after|north|south|east|west|northern|southern|eastern|western|formerly|historical|previously|past|biggest|largest|not|except|ipo|publicly|price|rate|value|bills|worth|exchange rate)\b",
++        r"\b(?:1[0-9]{3}|20[0-9]{2}|before|after|north|south|east|west|northern|southern|eastern|western|formerly|historical|previously|past|biggest|largest)\b",
+         masked,
+@@ -219,4 +189,2 @@
+     goal, score = classify(masked, semantic)
+-    if goal == "founded" and re.search(r"\bwho\b", masked):
+-        return
+     if goal == "other":
+@@ -225,17 +193,8 @@
+     for kind, key in nodes:
+-        target = goal
+-        # A known stock symbol as the entity already supplies the ticker.
+-        # If the question asks for the other endpoint, traverse in reverse.
+-        if (
+-            kind == "ticker"
+-            and goal == "ticker"
+-            and re.search(r"\b(company|corporation|firm|business)\b", masked)
+-        ):
+-            target = "company"
+-        path = plan(kind, target)
++        path = plan(kind, goal)
+         if path:
+-            candidates.append((kind, key, path, target))
++            candidates.append((kind, key, path))
+     if len(candidates) != 1:
+         return
+-    kind, key, path, goal = candidates[0]
++    kind, key, path = candidates[0]
+     g = graph99.builtin()

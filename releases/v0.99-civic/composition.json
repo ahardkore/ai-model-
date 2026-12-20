@@ -1,0 +1,16 @@
+{
+  "house": {
+    "total": 34,
+    "both_exact": 7,
+    "within_two_each": 30,
+    "larger_party_or_tie": 34,
+    "absolute_error_sum": 49
+  },
+  "senate": {
+    "total": 34,
+    "both_exact": 11,
+    "within_two_each": 32,
+    "larger_party_or_tie": 34,
+    "absolute_error_sum": 45
+  }
+}

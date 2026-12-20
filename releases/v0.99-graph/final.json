@@ -1,0 +1,79 @@
+{
+  "nodes": 13400,
+  "relations": 18,
+  "edges": 17650,
+  "skips": {
+    "airport_missing_reference": 23,
+    "airport_missing_currency": 39,
+    "award_missing_currency": 41,
+    "award_missing_reference": 40
+  },
+  "paired": {
+    "sector": {
+      "routed": 460,
+      "cited": 460,
+      "total": 503,
+      "old": 0,
+      "new": 459,
+      "fixed": 459,
+      "regressed": 0
+    },
+    "headquarters": {
+      "routed": 460,
+      "cited": 460,
+      "total": 503,
+      "old": 0,
+      "new": 446,
+      "fixed": 446,
+      "regressed": 0
+    },
+    "airport": {
+      "routed": 949,
+      "cited": 949,
+      "normalized": 927,
+      "total": 977,
+      "old": 0,
+      "new": 667,
+      "fixed": 667,
+      "regressed": 0
+    },
+    "airport_currency": {
+      "routed": 933,
+      "cited": 933,
+      "total": 961,
+      "old": 0,
+      "new": 920,
+      "fixed": 920,
+      "regressed": 0
+    },
+    "award_currency": {
+      "routed": 538,
+      "cited": 538,
+      "total": 538,
+      "old": 0,
+      "new": 535,
+      "fixed": 535,
+      "regressed": 0
+    },
+    "single_award": {
+      "routed": 323,
+      "cited": 323,
+      "normalized": 316,
+      "total": 323,
+      "old": 0,
+      "new": 254,
+      "fixed": 254,
+      "regressed": 0
+    },
+    "shared_award": {
+      "routed": 216,
+      "cited": 216,
+      "normalized": 212,
+      "total": 216,
+      "old": 0,
+      "new": 90,
+      "fixed": 90,
+      "regressed": 0
+    }
+  }
+}

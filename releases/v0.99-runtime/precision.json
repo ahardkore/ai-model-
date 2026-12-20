@@ -1,0 +1,30 @@
+{
+  "start": 76,
+  "count": 48,
+  "matched_prompts": 96,
+  "min_weight_cosine": 0.9968937635421753,
+  "tensors": 310,
+  "identical_samples": 113,
+  "token_agreement": 84,
+  "forward": {
+    "total": 48,
+    "old": 23,
+    "new": 22,
+    "fixed": 3,
+    "regressed": 4
+  },
+  "reverse": {
+    "total": 48,
+    "old": 18,
+    "new": 19,
+    "fixed": 3,
+    "regressed": 2
+  },
+  "mirrored": {
+    "total": 48,
+    "old": 19,
+    "new": 21,
+    "fixed": 3,
+    "regressed": 1
+  }
+}

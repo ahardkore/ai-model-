@@ -1,0 +1,34 @@
+{
+  "area_random": {
+    "total": 300,
+    "old": 0,
+    "new": 292,
+    "fixed": 292,
+    "regressed": 0,
+    "unanswered": 8
+  },
+  "area_adjacent": {
+    "total": 238,
+    "old": 0,
+    "new": 206,
+    "fixed": 206,
+    "regressed": 0,
+    "unanswered": 8
+  },
+  "population_random": {
+    "total": 300,
+    "old": 0,
+    "new": 211,
+    "fixed": 211,
+    "regressed": 0,
+    "unanswered": 84
+  },
+  "population_adjacent": {
+    "total": 239,
+    "old": 0,
+    "new": 114,
+    "fixed": 114,
+    "regressed": 0,
+    "unanswered": 43
+  }
+}

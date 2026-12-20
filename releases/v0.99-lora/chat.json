@@ -1,0 +1,27 @@
+{
+  "start": 600,
+  "exact": {
+    "total": 100,
+    "old": 0,
+    "new": 16,
+    "fixed": 16,
+    "regressed": 0
+  },
+  "contains": {
+    "total": 100,
+    "old": 2,
+    "new": 17,
+    "fixed": 16,
+    "regressed": 1
+  },
+  "routes": {
+    "Related example \u00b7": 36,
+    "Reference consulted:": 26,
+    "Qwen3 0.6B \u00b7 Q4": 38
+  },
+  "correct_by_route": {
+    "Related example \u00b7": 15,
+    "Reference consulted:": 1,
+    "Qwen3 0.6B \u00b7 Q4": 0
+  }
+}

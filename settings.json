@@ -2,6 +2,8 @@
   "models": {},
   "profiles": {
     "Default": "",
+    "Evidence reader": "",
+    "Reference QA": "Answer the question with only the short answer, no explanation. Use a name, number or brief phrase.",
     "Brief": "Answer in one short sentence."
   },
   "knowledge": {

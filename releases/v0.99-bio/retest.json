@@ -1,0 +1,14 @@
+{
+  "birth_date": {
+    "total": 873,
+    "before": 0,
+    "after": 385,
+    "biography": 396
+  },
+  "death_date": {
+    "total": 587,
+    "before": 0,
+    "after": 289,
+    "biography": 299
+  }
+}

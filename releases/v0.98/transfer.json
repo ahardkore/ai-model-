@@ -1,0 +1,15 @@
+{
+  "start": 200,
+  "paired": {
+    "total": 200,
+    "old": 23,
+    "new": 25,
+    "fixed": 6,
+    "regressed": 4
+  },
+  "checks": {
+    "reader_exact": 17,
+    "used": 46,
+    "correct": 11
+  }
+}

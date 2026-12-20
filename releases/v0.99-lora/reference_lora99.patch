@@ -1,0 +1,50 @@
+--- reference_lora99.py
++++ reference_lora99.py
+@@ -5,29 +5,6 @@
+ import context99, related99, packs08, qwen09
+ 
+ 
+-def qualifiers(text):
+-    words = re.findall(r"\w+", text.casefold())
+-    terms = {
+-        "son",
+-        "daughter",
+-        "father",
+-        "mother",
+-        "brother",
+-        "sister",
+-        "husband",
+-        "wife",
+-        "first",
+-        "last",
+-        "second",
+-        "third",
+-        "youngest",
+-        "oldest",
+-        "before",
+-        "after",
+-    }
+-    return {w for w in words if w in terms or re.fullmatch(r"(?:1\d{3}|20\d{2})", w)}
+-
+-
+ def example(path, q):
+     if not Path(path).is_file():
+         return
+@@ -36,7 +13,7 @@
+             if not db.execute("SELECT 1 FROM packs WHERE name='nq'").fetchone():
+                 return
+             result = related99.lookup(db, q)
+-            if result and result[2] >= -2 and qualifiers(q) == qualifiers(result[0]):
++            if result and result[2] >= -2:
+                 return result
+     except (FileNotFoundError, ImportError):
+         return
+@@ -51,7 +28,7 @@
+         augmented = related99.augment(prompt, hit)
+         note = f"Related example · NQ-Open training data (not verification)\n{hit[0]} → {hit[1]}"
+     else:
+-        ref = context99.retrieve(q, limit=800)
++        ref = context99.retrieve(q)
+         if not ref:
+             return prompt, None
+         augmented = context99.augment(prompt, ref)

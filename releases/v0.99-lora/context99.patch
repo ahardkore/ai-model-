@@ -1,0 +1,20 @@
+--- context99.py
++++ context99.py
+@@ -5,7 +5,7 @@
+ import evidence97, cross74, sources98
+ 
+ 
+-def retrieve(q, limit=360):
++def retrieve(q):
+     if len(q) > 220 or not re.fullmatch(
+         r"(?:what|which|who|where|when|how) .+\?", q, re.I
+     ):
+@@ -21,7 +21,7 @@
+     if scores[i] < 3:
+         return
+     t, b, s = rows[i]
+-    return t, s, sources98.excerpt(q, b, limit)
++    return t, s, sources98.excerpt(q, b, 360)
+ 
+ 
+ def augment(prompt, hit):

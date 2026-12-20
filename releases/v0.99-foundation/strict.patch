@@ -1,0 +1,33 @@
+--- quality99.py
++++ quality99.py
+@@ -39,15 +39,2 @@
+ 
+-def parse(text, options):
+-    text = text.strip().casefold()
+-    m = re.fullmatch(r"\(?([a-d])\)?[.)]?", text)
+-    if m:
+-        return options[ord(m[1]) - 97], "letter"
+-    m = re.match(r"^\(?([a-d])[.)\:]\s+", text)
+-    value = text[m.end() :] if m else text
+-    hits = [opt for opt in options if opt.casefold().rstrip(".") == value.rstrip(".")]
+-    if len(hits) == 1 and (not m or hits[0] == options[ord(m[1]) - 97]):
+-        return hits[0], "option_text"
+-    return None, "unparsed"
+-
+-
+ def evaluate(ask, rows):
+@@ -82,3 +69,2 @@
+         picks = []
+-        semantic = []
+         for order in (opts, opts[::-1]):
+@@ -91,10 +77,4 @@
+             text = ask([prompt])
+-            value, kind = parse(text, order)
+-            semantic.append(value)
+-            c[kind] += 1
+             m = re.fullmatch(r"\s*\(?([A-D])\)?[.)]?\s*", text, re.I)
+             picks.append(order[ord(m[1].upper()) - 65] if m else None)
+-        c["parsed_pairs"] += None not in semantic
+-        c["parsed_same"] += semantic[0] is not None and semantic[0] == semantic[1]
+-        c["parsed_both_correct"] += semantic == [a, a]
+         c["total"] += 1

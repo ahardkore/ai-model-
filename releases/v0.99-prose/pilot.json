@@ -1,0 +1,29 @@
+{
+  "start": 1200,
+  "stats": {
+    "total": 100,
+    "old": 0,
+    "new": 2,
+    "fixed": 2,
+    "lost": 0,
+    "extracts": 49,
+    "searched": 90,
+    "pool": 28,
+    "prior_sources": 28,
+    "top": 19
+  },
+  "thresholds": {
+    "-100_returned": 90,
+    "-100_exact": 2,
+    "0_returned": 67,
+    "0_exact": 2,
+    "3_returned": 49,
+    "3_exact": 2,
+    "5_returned": 36,
+    "5_exact": 2,
+    "7_returned": 17,
+    "7_exact": 1,
+    "9_returned": 3,
+    "9_exact": 0
+  }
+}

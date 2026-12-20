@@ -1,0 +1,19 @@
+{
+  "stats": {
+    "names": 6941,
+    "reference": 6658,
+    "total": 1000,
+    "old": 0,
+    "new": 497,
+    "lost": 0,
+    "fixed": 497,
+    "unique": 505,
+    "unique_correct": 489,
+    "atlas_correct": 497
+  },
+  "routes": {
+    "Local atlas": 512,
+    "Guide": 483,
+    "Semantic planner": 5
+  }
+}

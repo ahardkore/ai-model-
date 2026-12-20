@@ -1,0 +1,18 @@
+{
+  "start": 200,
+  "results": {
+    "total": 400,
+    "-100_returned": 400,
+    "-100_exact": 111,
+    "-2_returned": 185,
+    "-2_exact": 97,
+    "-1_returned": 119,
+    "-1_exact": 72,
+    "0_returned": 57,
+    "0_exact": 41,
+    "1_returned": 20,
+    "1_exact": 16,
+    "2_returned": 1,
+    "2_exact": 1
+  }
+}

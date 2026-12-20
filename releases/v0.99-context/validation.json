@@ -1,0 +1,25 @@
+{
+  "start": 500,
+  "exact": {
+    "total": 100,
+    "old": 9,
+    "new": 9,
+    "fixed": 4,
+    "regressed": 4
+  },
+  "retrieved": {
+    "total": 40,
+    "old": 6,
+    "new": 6,
+    "fixed": 4,
+    "regressed": 4
+  },
+  "contains": {
+    "total": 100,
+    "old": 10,
+    "new": 11,
+    "fixed": 4,
+    "regressed": 3
+  },
+  "seconds": 208.43
+}

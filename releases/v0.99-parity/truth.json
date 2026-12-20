@@ -1,0 +1,32 @@
+{
+  "start": 0,
+  "count": 40,
+  "grove": {
+    "forward": 19,
+    "reverse": 19,
+    "changed": 32,
+    "paired": 23,
+    "picked_A": 72
+  },
+  "template": {
+    "forward": 18,
+    "reverse": 18,
+    "changed": 22,
+    "paired": 23,
+    "picked_A": 62
+  },
+  "single": {
+    "total": 40,
+    "old": 19,
+    "new": 18,
+    "fixed": 0,
+    "regressed": 1
+  },
+  "paired": {
+    "total": 40,
+    "old": 23,
+    "new": 23,
+    "fixed": 2,
+    "regressed": 2
+  }
+}

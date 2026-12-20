@@ -1,0 +1,35 @@
+{
+  "split": "test",
+  "semantic": false,
+  "exact_sets": {
+    "total": 2032,
+    "old": 0,
+    "new": 20,
+    "fixed": 20,
+    "regressed": 0
+  },
+  "stats": {
+    "old_set_f1_sum": 0.0,
+    "new_set_f1_sum": 26.234343434343433,
+    "planned": 61,
+    "relaxed_exact": 27,
+    "relaxed_f1_sum": 41.85505050505049,
+    "relaxed_overlap": 53
+  },
+  "goals": {
+    "language": 27,
+    "neighbor": 8,
+    "currency": 22,
+    "industry": 1,
+    "headquarters": 2,
+    "capital": 1
+  },
+  "relaxed_overlap_by_goal": {
+    "language": 25,
+    "neighbor": 7,
+    "currency": 20,
+    "industry": 0,
+    "headquarters": 0,
+    "capital": 1
+  }
+}

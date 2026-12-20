@@ -1,0 +1,30 @@
+--- assistant.py
++++ assistant.py
+@@ -14,2 +14,6 @@
+ import planner99
++import zebra99
++import rank_scale99
++import transfer100
++import scale99
+ import prizes99
+@@ -83,2 +87,5 @@
+         policy = self.cfg['profiles'][profile]
++        if zebra := zebra99.answer(text):
++            history(self.db, session, append=(text, zebra))
++            return 'AIMA Zebra solver', zebra
+         if text.partition(' ')[0] == '/plan':
+@@ -94,3 +101,6 @@
+         if text.partition(' ')[0] == '/graph':
+-            answer = graph99.answer(text,self.packs,self.db,session) or graph99.HELP
++            if text.startswith('/graph atlas '):
++                answer = scale99.query(text[13:].strip())
++            else:
++                answer = graph99.answer(text,self.packs,self.db,session) or graph99.HELP
+             history(self.db,session,append=(text,answer))
+@@ -488,2 +498,6 @@
+                 route, answer = 'Semantic planner', planned
++            elif not grounding and model == 'Local tools' and profile == 'Default' and (atlas := rank_scale99.answer(text)):
++                route, answer = 'Local atlas', atlas
++            elif not grounding and model == 'Local tools' and profile == 'Default' and (related := transfer100.answer(self.packs,text)):
++                route, answer = 'Semantic transfer', related
+             elif model == 'Local tools':

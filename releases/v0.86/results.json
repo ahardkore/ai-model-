@@ -1,0 +1,20 @@
+{
+  "best100": {
+    "single_attribution": 67,
+    "original": 0,
+    "total": 100,
+    "old": 32,
+    "new": 59,
+    "fixed": 28,
+    "regressed": 1
+  },
+  "trivia": {
+    "single_attribution": 3,
+    "original": 0,
+    "total": 17,
+    "old": 0,
+    "new": 3,
+    "fixed": 3,
+    "regressed": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "stats": {
+    "reference": 3192,
+    "unique_name": 279,
+    "old": 0,
+    "new": 160,
+    "fixed": 160,
+    "lost": 0
+  },
+  "routes": {
+    "Local atlas": 194,
+    "Biography": 84,
+    "Guide": 1
+  }
+}

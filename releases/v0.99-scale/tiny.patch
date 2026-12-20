@@ -1,0 +1,15 @@
+--- tiny.py
++++ tiny.py
+@@ -122,3 +122,3 @@
+     ix = (np.arange(n), targets)
+-    weights = np.ones(n) if mask is None else np.array(mask,dtype=float,copy=True)
++    weights = np.ones(n) if mask is None else np.asarray(mask,dtype=float)
+     if not weights.sum():
+@@ -126,6 +126,3 @@
+     weights /= weights.sum()
+-    # Cross-entropy in log space remains consistent with the gradient even
+-    # when a very unlikely target underflows to zero in softmax.
+-    shifted = logits - logits.max(axis=1, keepdims=True)
+-    loss = np.dot(np.log(np.exp(shifted).sum(axis=1)) - shifted[ix],weights)
++    loss = -np.dot(np.log(p[ix].clip(1e-30)),weights)
+     p[ix] -= 1

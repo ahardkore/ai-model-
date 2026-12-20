@@ -1,0 +1,33 @@
+{
+  "model": "coder",
+  "seconds": 65.56,
+  "finish": {
+    "stop": 74
+  },
+  "scores": {
+    "factual": {
+      "total": 24,
+      "exact": 2,
+      "contains": 3,
+      "f1_sum": 4.383333333333333
+    },
+    "reasoning": {
+      "total": 16,
+      "exact": 0,
+      "contains": 0,
+      "f1_sum": 0.0
+    },
+    "consistency": {
+      "total": 12,
+      "valid_pair": 12,
+      "same_answer": 8,
+      "both_correct": 6
+    },
+    "dialogue": {
+      "total": 10,
+      "exact": 10,
+      "contains": 10,
+      "f1_sum": 10.0
+    }
+  }
+}

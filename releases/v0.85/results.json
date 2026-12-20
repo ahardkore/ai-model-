@@ -1,0 +1,37 @@
+{
+  "atomic number": {
+    "total": 118,
+    "old": 0,
+    "new": 118,
+    "fixed": 118,
+    "regressed": 0
+  },
+  "symbol": {
+    "total": 118,
+    "old": 0,
+    "new": 118,
+    "fixed": 118,
+    "regressed": 0
+  },
+  "1900 onward": {
+    "total": 300,
+    "old": 0,
+    "new": 6,
+    "fixed": 6,
+    "regressed": 0
+  },
+  "before 1900": {
+    "total": 300,
+    "old": 0,
+    "new": 123,
+    "fixed": 123,
+    "regressed": 0
+  },
+  "percent": {
+    "total": 100,
+    "old": 0,
+    "new": 100,
+    "fixed": 100,
+    "regressed": 0
+  }
+}

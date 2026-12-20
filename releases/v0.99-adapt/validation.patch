@@ -1,0 +1,19 @@
+--- validate_adapt99.py
++++ validate_adapt99.py
+@@ -58,7 +58,2 @@
+             answer, f1 = max(train06.metrics(value, r) for r in refs)
+-            if " · stronger match\n“" in rest:
+-                stats["strong"] += 1
+-                stats["strong_exact"] += answer
+-                stats["strong_source"] += quote in body
+-                stats["strong_joint"] += answer and quote in body
+             stats["f1_sum"] += f1
+@@ -67,7 +62,3 @@
+             stats["joint"] += answer and quote in body
+-        if mode == "given":
+-            scores["total"] += 1
+-            scores["new"] += answer
+-        else:
+-            tally(scores, base, answer)
++        tally(scores, base, answer)
+     return dict(start=start, mode=mode, exact=scores, checks=stats)

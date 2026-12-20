@@ -175,7 +175,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     cfg = json.loads(Path('settings.json').read_text())
     if args.preview:
-        cfg = dict(packs_db='preview-packs.db',index=False, models={'Tiny demo':'demo-preview.npz'} if Path('demo-preview.npz').exists() else {}, profiles={'Default':'','Brief':''}, knowledge={'raspberry pi':'A Raspberry Pi is a small single-board computer.', 'training':'Run tiny.py with --checkpoint state.npz to save progress.'})
+        cfg = dict(packs_db='preview-packs.db',index=False, models={'Tiny demo':'demo-preview.npz'} if Path('demo-preview.npz').exists() else {}, profiles={'Default':'','Brief':'','Evidence reader':'','Reference QA':cfg['profiles'].get('Reference QA','')}, knowledge={'raspberry pi':'A Raspberry Pi is a small single-board computer.', 'training':'Run tiny.py with --checkpoint state.npz to save progress.'})
         from qwen09 import register
         register(cfg)
         import teacher11
@@ -191,6 +191,7 @@ if __name__ == '__main__':
                         cfg['models'][f'Grove {size} · {version}'] = str(path)
     else:
         discover(cfg)
+    cfg['profiles'].setdefault('Evidence reader', '')
     root = Path('preview-data' if args.preview else 'grove-data')
     cfg['studio_index'] = str(root/'documents.db')
     studio = Studio(root, cfg, args.preview)

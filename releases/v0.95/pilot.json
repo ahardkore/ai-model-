@@ -1,0 +1,38 @@
+{
+  "start": 800,
+  "report": {
+    "exact": {
+      "total": 200,
+      "old": 141,
+      "new": 141,
+      "fixed": 1,
+      "regressed": 1
+    },
+    "joint": {
+      "total": 200,
+      "old": 118,
+      "new": 118,
+      "fixed": 1,
+      "regressed": 1
+    },
+    "quote": {
+      "total": 200,
+      "old": 150,
+      "new": 146,
+      "fixed": 1,
+      "regressed": 5
+    },
+    "always_switch": {
+      "total": 78,
+      "old": 36,
+      "new": 10,
+      "fixed": 2,
+      "regressed": 28
+    }
+  },
+  "checks": {
+    "base_seconds": 69.7811096660007,
+    "extra_seconds": 22.425579488002313,
+    "second_score": 78
+  }
+}

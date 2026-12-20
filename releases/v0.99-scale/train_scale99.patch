@@ -1,0 +1,19 @@
+--- train_scale99.py
++++ train_scale99.py
+@@ -72,3 +72,2 @@
+     Y = []
+-    weights = []
+     stats = Counter()
+@@ -89,3 +88,2 @@
+             Y.extend(labels)
+-            weights.extend([5 if not hit[2][0].proof else 1] * len(labels))
+     x = np.stack(X)
+@@ -93,7 +91,3 @@
+     z = scaler.fit_transform(x)
+-    # One targeted pass over hard training negatives only, never validation/test.
+-    model = LogisticRegression(C=0.2, max_iter=400).fit(z, Y, sample_weight=weights)
+-    hard = (model.decision_function(z) > -1) & (np.asarray(Y) == 0)
+-    stats["hard_negatives"] = int(hard.sum())
+-    model.fit(z, Y, sample_weight=np.asarray(weights) * (1 + 2 * hard))
++    model = LogisticRegression(C=0.2, max_iter=400).fit(z, Y)
+     m["coef"] = model.coef_[0] / scaler.scale_

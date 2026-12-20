@@ -1,0 +1,14 @@
+{
+  "start": 0,
+  "mode": "given",
+  "exact": {
+    "total": 200,
+    "new": 164
+  },
+  "checks": {
+    "f1_sum": 181.81834129638472,
+    "answered": 200,
+    "source": 200,
+    "joint": 164
+  }
+}

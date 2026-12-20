@@ -1,0 +1,18 @@
+{
+  "mode": "books",
+  "start": 200,
+  "scores": {
+    "total": 200,
+    "exact": 140,
+    "f1_sum": 152.41585782638413,
+    "answered": 199
+  },
+  "checks": {
+    "paragraphs": 2067,
+    "first_before": 143,
+    "first_after": 162,
+    "available": 183,
+    "source": 166,
+    "joint": 136
+  }
+}

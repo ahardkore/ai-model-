@@ -1,0 +1,45 @@
+{
+  "scores": {
+    "ICAO": {
+      "total": 1000,
+      "old": 0,
+      "new": 911,
+      "fixed": 911,
+      "regressed": 0
+    },
+    "IATA": {
+      "total": 1000,
+      "old": 0,
+      "new": 910,
+      "fixed": 910,
+      "regressed": 0
+    },
+    "country": {
+      "total": 1000,
+      "old": 0,
+      "new": 945,
+      "fixed": 945,
+      "regressed": 0
+    },
+    "zone": {
+      "total": 1000,
+      "old": 0,
+      "new": 585,
+      "fixed": 585,
+      "regressed": 0
+    }
+  },
+  "raw_exact": {
+    "ICAO": 911,
+    "IATA": 910,
+    "country": 927,
+    "zone": 585
+  },
+  "routes": {
+    "Travel": 3606,
+    "Guide": 394
+  },
+  "distances_returned": 0,
+  "median_relative_error": null,
+  "max_relative_error": null
+}

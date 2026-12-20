@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "original_filename": "LFM2.5-2.6B-QAD-Q4_0.gguf",
+  "original_size": 1593894944,
+  "original_sha256": "a247afd6414918eac8e520a9e6137dc271235461ecbe1180462221d5b8d40b03",
+  "chunk_size": 99614720,
+  "chunk_count": 17,
+  "chunks": [
+    {
+      "index": 0,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part000",
+      "size": 99614720,
+      "sha256": "b81bc544eb69a0ac8af8ca16a10fde5128651d9bed7174e3812cbdebbb967096"
+    },
+    {
+      "index": 1,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part001",
+      "size": 99614720,
+      "sha256": "2f6e63a2eff424ee084061d9ebd0cf5708615a6eef2d4fa0266b8b99d18176e7"
+    },
+    {
+      "index": 2,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part002",
+      "size": 99614720,
+      "sha256": "fdd6234a1b36ee5ac1b6aaf155eaba767879168bbf4d025f802b6d98e501f505"
+    },
+    {
+      "index": 3,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part003",
+      "size": 99614720,
+      "sha256": "c1a8885d10079eca793f8e8cb03728ab8d45e36d419e91528e6f18f4e2033b6c"
+    },
+    {
+      "index": 4,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part004",
+      "size": 99614720,
+      "sha256": "3c66656279e5ba4b078803a9ed5e2da8dfce1079d97ec86c51f5236e894687a8"
+    },
+    {
+      "index": 5,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part005",
+      "size": 99614720,
+      "sha256": "bcc8d539006b1b8f25f5302c892fd36955bb67bc0ae63624e122c18de55ae268"
+    },
+    {
+      "index": 6,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part006",
+      "size": 99614720,
+      "sha256": "0dcc15aa6d758b1aa6372f843ba27d8b9620a4f0aa108d2a1fa841087d570e37"
+    },
+    {
+      "index": 7,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part007",
+      "size": 99614720,
+      "sha256": "84256ed1dddc54514d72b8205170b2280288ffb626aa953e25c6d15c5c8f24a6"
+    },
+    {
+      "index": 8,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part008",
+      "size": 99614720,
+      "sha256": "ba4dd9687d5387eb8afeefdfc8e35a56a8a03d931eeb36e876db4734efab5fec"
+    },
+    {
+      "index": 9,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part009",
+      "size": 99614720,
+      "sha256": "48300171a0998fa5f36ebaa58dfe712bc93a72e564e94abe713db652ffad6987"
+    },
+    {
+      "index": 10,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part010",
+      "size": 99614720,
+      "sha256": "e15aba1e91897bfe1d1538003bb62746b8f873b53e2bc6b441c5e689835db11a"
+    },
+    {
+      "index": 11,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part011",
+      "size": 99614720,
+      "sha256": "b80fc9047865f3d3d9a227dd9cc1eb406bfafc3a9f5b85327f86ef79eff61b8c"
+    },
+    {
+      "index": 12,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part012",
+      "size": 99614720,
+      "sha256": "277e7c5e8933f00b4de719c0e9c62899063b6161c21cca53416d4fbc59c6699c"
+    },
+    {
+      "index": 13,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part013",
+      "size": 99614720,
+      "sha256": "1cfb6ae2729afdece038dcdb08d640c133f308e63099af20cb3f99a48b5e9b5e"
+    },
+    {
+      "index": 14,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part014",
+      "size": 99614720,
+      "sha256": "79f9df311724c9d11812e6a4f0b27e7ec20263bb0ca258d2869310d446e42434"
+    },
+    {
+      "index": 15,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part015",
+      "size": 99614720,
+      "sha256": "595c4c680f74c9bf8253cfb15eec3e5bf22cfac2968629009b0c6ab95fb1bce4"
+    },
+    {
+      "index": 16,
+      "filename": "LFM2.5-2.6B-QAD-Q4_0.gguf.part016",
+      "size": 59424,
+      "sha256": "fe19471202ab5e55f9784f9d683cb9d544bbf2f5d5776e2bf0b691b3cd2b0d4c"
+    }
+  ],
+  "created_at": "2026-08-25T13:46:02.105573+00:00",
+  "note": "merge with: python merge_models.py --manifest <manifest.json>"
+}

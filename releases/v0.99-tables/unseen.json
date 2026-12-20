@@ -1,0 +1,59 @@
+{
+  "tables": 421,
+  "scores": {
+    "total": 4344,
+    "correct": 1423,
+    "reachable": 2466,
+    "unparsed": 12
+  },
+  "selected": {
+    "pick": {
+      "total": 655,
+      "correct": 270
+    },
+    "first": {
+      "total": 515,
+      "correct": 95
+    },
+    "next": {
+      "total": 242,
+      "correct": 122
+    },
+    "count": {
+      "total": 1393,
+      "correct": 418
+    },
+    "min": {
+      "total": 598,
+      "correct": 143
+    },
+    "max": {
+      "total": 539,
+      "correct": 202
+    },
+    "last": {
+      "total": 172,
+      "correct": 75
+    },
+    "previous": {
+      "total": 123,
+      "correct": 66
+    },
+    "difference": {
+      "total": 71,
+      "correct": 26
+    },
+    "mean": {
+      "total": 7,
+      "correct": 0
+    },
+    "sum": {
+      "total": 15,
+      "correct": 4
+    },
+    "distinct": {
+      "total": 2,
+      "correct": 2
+    }
+  }
+}

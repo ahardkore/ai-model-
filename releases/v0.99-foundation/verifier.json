@@ -1,0 +1,10 @@
+{
+  "total": 16900,
+  "baseline_literal_match": 8450,
+  "correct": 13436,
+  "true_positive": 6770,
+  "false_positive": 1784,
+  "ranked_correct": 7387,
+  "pairs": 8450,
+  "auc": 0.87648
+}

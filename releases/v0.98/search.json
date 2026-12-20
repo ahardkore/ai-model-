@@ -1,0 +1,19 @@
+{
+  "start": 400,
+  "contains": {
+    "first": {
+      "total": 300,
+      "old": 26,
+      "new": 50,
+      "fixed": 28,
+      "regressed": 4
+    },
+    "three": {
+      "total": 300,
+      "old": 39,
+      "new": 61,
+      "fixed": 28,
+      "regressed": 6
+    }
+  }
+}

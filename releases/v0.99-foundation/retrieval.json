@@ -1,0 +1,17 @@
+{
+  "top": {
+    "total": 48,
+    "old": 9,
+    "new": 11,
+    "fixed": 2,
+    "regressed": 0
+  },
+  "pool": {
+    "total": 48,
+    "old": 14,
+    "new": 19,
+    "fixed": 5,
+    "regressed": 0
+  },
+  "dbpedia_selected": 4
+}

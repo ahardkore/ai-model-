@@ -1,0 +1,16 @@
+{
+  "groups": 279,
+  "oracle": 24,
+  "-10_total": 279,
+  "-10_correct": 15,
+  "-3_total": 46,
+  "-3_correct": 6,
+  "-2_total": 25,
+  "-2_correct": 4,
+  "-1_total": 11,
+  "-1_correct": 3,
+  "0_total": 5,
+  "0_correct": 3,
+  "1_total": 3,
+  "1_correct": 2
+}

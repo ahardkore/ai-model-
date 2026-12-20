@@ -1,0 +1,38 @@
+{
+  "eligible": 1288,
+  "start": 0,
+  "count": 100,
+  "models": {
+    "Local tools": {
+      "correct": 0,
+      "contains": 0,
+      "routes": {
+        "Guide": 100
+      },
+      "seconds": 0.74
+    },
+    "Qwen3 0.6B \u00b7 Q4": {
+      "correct": 1,
+      "contains": 3,
+      "routes": {
+        "Qwen3 0.6B \u00b7 Q4": 100
+      },
+      "seconds": 85.97
+    },
+    "Qwen2.5 Coder 1.5B \u00b7 Q4": {
+      "correct": 10,
+      "contains": 11,
+      "routes": {
+        "Qwen2.5 Coder 1.5B \u00b7 Q4": 100
+      },
+      "seconds": 77.13
+    }
+  },
+  "small_vs_coder": {
+    "total": 100,
+    "old": 1,
+    "new": 10,
+    "fixed": 9,
+    "regressed": 0
+  }
+}

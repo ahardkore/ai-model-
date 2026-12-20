@@ -1,0 +1,34 @@
+{
+  "model": "phi",
+  "seconds": 328.57,
+  "finish": {
+    "stop": 65,
+    "length": 9
+  },
+  "scores": {
+    "factual": {
+      "total": 24,
+      "exact": 6,
+      "contains": 7,
+      "f1_sum": 8.061133311133311
+    },
+    "reasoning": {
+      "total": 16,
+      "exact": 0,
+      "contains": 4,
+      "f1_sum": 1.5
+    },
+    "consistency": {
+      "total": 12,
+      "valid_pair": 0,
+      "same_answer": 0,
+      "both_correct": 0
+    },
+    "dialogue": {
+      "total": 10,
+      "exact": 9,
+      "contains": 10,
+      "f1_sum": 9.25
+    }
+  }
+}

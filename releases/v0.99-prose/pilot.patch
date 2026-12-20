@@ -1,0 +1,14 @@
+--- assistant.py
++++ assistant.py
+@@ -15,3 +15,3 @@
+ import rank_scale99
+-import transfer100
++import pilot_prose99 as prose99
+ import scale99
+@@ -496,4 +496,4 @@
+                 route, answer = 'Local atlas', atlas
+-            elif not grounding and model == 'Local tools' and profile == 'Default' and (related := transfer100.answer(self.packs,text)):
+-                route, answer = 'Semantic transfer', related
++            elif not grounding and model == 'Local tools' and profile == 'Default' and (extract := prose99.answer(text)):
++                route, answer = 'Reference extract', extract
+             elif model == 'Local tools':

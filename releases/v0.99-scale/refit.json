@@ -1,0 +1,7 @@
+{
+  "real": 1028,
+  "synthetic": 54,
+  "hard_negatives": 176,
+  "samples": 19174,
+  "positive": 264
+}

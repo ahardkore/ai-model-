@@ -1,0 +1,33 @@
+{
+  "report": {
+    "exact": {
+      "total": 500,
+      "old": 302,
+      "new": 330,
+      "fixed": 39,
+      "regressed": 11
+    },
+    "joint": {
+      "total": 500,
+      "old": 256,
+      "new": 274,
+      "fixed": 28,
+      "regressed": 10
+    },
+    "quote": {
+      "total": 500,
+      "old": 364,
+      "new": 364,
+      "fixed": 1,
+      "regressed": 1
+    }
+  },
+  "checks": {
+    "pool_contains_answer": 397,
+    "reranked": 485,
+    "old_f1_sum": 368.38832442067763,
+    "old_quoted": 500,
+    "new_f1_sum": 377.49285714285736,
+    "new_quoted": 500
+  }
+}

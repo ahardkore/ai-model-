@@ -1,0 +1,29 @@
+{
+  "split": "val",
+  "semantic": true,
+  "exact_sets": {
+    "total": 755,
+    "old": 0,
+    "new": 6,
+    "fixed": 6,
+    "regressed": 0
+  },
+  "stats": {
+    "old_set_f1_sum": 0.0,
+    "new_set_f1_sum": 9.017543859649122,
+    "planned": 23,
+    "relaxed_exact": 12,
+    "relaxed_f1_sum": 17.73421052631579,
+    "relaxed_overlap": 21
+  },
+  "goals": {
+    "currency": 9,
+    "language": 12,
+    "neighbor": 2
+  },
+  "relaxed_overlap_by_goal": {
+    "currency": 8,
+    "language": 11,
+    "neighbor": 2
+  }
+}

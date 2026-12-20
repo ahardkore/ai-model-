@@ -120,11 +120,14 @@ def forward(w, ids, targets=None, heads=1, mask=None):
         return logits
     p = softmax(logits)
     ix = (np.arange(n), targets)
-    weights = np.ones(n) if mask is None else np.asarray(mask,dtype=float)
+    weights = np.ones(n) if mask is None else np.array(mask,dtype=float,copy=True)
     if not weights.sum():
         raise ValueError('No response targets in window')
     weights /= weights.sum()
-    loss = -np.dot(np.log(p[ix].clip(1e-30)),weights)
+    # Cross-entropy in log space remains consistent with the gradient even
+    # when a very unlikely target underflows to zero in softmax.
+    shifted = logits - logits.max(axis=1, keepdims=True)
+    loss = np.dot(np.log(np.exp(shifted).sum(axis=1)) - shifted[ix],weights)
     p[ix] -= 1
     p *= weights[:,None]
     dx = p @ w['O'].T

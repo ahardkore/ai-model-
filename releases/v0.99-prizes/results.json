@@ -1,0 +1,26 @@
+{
+  "birth_date": {
+    "total": 873,
+    "before": 385,
+    "after": 818,
+    "biography": 825
+  },
+  "death_date": {
+    "total": 587,
+    "before": 289,
+    "after": 541,
+    "biography": 544
+  },
+  "recipients": {
+    "total": 579,
+    "before": 0,
+    "after": 343,
+    "answered": 579
+  },
+  "years": {
+    "total": 904,
+    "before": 0,
+    "after": 819,
+    "answered": 819
+  }
+}

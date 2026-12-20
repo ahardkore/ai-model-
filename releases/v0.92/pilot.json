@@ -1,0 +1,16 @@
+{
+  "start": 0,
+  "scores": {
+    "total": 300,
+    "supported": 272,
+    "lex_1": 191,
+    "lex_3": 232,
+    "lex_10": 252,
+    "dense_1": 123,
+    "dense_3": 179,
+    "dense_10": 216,
+    "combined_1": 164,
+    "combined_3": 221,
+    "combined_10": 253
+  }
+}

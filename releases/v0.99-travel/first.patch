@@ -1,0 +1,65 @@
+--- travel99.py
++++ travel99.py
+@@ -152,31 +152,2 @@
+ 
+-@lru_cache(1)
+-def nearby_zones():
+-    out = defaultdict(list)
+-    codes = airports()[0]
+-    for code, (zone, ident) in load("zones.json.gz").items():
+-        p = codes[code]
+-        for part in re.split(r" / |,|\(", p.municipality):
+-            if not part.strip():
+-                continue
+-            out[geo32.key(part), p.country].append((zone, code, ident))
+-            if "," in p.municipality:
+-                break
+-    return out
+-
+-
+-def zone_fallback(text):
+-    # Only use a municipality proxy when the country is explicit.
+-    name, sep, region = text.partition(",")
+-    if not sep:
+-        return
+-    r = geo32.resolve(region)
+-    if not r:
+-        return
+-    matches = nearby_zones().get((geo32.key(name), r["alpha2"]), [])
+-    if len({row[0] for row in matches}) == 1:
+-        zone, code, ident = matches[0]
+-        return f"{zone}\nEstimated near {code} airport · {AIR} + {GEO} #{ident}"
+-
+-
+ def convert(stamp, origin, destination):
+@@ -257,21 +228,2 @@
+         return f"{label(p)}\n{km:.1f} km straight line from {label(c)} · nearest listed scheduled airport · {GEO} + {AIR}"
+-    # Airport codes are IATA unless the question explicitly requests ICAO.
+-    q = re.sub(
+-        r"^(?:what(?: is|'s) (?:the )?)?airport code (?:of|for) ",
+-        "IATA code for ",
+-        q,
+-        flags=re.I,
+-    )
+-    q = re.sub(
+-        r"^(?:what(?: is|'s) (?:the )?)?(icao|iata) (?:for|of) ",
+-        r"\1 code for ",
+-        q,
+-        flags=re.I,
+-    )
+-    q = re.sub(
+-        r"^in (which|what) country is (.+?)(?: located)?$",
+-        r"\1 country is \2 in",
+-        q,
+-        flags=re.I,
+-    )
+     if m := re.fullmatch(
+@@ -309,8 +261,2 @@
+         name = m[2] or m[4]
+-        if field == "timezone":
+-            rows = city_candidates(name)
+-            if not rows:
+-                return zone_fallback(name)
+-            if len(rows) > 1 and len({c.zone for c in rows}) == 1:
+-                return f"{rows[0].zone}\nAll {len(rows)} matching places · {GEO}"
+         c = city(name)

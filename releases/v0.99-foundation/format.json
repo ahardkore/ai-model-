@@ -1,0 +1,12 @@
+{
+  "formats": {
+    "option_text": 23,
+    "letter": 1
+  },
+  "pairs": {
+    "total": 12,
+    "valid": 12,
+    "same": 9,
+    "both_correct": 9
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "sector": {
+    "planned": 71,
+    "total": 100,
+    "old": 0,
+    "new": 71,
+    "fixed": 71,
+    "regressed": 0
+  },
+  "headquarters": {
+    "planned": 93,
+    "total": 100,
+    "old": 0,
+    "new": 90,
+    "fixed": 90,
+    "regressed": 0
+  },
+  "airport": {
+    "planned": 96,
+    "total": 100,
+    "old": 0,
+    "new": 67,
+    "fixed": 67,
+    "regressed": 0
+  },
+  "airport_currency": {
+    "planned": 79,
+    "total": 100,
+    "old": 0,
+    "new": 78,
+    "fixed": 78,
+    "regressed": 0
+  },
+  "award_currency": {
+    "planned": 100,
+    "total": 100,
+    "old": 0,
+    "new": 100,
+    "fixed": 100,
+    "regressed": 0
+  }
+}

@@ -705,3 +705,88 @@ Restart the dashboard and select **Qwen3 0.6B · Q4**. The download is explicit 
 [Open-book multiple choice](releases/v0.79/README.md) · Import a book, then try `/bookchoice Which planet is called the Red Planet? | Venus | Mars | Saturn`.
 
 [Library reading with and without choices](releases/v0.84/README.md) · `/readbooks [book number] question` compares passages using MobileBERT. `/bookchoice` now rejoins split paragraphs; `/bookchoice79` keeps the original method.
+
+[Ordinary chat accuracy and reference data](releases/v0.87/README.md) · Ask “Who wrote Pride and Prejudice?”, “How many feet are in a mile?” or “What is the atomic number of oxygen?” directly.
+
+### Optional Ollama chat (v0.88)
+
+Run Ollama on the same host as Grove. Use `ollama list` to choose an installed local model. Add an entry such as `"Local Qwen": "ollama:qwen3:8b"` inside `models` in `settings.json`, substituting the actual tag. Restart `python dashboard.py` (not `--preview`) and select Local Qwen. Alternatively use `python assistant.py --model 'Local Qwen'`. No weights are bundled or pulled automatically.
+
+Grove's existing specialists still answer first. For generation, the server sends the profile, recent conversation, question and any `/ground` excerpts to the local Ollama `/api/chat` endpoint on port 11434. Use a local rather than cloud-backed tag for offline use. Temperature is zero; optional top-level `ollama_context` defaults to 8192 tokens. Actual capacity and memory consumption depend on the model and hardware. The adapter does not enable image inputs or agent tools. Inspired by the [Ollama deployment example](https://github.com/Wassimyounes01/qwen38-uncensored/tree/fffca789e393a2d9c93d37e14c97cfc55a074eb1); no upstream prompt, scripts or model changes are required.
+
+[Real Qwen comparisons and mirrored choice scoring](releases/v0.89/README.md) · Select Qwen2.5 Coder 1.5B · Q4 and use `/stablechoice question | option A | option B`.
+
+[Offline hybrid library retrieval](releases/v0.93/README.md) · Import books, run `/indexbooks` once, then ask `/readbooks` questions or use the Local tools fallback.
+
+[Learned answer selection](releases/v0.94/README.md) · Indexed `/readbooks` compares up to 24 candidate spans. `/readbooks93` retains the previous decoder.
+
+[Answer-first multiple choice](releases/v0.96/README.md) · `/bookchoice` now checks a question-only extraction against the options in indexed libraries. `/bookchoice83` keeps the faster previous method.
+
+[Optional local reference search](releases/v0.98/README.md) · `/sources Who painted the Mona Lisa?` displays up to three related excerpts from indexed reference works.
+
+[Comparative geography and science](releases/v0.99/README.md) · Ask “Which planet is hotter, Mercury or Venus?” or “What is the capital of the largest country in South America?” in ordinary chat.
+
+### CSV questions (v0.99 tables)
+Import UTF-8 CSV under Books, select its number and use Ask table, or type
+`/table 1 sum Profit where Region = West`, `/table 1 Which city had the highest profit?`
+or `/table 1 What was the profit in Boston?`. Check the operation and data row numbers.
+**Estimated interpretation** is experimental; prefer explicit calculations.
+See [evaluation and limits](releases/v0.99-tables/README.md).
+
+Ordinary chat also answers [biographical date questions](releases/v0.99-bio/README.md), e.g. “When was Alan Turing born?”
+
+### Ordinary chat: historical records and dates
+
+Try “When did Marie Curie win the Nobel Prize?”, “Who was US president in 1865?”,
+“Who won the 2019 FIFA Women's World Cup?”, “What day of the week was July 4, 1776?”
+or “Convert 101010 from binary to hexadecimal”. These bundled lookups and calculators
+work without a model download. See [measurements, sources and limits](releases/v0.99-open/README.md).
+World Cup results derived from [The Fjelstul World Cup Database](https://www.github.com/jfjelstul/worldcup),
+© 2023 Joshua C. Fjelstul, Ph.D., [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode).
+
+### Experimental Reference QA
+
+Select **Qwen2.5 Coder 1.5B · Q4** and the **Reference QA** profile. Ask a short
+factual question ending in `?`. When Grove uses a local reference, it shows the
+passage below the generated answer. A consulted passage is not proof. See
+[setup, results and limitations](releases/v0.99-context/README.md).
+
+See the [independent inference and precision audit](releases/v0.99-runtime/README.md) for Qwen3 runtime, position sensitivity and BF16 comparisons.
+
+### Expanded references and learned evidence checks
+
+Reference QA now displays a local question–answer span score for answers found
+in the consulted excerpt. If absent it can show a separately labeled passage found
+**after** generation. Neither is proof. Build the optional 630,000-record DBpedia
+index with `python expand99.py /path/to/dbpedia_csv.tar.gz`. See [downloads,
+training, benchmark results and limits](releases/v0.99-foundation/README.md).
+
+### Evidence reader — answers from your own text
+
+Select **Local tools → Evidence reader**. Paste a passage in **Read & learn** and
+choose **Read with Evidence reader**, or upload text in **Book library**, click
+**Index paragraphs · MiniLM**, and ask a question in chat. Index again after
+adding books. Extracts include the source and a verbatim quote. The optional
+match label describes evidence strength, not verified truth. See [installation,
+training and measured accuracy](releases/v0.99-adapt/README.md).
+
+[Qwen3 Reference QA and experimental adapter](releases/v0.99-lora/README.md)
+
+[Long pasted documents](releases/v0.99-long/README.md): Read & learn → Read with Evidence reader. Separate paragraphs with blank lines. Answers include a section number and quotation when long-document reranking is active.
+
+[Offline cities, airports and time conversion](releases/v0.99-travel/README.md): try “How many miles from JFK to LAX?” or “What is the nearest airport to Mills, Wyoming?” in Default chat.
+
+[Historical US congressional records](releases/v0.99-civic/README.md): ask “Who represented Wyoming in the Senate on January 15, 2007?” or “What state did the US president in 2012 represent in the Senate?”
+
+[Offline knowledge graph](releases/v0.99-graph/README.md): `/graph relations` lists available links. Try `/graph NVDA > ^ticker > headquarters` or ask about the capital of a Nobel winner’s birth country. Also supports session books and imported fact packs.
+
+[Semantic planner](releases/v0.99-plan/README.md): Default chat can now infer paths through the knowledge graph. Try `/plan Which stock exchange lists Microsoft?` or `/plan books` followed by a question about linked facts in session books.
+
+[Optional disk atlas and training audit](releases/v0.99-scale/README.md): build offline with `python scale99.py`, then try `/graph atlas Tokyo, Japan > country > currency code` or `/graph atlas stats`. Population and biography records are historical snapshots.
+
+[Optional supplementary Wikipedia paragraphs](releases/v0.99-prose/README.md) for `/sources`, with revision links and local build instructions.
+
+[Optional semantic answer transfer](releases/v0.99-transfer/README.md) for Local tools → Default with an indexed Natural Questions pack.
+[Review of external AI/data repositories](releases/v0.99-resources/README.md): relevance, licensing cautions, and suggested evaluation paths.
+[Offline AIMA Zebra solver](releases/v0.99-aima/README.md): `/zebra` solves the five-house constraint puzzle.
+[Accuracy-focused repository audit](releases/v0.99-accuracy/README.md): repo priorities and a reproducible PopQA coverage diagnostic.

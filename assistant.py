@@ -7,7 +7,23 @@ from hybrid import evidence
 import reader
 import stem07
 import route53
+import natural87
+import travel99
+import civic99
+import graph99
+import planner99
+import zebra99
+import rank_scale99
+import transfer100
+import scale99
+import prizes99
+import history99
+import football99
+import calendar99
+import numerals99
+import library93
 import geo54
+import compare_facts99
 import bio55
 import working56
 import bank59
@@ -23,6 +39,44 @@ from workspace import recall, context as project_context
 from worker import Worker, discover
 from memory import history, messages
 from pi_ai import classify, vision
+
+
+def _reference_passage(text):
+    """Optional offline passage QA; absence of its indexes/dependencies is non-fatal."""
+    try:
+        import blend99
+        hit = blend99.prose(text)
+        # Require retrieval relevance, the validated strong-match band, and verifier support.
+        return hit if hit and hit[2] >= 3 and len(hit) > 5 and hit[4] >= 1.5 and hit[5] >= 0.5 else None
+    except (ImportError, FileNotFoundError):
+        return None
+
+
+def _infobox_answer(text):
+    """Use only exact article titles and explicit infobox relations."""
+    try:
+        import infobox99
+        return infobox99.answer(text)
+    except (ImportError, FileNotFoundError):
+        return None
+
+
+def _kgconv_answer(text):
+    """Optional exact-alias lookup against the licensed KGConv Wikidata fact graph."""
+    try:
+        import kgconv99
+        return kgconv99.answer(text)
+    except (ImportError, FileNotFoundError):
+        return None
+
+
+def _moviefacts_answer(text):
+    """Optional exact-title movie fact lookup; missing data is non-fatal."""
+    try:
+        import moviefacts99
+        return moviefacts99.answer(text)
+    except (ImportError, FileNotFoundError):
+        return None
 
 
 class Assistant:
@@ -69,6 +123,31 @@ class Assistant:
         if not text:
             raise ValueError('Enter a message')
         policy = self.cfg['profiles'][profile]
+        if zebra := zebra99.answer(text):
+            history(self.db, session, append=(text, zebra))
+            return 'AIMA Zebra solver', zebra
+        if text.partition(' ')[0] == '/plan':
+            query = text.partition(' ')[2].strip()
+            if query.startswith('books '):
+                import book_plan99
+                answer = book_plan99.answer(self.db,session,query[6:])
+            else:
+                answer = planner99.answer(query)
+            answer = answer or 'No supported graph plan. Try /graph relations.'
+            history(self.db, session, append=(text,answer))
+            return 'Semantic planner', answer
+        if text.partition(' ')[0] == '/graph':
+            if text.startswith('/graph atlas '):
+                answer = scale99.query(text[13:].strip())
+            else:
+                answer = graph99.answer(text,self.packs,self.db,session) or graph99.HELP
+            history(self.db,session,append=(text,answer))
+            return 'Knowledge graph',answer
+        if text.partition(' ')[0] == '/sources':
+            import sources98
+            answer = sources98.respond(text.partition(' ')[2].strip())
+            history(self.db, session, append=(text, answer))
+            return 'Reference passages', answer
         if text.startswith("/library47 "):
             import library47
             answer = library47.respond(text.partition(" ")[2].strip())
@@ -244,19 +323,42 @@ class Assistant:
             answer=respond(text[6:])
             history(self.db,session,append=(text,answer))
             return 'Word selector',answer
-        if text == '/readbooks' or text.startswith('/readbooks '):
+        if text.partition(' ')[0] == '/table':
+            import table_chat99
+            answer = table_chat99.respond(self.db, session, text.partition(' ')[2])
+            history(self.db, session, append=(text, answer))
+            return 'Table QA', answer
+        if text == '/indexbooks':
+            answer = library93.build(self.db, session)
+            history(self.db, session, append=(text, answer))
+            return 'Hybrid index', answer
+        if text.partition(' ')[0] in ('/readbooks','/readbooks81','/readbooks93'):
             import book81
-            answer = book81.respond(self.db, session, text.partition(' ')[2])
+            cmd, _, query = text.partition(' ')
+            answer = None
+            if cmd != '/readbooks81':
+                answer = library93.answer(self.db, session, query, rerank=cmd == '/readbooks')
+            answer = answer or book81.respond(self.db, session, query)
             history(self.db, session, append=(text, answer))
             return 'Paragraph reader', answer
-        if text.partition(' ')[0] in ('/bookchoice', '/bookchoice79'):
+        if text.partition(' ')[0] in ('/bookchoice', '/bookchoice79', '/bookchoice83'):
             if text.startswith('/bookchoice79'):
                 from choice79 import respond as choose_book
-            else:
+            elif text.startswith('/bookchoice83'):
                 from library84 import choose as choose_book
+            else:
+                from library96 import choose as choose_book
             answer = choose_book(self.db, session, text.partition(' ')[2])
             history(self.db, session, append=(text, answer))
             return 'Open-book choice', answer
+        if text.partition(' ')[0] == '/stablechoice':
+            import stable91
+            if model != teacher11.NAME:
+                return 'Guide', 'Select '+teacher11.NAME+' for /stablechoice or use /choose.'
+            self.load_engine(model)
+            answer = stable91.choose(self.engine, text.partition(' ')[2])
+            history(self.db, session, append=(text, answer))
+            return 'Mirrored choice · '+model, answer
         if text.startswith(('/choose ', '/choose09 ')):
             command, _, question = text.partition(' ')
             if command == '/choose09':
@@ -332,8 +434,19 @@ class Assistant:
 
         saved = correction(self.db, session, text)
         if saved is None:
+            if not grounding and profile == 'Evidence reader':
+                import evidence_chat99
+                if extracted := evidence_chat99.answer(self.db, session, text):
+                    history(self.db, session, append=(text, extracted))
+                    return 'Evidence reader', extracted
             if not grounding and (bank := bank59.route(self.db, session, text)):
                 return bank
+            if not grounding and (number := numerals99.answer(text)):
+                history(self.db, session, append=(text, number))
+                return "Numerals", number
+            if not grounding and key.startswith('convert ') and (travel := travel99.route(text)):
+                history(self.db, session, append=(text, travel))
+                return 'Travel', travel
             request=stem07.translate(text)
             if request:
                 answer=stem07.dispatch(request)
@@ -359,6 +472,8 @@ class Assistant:
             route,answer = 'Reader',learned
         elif not grounding and (working := working56.route(text,recent)):
             route,answer = working
+        elif not grounding and (comparison := compare_facts99.route(text)):
+            route,answer = comparison
         elif not grounding and not text.startswith("/") and (linked := geo54.route(text,recent)):
             route,answer = linked
         elif not grounding and not text.startswith("/") and (person := bio55.route(text,recent)):
@@ -399,6 +514,44 @@ class Assistant:
                 route,answer='Library',quoted
             elif not grounding and re.match(r'^(what is|what are|who is|define|tell me about) ',key) and (refs:=packs08.evidence(self.packs,text,strict=True)):
                 route,answer='Knowledge packs','\n'.join(body+' '+src for src,body in refs[:2])
+            elif not grounding and (linked := graph99.answer(text,self.packs)):
+                route, answer = 'Knowledge graph', linked
+            elif not grounding and (civic := civic99.answer(text)):
+                route, answer = "Congress", civic
+            elif not grounding and (travel := travel99.route(text)) and not (
+                travel.startswith("Which city?")
+                and model == 'Local tools'
+                and profile == 'Default'
+                and (fact := _kgconv_answer(text))
+            ):
+                route, answer = "Travel", travel
+            elif not grounding and model == 'Local tools' and profile == 'Default' and (movie_fact := _moviefacts_answer(text)):
+                route, answer = 'Movie facts', movie_fact
+            elif not grounding and model == 'Local tools' and profile == 'Default' and (fact := _kgconv_answer(text)):
+                route, answer = 'Wikidata facts', fact
+            elif not grounding and (day := calendar99.answer(text)):
+                route, answer = "Calendar", day
+            elif not grounding and (game := football99.answer(text)):
+                route, answer = "Football", game
+            elif not grounding and (office := history99.answer(text)):
+                route, answer = "History", office
+            elif not grounding and (date_answer := prizes99.answer(text)):
+                route, answer = "Biography", date_answer
+            elif not grounding and (lookup := natural87.route(text)) and (model == "Local tools" or lookup[0] != "Dictionary"):
+                route, answer = lookup
+            elif not grounding and model == 'Local tools' and (hit := library93.answer(self.db,session,text,automatic=True)):
+                route, answer = 'Hybrid library', hit
+            elif not grounding and profile == 'Default' and (planned := planner99.answer(text)):
+                route, answer = 'Semantic planner', planned
+            elif not grounding and model == 'Local tools' and profile == 'Default' and (atlas := rank_scale99.answer(text)):
+                route, answer = 'Local atlas', atlas
+            elif not grounding and model == 'Local tools' and profile == 'Default' and (fact := _infobox_answer(text)):
+                route, answer = 'Infobox facts', fact
+            elif not grounding and model == 'Local tools' and profile == 'Default' and (related := transfer100.answer(self.packs,text)):
+                route, answer = 'Semantic transfer', related
+            elif not grounding and model == 'Local tools' and profile == 'Default' and not text.startswith('/') and (reference := _reference_passage(text)):
+                value, citation = reference[:2]
+                route, answer = 'Reference passages', f'{value}\n\nSuggested extract · {citation}'
             elif model == 'Local tools':
                 route, answer = 'Guide', 'Try “current time”, “recall” or a knowledge topic. Select a model for text generation.'
             else:
@@ -411,6 +564,17 @@ class Assistant:
                     text = question
                 route = model
                 path = self.cfg['models'][model]
+                if path.startswith('ollama:'):
+                    import ollama88
+                    if grounding:
+                        policy += '\nAnswer from these excerpts and cite their filenames:\n'+grounding
+                    answer = ollama88.complete(path[7:], text, policy, recent, self.cfg.get('ollama_context', 8192))
+                    if grounding:
+                        text = request
+                        answer += '\n\nRetrieved evidence:\n'+grounding
+                        route = 'Grounded · '+model
+                    history(self.db, session, append=(text, answer))
+                    return route, answer
                 gguf = path.endswith('.gguf')
                 self.load_engine(model)
                 if gguf:
@@ -418,9 +582,33 @@ class Assistant:
                         policy += '\nAnswer from these excerpts and cite their filenames:\n'+grounding
                     prompt = messages(text, policy, recent, self.engine.tokenize)
                     if model == qwen09.NAME:
+                        note = None
+                        if not grounding and profile == 'Reference QA':
+                            import reference_lora99
+                            prompt, note = reference_lora99.prepare(self.engine, self.packs, prompt)
                         answer=qwen09.complete(self.engine,prompt)
+                        if note:
+                            route = 'Reference QA · '+model
+                            answer += '\n\n'+note
                     elif model == teacher11.NAME:
+                        hit = None
+                        if not grounding and profile == 'Reference QA':
+                            import context99
+                            hit = context99.retrieve(text)
+                            if hit:
+                                augmented = context99.augment(prompt, hit)
+                                tokens = self.engine.tokenize(teacher11.prompt(augmented).encode(), add_bos=False, special=True)
+                                if len(tokens) + 192 <= self.engine.n_ctx():
+                                    prompt = augmented
+                                else:
+                                    hit = None
                         answer=teacher11.complete(self.engine,prompt)
+                        if hit:
+                            import corroborate99
+                            title, source, excerpt = hit
+                            check = corroborate99.report(text, answer, excerpt)
+                            route = 'Reference QA · '+model
+                            answer += f'\n\nReference consulted: {title} · {source}\n“{excerpt}”\n{check}'
                     else:
                         answer = self.engine.create_chat_completion(messages=prompt, max_tokens=128)['choices'][0]['message']['content']
                 else:

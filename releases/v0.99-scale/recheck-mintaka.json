@@ -1,0 +1,8 @@
+{
+  "split": "mintaka",
+  "changes": {
+    "removed": 35,
+    "removed_correct": 3,
+    "fallback_correct": 0
+  }
+}

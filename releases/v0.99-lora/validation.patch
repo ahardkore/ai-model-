@@ -1,0 +1,22 @@
+--- validate_lora99.py
++++ validate_lora99.py
+@@ -8,3 +8,3 @@
+ from compare89 import PROFILE
+-import qwen09, packs08, compare_lora99, related99
++import qwen09, packs08, compare_lora99
+ 
+@@ -12,3 +12,2 @@
+ def run(folder, start, count):
+-    direct = Counter()
+     stats = Counter()
+@@ -53,6 +52,2 @@
+                 route, b = ask("Reference QA")
+-                with packs08.connect(packs) as db:
+-                    row = related99.lookup(db, q)
+-                retrieved = compare_lora99.grade(row[1] if row else "", refs)
+-                tally(direct, retrieved[0], b[0])
+                 routes[route] += 1
+@@ -65,3 +60,2 @@
+         start=start,
+-        direct_to_hybrid=direct,
+         exact=stats,

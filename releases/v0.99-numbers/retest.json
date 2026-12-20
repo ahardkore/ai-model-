@@ -1,0 +1,26 @@
+{
+  "exhaustive": {
+    "total": 3999,
+    "both": 3999
+  },
+  "roman": {
+    "total": 150,
+    "before": 0,
+    "after": 150
+  },
+  "decimal": {
+    "total": 150,
+    "before": 0,
+    "after": 150
+  },
+  "hex": {
+    "total": 150,
+    "before": 0,
+    "after": 150
+  },
+  "binary": {
+    "total": 150,
+    "before": 0,
+    "after": 150
+  }
+}

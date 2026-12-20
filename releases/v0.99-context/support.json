@@ -1,0 +1,39 @@
+{
+  "start": 600,
+  "exact": {
+    "total": 100,
+    "old": 7,
+    "new": 11,
+    "fixed": 6,
+    "regressed": 2
+  },
+  "direct": {
+    "total": 100,
+    "old": 7,
+    "new": 10,
+    "fixed": 6,
+    "regressed": 3
+  },
+  "retained": {
+    "total": 8,
+    "old": 0,
+    "new": 1,
+    "fixed": 1,
+    "regressed": 0
+  },
+  "retrieved": {
+    "total": 36,
+    "old": 4,
+    "new": 9,
+    "fixed": 6,
+    "regressed": 1
+  },
+  "contains": {
+    "total": 100,
+    "old": 11,
+    "new": 15,
+    "fixed": 6,
+    "regressed": 2
+  },
+  "seconds": 191.74
+}

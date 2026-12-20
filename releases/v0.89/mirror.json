@@ -1,0 +1,11 @@
+{
+  "start": 100,
+  "requested": 100,
+  "paired": {
+    "total": 100,
+    "old": 44,
+    "new": 50,
+    "fixed": 17,
+    "regressed": 11
+  }
+}

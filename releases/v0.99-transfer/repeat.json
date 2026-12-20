@@ -1,0 +1,27 @@
+{
+  "start": 2700,
+  "stats": {
+    "total": 500,
+    "old": 0,
+    "new": 33,
+    "fixed": 33,
+    "lost": 0,
+    "transfers": 40
+  },
+  "thresholds": {
+    "-100_returned": 423,
+    "-100_correct": 116,
+    "-1_returned": 95,
+    "-1_correct": 67,
+    "0_returned": 40,
+    "0_correct": 33,
+    "1_returned": 18,
+    "1_correct": 16,
+    "1.5_returned": 5,
+    "1.5_correct": 4,
+    "2_returned": 2,
+    "2_correct": 2,
+    "2.5_returned": 1,
+    "2.5_correct": 1
+  }
+}

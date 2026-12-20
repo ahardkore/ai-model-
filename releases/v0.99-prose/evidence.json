@@ -1,0 +1,15 @@
+{
+  "start": 1300,
+  "stats": {
+    "total": 100,
+    "new_source_visible": 22,
+    "old_1": 11,
+    "new_1": 12,
+    "fixed_1": 1,
+    "lost_1": 0,
+    "old_3": 15,
+    "new_3": 15,
+    "fixed_3": 1,
+    "lost_3": 1
+  }
+}

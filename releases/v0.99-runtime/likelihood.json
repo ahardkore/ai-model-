@@ -1,0 +1,35 @@
+{
+  "model": "small",
+  "start": 44,
+  "seconds": 69.56,
+  "paired": {
+    "sum": {
+      "total": 32,
+      "old": 14,
+      "new": 12,
+      "fixed": 7,
+      "regressed": 9
+    },
+    "mean": {
+      "total": 32,
+      "old": 14,
+      "new": 14,
+      "fixed": 9,
+      "regressed": 9
+    },
+    "relative": {
+      "total": 32,
+      "old": 14,
+      "new": 13,
+      "fixed": 8,
+      "regressed": 9
+    },
+    "relative_mean": {
+      "total": 32,
+      "old": 14,
+      "new": 11,
+      "fixed": 5,
+      "regressed": 8
+    }
+  }
+}

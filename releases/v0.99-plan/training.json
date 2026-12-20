@@ -1,0 +1,22 @@
+{
+  "rows": 973,
+  "counts": {
+    "other": 510,
+    "language": 93,
+    "currency": 117,
+    "neighbor": 40,
+    "capital": 31,
+    "currency code": 18,
+    "country": 14,
+    "region": 20,
+    "company": 10,
+    "headquarters": 30,
+    "sector": 15,
+    "industry": 15,
+    "founded": 15,
+    "exchange": 15,
+    "ticker": 10,
+    "winner": 10,
+    "award": 10
+  }
+}

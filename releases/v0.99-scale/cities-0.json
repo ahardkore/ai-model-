@@ -1,0 +1,21 @@
+{
+  "stats": {
+    "names": 6941,
+    "reference": 6658,
+    "municipality": 97,
+    "municipality_correct": 97,
+    "total": 1000,
+    "old": 0,
+    "new": 671,
+    "lost": 0,
+    "fixed": 671,
+    "unique": 505,
+    "unique_correct": 490,
+    "atlas_correct": 671
+  },
+  "routes": {
+    "Local atlas": 688,
+    "Guide": 307,
+    "Semantic planner": 5
+  }
+}

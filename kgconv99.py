@@ -1,7 +1,8 @@
 """Optional offline factual lookup over KGConv's Wikidata root-neighbourhood graph.
 
 Only Wikidata triples and their labels are indexed. Generated question text,
-answers and model weights are not imported.
+answers and model weights are not imported. Besides known relations, exact
+property labels in simple possessive/of question forms are supported.
 """
 
 import hashlib
@@ -107,15 +108,31 @@ def build(root, path=INDEX):
     return count
 
 
+def _generic_question(question):
+    """Extract exact property/entity pairs from simple possessive and of-forms."""
+    q = " ".join(question.strip().rstrip("?.! ").split())
+    patterns = (
+        (r"^(?:what|who|which|when|where)\s+(?:is|was|are|were)\s+(.+?)[’']s\s+(.+)$", True),
+        (r"^(?:what|who|which|when|where)\s+(?:is|was|are|were)\s+(?:the\s+)?(.+?)\s+of\s+(.+)$", False),
+    )
+    for pattern, possessive in patterns:
+        if match := re.fullmatch(pattern, q, re.I):
+            if possessive:
+                return match[2].strip(), match[1].strip()
+            return match[1].strip(), match[2].strip()
+
+
 def answer(question, path=INDEX):
     parsed = infobox99.parse_question(question)
+    if parsed is None:
+        parsed = _generic_question(question)
     if not parsed or not Path(path).is_file():
         return
     relation, subject = parsed
     subject_key = normalize(subject)
     if not subject_key:
         return
-    aliases = {normalize(x) for x in infobox99.FIELD_ALIASES[relation]}
+    aliases = {normalize(x) for x in infobox99.FIELD_ALIASES.get(relation, {relation})}
     aliases.add(normalize(relation))
     with closing(sqlite3.connect(path)) as db:
         db.row_factory = sqlite3.Row

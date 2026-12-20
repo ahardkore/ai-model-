@@ -3,7 +3,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 import dense64, dense28, packs08, select65 as m
 
 
-def run(db):
+def run(db, sample_size=16000, seed=65):
     path = dense64.INDEX
     digest, keys, v = dense28.load(path, path.stat().st_mtime_ns)
     assert digest == dense28.version(db)
@@ -12,7 +12,8 @@ def run(db):
         for r in db.execute("select s,subject,value from facts where pack='nq'")
     }
     rows = [data[k.decode()] for k in keys]
-    ids = np.random.default_rng(65).permutation(len(rows))[:16000]
+    ids = np.random.default_rng(seed).permutation(len(rows))[:sample_size]
+    ids = ids[: len(ids) // 64 * 64]
     X = []
     Y = []
     for batch in ids.reshape(-1, 64):

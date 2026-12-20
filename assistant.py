@@ -46,8 +46,8 @@ def _reference_passage(text):
     try:
         import blend99
         hit = blend99.prose(text)
-        # Require retrieval relevance, the validated strong-match band, and verifier support.
-        return hit if hit and hit[2] >= 3 and len(hit) > 5 and hit[4] >= 1.5 and hit[5] >= 0.5 else None
+        # Keep the terminal fallback and blend.answer on the same abstention policy.
+        return hit if blend99.supported(hit) else None
     except (ImportError, FileNotFoundError):
         return None
 

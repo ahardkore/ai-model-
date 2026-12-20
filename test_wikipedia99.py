@@ -89,6 +89,10 @@ class WikipediaIndex(unittest.TestCase):
             self.assertIn("CC BY-SA", hits[0][2])
             self.assertIn("Douglas_Adams", hits[0][2])
             self.assertIn("no revision ID supplied", hits[0][2])
+            from evaluate_wikipedia99 import evaluate
+            metrics = evaluate(root, index, limit=1, seed=1, k=5)
+            self.assertEqual(metrics["queries"], 1)
+            self.assertEqual(metrics["hybrid_recall_at_k"], 1.0)
 
     def test_build_and_search_answerdotai_parquet(self):
         try:

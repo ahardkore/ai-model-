@@ -1,0 +1,85 @@
+[
+  {
+    "name": "wide-base-lr0015",
+    "lr": 0.0015,
+    "kw": {},
+    "width": 128,
+    "layers": 3,
+    "heads": 8
+  },
+  {
+    "name": "wide-base-lr002",
+    "lr": 0.002,
+    "kw": {},
+    "width": 128,
+    "layers": 3,
+    "heads": 8
+  },
+  {
+    "name": "wide-base-lr004",
+    "lr": 0.004,
+    "kw": {},
+    "width": 128,
+    "layers": 3,
+    "heads": 8
+  },
+  {
+    "name": "wide-lean-lr003",
+    "lr": 0.003,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 128,
+    "layers": 3,
+    "heads": 8
+  },
+  {
+    "name": "small-base-lr003",
+    "lr": 0.003,
+    "kw": {},
+    "width": 32,
+    "layers": 1,
+    "heads": 1,
+    "context": 32
+  },
+  {
+    "name": "small-base-lr0015",
+    "lr": 0.0015,
+    "kw": {},
+    "width": 32,
+    "layers": 1,
+    "heads": 1,
+    "context": 32
+  },
+  {
+    "name": "small-lean-lr004",
+    "lr": 0.004,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 32,
+    "layers": 1,
+    "heads": 1,
+    "context": 32
+  },
+  {
+    "name": "small-lean-lr006",
+    "lr": 0.006,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 32,
+    "layers": 1,
+    "heads": 1,
+    "context": 32
+  }
+]

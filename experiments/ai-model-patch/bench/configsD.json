@@ -1,0 +1,47 @@
+[
+  { "name": "chat-base-lr003", "lr": 0.003, "kw": {} },
+  { "name": "chat-base-lr0015", "lr": 0.0015, "kw": {} },
+  {
+    "name": "chat-lean-lr004",
+    "lr": 0.004,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "chat-lean-lr006",
+    "lr": 0.006,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "chat-lean-lr008",
+    "lr": 0.008,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "chat-muon-full-lr02",
+    "lr": 0.02,
+    "kw": {
+      "muon": true,
+      "scaled_init": true,
+      "qk_norm": true,
+      "relu2": true,
+      "embed_norm": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  }
+]

@@ -1,0 +1,79 @@
+[
+  { "name": "base-lr004", "lr": 0.004, "kw": {} },
+  { "name": "base-lr006", "lr": 0.006, "kw": {} },
+  { "name": "base-lr008", "lr": 0.008, "kw": {} },
+  {
+    "name": "lean-lr004",
+    "lr": 0.004,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "lean-lr006",
+    "lr": 0.006,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "lean-lr008",
+    "lr": 0.008,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "lean-lr01",
+    "lr": 0.01,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "lean-scaled-lr006",
+    "lr": 0.006,
+    "kw": {
+      "scaled_init": true,
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "lean-embednorm-lr006",
+    "lr": 0.006,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "embed_norm": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  {
+    "name": "lean-lr006-1600",
+    "lr": 0.006,
+    "steps": 1600,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    }
+  },
+  { "name": "base-lr003-1600", "lr": 0.003, "steps": 1600, "kw": {} }
+]

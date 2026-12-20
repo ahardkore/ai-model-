@@ -1,0 +1,91 @@
+[
+  {
+    "name": "wide-base-lr003",
+    "lr": 0.003,
+    "kw": {},
+    "width": 128,
+    "layers": 3,
+    "heads": 8,
+    "context": 64
+  },
+  {
+    "name": "wide-lean-lr004",
+    "lr": 0.004,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 128,
+    "layers": 3,
+    "heads": 8,
+    "context": 64
+  },
+  {
+    "name": "wide-lean-lr006",
+    "lr": 0.006,
+    "kw": {
+      "qk_norm": true,
+      "relu2": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 128,
+    "layers": 3,
+    "heads": 8,
+    "context": 64
+  },
+  {
+    "name": "wide-muon-full-lr01",
+    "lr": 0.01,
+    "kw": {
+      "muon": true,
+      "scaled_init": true,
+      "qk_norm": true,
+      "relu2": true,
+      "embed_norm": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 128,
+    "layers": 3,
+    "heads": 8,
+    "context": 64
+  },
+  {
+    "name": "wide-muon-full-lr02",
+    "lr": 0.02,
+    "kw": {
+      "muon": true,
+      "scaled_init": true,
+      "qk_norm": true,
+      "relu2": true,
+      "embed_norm": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 128,
+    "layers": 3,
+    "heads": 8,
+    "context": 64
+  },
+  {
+    "name": "wide-muon-full-lr02-250steps",
+    "lr": 0.02,
+    "steps": 250,
+    "kw": {
+      "muon": true,
+      "scaled_init": true,
+      "qk_norm": true,
+      "relu2": true,
+      "embed_norm": true,
+      "warmdown": 0.8,
+      "weight_decay": 0.1
+    },
+    "width": 128,
+    "layers": 3,
+    "heads": 8,
+    "context": 64
+  }
+]

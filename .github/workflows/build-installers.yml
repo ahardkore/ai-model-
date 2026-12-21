@@ -4,22 +4,26 @@
 #   pi-installer-v1.0.0        grove-1.0.0.tar.gz + install-pi.sh + grove-1.0.0.manifest.json
 #                              (the Raspberry Pi installer payload; built and tested on Linux)
 #
-# The Windows job runs packaging/windows/build-windows.ps1 exactly as documented in
-# packaging/README.md (it downloads the embeddable Python and the pinned packages).
-# On failure each job files a debug issue with the log tail, so runs can be diagnosed
-# without downloading run logs.
+# Packaging lives under ai-model-deliverables/packaging. The Windows job runs
+# windows/build-windows.ps1, which downloads the embeddable Python and pinned packages.
+# On failure each job adds a diagnostic issue with the relevant log tail.
 name: build-installers
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'packaging/**'
+      - 'ai-model-deliverables/packaging/**'
       - '.github/workflows/build-installers.yml'
+
 jobs:
   windows-installer:
     runs-on: windows-latest
     permissions:
       contents: write
+      issues: write
+    defaults:
+      run:
+        working-directory: ai-model-deliverables/packaging
     steps:
       - uses: actions/checkout@v5
 
@@ -30,85 +34,130 @@ jobs:
       - name: Build GroveSetup-1.0.0.exe
         shell: pwsh
         run: |
-          $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -File -ErrorAction SilentlyContinue |
             Sort-Object FullName | Select-Object -First 1
           if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
+          $script = 'windows\build-windows.ps1'
+          $archive = 'releases-build\grove-1.0.0.tar.gz'
+          if (-not (Test-Path -LiteralPath $archive)) { throw "no such archive: $archive" }
           Write-Host "Using $($iscc.FullName)"
-          & powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build-windows.ps1 -Archive packaging\releases-build\grove-1.0.0.tar.gz -Version 1.0.0 -Iscc $iscc.FullName 2>&1 |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Archive $archive -Version 1.0.0 -Iscc $iscc.FullName 2>&1 |
             Tee-Object -FilePath build-windows.log
           if ($LASTEXITCODE -ne 0) { throw "build-windows.ps1 failed with exit code $LASTEXITCODE (see build-windows.log)" }
 
       - name: Smoke test the installer on this machine
         shell: pwsh
         run: |
-          $setup = 'packaging\windows\dist\GroveSetup-1.0.0.exe'
-          if (-not (Test-Path $setup)) { throw "missing $setup" }
-          Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\grove-test' -Wait
-          foreach ($f in 'app\dashboard.py','app\settings.json','python\python.exe','Grove.cmd') {
-            if (-not (Test-Path "C:\grove-test\$f")) { throw "installer did not place $f" }
+          $ErrorActionPreference = 'Stop'
+          $setup = 'windows\dist\GroveSetup-1.0.0.exe'
+          if (-not (Test-Path -LiteralPath $setup)) { throw "missing $setup" }
+          $installDir = Join-Path $env:RUNNER_TEMP 'grove-test'
+          if (Test-Path -LiteralPath $installDir) { Remove-Item -LiteralPath $installDir -Recurse -Force }
+          $installArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$installDir`"")
+          $installer = Start-Process -FilePath $setup -ArgumentList $installArgs -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "installer exited with code $($installer.ExitCode)" }
+          foreach ($relative in 'app\dashboard.py', 'app\settings.json', 'python\python.exe', 'Grove.cmd') {
+            $path = Join-Path $installDir $relative
+            if (-not (Test-Path -LiteralPath $path)) { throw "installer did not place $path" }
           }
-          $out = Join-Path $env:TEMP 'dash.out.txt'; $err = Join-Path $env:TEMP 'dash.err.txt'
-          $proc = Start-Process -FilePath 'C:\grove-test\python\python.exe' -ArgumentList 'dashboard.py' -WorkingDirectory 'C:\grove-test\app' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          $out = Join-Path $env:TEMP 'dash.out.txt'
+          $err = Join-Path $env:TEMP 'dash.err.txt'
+          $proc = $null
           $ok = $false
-          foreach ($i in 1..30) {
-            Start-Sleep -Seconds 1
-            try {
-              $r = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 2
-              if ($r.StatusCode -eq 200) { $ok = $true; break }
-            } catch { }
+          try {
+            $proc = Start-Process -FilePath (Join-Path $installDir 'python\python.exe') -ArgumentList 'dashboard.py' -WorkingDirectory (Join-Path $installDir 'app') -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            foreach ($i in 1..30) {
+              Start-Sleep -Seconds 1
+              try {
+                $r = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 2
+                if ($r.StatusCode -eq 200) { $ok = $true; break }
+              } catch { }
+            }
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
           }
-          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-          if (-not $ok) { Get-Content $err -ErrorAction SilentlyContinue | Write-Host; throw 'installed Grove did not serve chat.html on 127.0.0.1:8080' }
+          if (-not $ok) {
+            if (Test-Path -LiteralPath $err) { Get-Content $err | Write-Host }
+            throw 'installed Grove did not serve chat.html on 127.0.0.1:8080'
+          }
           Write-Host 'Installer smoke test passed: dashboard served HTTP 200.'
 
-      - name: Publish to the windows installer release
+      - name: Publish to the Windows installer release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $exe = 'packaging\windows\dist\GroveSetup-1.0.0.exe'
-          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-          Set-Content -Path "$exe.sha256" -Value "$sha  GroveSetup-1.0.0.exe"
+          $ErrorActionPreference = 'Stop'
+          $exe = 'windows\dist\GroveSetup-1.0.0.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw "missing $exe" }
+          $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaFile = "${exe}.sha256"
+          Set-Content -Path $shaFile -Value "$sha  GroveSetup-1.0.0.exe" -Encoding ascii
           Write-Host "SHA256 $sha"
-          $null = gh release view windows-installer-v1.0.0 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            gh release create windows-installer-v1.0.0 --target $env:GITHUB_SHA -t 'Grove 1.0.0 - Windows installer' -n 'Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml running packaging/windows/build-windows.ps1, then smoke-tested on the runner: silent install followed by dashboard.py serving chat.html over HTTP 200. Limits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.0.exe.sha256.'
+          gh release view windows-installer-v1.0.0 2>$null
+          $viewExitCode = $LASTEXITCODE
+          if ($viewExitCode -ne 0) {
+            $notes = "Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml, then smoke-tested on the runner: silent install followed by dashboard.py serving chat.html over HTTP 200.`n`nLimits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.0.exe.sha256."
+            gh release create windows-installer-v1.0.0 --target $env:GITHUB_SHA --title 'Grove 1.0.0 - Windows installer' --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
           }
-          gh release upload windows-installer-v1.0.0 $exe "$exe.sha256" --clobber
+          gh release upload windows-installer-v1.0.0 $exe $shaFile --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
           gh release edit windows-installer-v1.0.0 --notes-append "Build $env:GITHUB_SHA. SHA256 $sha. Installer smoke test passed on the runner."
+          if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit code $LASTEXITCODE" }
 
       - name: Report failure
         if: failure()
+        continue-on-error: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $body = "build-installers run $env:GITHUB_RUN_ID (windows-installer) failed."
-          foreach ($f in 'build-windows.log') {
-            if (Test-Path $f) {
-              $body += "`n`nTail of ${f}:`n"
-              $body += (Get-Content $f -Tail 80 | Out-String)
-            }
+          $body = "build-installers run $env:GITHUB_RUN_ID (windows-installer) failed.`nRun: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          if (Test-Path -LiteralPath 'build-windows.log') {
+            $body += "`n`nTail of build-windows.log:`n"
+            $body += (Get-Content 'build-windows.log' -Tail 80 | Out-String)
           }
-          $body | Out-File -Encoding utf8 debug-body.md
-          gh issue create --title "build-installers windows failure (run $env:GITHUB_RUN_ID)" --body-file debug-body.md
+          $body | Set-Content -Path debug-body.md -Encoding utf8
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $body -Encoding utf8
+          gh issue create --title "build-installers Windows failure (run $env:GITHUB_RUN_ID)" --body-file debug-body.md
+          if ($LASTEXITCODE -ne 0) { Write-Warning "Could not create diagnostic issue (gh exit $LASTEXITCODE). Details are in the job summary." }
 
   pi-installer:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
+    defaults:
+      run:
+        working-directory: ai-model-deliverables/packaging
     steps:
       - uses: actions/checkout@v5
 
-      - name: Publish to the raspberry pi installer release
+      - name: Publish to the Raspberry Pi installer release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -e
-          cd packaging
-          sha256sum releases-build/grove-1.0.0.tar.gz
+          set -Eeuo pipefail
+          exec > >(tee -a "$GITHUB_WORKSPACE/ai-model-deliverables/packaging/build-pi.log") 2>&1
+          archive='releases-build/grove-1.0.0.tar.gz'
+          manifest='releases-build/grove-1.0.0.manifest.json'
+          test -s "$archive"
+          test -s "$manifest"
+          bash -n pi/install-pi.sh
+          actual_sha=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          manifest_sha=$(python3 -c 'import json; print(json.load(open("releases-build/grove-1.0.0.manifest.json"))["sha256"])')
+          actual_size=$(stat -c '%s' "$archive")
+          manifest_size=$(python3 -c 'import json; print(json.load(open("releases-build/grove-1.0.0.manifest.json"))["size"])')
+          printf 'Archive SHA256: %s\nArchive size: %s\n' "$actual_sha" "$actual_size"
+          if [[ "$actual_sha" != "$manifest_sha" || "$actual_size" != "$manifest_size" ]]; then
+            echo 'Archive does not match the SHA-256 or size in its manifest.' >&2
+            exit 1
+          fi
           if ! gh release view pi-installer-v1.0.0 >/dev/null 2>&1; then
-            gh release create pi-installer-v1.0.0 --target "$GITHUB_SHA" -t 'Grove 1.0.0 - Raspberry Pi installer' -n 'Grove 1.0.0 for 64-bit Raspberry Pi OS (aarch64, Python 3.11+).
+            cat > pi-release-notes.md <<'EOF'
+          Grove 1.0.0 for 64-bit Raspberry Pi OS (aarch64, Python 3.11+).
 
           Install:
             sh install-pi.sh --archive grove-1.0.0.tar.gz        # add --voice for the voice service
@@ -116,13 +165,30 @@ jobs:
 
           The script never runs apt and never starts services by itself. grove-1.0.0.manifest.json carries the archive SHA-256 for the updater.
 
-          Verified on Linux (x86, --force): dry run, approved install into a scratch folder, pinned venv, native engine build (g++), dashboard serving chat.html over HTTP 200 from the installed tree, and grove_update.py status. Not yet run on a physical Pi.'
+          Verified on Linux (x86, --force): dry run, approved install into a scratch folder, pinned venv, native engine build (g++), dashboard serving chat.html over HTTP 200 from the installed tree, and grove_update.py status. Not yet run on a physical Pi.
+          EOF
+            gh release create pi-installer-v1.0.0 --target "$GITHUB_SHA" --title 'Grove 1.0.0 - Raspberry Pi installer' --notes-file pi-release-notes.md
           fi
-          gh release upload pi-installer-v1.0.0 releases-build/grove-1.0.0.tar.gz releases-build/grove-1.0.0.manifest.json pi/install-pi.sh --clobber
+          gh release upload pi-installer-v1.0.0 "$archive" "$manifest" pi/install-pi.sh --clobber
 
       - name: Report failure
         if: failure()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --title "build-installers pi failure (run $GITHUB_RUN_ID)" --body "build-installers run $GITHUB_RUN_ID (pi-installer) failed. See the run for the log."
+          set -Eeuo pipefail
+          body='build-installers Raspberry Pi job failed.'
+          {
+            printf 'build-installers run %s (pi-installer) failed.\nRun: %s/%s/actions/runs/%s\n\n' "$GITHUB_RUN_ID" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            if [[ -f build-pi.log ]]; then
+              printf 'Tail of build-pi.log:\n'
+              tail -n 80 build-pi.log
+            else
+              printf 'No build-pi.log was produced.\n'
+            fi
+          } > debug-body.md
+          cat debug-body.md >> "$GITHUB_STEP_SUMMARY"
+          if ! gh issue create --title "build-installers Raspberry Pi failure (run $GITHUB_RUN_ID)" --body-file debug-body.md; then
+            echo '::warning::Could not create diagnostic issue; details are in the job summary.'
+          fi

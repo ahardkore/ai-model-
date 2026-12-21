@@ -4,7 +4,7 @@ from http.client import HTTPConnection, HTTPException
 import json
 
 
-def complete(tag, question, policy, recent, context=8192):
+def complete(tag, question, policy, recent, context=8192, max_tokens=None):
     if not tag.strip():
         raise ValueError("Specify an installed model after ollama:")
     messages = [{"role": "system", "content": policy}] if policy else []
@@ -19,6 +19,8 @@ def complete(tag, question, policy, recent, context=8192):
         stream=False,
         options=dict(num_ctx=int(context), temperature=0),
     )
+    if max_tokens is not None:
+        payload["options"]["num_predict"] = int(max_tokens)
     conn = HTTPConnection("127.0.0.1", 11434, timeout=180)
     try:
         conn.request(

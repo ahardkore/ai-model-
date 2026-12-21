@@ -1,0 +1,17 @@
+name: Dashboard regression tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m unittest test_grove_ollama test_chat_model_setup test_v88 test_stem07 test_code_workspace test_hardening test_books test_tools test_studio test_workspace test_runtime test_assistant test_linked test_knowledge test_dialogue
+        env:
+          OPENBLAS_NUM_THREADS: '1'

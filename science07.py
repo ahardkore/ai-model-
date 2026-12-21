@@ -104,10 +104,17 @@ FORMULAS={
     'flow':('area:m^2 speed:m/s','m^3/s','Q = A v',operator.mul),
     'gas':('amount:mol temperature:K volume:m^3','Pa','Ideal gas: P = n R T / V',lambda n,t,v:n*quantity('8.314462618 J/mol/K')*t/v),
     'molarity':('amount:mol volume:L','mol/L','c = n / V',operator.truediv),
+    'solute':('concentration:mol/L volume:L','mol','n = c V; concentration and volume refer to the same solution',operator.mul),
+    'solution_volume':('amount:mol concentration:mol/L','L','V = n / c; concentration must be positive',operator.truediv),
+    'dilution':('stock:mol/L target:mol/L final_volume:L','L','Vstock = c₂ V₂ / c₁; dilute to final volume, not by adding that volume',lambda c1,c2,v:c2*v/c1),
     'gravity':('first:kg second:kg separation:m','N','F = G m₁ m₂ / r²',lambda a,b,r:quantity('6.67430e-11 m^3/kg/s^2')*a*b/r**2),
     'escape':('mass:kg radius:m','m/s','v = √(2GM/r)',lambda m,r:(2*quantity('6.67430e-11 m^3/kg/s^2')*m/r)**.5),
     'orbit':('mass:kg radius:m','s','T = 2π√(r³/GM), circular test orbit',lambda m,r:2*math.pi*(r**3/(quantity('6.67430e-11 m^3/kg/s^2')*m))**.5),
     'lighttime':('distance:m','s','t = d / c in vacuum',lambda d:d/quantity('299792458 m/s')),
+    'wave_speed':('frequency:Hz wavelength:m','m/s','v = f λ; frequency in cycles per second, phase speed in the specified medium',operator.mul),
+    'wave_frequency':('speed:m/s wavelength:m','Hz','f = v / λ; phase speed and wavelength in the same medium',operator.truediv),
+    'wave_length':('speed:m/s frequency:Hz','m','λ = v / f; phase speed and wavelength in the same medium',operator.truediv),
+    'photon_energy':('frequency:Hz','J','E = h f; energy per photon, h = 6.62607015e-34 J s',lambda f:quantity('6.62607015e-34 J*s')*f),
     'magnification':('image:m actual:m','dimensionless','M = image size / actual size',operator.truediv),
     'cardiac':('stroke:mL rate:bpm','L/min','Cardiac output = stroke volume × heart rate',operator.mul),
 }
@@ -139,12 +146,46 @@ def formula(name,arg):
     values=[]
     for field,part in zip(fields,parts):
         key,symbol=field.split(':')
+        if name in ('wave_speed','wave_frequency','wave_length','photon_energy') and key == 'frequency':
+            # Pint treats radians/revolutions as dimensionless, so dimensionality
+            # alone cannot distinguish angular rate from cycles per second.
+            match = re.fullmatch(r'\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*([a-zA-Zµμ]*)\s*', part)
+            if not match or not re.fullmatch(r'(?:[munµμkMGT]?Hz|(?:milli|micro|nano|kilo|mega|giga|tera)?hertz)?', match[1]):
+                raise ValueError('Use frequency in Hz (cycles per second), not angular frequency')
         if key=='change' and re.search('deg[CF]|°[CF]',part):
             raise ValueError('Use a temperature difference in K, not an absolute temperature')
         value=quantity(part,symbol).to(unit(symbol))
         if key in ('mass','radius','time','volume','area','thickness','temperature','separation','actual','resistance') and value.magnitude<0:
             raise ValueError(f'{key} must not be negative')
         values.append(value)
+    if name in ('wave_speed','wave_frequency','wave_length','photon_energy'):
+        for field, value in zip(fields, values):
+            if value.magnitude <= 0:
+                raise ValueError(field.split(':')[0]+' must be positive')
+    if name == 'divider':
+        if values[1].magnitude < 0 or values[2].magnitude < 0:
+            raise ValueError('Divider resistances must not be negative')
+        if values[1].magnitude == 0 and values[2].magnitude == 0:
+            raise ValueError('At least one divider resistance must be positive')
+    if name == 'gas':
+        if values[0].magnitude < 0:
+            raise ValueError('Amount must not be negative')
+        if values[2].magnitude <= 0:
+            raise ValueError('Gas volume must be positive')
+    if name in ('molarity','solute','solution_volume','dilution'):
+        if any(v.magnitude < 0 for v in values):
+            raise ValueError('Amount, concentration and volume must not be negative')
+        if name == 'molarity' and values[1].magnitude == 0:
+            raise ValueError('Solution volume must be positive')
+        if name == 'solution_volume' and values[1].magnitude == 0:
+            raise ValueError('Concentration must be positive')
+        if name == 'dilution':
+            if values[0].magnitude <= 0:
+                raise ValueError('Stock concentration must be positive')
+            if values[2].magnitude <= 0:
+                raise ValueError('Final volume must be positive')
+            if values[1] > values[0]:
+                raise ValueError('Target concentration cannot exceed stock concentration for dilution')
     result=fn(*values).to(unit(target))
     return display(result.magnitude,target)+' · '+rule
 

@@ -9,6 +9,17 @@ from memory import history
 
 class OllamaChat(TestCase):
     @patch("ollama88.HTTPConnection")
+    def test_writing_output_budget(self, connect):
+        import ollama88
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b'{"message":{"content":"A passage"}}'
+        self.assertEqual(ollama88.complete('model', 'prompt', 'policy', [], max_tokens=512), 'A passage')
+        payload = json.loads(connect.return_value.request.call_args.args[2])
+        self.assertEqual(payload['options']['num_predict'], 512)
+        self.assertEqual(payload['messages'][-1]['content'], 'prompt')
+
+    @patch("ollama88.HTTPConnection")
     def test_chat(self, connect):
         with TemporaryDirectory() as d:
             app = Assistant(

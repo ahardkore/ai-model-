@@ -1,0 +1,173 @@
+"""Optional, opt-in container runner for Python unittest discovery.
+
+Docker isolates the test process, not the host kernel. It requires a trusted,
+locally installed image and a local Docker daemon. There is no shell and no
+model-selected command. This is not a guarantee against malicious code.
+"""
+import os
+from pathlib import Path
+import re
+import selectors
+import shutil
+import subprocess
+import tempfile
+import time
+import secrets
+from code_workspace import MAX_FILE, _parts
+
+MAX_OUTPUT = 64 * 1024
+MAX_SNAPSHOT = 2 * 1024 * 1024
+SOCKET = 'unix:///var/run/docker.sock'
+# The in-container watchdog makes the container exit even if the dashboard or
+# docker client dies. Docker then terminates remaining processes in the PID ns.
+HARNESS = """import sys,unittest
+suite = unittest.defaultTestLoader.discover('.', pattern='test*.py')
+if suite.countTestCases() == 0:
+    print('No Python unittest tests were discovered.', flush=True)
+    sys.exit(2)
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+sys.exit(0 if result.wasSuccessful() else 1)
+"""
+WRAPPER = """import subprocess,sys
+try:
+    p = subprocess.run([sys.executable, '-I', '-B', '-c', %r], timeout=25)
+    sys.exit(p.returncode)
+except subprocess.TimeoutExpired:
+    print('Test time limit reached', flush=True)
+    sys.exit(124)
+""" % HARNESS
+
+
+def available():
+    image = os.environ.get('GROVE_CODE_TEST_IMAGE', '')
+    if not image or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/:@-]{0,255}', image):
+        return False, 'An administrator must configure a trusted local GROVE_CODE_TEST_IMAGE.'
+    if not shutil.which('docker') or not os.path.exists('/var/run/docker.sock'):
+        return False, 'Local Docker is not available. No tests will be run.'
+    return True, image
+
+
+def command(image, snapshot, name):
+    return ['docker', '--host', SOCKET, 'run', '--rm', '--name', name,
+            '--pull=never', '--network=none', '--read-only', '--user=65534:65534',
+            '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64',
+            '--memory=256m', '--cpus=1', '--ulimit=nofile=128:128',
+            '--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=64m',
+            '--mount', f'type=bind,src={snapshot},dst=/project,readonly',
+            '--workdir=/project', '--entrypoint=python3', image, '-I', '-B', '-c', WRAPPER]
+
+
+def run_tests(workspace, drafts=None):
+    enabled, image = available()
+    if not enabled:
+        raise ValueError(image)
+    listing = workspace.list_files(limit=201)
+    if listing['limited'] or len(listing['files']) > 200:
+        raise ValueError('Project exceeds the 200-file scan limit; use a smaller project folder.')
+    if drafts is None:
+        drafts = {}
+    if not isinstance(drafts, dict) or len(drafts) > 8:
+        raise ValueError('Choose up to eight valid drafts.')
+    excluded = {'node_modules', '__pycache__', 'venv', 'build', 'dist'}
+    for path in drafts:
+        _parts(path)
+        change = drafts[path]
+        if not isinstance(change, tuple) or len(change) != 2:
+            raise ValueError('Invalid draft content.')
+        before, after = change
+        if (before is not None and not isinstance(before, str)) or not isinstance(after, str) or len(after.encode('utf-8')) > MAX_FILE:
+            raise ValueError('Invalid draft content.')
+        # Apply the same exclusions to drafts and saved files.
+        if any(part in excluded for part in path.split('/')):
+            raise ValueError(f'{path} is inside a folder excluded from test snapshots.')
+    files = {}
+    total = 0
+    for name in listing['files']:
+        try:
+            content = workspace.read(name)
+        except (OSError, ValueError) as exc:
+            raise ValueError(f'Cannot include {name}: {exc}') from exc
+        if content is None:
+            raise ValueError('A project file disappeared while preparing the test. Try again.')
+        files[name] = content
+        total += len(content.encode('utf-8'))
+        if total > MAX_SNAPSHOT:
+            raise ValueError('Project exceeds the 2 MiB test snapshot limit.')
+    for path, (before, after) in drafts.items():
+        if files.get(path) != before or workspace.read(path) != before:
+            raise ValueError(f'{path} changed or is excluded from the snapshot. Create a new draft.')
+        total += len(after.encode('utf-8')) - len((before or '').encode('utf-8'))
+        files[path] = after
+    if len(files) > 200 or total > MAX_SNAPSHOT:
+        raise ValueError('Draft snapshot exceeds the 200-file or 2 MiB limit.')
+    names = set(files)
+    for name in names:
+        components = name.split('/')
+        if any('/'.join(components[:i]) in names for i in range(1, len(components))):
+            raise ValueError('A proposed file conflicts with a project directory.')
+    with tempfile.TemporaryDirectory(prefix='grove-test-') as folder:
+        root = Path(folder)
+        root.chmod(0o755)
+        for name, content in files.items():
+            target = root.joinpath(*name.split('/'))
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+            # Account for a restrictive service umask so uid 65534 can traverse.
+            parent = target.parent
+            while parent != root:
+                parent.chmod(0o755)
+                parent = parent.parent
+            target.write_bytes(content.encode('utf-8'))
+            target.chmod(0o644)
+        # A draft's saved base must still match immediately before starting.
+        # This is best-effort, not a cross-process lock on the project.
+        for path, (before, _) in drafts.items():
+            if workspace.read(path) != before:
+                raise ValueError(f'{path} changed while preparing the test. Create a new draft.')
+        name = 'grove-test-' + secrets.token_hex(12)
+        try:
+            process = subprocess.Popen(command(image, folder, name), stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        except OSError as exc:
+            raise ValueError('Could not start Docker: ' + str(exc)) from exc
+        output = bytearray()
+        reason = None
+        selector = selectors.DefaultSelector()
+        try:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            deadline = time.monotonic() + 35
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    reason = 'Host time limit reached.'
+                    break
+                for key, _ in selector.select(min(remaining, 0.25)):
+                    data = os.read(key.fileobj.fileno(), 8192)
+                    if not data:
+                        selector.unregister(key.fileobj)
+                        break
+                    output.extend(data)
+                    if len(output) > MAX_OUTPUT:
+                        del output[MAX_OUTPUT:]
+                        reason = 'Output limit reached.'
+                        break
+                if reason:
+                    break
+            if reason:
+                try:
+                    subprocess.run(['docker', '--host', SOCKET, 'rm', '-f', name],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=5, check=False)
+                except (OSError, subprocess.TimeoutExpired):
+                    reason += ' Container cleanup could not be confirmed; check Docker.'
+                process.kill()
+            try:
+                status = process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                status = process.wait(timeout=5)
+        finally:
+            selector.close()
+            process.stdout.close()
+        return {'status': status, 'output': output.decode('utf-8', errors='replace'),
+                'draft_files': sorted(drafts),
+                'message': reason or ('Tests finished successfully.' if status == 0 else 'Tests failed or the container could not start.')}

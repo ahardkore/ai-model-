@@ -12,7 +12,64 @@ HELP='''/math 3/4 + 1/6 · 15% of 80 · ratio 12,18 · decimal sqrt(2)
 /math root cos(x)-x,1 · system 2,1;1,-1|5,1
 /math det 1,2;3,4 · inverse · rank · transpose · matmul 1,2|3;4 · dot · cross
 /math stats 1,2,3 · mean · median · variance · stdev · choose 5,2 · binomial 5,2,1/2
-/science for formulas · /science force 3 kg, 2 m/s^2 · /convert 72 km/h to m/s'''
+/science for formulas · /science force 3 kg, 2 m/s^2 · /convert 72 km/h to m/s
+/science molarity 0.5 mol, 2 L · /science solute 0.2 mol/L, 500 mL
+/science solution_volume 0.1 mol, 0.2 mol/L · /science dilution 1 mol/L, 0.1 mol/L, 250 mL
+/science wave_speed 440 Hz, 0.78 m · /science wave_length 343 m/s, 440 Hz · /science photon_energy 5e14 Hz'''
+
+
+# Only explicit, fully labelled quantities route to these deterministic tools.
+# This is intentionally not a general natural-language understanding system.
+NATURAL_SCIENCE = {
+    'force': ('force', {'mass':'mass', 'acceleration':'acceleration'}),
+    'density': ('density', {'mass':'mass', 'volume':'volume'}),
+    'voltage': ('voltage', {'current':'current', 'resistance':'resistance'}),
+    'electrical power': ('power', {'voltage':'voltage', 'current':'current'}),
+    'ideal gas pressure': ('gas', {'amount':'amount', 'temperature':'temperature', 'volume':'volume'}),
+    'molarity': ('molarity', {'amount':'amount', 'solute amount':'amount', 'volume':'volume', 'solution volume':'volume'}),
+    'solute amount': ('solute', {'concentration':'concentration', 'volume':'volume', 'solution volume':'volume'}),
+    'solution volume': ('solution_volume', {'amount':'amount', 'solute amount':'amount', 'concentration':'concentration'}),
+    'stock volume': ('dilution', {'stock concentration':'stock', 'target concentration':'target', 'final volume':'final_volume'}),
+    'wave speed': ('wave_speed', {'frequency':'frequency', 'wavelength':'wavelength'}),
+    'wave frequency': ('wave_frequency', {'speed':'speed', 'wave speed':'speed', 'wavelength':'wavelength'}),
+    'wavelength': ('wave_length', {'speed':'speed', 'wave speed':'speed', 'frequency':'frequency'}),
+    'photon energy': ('photon_energy', {'frequency':'frequency'}),
+}
+NATURAL_QUANTITY = r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*[a-zA-ZµμΩ°%_]+(?:\^-?[1-9]|[²³])?(?:(?:[*/])[a-zA-ZµμΩ°%_]+(?:\^-?[1-9]|[²³])?)*'
+
+
+def natural_science(text):
+    """Translate only complete, explicitly labelled quantities and preserve unit case."""
+    if not isinstance(text, str) or len(text) > 1000:
+        return None
+    text = text.strip().rstrip('?!').strip()
+    if text.endswith('.'):
+        text = text[:-1].rstrip()
+    match = re.fullmatch(r"(?:please\s+)?(?:what is|what's|calculate|find)\s+(?:the\s+)?([a-z ]+?)\s+(?:if|when|with)\s+(.+)", text, re.I)
+    if not match:
+        return None
+    entry = NATURAL_SCIENCE.get(match[1].casefold())
+    if not entry:
+        return None
+    name, labels = entry
+    parts = re.split(r'\s*,\s*(?:and\s+)?|\s+and\s+', match[2], flags=re.I)
+    if not 1 <= len(parts) <= 3:
+        return None
+    values = {}
+    for part in parts:
+        item = re.fullmatch(r'\s*(?:the\s+)?([a-z ]+?)\s*(?:=|\bis\b|\bof\b)\s*('+NATURAL_QUANTITY+r')\s*', part, re.I)
+        if not item:
+            return None
+        label = labels.get(item[1].strip().casefold())
+        if not label or label in values:
+            return None
+        values[label] = item[2]
+    # Source the field order from the same specification used by the calculator.
+    from science07 import FORMULAS
+    fields = [field.split(':')[0] for field in FORMULAS[name][0].split()]
+    if set(values) != set(fields):
+        return None
+    return 'science', name+' '+', '.join(values[field] for field in fields)
 
 
 def translate(text):
@@ -22,6 +79,8 @@ def translate(text):
         return cmd[1:].lower(),arg
     if text.startswith('/'):
         return None
+    if request := natural_science(text):
+        return request
     q=re.sub(r'^(?:please )?(?:what is |calculate |find )?(?:the )?', '',text.rstrip('?!. '),flags=re.I)
     if m:=re.fullmatch(r'convert (.+?) (?:into|to) (.+)',q,re.I):
         return 'convert',m[1]+' to '+m[2]

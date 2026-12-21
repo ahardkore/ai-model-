@@ -4,6 +4,7 @@ from contextlib import closing
 import hashlib
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import posixpath
 import re
@@ -39,7 +40,18 @@ class Chapter(HTMLParser):
             self.parts.append(data)
 
 
-def sections(path,name):
+def sections(path,name,archive_limit=256*1024*1024):
+    # Limit uncompressed archive contents before parsing, including repeated EPUB
+    # spine references. Compressed upload size alone is not a memory bound.
+    used = 0
+    def member(archive, name):
+        nonlocal used
+        info = archive.getinfo(name)
+        used += info.file_size
+        if used > archive_limit:
+            raise ValueError('Uncompressed book exceeds archive size limit')
+        return info
+
     ext=Path(name).suffix.lower()
     if ext in ('.txt','.md','.csv'):
         with path.open(encoding='utf-8-sig') as stream:
@@ -52,29 +64,39 @@ def sections(path,name):
             raise ValueError('Install pypdf to read PDFs') from None
         with path.open('rb') as stream:
             pdf=PdfReader(stream)
+            limit = int(os.environ.get('GROVE_PDF_PAGE_LIMIT', '0'))
+            if limit and len(pdf.pages) > limit:
+                raise ValueError(f'PDF exceeds the {limit}-page import limit')
             for i,page in enumerate(pdf.pages,1):
                 yield f'page {i}',page.extract_text() or ''
     elif ext=='.docx':
-        with ZipFile(path) as archive,archive.open('word/document.xml') as stream:
-            for _,node in ET.iterparse(stream):
-                if node.tag.endswith('}p'):
-                    yield 'body',''.join(t.text or '' for t in node.iter() if t.tag.endswith('}t'))+'\n'
-                    node.clear()
+        with ZipFile(path) as archive:
+            info = member(archive, 'word/document.xml')
+            with archive.open(info) as stream:
+                yield from docx_sections(stream)
     elif ext=='.epub':
         with ZipFile(path) as archive:
-            root=ET.fromstring(archive.read('META-INF/container.xml'))
+            root=ET.fromstring(archive.read(member(archive, 'META-INF/container.xml')))
             package=root.find('.//{*}rootfile').attrib['full-path']
-            opf=ET.fromstring(archive.read(package))
+            opf=ET.fromstring(archive.read(member(archive, package)))
             files={n.attrib['id']:n.attrib['href'] for n in opf.findall('.//{*}manifest/{*}item')}
             for i,item in enumerate(opf.findall('.//{*}spine/{*}itemref'),1):
                 href=unquote(files[item.attrib['idref']].split('#')[0])
-                member=posixpath.normpath(posixpath.join(posixpath.dirname(package),href))
+                member_name=posixpath.normpath(posixpath.join(posixpath.dirname(package),href))
                 parser=Chapter()
-                parser.feed(archive.read(member).decode('utf-8-sig'))
+                parser.feed(archive.read(member(archive, member_name)).decode('utf-8-sig'))
                 parser.close()
                 yield f'section {i}',''.join(parser.parts)
     else:
         raise ValueError('Choose TXT, Markdown, CSV, PDF, EPUB or DOCX')
+
+
+def docx_sections(stream):
+    for _,node in ET.iterparse(stream):
+        if node.tag.endswith('}p'):
+            yield 'body',''.join(t.text or '' for t in node.iter() if t.tag.endswith('}t'))+'\n'
+            node.clear()
+
 
 
 def chunks(parts):
@@ -128,7 +150,7 @@ def learn(path,session,file,name=None,max_chars=None,ocr=False):
             from scan_book import scan
             parts=scan(file,name)
         else:
-            parts=sections(file,name)
+            parts=sections(file,name,archive_limit=32*1024*1024 if max_chars else 256*1024*1024)
         for label,body in chunks(parts):
             count+=1
             total+=len(body)

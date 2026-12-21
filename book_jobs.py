@@ -1,0 +1,183 @@
+"""Persistent, bounded dashboard subprocess jobs."""
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import threading
+from index_publication import recover_index
+
+
+HERE = Path(__file__).resolve().parent
+BOOK_WORKER = HERE / 'book_job_worker.py'
+EVALUATION_WORKER = HERE / 'evaluation_job_worker.py'
+ANALYSIS_WORKER = HERE / 'analysis_job_worker.py'
+INDEX_WORKER = HERE / 'index_job_worker.py'
+SUPERVISOR = HERE / 'job_supervisor.py'
+TOKEN = re.compile(r'^[A-Za-z0-9_-]{32}$')
+
+
+class BookJobs:
+    def __init__(self, timeout=600, capacity=32, root=None):
+        self.timeout = timeout
+        self.capacity = capacity
+        self._temporary = TemporaryDirectory() if root is None else None
+        self.root = Path(self._temporary.name if self._temporary else root).resolve()
+        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.root.chmod(0o700)
+        with self._guard():
+            self._recover_inactive()
+
+    def _recover_inactive(self):
+        for job in self.root.iterdir():
+            if job.is_dir() and TOKEN.fullmatch(job.name) and not self._running(job):
+                if (job / 'staging').exists() or (job / 'publication.json').exists():
+                    try:
+                        recover_index(job)
+                    except (OSError, ValueError, KeyError):
+                        # Preserve the journal and staged files for a later retry.
+                        pass
+
+    @contextmanager
+    def _guard(self):
+        with (self.root / '.manager.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+    def _running(self, job):
+        try:
+            with (job / 'active.lock').open('a') as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return True
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                return False
+        except FileNotFoundError:
+            return False
+
+    def start(self, database, session, folder, name, preview):
+        def command(job):
+            return [sys.executable, str(BOOK_WORKER), str(Path(database).resolve()), session,
+                    str(job / 'upload'), name, '1' if preview else '0', str(job / 'worker-result.json')]
+        return self._start(session, folder, command, 'Import', upload=True)
+
+    def start_evaluation(self, session, folder, model, suite):
+        def command(job):
+            return [sys.executable, str(EVALUATION_WORKER), str(Path(model).resolve()),
+                    str(Path(suite).resolve()), str(job / 'worker-result.json')]
+        return self._start(session, folder, command, 'Evaluation')
+
+    def start_comparison(self, session, folder, models):
+        def command(job):
+            return [sys.executable, str(ANALYSIS_WORKER), 'compare', str(job / 'worker-result.json'),
+                    str(job / 'upload'), *(str(Path(path).resolve()) for path in models)]
+        return self._start(session, folder, command, 'Comparison', upload=True)
+
+    def start_embeddings(self, session, folder, database):
+        def command(job):
+            return [sys.executable, str(ANALYSIS_WORKER), 'embeddings', str(job / 'worker-result.json'),
+                    str(Path(database).resolve()), session]
+        return self._start(session, folder, command, 'Library training')
+
+    def start_chat_model(self, session, folder, root, model):
+        def command(job):
+            return [sys.executable, str(HERE / 'chat_model_worker.py'), str(job / 'worker-result.json'),
+                    str(Path(root).resolve()), model]
+        return self._start(session, folder, command, 'Chat model setup')
+
+    def start_index(self, session, folder, studio_root, database, name, semantic):
+        def command(job):
+            return [sys.executable, str(INDEX_WORKER), str(job / 'worker-result.json'),
+                    str(job / 'upload'), str(Path(studio_root).resolve()),
+                    str(Path(database).resolve()), name, '1' if semantic else '0']
+        return self._start(session, folder, command, 'Document indexing', upload=True)
+
+    def _start(self, session, folder, command, label, upload=False):
+        with self._guard():
+            self._recover_inactive()
+            existing = sorted((p for p in self.root.iterdir() if p.is_dir() and TOKEN.fullmatch(p.name)),
+                              key=lambda p: p.stat().st_mtime)
+            if any((job / 'publication.json').exists() for job in existing):
+                raise ValueError('Document publication pending; check filesystem permissions')
+            if any(self._running(job) for job in existing):
+                raise ValueError(f'{label} is already running')
+            while len(existing) >= self.capacity:
+                shutil.rmtree(existing.pop(0))
+            token = secrets.token_urlsafe(24)
+            job = self.root / token
+            job.mkdir(mode=0o700)
+            try:
+                if upload:
+                    shutil.move(str(Path(folder.name) / 'upload'), str(job / 'upload'))
+                # The metadata and any input can contain private user data.
+                (job / 'metadata.json').write_text(json.dumps({'session': session, 'label': label,
+                                                               'command': command(job)}), encoding='utf8')
+                with (job / 'active.lock').open('a') as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    proc = subprocess.Popen([sys.executable, str(SUPERVISOR), str(job),
+                                             str(lock.fileno()), str(self.timeout)],
+                                            pass_fds=(lock.fileno(),), start_new_session=True,
+                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                # Reap our child while this dashboard is alive; the supervisor
+                # owns the watchdog and result even if the dashboard exits.
+                threading.Thread(target=proc.wait, daemon=True).start()
+            except Exception:
+                shutil.rmtree(job, ignore_errors=True)
+                raise
+            finally:
+                folder.cleanup()
+            return token
+
+    def get(self, token, session, cancel=False):
+        if not isinstance(token, str) or not TOKEN.fullmatch(token):
+            raise ValueError('Unknown job')
+        with self._guard():
+            job = self.root / token
+            try:
+                metadata = json.loads((job / 'metadata.json').read_text(encoding='utf8'))
+            except (OSError, ValueError):
+                raise ValueError('Unknown job') from None
+            if metadata['session'] != session:
+                raise ValueError('Unknown job')
+            if not self._running(job) and ((job / 'staging').exists() or (job / 'publication.json').exists()):
+                try:
+                    recover_index(job)
+                except (OSError, ValueError, KeyError):
+                    return dict(state='done', error='Document publication pending; check filesystem permissions')
+            result = job / 'result.json'
+            if result.exists():
+                try:
+                    return dict(state='done', **json.loads(result.read_text(encoding='utf8')))
+                except (OSError, ValueError):
+                    return dict(state='done', error='Invalid job result')
+            if self._running(job):
+                if cancel:
+                    (job / 'cancel').touch(mode=0o600)
+                response = dict(state='running')
+                if metadata['label'] == 'Chat model setup':
+                    response['cancelling'] = (job / 'cancel').exists()
+                    try:
+                        status = job / 'progress.json'
+                        if status.stat().st_size <= 1024:
+                            progress = json.loads(status.read_text(encoding='utf8'))
+                            phases = {'runtime_ready', 'downloading_runtime', 'verifying_runtime',
+                                      'extracting_runtime', 'starting_runtime', 'downloading_model', 'registering_model'}
+                            if isinstance(progress, dict) and progress.get('phase') in phases:
+                                response['progress'] = {'phase': progress['phase']}
+                                completed, total = progress.get('completed'), progress.get('total')
+                                if (type(completed) is int and type(total) is int and
+                                        0 <= completed <= total <= 50 * 1024**3 and total):
+                                    response['progress'].update(completed=completed, total=total)
+                    except (OSError, ValueError, TypeError):
+                        pass
+                return response
+            # No supervisor owns the lock and no result was committed.
+            (job / 'upload').unlink(missing_ok=True)
+            return dict(state='done', error=f"{metadata['label']} interrupted; check the library for completed imports")

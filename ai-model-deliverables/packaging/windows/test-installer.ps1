@@ -34,6 +34,22 @@ function Run-Dashboard {
     if (-not $status.windows_limitations) { throw 'Windows capability flag not returned' }
     $page = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -TimeoutSec 5
     if ($page.Content -notmatch 'windowsNotice') { throw 'Windows limitations notice missing' }
+    # Exercise the installed HTTP upload path and the actual Windows parser job.
+    $upload = [Text.Encoding]::UTF8.GetBytes(('A small garden grows in spring. ' * 50))
+    $book = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/book' -Method Post -ContentType 'application/octet-stream' `
+      -Headers @{'X-Pi'='1'; 'X-Session'='installer-test'; 'X-Book'='garden.txt'} -Body $upload -TimeoutSec 15
+    if (-not $book.job) { throw 'Book upload did not start a job' }
+    $bookStatus = $null
+    for ($n = 0; $n -lt 60; $n++) {
+      $payload = @{action='bookJob'; session='installer-test'; job=$book.job} | ConvertTo-Json -Compress
+      $bookStatus = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api' -Method Post -ContentType 'application/json' `
+        -Headers @{'X-Pi'='1'} -Body $payload -TimeoutSec 5
+      if ($bookStatus.state -eq 'done') { break }
+      Start-Sleep -Seconds 1
+    }
+    if (-not $bookStatus -or $bookStatus.state -ne 'done' -or $bookStatus.error) {
+      throw "Book import failed: $($bookStatus | ConvertTo-Json -Compress)"
+    }
     try {
       Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api' -Method Post -ContentType 'application/json' `
         -Headers @{'X-Pi'='1'} -Body '{"action":"codeInfo","session":"ci"}' | Out-Null

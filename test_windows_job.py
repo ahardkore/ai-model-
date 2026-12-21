@@ -96,5 +96,17 @@ class WindowsJobs(unittest.TestCase):
                 self.assertEqual(proc.wait(timeout=15), 0)
 
 
+    @unittest.skipUnless(os.name == 'nt', 'requires Windows job objects')
+    def test_cpu_time_limit_terminates_busy_worker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / 'busy.py'
+            script.write_text("from windows_job import wait_for_authorization\nwait_for_authorization()\nwhile True: pass\n", encoding='utf8')
+            env = os.environ.copy()
+            env['PYTHONPATH'] = str(Path(__file__).resolve().parent)
+            with WindowsJob(memory_bytes=100 * 1024 * 1024, cpu_seconds=2, max_processes=1) as job:
+                proc = job.start([sys.executable, str(script)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.assertNotEqual(proc.wait(timeout=20), 0)
+
+
 if __name__ == '__main__':
     unittest.main()

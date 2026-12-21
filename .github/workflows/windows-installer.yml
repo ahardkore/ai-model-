@@ -33,4 +33,4 @@ jobs:
       - name: Windows fallback unit tests
         run: |
           python -m pip install -r requirements-dev.txt
-          python -m unittest test_windows_support test_release_packaging
+          python -m unittest test_windows_job test_windows_ollama test_windows_support test_release_packaging

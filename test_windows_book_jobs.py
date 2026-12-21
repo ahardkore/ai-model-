@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
+from zipfile import ZipFile
 from unittest.mock import patch
 import windows_book_jobs as jobs
 
@@ -36,6 +37,26 @@ class BookJobs(unittest.TestCase):
             self.assertEqual(row[:2], ('owner', 'garden.txt'))
             self.assertGreater(row[2], 100)
             self.assertFalse((manager.root / token / 'upload').exists())
+
+    def test_docx_import_and_failed_import_preserves_existing_books(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manager = jobs.WindowsBookJobs(root / 'jobs', timeout=30)
+            db = root / 'owner.db'
+            folder = tempfile.TemporaryDirectory()
+            with ZipFile(Path(folder.name) / 'upload', 'w') as archive:
+                archive.writestr('word/document.xml',
+                    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                    '<w:body><w:p><w:r><w:t>Grove keeps the garden green.</w:t></w:r></w:p></w:body></w:document>')
+            token = manager.start(db, 'owner', folder, 'garden.docx', False)
+            self.assertNotIn('error', self.wait(manager, token))
+            folder = tempfile.TemporaryDirectory()
+            (Path(folder.name) / 'upload').write_bytes(b'not a zip document')
+            token = manager.start(db, 'owner', folder, 'broken.docx', False)
+            self.assertIn('error', self.wait(manager, token))
+            with closing(sqlite3.connect(db)) as conn:
+                rows = conn.execute('SELECT name FROM books WHERE session=?', ('owner',)).fetchall()
+            self.assertEqual(rows, [('garden.docx',)])
 
     def test_cancel_and_cross_process_lock(self):
         with tempfile.TemporaryDirectory() as temp:

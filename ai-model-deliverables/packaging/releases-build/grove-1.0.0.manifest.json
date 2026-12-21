@@ -1,8 +1,8 @@
 {
  "version": "1.0.0",
- "url": "",
- "sha256": "6de648967c31ebf5f0f13b412c0b83e99817dc24441264797f50d0314b626bc3",
- "size": 19638965,
+ "url": "https://github.com/ahardkore/ai-model-/releases/download/pi-installer-v1.0.0/grove-1.0.0.tar.gz",
+ "sha256": "0ac30bbd2dfdd44bc22f36e8c14c00de0dd922789bae06dcb37bd001d25219bd",
+ "size": 19637331,
  "files": 287,
- "notes": ""
+ "notes": "Grove 1.0.0 release archive (Raspberry Pi installer payload)."
 }

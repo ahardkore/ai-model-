@@ -20,6 +20,10 @@ import tarfile
 from pathlib import Path
 
 ENTRY_POINTS = ['dashboard', 'voice_service', 'grove_update']
+# Bench modules the dashboard loads at run time (settings key 'bench'), not importable
+# statically from the entry points. Part of the release so the features they carry ship.
+RUNTIME_BENCH = ['grove_web', 'web_settings', 'settings_panels', 'kokoro_voice', 'read_aloud',
+                 'library_learn', 'library_reader', 'library_search', 'corpus_public']
 BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
 STATIC = ['chat.html', 'dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp']
 # Read at import time: packs08 reads packs/catalog.json; fetch11 (imported by teacher11, imported by assistant)
@@ -50,7 +54,7 @@ def local_modules(source):
 
 def module_closure(source):
     local = local_modules(source)
-    seen, todo = set(), list(ENTRY_POINTS)
+    seen, todo = set(), list(ENTRY_POINTS) + list(RUNTIME_BENCH)
     while todo:
         name = todo.pop()
         if name in seen or name not in local:

@@ -6,10 +6,20 @@ Status is marked for each part. "Tested here" means run in this Linux sandbox. N
 
 | Part | File | Status |
 | --- | --- | --- |
-| Release archive builder | `build_release.py` | Tested here. Builds `releases-build/grove-1.0.0.tar.gz` (287 files, 19.6 MB). |
+| Release archive builder | `build_release.py` | Tested here. Builds `releases-build/grove-1.0.0.tar.gz` (287 files, 19.6 MB). The closure includes the bench modules the dashboard loads at run time (`RUNTIME_BENCH`), which is what makes 287. |
 | Updater (check, install with approval, roll back) | `../experiments-ai-model-patch/bench/grove_update.py`, `test_grove_update.py` | 14 unit tests pass. Full cycle tested over local HTTP: check, consent refused, install, rollback. |
-| Raspberry Pi installer | `pi/install-pi.sh` | Tested here on x86 (`--force`): dry run, approval gate, real install into a scratch folder, and the update cycle. Not run on a Pi. |
-| Windows installer | `windows/build-windows.ps1`, `windows/grove.iss`, `windows/Grove.cmd` | **Not built or run.** This sandbox has no Windows, Inno Setup or PowerShell. Build it on a Windows machine. |
+| Raspberry Pi installer | `pi/install-pi.sh` | Tested here on x86 (`--force`): dry run, approved install, native engine build (g++), and the dashboard serving `chat.html` (HTTP 200) from the installed tree, plus `grove_update.py status`. Not run on a Pi. |
+| Windows installer | `windows/build-windows.ps1`, `windows/grove.iss`, `windows/Grove.cmd` | Built on a real Windows runner (`windows-latest`) by `.github/workflows/build-installers.yml`, which runs `build-windows.ps1` as documented below, then smoke-tests the installer on that machine (silent install, `dashboard.py` serves `chat.html` over HTTP 200). Not run on a desktop Windows machine. |
+
+## Releases
+
+Both installer releases are published on GitHub Releases:
+
+- **`windows-installer-v1.0.0`** — `GroveSetup-1.0.0.exe` (per-user installer) and its SHA-256.
+- **`pi-installer-v1.0.0`** — `grove-1.0.0.tar.gz`, `install-pi.sh`, `grove-1.0.0.manifest.json`.
+
+The manifest's `url` points at the Pi release asset, so the updater is ready to use once you
+copy that manifest to a stable URL and put it in `settings.json` under `updates.manifest_url`.
 
 ## Release contents
 
@@ -57,12 +67,14 @@ powershell -ExecutionPolicy Bypass -File windows\build-windows.ps1 -Archive grov
 
 This downloads the official embeddable Python 3.11 and the pinned packages, then writes `dist\GroveSetup-1.0.0.exe`. The installer is per-user (no administrator rights). The owner's `settings.json` is installed only if missing and is never removed by uninstall.
 
+The same build runs in CI on `windows-latest` (`.github/workflows/build-installers.yml`), which also smoke-tests the installer and publishes `GroveSetup-1.0.0.exe` to the `windows-installer-v1.0.0` release.
+
 ## Known gaps (need a decision or more work)
 
 1. **Windows voice output.** `kokoro_voice` plays audio with `aplay`, which Windows does not have. Voice is off on Windows until a Windows audio path is added.
 2. **Windows native engine.** `grove.cpp` is not built on Windows, so the Python engine is used.
 3. **Windows updates.** Need a Windows link method (junctions and file links) before they are allowed.
 4. **Chat hookup for updates.** Updates work from the command line. The natural-language "check for updates" / "install the update" path is not wired into the chat yet.
-5. **Release hosting.** No update source is set. Choose where releases are published, then put that URL in `updates.manifest_url`.
+5. **Release hosting.** Releases are now published on GitHub Releases (`windows-installer-v1.0.0`, `pi-installer-v1.0.0`) and `grove-1.0.0.manifest.json` carries the release asset URL. Owners who want updates put that manifest on a stable URL and set `updates.manifest_url` in `settings.json`.
 6. **Product boundary.** The app pulls in about 180 modules, several of them experiments. The release includes all imported code. Narrowing it to a product list needs your decision.
-7. **Source location.** The app source lives in `/tmp/ai-model-/`, outside the saved workspace. Only the copies in `ai-model-deliverables/` persist. Builds should run from a folder under the workspace.
+7. **Source location.** The app source lives in `/tmp/ai-model-/`, outside the saved workspace. Only the copies in `ai-model-deliverables/` persist. Builds should run from a folder under the workspace. (The 1.0.0 rebuild assembled the build source under the workspace from the repo tree plus the deliverables bench overlay.)

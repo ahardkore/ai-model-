@@ -82,3 +82,6 @@ grove.so
 !models/Grove-Planner-v0.99.npz
 
 !models/Grove-Scale-v0.99.npz
+
+# local build workspace (merged release source, downloaded tools)
+/build/

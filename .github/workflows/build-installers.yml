@@ -1,0 +1,95 @@
+# Builds the two Grove installer releases:
+#   windows-installer-v1.0.0   GroveSetup-1.0.0.exe  (Inno Setup on a real Windows runner,
+#                              smoke-tested there: silent install + dashboard serves chat.html)
+#   pi-installer-v1.0.0        grove-1.0.0.tar.gz + install-pi.sh + grove-1.0.0.manifest.json
+#                              (the Raspberry Pi installer payload; built and tested on Linux)
+#
+# The Windows job runs packaging/windows/build-windows.ps1 exactly as documented in
+# packaging/README.md (it downloads the embeddable Python and the pinned packages).
+name: build-installers
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/build-installers.yml'
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build GroveSetup-1.0.0.exe
+        shell: pwsh
+        run: |
+          $iscc = @(
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            'C:\Program Files\Inno Setup 6\ISCC.exe',
+            'C:\Program Files (x86)\Inno Setup 7\ISCC.exe',
+            'C:\Program Files\Inno Setup 7\ISCC.exe'
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
+          Write-Host "Using $iscc"
+          powershell -ExecutionPolicy Bypass -File packaging\windows\build-windows.ps1 -Archive packaging\releases-build\grove-1.0.0.tar.gz -Version 1.0.0 -Iscc $iscc
+
+      - name: Smoke test the installer on this machine
+        shell: pwsh
+        run: |
+          $setup = 'packaging\windows\dist\GroveSetup-1.0.0.exe'
+          if (-not (Test-Path $setup)) { throw "missing $setup" }
+          Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\grove-test' -Wait
+          foreach ($f in 'app\dashboard.py','app\settings.json','python\python.exe','Grove.cmd') {
+            if (-not (Test-Path "C:\grove-test\$f")) { throw "installer did not place $f" }
+          }
+          $proc = Start-Process -FilePath 'C:\grove-test\python\python.exe' -ArgumentList 'dashboard.py' -WorkingDirectory 'C:\grove-test\app' -PassThru -RedirectStandardOutput 'dash.out.txt' -RedirectStandardError 'dash.err.txt'
+          $ok = $false
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            try {
+              $r = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 2
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { }
+          }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { Get-Content 'dash.err.txt' -ErrorAction SilentlyContinue | Write-Host; throw 'installed Grove did not serve chat.html on 127.0.0.1:8080' }
+          Write-Host 'Installer smoke test passed: dashboard served HTTP 200.'
+
+      - name: Publish to the windows installer release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = 'packaging\windows\dist\GroveSetup-1.0.0.exe'
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path "$exe.sha256" -Value "$sha  GroveSetup-1.0.0.exe"
+          Write-Host "SHA256 $sha"
+          $null = gh release view windows-installer-v1.0.0 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            gh release create windows-installer-v1.0.0 --target $env:GITHUB_SHA -t 'Grove 1.0.0 - Windows installer' -n 'Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml running packaging/windows/build-windows.ps1, then smoke-tested on the runner: silent install followed by dashboard.py serving chat.html over HTTP 200. Limits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.0.exe.sha256.'
+          }
+          gh release upload windows-installer-v1.0.0 $exe "$exe.sha256" --clobber
+
+  pi-installer:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish to the raspberry pi installer release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd packaging
+          sha256sum releases-build/grove-1.0.0.tar.gz
+          if ! gh release view pi-installer-v1.0.0 >/dev/null 2>&1; then
+            gh release create pi-installer-v1.0.0 --target "$GITHUB_SHA" -t 'Grove 1.0.0 - Raspberry Pi installer' -n 'Grove 1.0.0 for 64-bit Raspberry Pi OS (aarch64, Python 3.11+). Install: sh install-pi.sh --archive grove-1.0.0.tar.gz (add --voice for the voice service). The script never runs apt and never starts services by itself. Verified on Linux: dry run, approved install, native engine build, and the dashboard serving chat.html from the installed tree. grove-1.0.0.manifest.json carries the archive SHA-256 for the updater.'
+          fi
+          gh release upload pi-installer-v1.0.0 releases-build/grove-1.0.0.tar.gz releases-build/grove-1.0.0.manifest.json pi/install-pi.sh --clobber

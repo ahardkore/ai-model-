@@ -4,6 +4,17 @@ import platform
 from pathlib import Path
 
 
+def load_average():
+    """Return the one-minute system load, or None where the OS doesn't expose it."""
+    getloadavg = getattr(os, 'getloadavg', None)
+    if getloadavg is None:
+        return None
+    try:
+        return round(getloadavg()[0], 2)
+    except (OSError, IndexError):
+        return None
+
+
 def report():
     memory = {}
     try:

@@ -5,7 +5,7 @@ import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from assistant import Assistant, history
-from hardware import report
+from hardware import report, load_average
 from workspace import project
 from diagnostics import check, rss
 from time import perf_counter
@@ -21,7 +21,7 @@ def status():
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
     data.update(resident=bot.loaded, worker_mib=rss(worker) if worker else None,
                 server_mib=rss(os.getpid()), requests=timings)
-    data['load'] = round(os.getloadavg()[0], 2)
+    data['load'] = load_average()
     try:
         data['temperature'] = round(float(Path('/sys/class/thermal/thermal_zone0/temp').read_text())/1000,1)
     except (OSError, ValueError):

@@ -1,0 +1,8 @@
+{
+ "version": "1.0.1",
+ "url": "https://github.com/ahardkore/ai-model-/releases/download/pi-installer-v1.0.1/grove-1.0.1.tar.gz",
+ "sha256": "ced377a3127b79326bb76d1e9b01e18b5671ee399b43852b0c35158c58229a9d",
+ "size": 19637526,
+ "files": 287,
+ "notes": "Grove 1.0.1 Raspberry Pi payload with cross-platform dashboard status handling."
+}

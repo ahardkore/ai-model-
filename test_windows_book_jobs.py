@@ -1,3 +1,4 @@
+from contextlib import closing
 import os
 from pathlib import Path
 import sqlite3
@@ -30,7 +31,7 @@ class BookJobs(unittest.TestCase):
                 manager.get(token, 'different')
             result = self.wait(manager, token)
             self.assertNotIn('error', result, result)
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn:
                 row = conn.execute('SELECT session,name,chars FROM books').fetchone()
             self.assertEqual(row[:2], ('owner', 'garden.txt'))
             self.assertGreater(row[2], 100)

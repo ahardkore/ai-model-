@@ -129,3 +129,80 @@ def install(root, progress=None):
         # os.rename cannot replace a non-empty installation on Windows.
         os.rename(stage, target.parent)
     return target
+
+
+def healthy():
+    from http.client import HTTPConnection, HTTPException
+    conn = HTTPConnection('127.0.0.1', 11434, timeout=2)
+    try:
+        conn.request('GET', '/api/version')
+        res = conn.getresponse()
+        data = res.read(4097)
+        return res.status == 200 and len(data) <= 4096 and b'version' in data
+    except (OSError, HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
+def serve_child(root):
+    """Start a runtime as a descendant of the caller's Windows job."""
+    import subprocess
+    import time
+    if healthy():
+        return None
+    exe = binary(root)
+    if not exe.is_file():
+        raise ValueError('Grove Ollama runtime is missing; run chat model setup again.')
+    env = os.environ.copy()
+    env.update(OLLAMA_HOST='127.0.0.1:11434', OLLAMA_MODELS=str(Path(root).resolve() / 'ollama-models'))
+    proc = subprocess.Popen([str(exe), 'serve'], env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            creationflags=subprocess.CREATE_NO_WINDOW)
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        if healthy():
+            return proc
+        if proc.poll() is not None:
+            # A different instance might have won the port race.
+            if healthy():
+                return None
+            raise ValueError('Grove could not start Ollama; port 11434 may be in use.')
+        time.sleep(.25)
+    proc.terminate()
+    proc.wait(timeout=5)
+    raise ValueError('Grove Ollama did not become ready.')
+
+
+_runtime_job = None
+
+
+def ensure(root):
+    """Start a dashboard-owned runtime in a kill-on-close job if needed."""
+    global _runtime_job
+    if healthy():
+        return
+    import subprocess
+    import sys
+    import time
+    from windows_job import WindowsJob
+    if _runtime_job is not None:
+        _runtime_job.close()
+        _runtime_job = None
+    job = WindowsJob()
+    try:
+        worker = Path(__file__).with_name('windows_runtime_worker.py')
+        process = job.start([sys.executable, str(worker), str(Path(root).resolve())],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.monotonic() + 50
+        while time.monotonic() < deadline:
+            if healthy():
+                _runtime_job = job
+                return
+            if process.poll() is not None:
+                raise ValueError('Grove could not start its local Ollama runtime.')
+            time.sleep(.25)
+        raise ValueError('Grove Ollama did not become ready.')
+    except BaseException:
+        job.close()
+        raise

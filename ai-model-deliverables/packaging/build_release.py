@@ -23,7 +23,8 @@ from pathlib import Path
 # cannot find them. Their own imports must also be included in the closure.
 ENTRY_POINTS = ['dashboard', 'voice_service', 'grove_update', 'job_supervisor',
                 'book_job_worker', 'evaluation_job_worker', 'analysis_job_worker',
-                'index_job_worker', 'chat_model_worker', 'ollama_launcher']
+                'index_job_worker', 'chat_model_worker', 'ollama_launcher',
+                'windows_chat_worker', 'windows_runtime_worker']
 BENCH = Path('ai-model-deliverables/experiments-ai-model-patch/bench')
 STATIC = ['chat.html', 'dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp']
 # Read at import time: packs08 reads packs/catalog.json; fetch11 (imported by teacher11, imported by assistant)

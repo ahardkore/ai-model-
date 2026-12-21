@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(check(cfg,args.preview))
         if self.path == '/status':
             with state_lock:
-                if not args.preview and os.name != 'nt':
+                if not args.preview:
                     from chat_model_setup import register
                     register(cfg, studio.root)
                 state = studio.status()
@@ -279,16 +279,17 @@ class Handler(BaseHTTPRequestHandler):
         action, session = req['action'], req['session']
         # A finished setup can outlive its initiating tab. Restart Grove's
         # runtime on demand if the setup worker or prior dashboard stopped it.
-        if not args.preview and os.name != 'nt' and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
+        if not args.preview and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
             import chat_model_setup
             model = req.get('model')
             if isinstance(model, str) and any(model == name and cfg['models'].get(name) == 'ollama:' + tag
                                               for name, tag in chat_model_setup.MODELS.values()):
-                import grove_ollama
-                grove_ollama.ensure(studio.root)
+                if os.name == 'nt':
+                    import windows_ollama as runtime
+                else:
+                    import grove_ollama as runtime
+                runtime.ensure(studio.root)
         if action in ('setupChatModel', 'chatModelJob', 'cancelChatModelJob'):
-            if os.name == 'nt':
-                raise ValueError('Automatic chat-model setup is not available on Windows yet. Configure a local Ollama model in settings.json instead.')
             if args.preview:
                 raise ValueError('Model setup is disabled in shared preview.')
             if action == 'setupChatModel':
@@ -300,10 +301,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({'job': chat_jobs.start_chat_model(session, TemporaryDirectory(), studio.root, model)})
             result = chat_jobs.get(req.get('job'), session, cancel=action == 'cancelChatModelJob')
             if result.get('state') == 'done' and not result.get('error'):
-                import grove_ollama
                 import chat_model_setup
+                if os.name == 'nt':
+                    import windows_ollama as runtime
+                else:
+                    import grove_ollama as runtime
                 try:
-                    grove_ollama.ensure(studio.root)
+                    runtime.ensure(studio.root)
                 except Exception as error:
                     return self.reply({'state':'done', 'error':'Model downloaded, but Grove could not start its runtime: ' + str(error)})
                 chat_model_setup.register(cfg, studio.root)
@@ -495,19 +499,26 @@ if __name__ == '__main__':
     root = Path('preview-data' if args.preview else 'grove-data')
     cfg['studio_index'] = str(root/'documents.db')
     studio = Studio(root, cfg, args.preview)
-    if not args.preview and os.name != 'nt':
+    if not args.preview:
         from chat_model_setup import register
         register(cfg, root)
         if (root / 'chat-model.json').is_file():
             try:
-                import grove_ollama
-                grove_ollama.ensure(root)
+                if os.name == 'nt':
+                    import windows_ollama as runtime
+                else:
+                    import grove_ollama as runtime
+                runtime.ensure(root)
             except Exception as error:
                 print('Grove chat runtime could not start:', error, flush=True)
     book_jobs = BookJobs(root=root/'book-jobs')
     evaluation_jobs = BookJobs(root=root/'evaluation-jobs')
     analysis_jobs = BookJobs(root=root/'analysis-jobs')
-    chat_jobs = BookJobs(timeout=3600, root=root/'chat-model-jobs')
+    if os.name == 'nt':
+        from windows_chat_jobs import WindowsChatJobs
+        chat_jobs = WindowsChatJobs(timeout=3600, root=root/'chat-model-jobs')
+    else:
+        chat_jobs = BookJobs(timeout=3600, root=root/'chat-model-jobs')
     if not args.preview and os.name != 'nt' and os.environ.get('GROVE_PROJECT_ROOT'):
         from code_workspace import CodeWorkspace
         code_workspace = CodeWorkspace(os.environ['GROVE_PROJECT_ROOT'])

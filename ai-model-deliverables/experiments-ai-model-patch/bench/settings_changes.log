@@ -1,0 +1,6 @@
+{"time": 1797808457, "change": "save-voice", "values": {"voice_service": {"voice": "en-us", "speed": 160, "volume": 100}}}
+{"time": 1797808457, "change": "save-training", "values": {"training_defaults": {"steps": 10, "width": 64, "heads": 8, "layers": 1, "context": 16, "rope": true, "rate": 0.001}}}
+{"time": 1797808684, "change": "save-voice", "values": {"voice_service": {"voice": "en-us", "speed": 160, "volume": 100}}}
+{"time": 1797808684, "change": "save-training", "values": {"training_defaults": {"steps": 10, "width": 64, "heads": 8, "layers": 1, "context": 16, "rope": true, "rate": 0.001}}}
+{"time": 1797823705, "change": "save-voice", "values": {"voice_service": {"voice": "en-us", "speed": 160, "volume": 100}}}
+{"time": 1797823705, "change": "save-training", "values": {"training_defaults": {"steps": 10, "width": 64, "heads": 8, "layers": 1, "context": 16, "rope": true, "rate": 0.001}}}

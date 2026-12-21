@@ -1,0 +1,23 @@
+{
+ "corpus": "bench/corpus_public.py (15 public-domain sources; manifest corpus_public_manifest.json)",
+ "train_characters": 18690181,
+ "validation_characters": 2096808,
+ "vocabulary": 93,
+ "model": {
+  "width": 128,
+  "layers": 3,
+  "heads": 8,
+  "context": 64,
+  "rope": true,
+  "parameters": 404736
+ },
+ "recipe": "lean: --qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006 --clip 1 --warmup 50",
+ "steps": 40000,
+ "seed": 42,
+ "batch": 1,
+ "periodic_validation_first_200k_chars_at_final_step": 1.7728,
+ "full_heldout_loss": 1.6882,
+ "note": "Single run, single seed. Full held-out loss computed after training with tiny.evaluate over all validation shards.",
+ "interrupted_run": "An earlier 100k-step run was stopped at step 7500 (too slow for the box) and restarted at 40k steps; its records were discarded.",
+ "status": "RETIRED: trained on a corpus that included the 1917 Manual of Military Training, which has demolition text. Weights deleted. Do not reuse."
+}

@@ -1,0 +1,40 @@
+{
+ "tag": "w128-plain0015",
+ "recipes": {
+  "plain": {
+   "lr": 0.0015,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "val_loss": [
+    1.77411,
+    1.80428,
+    1.80183
+   ],
+   "val_loss_novel": [
+    1.88314,
+    1.91228,
+    1.91068
+   ],
+   "mean": 1.7934,
+   "sd": 0.0168,
+   "mean_novel": 1.902,
+   "sd_novel": 0.0164,
+   "overlap_windows": [
+    0.2298,
+    0.2298,
+    0.2298
+   ],
+   "steps": 40000,
+   "context": 64,
+   "tokens_seen": 2560000,
+   "width": 128,
+   "layers": 3,
+   "heads": 8,
+   "parameters": 404736,
+   "train_seconds": 554.3
+  }
+ }
+}

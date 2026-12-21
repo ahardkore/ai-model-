@@ -1,0 +1,10 @@
+{
+  "bench": "bench",
+  "packs_db": "packs.db",
+  "web_library": "grove-data",
+  "updates": {"manifest_url": ""},
+  "models": {},
+  "profiles": {},
+  "knowledge": {},
+  "vosk": ""
+}

@@ -61,6 +61,9 @@ jobs:
             $path = Join-Path $installDir $relative
             if (-not (Test-Path -LiteralPath $path)) { throw "installer did not place $path" }
           }
+          $python = Join-Path $installDir 'python\python.exe'
+          & $python -c "import geo32; assert geo32.lookup('capital of Japan') == ['Tokyo']"
+          if ($LASTEXITCODE -ne 0) { throw 'the packaged geography atlas was not available after install' }
           $out = Join-Path $env:TEMP 'dash.out.txt'
           $err = Join-Path $env:TEMP 'dash.err.txt'
           $proc = $null
@@ -97,7 +100,7 @@ jobs:
           $shaFile = "${exe}.sha256"
           Set-Content -Path $shaFile -Value "$sha  GroveSetup-1.0.2.exe" -Encoding ascii
           Write-Host "SHA256 $sha"
-          $notes = "Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml, then smoke-tested on the runner: silent install followed by /status returning JSON and / serving dashboard.html over HTTP 200.`n`nLimits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.2.exe.sha256.`n`nSHA256 $sha. Installer smoke test passed on the Windows Actions runner."
+          $notes = "Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml, then smoke-tested on the runner: silent install followed by /status returning JSON and / serving dashboard.html over HTTP 200.`n`nThe archive includes the country atlas used by geography lookups. Limits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.2.exe.sha256.`n`nSHA256 $sha. Installer smoke test passed on the Windows Actions runner."
           gh release view windows-installer-v1.0.2 2>$null
           $viewExitCode = $LASTEXITCODE
           if ($viewExitCode -ne 0) {

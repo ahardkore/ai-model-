@@ -84,5 +84,17 @@ class WindowsJobs(unittest.TestCase):
                     kernel.CloseHandle(handle)
 
 
+    @unittest.skipUnless(os.name == 'nt', 'requires Windows job objects')
+    def test_memory_and_process_limits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / 'limited.py'
+            script.write_text("from windows_job import wait_for_authorization\nimport ctypes,subprocess,sys\nwait_for_authorization()\nk=ctypes.WinDLL('kernel32',use_last_error=True)\nk.VirtualAlloc.restype=ctypes.c_void_p\np=k.VirtualAlloc(None,256*1024*1024,0x3000,4)\nif p: sys.exit(2)\ntry:\n subprocess.Popen([sys.executable,'-c','pass'])\nexcept OSError:\n sys.exit(0)\nsys.exit(3)\n", encoding='utf8')
+            env = os.environ.copy()
+            env['PYTHONPATH'] = str(Path(__file__).resolve().parent)
+            with WindowsJob(memory_bytes=100 * 1024 * 1024, cpu_seconds=30, max_processes=1) as job:
+                proc = job.start([sys.executable, str(script)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.assertEqual(proc.wait(timeout=15), 0)
+
+
 if __name__ == '__main__':
     unittest.main()

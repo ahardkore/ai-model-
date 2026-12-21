@@ -11,7 +11,10 @@ import subprocess
 
 
 class WindowsJob:
-    def __init__(self):
+    def __init__(self, memory_bytes=None, cpu_seconds=None, max_processes=None):
+        for value in (memory_bytes, cpu_seconds, max_processes):
+            if value is not None and (type(value) is not int or value <= 0):
+                raise ValueError('Job limits must be positive integers.')
         if os.name != 'nt':
             raise OSError('Windows job objects are only available on Windows')
         import ctypes
@@ -47,7 +50,16 @@ class WindowsJob:
         if not handle:
             raise ctypes.WinError(ctypes.get_last_error())
         limits = EXTENDED_LIMIT()
-        limits.BasicLimitInformation.LimitFlags = 0x00002000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        limits.BasicLimitInformation.LimitFlags = 0x00002000  # KILL_ON_JOB_CLOSE
+        if memory_bytes is not None:
+            limits.BasicLimitInformation.LimitFlags |= 0x00000200  # JOB_MEMORY
+            limits.JobMemoryLimit = memory_bytes
+        if cpu_seconds is not None:
+            limits.BasicLimitInformation.LimitFlags |= 0x00000004  # JOB_TIME
+            limits.BasicLimitInformation.PerJobUserTimeLimit = cpu_seconds * 10_000_000
+        if max_processes is not None:
+            limits.BasicLimitInformation.LimitFlags |= 0x00000008  # ACTIVE_PROCESS
+            limits.BasicLimitInformation.ActiveProcessLimit = max_processes
         if not kernel.SetInformationJobObject(handle, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
             error = ctypes.get_last_error()
             kernel.CloseHandle(handle)

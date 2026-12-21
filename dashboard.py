@@ -228,8 +228,6 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size = int(self.headers['Content-Length'])
             if self.path=='/book':
-                if os.name == 'nt':
-                    raise ValueError('Dashboard book import is not available on Windows yet; existing books are unchanged.')
                 from tempfile import TemporaryDirectory
                 from urllib.parse import unquote
                 if not 0<size<=(4 if args.preview else 256)*1024*1024:
@@ -511,7 +509,11 @@ if __name__ == '__main__':
                 runtime.ensure(root)
             except Exception as error:
                 print('Grove chat runtime could not start:', error, flush=True)
-    book_jobs = BookJobs(root=root/'book-jobs')
+    if os.name == 'nt':
+        from windows_book_jobs import WindowsBookJobs
+        book_jobs = WindowsBookJobs(root=root/'book-jobs')
+    else:
+        book_jobs = BookJobs(root=root/'book-jobs')
     evaluation_jobs = BookJobs(root=root/'evaluation-jobs')
     analysis_jobs = BookJobs(root=root/'analysis-jobs')
     if os.name == 'nt':

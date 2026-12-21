@@ -43,5 +43,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install dashboard dependencies
+        run: python -m pip install -r requirements-dev.txt
       - name: Download and run the real Windows chat model
         run: python ai-model-deliverables/packaging/windows/test-live-model.py

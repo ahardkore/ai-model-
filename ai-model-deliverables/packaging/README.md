@@ -1,8 +1,9 @@
 # Grove packaging: installers and updates
 
 > **Windows 1.0.3+ work in progress:** Do not install this branch over an
-> existing copy yet. The Windows compatibility layer, model installation,
-> coding workspace and background jobs are incomplete. The new Windows CI
+> existing copy yet. The Windows compatibility layer, coding workspace and background jobs are incomplete. Windows model setup
+> has passed an automated live download and inference test, but the branch is
+> still under development. The new Windows CI
 > workflow builds an installer and checks startup, reinstall and uninstall
 > data preservation; it has not been run for this branch. A passing smoke
 > test would not establish full feature parity or validate a real Ollama

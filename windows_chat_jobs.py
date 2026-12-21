@@ -53,9 +53,14 @@ class WindowsChatJobs:
             work = None
             try:
                 existing = sorted((p for p in self.root.iterdir() if p.is_dir() and not p.is_symlink() and TOKEN.fullmatch(p.name)), key=lambda p: p.stat().st_mtime)
-                # Do not erase completed results without a separate retention policy.
-                if len(existing) >= self.capacity:
-                    raise ValueError('Too many setup records; contact an administrator before starting another.')
+                # Setup records contain no documents or model data. Retain only
+                # the newest bounded set, never deleting an active job.
+                while len(existing) >= self.capacity:
+                    old = existing.pop(0)
+                    if old.name in self.active:
+                        raise ValueError('Chat model setup is already running.')
+                    import shutil
+                    shutil.rmtree(old)
                 token = secrets.token_urlsafe(24)
                 work = self.root / token
                 work.mkdir()

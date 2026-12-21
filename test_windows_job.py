@@ -54,5 +54,35 @@ class WindowsJobs(unittest.TestCase):
                         kernel.CloseHandle(handle)
 
 
+    @unittest.skipUnless(os.name == 'nt', 'requires Windows job objects')
+    def test_abrupt_owner_exit_kills_worker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            worker = Path(folder) / 'worker.py'
+            owner = Path(folder) / 'owner.py'
+            pidfile = Path(folder) / 'pid.txt'
+            worker.write_text("import os,sys,time\nfrom windows_job import wait_for_authorization\nwait_for_authorization()\nopen(sys.argv[1], 'w').write(str(os.getpid()))\ntime.sleep(120)\n", encoding='utf8')
+            owner.write_text("import os,sys,time\nfrom pathlib import Path\nfrom windows_job import WindowsJob\nj=WindowsJob()\np=j.start([sys.executable, sys.argv[1], sys.argv[2]])\nfor _ in range(200):\n if Path(sys.argv[2]).exists() and Path(sys.argv[2]).stat().st_size: os._exit(0)\n if p.poll() is not None: os._exit(2)\n time.sleep(.05)\nos._exit(3)\n", encoding='utf8')
+            env = os.environ.copy()
+            env['PYTHONPATH'] = str(Path(__file__).resolve().parent)
+            result = subprocess.run([sys.executable, str(owner), str(worker), str(pidfile)],
+                                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+            self.assertEqual(result.returncode, 0)
+            pid = int(pidfile.read_text())
+            import ctypes
+            from ctypes import wintypes
+            kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+            kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel.OpenProcess.restype = wintypes.HANDLE
+            kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+            kernel.WaitForSingleObject.restype = wintypes.DWORD
+            kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+            handle = kernel.OpenProcess(0x00100000, False, pid)
+            if handle:
+                try:
+                    self.assertEqual(kernel.WaitForSingleObject(handle, 10000), 0, 'worker survived owner exit')
+                finally:
+                    kernel.CloseHandle(handle)
+
+
 if __name__ == '__main__':
     unittest.main()

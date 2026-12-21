@@ -95,16 +95,19 @@ jobs:
           $shaFile = "${exe}.sha256"
           Set-Content -Path $shaFile -Value "$sha  GroveSetup-1.0.0.exe" -Encoding ascii
           Write-Host "SHA256 $sha"
+          $notes = "Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml, then smoke-tested on the runner: silent install followed by dashboard.py serving chat.html over HTTP 200.`n`nLimits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.0.exe.sha256.`n`nSHA256 $sha. Installer smoke test passed on the Windows Actions runner."
           gh release view windows-installer-v1.0.0 2>$null
           $viewExitCode = $LASTEXITCODE
           if ($viewExitCode -ne 0) {
-            $notes = "Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml, then smoke-tested on the runner: silent install followed by dashboard.py serving chat.html over HTTP 200.`n`nLimits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.0.exe.sha256."
-            gh release create windows-installer-v1.0.0 --target $env:GITHUB_SHA --title 'Grove 1.0.0 - Windows installer' --notes $notes
+            gh release create windows-installer-v1.0.0 --target $env:GITHUB_SHA --title 'Grove 1.0.0 - Windows installer' --notes $notes 2>&1 |
+              Tee-Object -FilePath publish-windows.log -Append
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
           }
-          gh release upload windows-installer-v1.0.0 $exe $shaFile --clobber
+          gh release upload windows-installer-v1.0.0 $exe $shaFile --clobber 2>&1 |
+            Tee-Object -FilePath publish-windows.log -Append
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
-          gh release edit windows-installer-v1.0.0 --notes-append "Build $env:GITHUB_SHA. SHA256 $sha. Installer smoke test passed on the runner."
+          gh release edit windows-installer-v1.0.0 --notes $notes 2>&1 |
+            Tee-Object -FilePath publish-windows.log -Append
           if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit code $LASTEXITCODE" }
 
       - name: Report failure
@@ -115,9 +118,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $body = "build-installers run $env:GITHUB_RUN_ID (windows-installer) failed.`nRun: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
-          if (Test-Path -LiteralPath 'build-windows.log') {
-            $body += "`n`nTail of build-windows.log:`n"
-            $body += (Get-Content 'build-windows.log' -Tail 80 | Out-String)
+          foreach ($log in 'publish-windows.log', 'build-windows.log') {
+            if (Test-Path -LiteralPath $log) {
+              $body += "`n`nTail of ${log}:`n"
+              $body += (Get-Content $log -Tail 80 | Out-String)
+            }
           }
           $body | Set-Content -Path debug-body.md -Encoding utf8
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $body -Encoding utf8

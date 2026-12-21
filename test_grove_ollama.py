@@ -1,0 +1,135 @@
+import hashlib
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import tarfile
+import unittest
+from unittest.mock import Mock, patch
+
+import grove_ollama as runtime
+
+
+def archive(entries):
+    file = io.BytesIO()
+    with tarfile.open(fileobj=file, mode='w:gz') as tar:
+        for name, kind, content in entries:
+            info = tarfile.TarInfo(name)
+            if kind == 'file':
+                info.mode, info.size = 0o755, len(content)
+                tar.addfile(info, io.BytesIO(content))
+            else:
+                info.type, info.linkname = tarfile.SYMTYPE, content
+                tar.addfile(info)
+    return file.getvalue()
+
+
+class GroveRuntime(unittest.TestCase):
+    def test_download_verified_then_published_and_reused(self):
+        payload = archive([('bin/ollama', 'file', b'fake executable'), ('lib/link', 'link', '../bin/ollama')])
+        digest = hashlib.sha256(payload).hexdigest()
+        with TemporaryDirectory() as folder, patch.object(runtime.platform, 'system', return_value='Linux'), \
+             patch.object(runtime.platform, 'machine', return_value='x86_64'), \
+             patch.dict(runtime.ASSETS, {'x86_64':('amd64', len(payload), digest)}), \
+             patch.object(runtime.shutil, 'disk_usage', return_value=Mock(free=20*1024**3)), \
+             patch.object(runtime.urllib.request, 'urlopen', return_value=io.BytesIO(payload)) as download:
+            target = runtime.install(folder)
+            self.assertTrue(target.is_file())
+            self.assertEqual(target.read_bytes(), b'fake executable')
+            self.assertTrue((target.parent.parent / 'lib/link').is_symlink())
+            self.assertEqual(runtime.install(folder), target)
+            download.assert_called_once()
+            self.assertEqual(list((Path(folder)/'ollama-runtime').glob('.install-*')), [])
+
+    def test_progress_is_atomic_and_tracks_phases(self):
+        import chat_model_worker
+        import json
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/'progress.json'
+            progress = chat_model_worker.Progress(path)
+            with patch('chat_model_worker.time.monotonic', side_effect=[1.0, 1.1, 1.6, 1.7]):
+                progress('downloading_runtime', 1, 100)
+                self.assertEqual(json.loads(path.read_text())['completed'], 1)
+                progress('downloading_runtime', 2, 100)
+                self.assertEqual(json.loads(path.read_text())['completed'], 1)
+                progress('downloading_runtime', 3, 100)
+                self.assertEqual(json.loads(path.read_text())['completed'], 3)
+                progress('verifying_runtime')
+                self.assertEqual(json.loads(path.read_text()), {'phase':'verifying_runtime'})
+            self.assertFalse(path.with_name('progress.tmp').exists())
+
+    def test_checksum_failure_and_traversal_never_publish(self):
+        payload = archive([('../escape', 'file', b'x')])
+        with TemporaryDirectory() as folder:
+            source = Path(folder)/'bad.tgz'
+            source.write_bytes(payload)
+            stage = Path(folder)/'stage'
+            stage.mkdir()
+            with self.assertRaisesRegex(ValueError, 'Unsafe'):
+                runtime.extract_archive(source, stage)
+            self.assertFalse((Path(folder)/'escape').exists())
+            payload2 = archive([('lib/bad', 'link', '../../escape')])
+            source.write_bytes(payload2)
+            with self.assertRaisesRegex(ValueError, 'Unsafe'):
+                runtime.extract_archive(source, stage)
+        with TemporaryDirectory() as folder, patch.object(runtime.platform, 'system', return_value='Linux'), \
+             patch.object(runtime.platform, 'machine', return_value='x86_64'), \
+             patch.dict(runtime.ASSETS, {'x86_64':('amd64', len(payload), '0'*64)}), \
+             patch.object(runtime.shutil, 'disk_usage', return_value=Mock(free=20*1024**3)), \
+             patch.object(runtime.urllib.request, 'urlopen', return_value=io.BytesIO(payload)):
+            with self.assertRaisesRegex(ValueError, 'checksum'):
+                runtime.install(folder)
+            self.assertFalse(runtime.binary(folder).exists())
+
+    def test_worker_installs_starts_pulls_and_always_stops(self):
+        import chat_model_worker
+        with TemporaryDirectory() as folder:
+            result = Path(folder)/'result.json'
+            with patch('sys.argv', ['worker', str(result), folder, 'compact']), \
+                 patch.object(chat_model_worker.grove_ollama, 'install') as install, \
+                 patch.object(chat_model_worker.grove_ollama, 'ensure') as ensure, \
+                 patch.object(chat_model_worker.grove_ollama, 'stop') as stop, \
+                 patch.object(chat_model_worker, 'pull', return_value={'model':'compact'}) as pull:
+                chat_model_worker.main()
+                self.assertEqual(install.call_args.args[0], folder)
+                self.assertTrue(callable(install.call_args.args[1]))
+                ensure.assert_called_once_with(folder)
+                self.assertEqual(pull.call_args.args[:2], ('compact', folder))
+                self.assertTrue(callable(pull.call_args.args[2]))
+                stop.assert_called_once()
+                self.assertIn('compact', result.read_text())
+            with patch('sys.argv', ['worker', str(result), folder, 'compact']), \
+                 patch.object(chat_model_worker.grove_ollama, 'install', side_effect=ValueError('bad archive')), \
+                 patch.object(chat_model_worker.grove_ollama, 'stop') as stop, \
+                 patch.object(chat_model_worker, 'pull') as pull:
+                chat_model_worker.main()
+                stop.assert_called_once()
+                pull.assert_not_called()
+                self.assertIn('bad archive', result.read_text())
+
+    def test_ensure_reuses_existing_and_starts_private_runtime(self):
+        with TemporaryDirectory() as folder, patch.object(runtime, 'healthy', return_value=True), patch.object(runtime.subprocess, 'Popen') as spawn:
+            runtime.ensure(folder)
+            spawn.assert_not_called()
+        with TemporaryDirectory() as folder:
+            exe = runtime.binary(folder)
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b'fake')
+            exe.chmod(0o755)
+            process = Mock()
+            process.poll.return_value = None
+            with patch.object(runtime, 'healthy', side_effect=[False, True]), patch.object(runtime.subprocess, 'Popen', return_value=process) as spawn:
+                try:
+                    runtime.ensure(folder)
+                    args, kwargs = spawn.call_args
+                    self.assertEqual(args[0][-2:], [str(exe), 'serve'])
+                    self.assertTrue(args[0][1].endswith('ollama_launcher.py'))
+                    self.assertNotIn('preexec_fn', kwargs)
+                    self.assertEqual(kwargs['env']['OLLAMA_HOST'], '127.0.0.1:11434')
+                    self.assertEqual(kwargs['env']['OLLAMA_MODELS'], str(Path(folder)/'ollama-models'))
+                finally:
+                    runtime.stop()
+                process.terminate.assert_called_once()
+
+
+if __name__ == '__main__':
+    unittest.main()

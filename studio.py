@@ -1,10 +1,12 @@
 """One local trainer, versioned exports, and a resumable working checkpoint."""
 import json
+import os
+import fcntl
 import re
 import subprocess
 import sys
 from pathlib import Path
-from time import time_ns
+from time import monotonic, time_ns
 from knowledge import rebuild
 
 
@@ -15,6 +17,7 @@ class Studio:
         self.cfg = config
         self.preview = preview
         self.job = None
+        self._log_cache = None
         self.lineage = self.root/'lineage.json'
         self.state = self.root/'state.npz'
         self.log = self.root/'latest.log'
@@ -27,29 +30,98 @@ class Studio:
         for path in sorted(self.root.glob('Run-*.npz')):
             config['models'][path.stem] = str(path)
 
+    def recover(self):
+        # Multiple dashboard processes may notice the same marker at once.
+        with (self.root / 'recovery.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self._recover_locked()
+
+    def _recover_locked(self):
+        # Each successful child leaves a durable marker. Finalization is
+        # idempotent so it can be retried after a crash at any point.
+        for marker in self.root.glob('Run-*.done'):
+            name = marker.stem
+            manifest = self.root / (name + '.job.json')
+            if not manifest.exists():
+                continue
+            metadata = json.loads(manifest.read_text())
+            pending = self.root / (name + '.partial')
+            output = self.root / (name + '.npz')
+            best = self.root / (name + '.best')
+            best_path = self.root / (name + '-best.npz')
+            if pending.exists():
+                pending.replace(output)
+            if not output.exists():
+                continue
+            if best.exists():
+                best.replace(best_path)
+            records = self.records()
+            records[name] = metadata
+            self.cfg['models'][name] = str(output)
+            if best_path.exists():
+                records[best_path.stem] = dict(metadata, best=True)
+                self.cfg['models'][best_path.stem] = str(best_path)
+            temp = self.lineage.with_suffix('.json.tmp')
+            temp.write_text(json.dumps(records))
+            temp.replace(self.lineage)
+            # Remove the marker first: a leftover manifest is harmless.
+            marker.unlink()
+            manifest.unlink(missing_ok=True)
+
+    def _training_locked(self):
+        with (self.root / 'training.lock').open('a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            return False
+
     def status(self):
-        running = self.job is not None and self.job.poll() is None
-        if self.job and not running:
-            if not self.job.returncode:
-                self.pending.replace(self.output)
-                self.cfg['models'][self.output.stem] = str(self.output)
-                records = self.records()
-                records[self.output.stem] = self.metadata
-                if self.best.exists():
-                    best_path = self.output.with_name(self.output.stem+'-best.npz')
-                    self.best.replace(best_path)
-                    self.cfg['models'][best_path.stem] = str(best_path)
-                    records[best_path.stem] = dict(self.metadata, best=True)
-                self.lineage.write_text(json.dumps(records))
+        owned_running = self.job is not None and self.job.poll() is None
+        running = owned_running or self._training_locked()
+        if self.job and not owned_running:
+            if self.job.returncode:
+                self.manifest.unlink(missing_ok=True)
             self.job = None
-        lines = self.log.read_text().splitlines() if self.log.exists() else []
+        self.recover()
+        last, losses, validation = self._log_status()
+        versions = [p.stem for p in sorted(self.root.glob('Run-*.npz'), reverse=True)]
+        for name in versions:
+            self.cfg['models'][name] = str(self.root / (name + '.npz'))
+        return dict(records=self.records(), validation=[row[:] for row in validation], running=running, can_stop=owned_running, resume=self.state.exists(), losses=[row[:] for row in losses],
+                    last=last, preview=self.preview, versions=versions)
+
+    def _log_status(self):
+        # Polling an unchanged multi-megabyte log should not repeatedly parse
+        # its tail. Keep the same 1 MiB bound and invalidate on replacement,
+        # truncation, or modification. Refresh at least every six seconds for
+        # filesystems whose timestamps cannot distinguish rapid same-size writes.
+        def signature(stat):
+            return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        try:
+            with self.log.open('rb') as log:
+                before = signature(os.fstat(log.fileno()))
+                if (self._log_cache and self._log_cache[0] == before
+                        and monotonic() - self._log_cache[2] < 6):
+                    return self._log_cache[1]
+                size = before[2]
+                log.seek(max(0, size - 1024 * 1024))
+                data = log.read(1024 * 1024)
+                after = signature(os.fstat(log.fileno()))
+        except FileNotFoundError:
+            self._log_cache = None
+            return '', [], []
+        if size > 1024 * 1024:
+            data = data.partition(b'\n')[2]  # discard a partial line
+        lines = data.decode('utf-8', errors='replace').splitlines()
         losses = [list(map(float, m.groups())) for line in lines
                   if (m := re.match(r'step (\d+): training loss ([\d.]+)', line))]
         validation = [list(map(float, m.groups())) for line in lines
                       if (m := re.match(r'step (\d+): .*validation loss ([\d.]+)', line))]
-        return dict(records=self.records(), validation=validation[-100:], running=running, resume=self.state.exists(), losses=losses[-100:],
-                    last=lines[-1] if lines else '', preview=self.preview,
-                    versions=[p.stem for p in sorted(self.root.glob('Run-*.npz'), reverse=True)])
+        result = (lines[-1] if lines else '', losses[-100:], validation[-100:])
+        self._log_cache = (before, result, monotonic()) if before == after else None
+        return result
 
     def records(self):
         return json.loads(self.lineage.read_text()) if self.lineage.exists() else {}
@@ -70,14 +142,16 @@ class Studio:
         action = req['action']
         status = self.status()
         if action == 'stop':
+            if status['running'] and not self.job:
+                raise ValueError('Training was started by another dashboard; wait for it to finish')
             if self.job:
                 self.job.terminate()
                 self.job.wait()
                 with self.log.open('a') as file:
                     print('Stopped', file=file)
             return
-        if self.job:
-            raise ValueError('Training is in progress')
+        if status['running']:
+            raise ValueError('Training is already in progress')
         if action == 'profile':
             profiles = json.loads(self.profiles.read_text()) if self.profiles.exists() else {}
             profiles[req['name']] = req['content']
@@ -93,12 +167,22 @@ class Studio:
             (docs/name).write_text(req['content'], encoding='utf8')
             rebuild(docs, self.cfg.get('studio_index') or self.cfg['index'], bool(req.get('semantic')))
             return
+        # Keep this lock in the trainer process too, so a restarted dashboard
+        # cannot replace its corpus or checkpoint while it is still running.
+        with (self.root / 'training.lock').open('a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError('Training is already in progress') from None
+            self._start(req, status, lock.fileno())
+
+    def _start(self, req, status, lock_fd):
         steps = int(req['steps'])
         if steps < 1:
             raise ValueError('Enter a positive step count')
         if self.preview:
             steps = min(steps, 2000)
-        resume = action == 'resume'
+        resume = req['action'] == 'resume'
         if resume:
             if not status['resume']:
                 raise ValueError('No checkpoint yet')
@@ -139,7 +223,10 @@ class Studio:
         self.metadata = dict(parent=Path(params['base']).stem if 'base' in params else '',
                              steps=steps, resumed=resume, rate=params.get('learning-rate',.003))
         self.pending = self.output.with_suffix('.partial')
-        command = [sys.executable, '-u', str(Path(__file__).with_name('tiny.py')), str(self.corpus), str(self.pending),
+        self.manifest = self.root / (self.output.stem + '.job.json')
+        marker = self.root / (self.output.stem + '.done')
+        self.manifest.write_text(json.dumps(self.metadata))
+        command = [sys.executable, '-u', str(Path(__file__).with_name('studio_train.py')), str(marker), str(self.corpus), str(self.pending),
                    '--int8', '--checkpoint', str(self.state), '--steps', str(steps)]
         if self.validation.exists() and self.validation.stat().st_size:
             command.extend(['--validation', str(self.validation), '--best', str(self.best)])
@@ -152,4 +239,4 @@ class Studio:
         if resume:
             command.append('--resume')
         with self.log.open('w') as log:
-            self.job = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+            self.job = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, pass_fds=(lock_fd,))

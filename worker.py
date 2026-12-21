@@ -2,6 +2,8 @@
 from pathlib import Path
 import os
 import struct
+import select
+import time
 import subprocess
 
 
@@ -19,9 +21,11 @@ def discover(config, directory=Path('models')):
 
 
 class Worker:
-    def __init__(self, model, count=64, executable=None, stats=False):
+    def __init__(self, model, count=64, executable=None, stats=False, timeout=120):
         binary = executable or Path(__file__).resolve().with_name('grove')
         self.count = count
+        self.timeout = timeout
+        self.closed = False
         self.token_probability = None
         with Path(model).open('rb') as stream:
             stream.seek(28)  # GROVE header: magic and five uint32 fields before context
@@ -38,22 +42,54 @@ class Worker:
             raise
 
     def _read(self):
-        header = self.proc.stdout.read(4)
-        if len(header) != 4:
-            raise RuntimeError('Native worker exited; check the model and rebuild grove')
-        size, = struct.unpack('<I', header)
-        data = self.proc.stdout.read(size)
-        if len(data) != size:
-            raise RuntimeError('Incomplete native response')
-        return data.decode('utf8')
+        deadline = time.monotonic() + self.timeout
+        def read_exact(size):
+            chunks = []
+            while size:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([self.proc.stdout], [], [], remaining)[0]:
+                    raise TimeoutError('Native worker response timed out')
+                data = os.read(self.proc.stdout.fileno(), size)
+                if not data:
+                    raise RuntimeError('Native worker exited or sent an incomplete response')
+                chunks.append(data)
+                size -= len(data)
+            return b''.join(chunks)
+        size, = struct.unpack('<I', read_exact(4))
+        if size > 16 * 1024 * 1024:
+            raise ValueError('Native worker response exceeds frame limit')
+        return read_exact(size).decode('utf8')
+
+    def _write(self, data):
+        fd = self.proc.stdin.fileno()
+        deadline = time.monotonic() + self.timeout
+        os.set_blocking(fd, False)
+        view = memoryview(data)
+        while view:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([], [fd], [], remaining)[1]:
+                raise TimeoutError('Native worker request timed out')
+            try:
+                written = os.write(fd, view)
+            except BlockingIOError:
+                continue
+            if not written:
+                raise RuntimeError('Native worker stopped accepting requests')
+            view = view[written:]
 
     def generate(self, prompt, length):
         if length != self.count:
             raise ValueError('Worker generation length is fixed at startup')
         data = prompt.encode('utf8')
-        self.proc.stdin.write(struct.pack('<I', len(data))+data)
-        self.proc.stdin.flush()
-        frame = self._read()
+        if len(data) > 16 * 1024 * 1024:
+            raise ValueError('Native worker request exceeds frame limit')
+        try:
+            self._write(struct.pack('<I', len(data)) + data)
+            frame = self._read()
+        except (OSError, TimeoutError, RuntimeError, ValueError):
+            # An incomplete frame leaves the stream unusable. Never reuse it.
+            self.close()
+            raise
         self.token_probability = None
         if frame.startswith('='):
             score, _, answer = frame[1:].partition('\n')
@@ -66,6 +102,17 @@ class Worker:
         return prompt + frame[1:]
 
     def close(self):
+        if self.closed:
+            return
+        self.closed = True
         self.proc.stdin.close()
         self.proc.stdout.close()
-        self.proc.wait()
+        try:
+            self.proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()

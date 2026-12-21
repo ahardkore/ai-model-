@@ -1,0 +1,61 @@
+{
+ "tag": "w192",
+ "recipes": {
+  "plain": {
+   "lr": 0.0015,
+   "seeds": [
+    1
+   ],
+   "val_loss": [
+    2.05488
+   ],
+   "val_loss_novel": [
+    2.15051
+   ],
+   "mean": 2.0549,
+   "sd": null,
+   "mean_novel": 2.1505,
+   "sd_novel": null,
+   "overlap_windows": [
+    0.2298
+   ],
+   "steps": 40000,
+   "context": 64,
+   "tokens_seen": 2560000,
+   "width": 192,
+   "layers": 3,
+   "heads": 8,
+   "parameters": 865152,
+   "train_seconds": 1111.0
+  },
+  "lean": {
+   "lr": 0.003,
+   "seeds": [
+    1
+   ],
+   "val_loss": [
+    1.38821
+   ],
+   "val_loss_novel": [
+    1.50966
+   ],
+   "mean": 1.3882,
+   "sd": null,
+   "mean_novel": 1.5097,
+   "sd_novel": null,
+   "overlap_windows": [
+    0.2298
+   ],
+   "steps": 40000,
+   "context": 64,
+   "tokens_seen": 2560000,
+   "width": 192,
+   "layers": 3,
+   "heads": 8,
+   "parameters": 865152,
+   "train_seconds": 858.8
+  }
+ },
+ "lean_vs_plain_full_pct": -32.44,
+ "lean_vs_plain_novel_pct": -29.8
+}

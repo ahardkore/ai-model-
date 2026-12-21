@@ -1,0 +1,1046 @@
+diff --git a/dashboard.py b/dashboard.py
+index bd443b7..89c6fc3 100644
+--- a/dashboard.py
++++ b/dashboard.py
+@@ -1,5 +1,6 @@
+ import argparse
+ import packs08
++import sys
+ import json
+ import os
+ from http.server import BaseHTTPRequestHandler, HTTPServer
+@@ -48,6 +49,8 @@ class Handler(BaseHTTPRequestHandler):
+ 
+     def do_GET(self):
+         if self.path == '/':
++            return self.reply(Path('chat.html').read_bytes())
++        if self.path == '/classic':
+             return self.reply(Path('dashboard.html').read_bytes())
+         if self.path.startswith(('/export/', '/native/')):
+             name = self.path[8:]
+@@ -77,9 +80,14 @@ class Handler(BaseHTTPRequestHandler):
+                                    for name,(spec,unit,rule,_) in FORMULAS.items()},biology=list(BIO)))
+         if self.path == '/diagnostics':
+             return self.reply(check(cfg,args.preview))
++        if self.path == '/web':
++            return self.reply(web_settings.view(WEB_LIBRARY))
++        if self.path == '/panels':
++            return self.reply(settings_panels.overview(cfg))
+         if self.path == '/status':
+             state = studio.status()
+             return self.reply(dict(**status(), studio=state, models=['Local tools', *cfg['models']], profiles=list(cfg['profiles']),
++                                   training_defaults=dict(settings_panels.TRAINING_DEFAULTS, **cfg.get('training_defaults', {})),
+                                    mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker')))
+         self.send_error(404)
+ 
+@@ -111,6 +119,13 @@ class Handler(BaseHTTPRequestHandler):
+                 raise ValueError('Request too large')
+             req = json.loads(self.rfile.read(size))
+             action, session = req['action'], req['session']
++            if action == 'web':
++                return self.reply(web_settings.handle(WEB_LIBRARY, req))
++            if action == 'panels':
++                return self.reply(settings_panels.handle(cfg, Path('settings.json'), req))
++            if action == 'library':
++                from books import learn as learn_book
++                return self.reply(library_reader.handle(bot.db, req, folder=cfg.get('public_library', settings_panels.DEFAULT_LIBRARY), learn=learn_book))
+             if action in ('project','saveEntry','removeEntry','addTask','toggleTask','removeTurn','backup','restore'):
+                 return self.reply(project(bot.db, session, req))
+             if action in ('installPack','removePack'):
+@@ -192,6 +207,11 @@ if __name__ == '__main__':
+     else:
+         discover(cfg)
+     cfg['profiles'].setdefault('Evidence reader', '')
++    sys.path.insert(0, cfg.get('bench', 'experiments/ai-model-patch/bench'))
++    import web_settings
++    import settings_panels
++    import library_reader
++    WEB_LIBRARY = Path(cfg.get('web_library', 'grove-data'))
+     root = Path('preview-data' if args.preview else 'grove-data')
+     cfg['studio_index'] = str(root/'documents.db')
+     studio = Studio(root, cfg, args.preview)
+diff --git a/settings.json b/settings.json
+index 3e91cca..69e0269 100644
+--- a/settings.json
++++ b/settings.json
+@@ -4,7 +4,11 @@
+     "Default": "",
+     "Evidence reader": "",
+     "Reference QA": "Answer the question with only the short answer, no explanation. Use a name, number or brief phrase.",
+-    "Brief": "Answer in one short sentence."
++    "Brief": "Answer in one short sentence.",
++    "Friendly": "Answer warmly and plainly, in a conversational tone. Keep it to a few sentences unless asked for more.",
++    "Step by step": "Give the answer as numbered steps. Keep each step to one short sentence.",
++    "Plain English": "Use everyday words and avoid jargon. Explain any technical term in a few words.",
++    "Formal": "Answer in a formal, precise register with complete sentences and no contractions."
+   },
+   "knowledge": {
+     "raspberry pi": "A Raspberry Pi is a small single-board computer. Check the device panel for available memory and CPU details.",
+diff --git a/chat.html b/chat.html
+new file mode 100644
+index 0000000..b5eaf3e
+--- /dev/null
++++ b/chat.html
+@@ -0,0 +1,962 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Grove</title>
++<style>
++  :root {
++    --bg: #212121; --side: #171717; --panel: #2f2f2f; --text: #ececec; --muted: #9b9b9b;
++    --line: #3a3a3a; --accent: #10a37f; --user: #2f2f2f; --danger: #e5484d;
++  }
++  @media (prefers-color-scheme: light) {
++    :root { --bg: #ffffff; --side: #f7f7f8; --panel: #f0f0f1; --text: #0d0d0d; --muted: #6e6e80; --line: #e5e5e5; --user: #f4f4f4; }
++  }
++  * { box-sizing: border-box; }
++  html, body { height: 100%; margin: 0; }
++  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; }
++  button, select, input, textarea { font: inherit; color: inherit; }
++  button { cursor: pointer; }
++
++  /* sidebar */
++  aside { width: 260px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 10px; gap: 8px; }
++  aside .new { border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 9px 12px; text-align: left; }
++  aside .new:hover, .chatlist button:hover { background: var(--panel); }
++  .chatlist { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 2px; }
++  .chatlist button { background: transparent; border: 0; border-radius: 8px; padding: 8px 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++  .chatlist button.active { background: var(--panel); }
++  .navs { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 8px; }
++  .navs button { background: transparent; border: 0; border-radius: 8px; padding: 8px 10px; text-align: left; }
++  .navs button.active, .navs button:hover { background: var(--panel); }
++
++  /* main */
++  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
++  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
++  header .title { font-weight: 600; flex: 1; }
++  header select { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 240px; }
++  .hint { color: var(--muted); font-size: 13px; }
++
++  #chat { flex: 1; overflow-y: auto; padding: 24px 0; }
++  .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
++  .empty { text-align: center; color: var(--muted); margin-top: 12vh; }
++  .empty h1 { color: var(--text); font-size: 28px; font-weight: 600; margin: 0 0 16px; }
++  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
++  .chips button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 7px 14px; }
++  .chips button:hover { background: var(--panel); }
++  .msg { display: flex; gap: 12px; padding: 14px 0; }
++  .msg .who { width: 26px; height: 26px; border-radius: 6px; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; background: #5436da; }
++  .msg.user .who { background: #666; }
++  .msg .body { white-space: pre-wrap; word-wrap: break-word; min-width: 0; flex: 1; }
++  .msg .tools { margin-top: 6px; display: flex; gap: 6px; }
++  .msg .tools button { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 12px; color: var(--muted); }
++  .typing { color: var(--muted); }
++
++  /* composer */
++  footer { padding: 12px 16px 18px; }
++  .composer { max-width: 760px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; display: flex; align-items: flex-end; gap: 6px; padding: 8px 8px 8px 14px; }
++  .composer textarea { flex: 1; background: transparent; border: 0; outline: none; resize: none; max-height: 200px; padding: 6px 0; }
++  .composer button.round { width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: transparent; color: var(--muted); }
++  .composer button.send { background: var(--text); color: var(--bg); }
++  .composer button.send:disabled { opacity: .35; cursor: default; }
++  .composer button.mic.on { color: var(--danger); }
++  .fine { text-align: center; color: var(--muted); font-size: 12px; margin-top: 8px; }
++
++  /* learn & train */
++  .panel { display: none; overflow-y: auto; flex: 1; padding: 24px 0; }
++  .panel.show { display: block; }
++  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; background: var(--side); }
++  .card h2 { font-size: 16px; margin: 0 0 4px; }
++  .card p { margin: 4px 0 12px; color: var(--muted); font-size: 13px; }
++  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
++  .row label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
++  input[type=text], input[type=number], select, textarea.box { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
++  textarea.box { width: 100%; min-height: 110px; }
++  .btn { background: var(--text); color: var(--bg); border: 0; border-radius: 8px; padding: 8px 14px; }
++  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
++  .btn.stop { background: var(--danger); color: #fff; }
++  .status { font-size: 13px; color: var(--muted); white-space: pre-wrap; }
++  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: 8px 14px; border-radius: 10px; display: none; }
++  /* settings */
++  .page-title { font-size: 22px; margin: 0 0 12px; font-weight: 600; }
++  .tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
++  .tab { background: none; border: 0; padding: 8px 12px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
++  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
++  .tabpane { display: none; }
++  .tabpane.show { display: block; }
++  .stopbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
++  .stopbar p { margin: 4px 0 0; }
++  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); margin-left: 8px; color: var(--muted); vertical-align: middle; }
++  .pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
++  .check { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
++  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; min-height: 0; }
++  .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; }
++  .chip button { background: none; border: 0; color: var(--muted); padding: 0 6px; font-size: 15px; }
++  .none { color: var(--muted); font-size: 13px; margin: 6px 0; }
++  .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
++  .item small { color: var(--muted); display: block; }
++  .logline { font-size: 12px; color: var(--muted); padding: 6px 0; border-top: 1px solid var(--line); word-break: break-all; }
++  .logline b { color: var(--text); font-weight: 600; }
++  .addrow input { min-width: 220px; }
++  .reader { white-space: pre-wrap; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.65; padding: 8px 0 16px; overflow-wrap: anywhere; }
++  .reader h3 { font: 600 14px system-ui, sans-serif; color: var(--muted); margin: 18px 0 4px; }
++  @media (max-width: 720px) { aside { display: none; } }
++</style>
++</head>
++<body>
++<aside>
++  <button class="new" id="newChat">+ New chat</button>
++  <div class="chatlist" id="chatlist"></div>
++  <div class="navs">
++    <button id="navChat" class="active">Chat</button>
++    <button id="navLearn">Learn &amp; train</button>
++    <button id="navLibrary">Library</button>
++    <button id="navSettings">Settings</button>
++  </div>
++</aside>
++
++<main>
++  <header>
++    <div class="title" id="title">Grove</div>
++    <select id="model" title="Model"></select>
++    <select id="profile" title="Style"></select>
++  </header>
++
++  <section id="chat" class="panel show">
++    <div class="wrap" id="messages"></div>
++  </section>
++
++  <section id="learn" class="panel">
++    <div class="wrap">
++      <div class="card">
++        <h2>Teach Grove from a book or text file</h2>
++        <p>Uploaded books are read into Grove's memory so answers can cite them. Plain text (.txt, .md) works best.</p>
++        <div class="row">
++          <input type="file" id="bookFile" accept=".txt,.md,.epub,.pdf,.html">
++          <button class="btn" id="uploadBook">Upload</button>
++        </div>
++        <div class="status" id="bookStatus"></div>
++      </div>
++
++      <div class="card">
++        <h2>Add a text to the search index</h2>
++        <p>Name it, paste the text, and Grove re-indexes its documents so chat can find it.</p>
++        <div class="row"><label>Name<input type="text" id="docName" placeholder="notes.txt"></label></div>
++        <textarea class="box" id="docText" placeholder="Paste text here"></textarea>
++        <div class="row"><button class="btn" id="addDoc">Add to index</button></div>
++        <div class="status" id="docStatus"></div>
++      </div>
++
++      <div class="card">
++        <h2>Train a model</h2>
++        <p>Trains a small model on the text below. Preview builds are capped at 2000 steps and a tiny size. Local builds use the sizes you set.</p>
++        <div class="row">
++          <label>Steps<input type="number" id="steps" value="2000" min="1"></label>
++          <label>Width<input type="number" id="width" value="128" min="2"></label>
++          <label>Heads<input type="number" id="heads" value="8" min="1"></label>
++          <label>Layers<input type="number" id="layers" value="3" min="1"></label>
++          <label>Context<input type="number" id="context" value="64" min="1"></label>
++          <label>Rope<select id="rope"><option value="1">on</option><option value="0">off</option></select></label>
++        </div>
++        <label style="display:block;font-size:12px;color:var(--muted)">Training text</label>
++        <textarea class="box" id="corpus" placeholder="Paste the training text here (at least a few paragraphs)"></textarea>
++        <label style="display:block;font-size:12px;color:var(--muted);margin-top:8px">Held-out text (optional, must use known characters)</label>
++        <textarea class="box" id="heldout" style="min-height:60px"></textarea>
++        <div class="row">
++          <button class="btn" id="startTrain">Start training</button>
++          <button class="btn stop" id="stopTrain">Stop</button>
++        </div>
++        <div class="row">
++          <label>Continue from<select id="parent"></select></label>
++          <label>Learning rate<input type="text" id="rate" value="0.0003"></label>
++          <button class="btn ghost" id="continueTrain">Continue training</button>
++        </div>
++        <div class="status" id="trainStatus">Idle.</div>
++      </div>
++    </div>
++  </section>
++
++  <section id="library" class="panel">
++    <div class="wrap">
++      <h1 class="page-title">Library</h1>
++      <div class="card">
++        <h2>Source texts</h2>
++        <p>Every public source Grove was built from. Read any of them in full, or load one into this chat so Grove can answer from it and cite it.</p>
++        <form class="row addrow" id="librarySearch"><input type="text" id="libQuery" placeholder="Search by title or subject" aria-label="Search sources"></form>
++        <div id="sourceList"></div>
++      </div>
++      <div class="card">
++        <h2>Books saved in this chat</h2>
++        <p>Books uploaded in Learn &amp; train, and sources loaded here, are kept per chat. Open the chat where a book was saved to find it in its own list.</p>
++        <div id="bookList"></div>
++      </div>
++    </div>
++  </section>
++
++  <section id="reader" class="panel">
++    <div class="wrap">
++      <div class="row" style="justify-content:space-between">
++        <button class="btn ghost" id="readerBack">Back to Library</button>
++        <div class="none" id="readerPos"></div>
++      </div>
++      <h1 class="page-title" id="readerTitle"></h1>
++      <div class="reader" id="readerBody"></div>
++      <div class="row" style="justify-content:space-between">
++        <button class="btn ghost" id="readerPrev">Previous</button>
++        <button class="btn ghost" id="readerNext">Next</button>
++      </div>
++    </div>
++  </section>
++
++  <section id="settings" class="panel">
++    <div class="wrap">
++      <h1 class="page-title">Settings</h1>
++      <nav class="tabs">
++        <button class="tab active" data-tab="general">General</button>
++        <button class="tab" data-tab="web">Web access</button>
++        <button class="tab" data-tab="training">Training &amp; library</button>
++        <button class="tab" data-tab="activity">Activity</button>
++      </nav>
++
++      <div class="tabpane show" id="pane-general">
++        <div class="card">
++          <h2>Answers</h2>
++          <p>Choose the model and style in the chat header.</p>
++          <label class="check" id="speakWrap" style="display:none"><input type="checkbox" id="speak"> Read answers aloud</label>
++          <div class="none" id="speakNote"></div>
++        </div>
++        <div class="card">
++          <h2>Voice</h2>
++          <p>How Grove sounds when it speaks on the device. Changes apply when the voice service restarts.</p>
++          <div class="none" id="speakerInfo"></div>
++          <form class="row" id="voiceForm">
++            <label>Voice<select name="voice" id="voiceSelect"></select></label>
++            <label>Speed (80–300)<input type="number" name="speed" min="80" max="300"></label>
++            <label>Volume (0–200)<input type="number" name="volume" min="0" max="200"></label>
++            <button class="btn ghost">Save voice</button>
++          </form>
++          <p class="none">The read-aloud voice voice-00 is not yet connected to the device.</p>
++        </div>
++        <div class="card">
++          <h2>Chat styles</h2>
++          <p>Pick a style from the menu in the chat header. Each one changes how Grove answers.</p>
++          <div id="styleList"></div>
++        </div>
++      </div>
++
++      <div class="tabpane" id="pane-web">
++        <div class="card stopbar">
++          <div>
++            <strong>Web access</strong><span class="pill" id="webPill">Off</span>
++            <p id="webSummary"></p>
++          </div>
++          <button class="btn stop" id="webStop">Stop all web access</button>
++        </div>
++
++        <div class="card">
++          <h2>Web access switch</h2>
++          <p>While this is off, Grove opens no web pages. Turning it on approves no site.</p>
++          <label class="check"><input type="checkbox" id="webEnabled"> Allow Grove to open web pages</label>
++        </div>
++
++        <div class="card">
++          <h2>1 · Pages I ask for</h2>
++          <p>Grove opens a page on one of these sites only when you ask for it.</p>
++          <div class="chips" id="allowChips"></div>
++          <form class="row addrow" data-kind="allow">
++            <input type="text" name="host" placeholder="docs.example.org" aria-label="Site address">
++            <button class="btn ghost">Add site</button>
++          </form>
++        </div>
++
++        <div class="card">
++          <h2>2 · Scheduled pages</h2>
++          <p>Grove reads these pages again on a schedule, at most once every 24 hours. Each site must also be on list 1.</p>
++          <div id="scheduleList"></div>
++          <form class="row" id="scheduleForm">
++            <label>Page address<input type="text" name="url" placeholder="https://docs.example.org/page" style="min-width:260px"></label>
++            <label>Every (hours)<input type="number" name="hours" value="24" min="24"></label>
++            <label>Subject<select name="subject" id="scheduleSubject"></select></label>
++            <button class="btn ghost">Add schedule</button>
++          </form>
++        </div>
++
++        <div class="card">
++          <h2>3 · Open browsing</h2>
++          <p>Grove may open any site you approve here, one domain at a time. Malware and adult sites stay blocked. Ads-list sites stay blocked unless you allow them below.</p>
++          <label class="check"><input type="checkbox" id="openOn"> Allow open browsing</label>
++          <div class="chips" id="approvedChips"></div>
++          <form class="row addrow" data-kind="approve-domain">
++            <input type="text" name="host" placeholder="example.org" aria-label="Domain to approve">
++            <button class="btn ghost">Approve site</button>
++          </form>
++        </div>
++
++        <div class="card">
++          <h2>Ads exceptions</h2>
++          <p>A site on the ads list may be blocked by mistake. Allow it here only after you have checked it. Malware and adult sites can never be allowed.</p>
++          <div class="chips" id="adChips"></div>
++          <form class="row addrow" data-kind="allow-ads">
++            <input type="text" name="host" placeholder="ads.example.net" aria-label="Ads-list site to allow">
++            <button class="btn ghost">Allow site</button>
++          </form>
++        </div>
++
++        <div class="card">
++          <h2>Blocklists</h2>
++          <p id="blSummary"></p>
++          <div class="status" id="blTable"></div>
++          <div class="row"><button class="btn ghost" id="blUpdate">Update blocklists now</button></div>
++        </div>
++      </div>
++
++      <div class="tabpane" id="pane-training">
++        <div class="card">
++          <h2>Training</h2>
++          <p>Training runs and their options are managed in Learn &amp; train. This shows the latest status.</p>
++          <div class="status" id="trainingInfo"></div>
++          <div class="row"><button class="btn ghost" id="openLearn">Open Learn &amp; train</button></div>
++        </div>
++        <div class="card">
++          <h2>Training defaults</h2>
++          <p>New runs in Learn &amp; train start with these values. A run already in progress is not changed.</p>
++          <form id="trainForm">
++            <div class="row">
++              <label>Steps (1–2000)<input type="number" name="steps" min="1" max="2000"></label>
++              <label>Width (2–512)<input type="number" name="width" min="2" max="512"></label>
++              <label>Heads (1–32)<input type="number" name="heads" min="1" max="32"></label>
++              <label>Layers (1–12)<input type="number" name="layers" min="1" max="12"></label>
++              <label>Context (1–1024)<input type="number" name="context" min="1" max="1024"></label>
++            </div>
++            <div class="row">
++              <label>Rope<select name="rope"><option value="1">on</option><option value="0">off</option></select></label>
++              <label>Learning rate<input type="text" name="rate" placeholder="0.0003"></label>
++              <button class="btn ghost">Save training defaults</button>
++            </div>
++          </form>
++          <div class="none" id="trainFormNote"></div>
++        </div>
++        <div class="card">
++          <h2>Public library</h2>
++          <p id="libSummary"></p>
++          <div id="libList"></div>
++        </div>
++      </div>
++
++      <div class="tabpane" id="pane-activity">
++        <div class="card">
++          <h2>Web activity</h2>
++          <p>Newest first. Every page Grove opened or refused, and every change to these settings, is listed.</p>
++          <div id="logList"></div>
++        </div>
++      </div>
++    </div>
++  </section>
++
++  <footer id="composerBar">
++    <div class="composer">
++      <textarea id="input" rows="1" placeholder="Ask Grove anything. Enter sends, Shift+Enter adds a line."></textarea>
++      <button class="round mic" id="mic" title="Speak" style="display:none">&#127908;</button>
++      <button class="round send" id="send" title="Send" disabled>&#8593;</button>
++    </div>
++    <div class="fine" id="fine">Grove can make mistakes. Check important answers against the source passages it shows.</div>
++  </footer>
++</main>
++
++<div class="toast" id="toast"></div>
++
++<script>
++(() => {
++  const $ = (id) => document.getElementById(id);
++  const store = {
++    get chats() { return JSON.parse(localStorage.getItem('grove.chats') || '[]'); },
++    set chats(v) { localStorage.setItem('grove.chats', JSON.stringify(v)); },
++    get active() { return localStorage.getItem('grove.active'); },
++    set active(v) { localStorage.setItem('grove.active', v); },
++  };
++  const msgKey = (id) => 'grove.msgs.' + id;
++  const loadMsgs = (id) => JSON.parse(localStorage.getItem(msgKey(id)) || '[]');
++  const saveMsgs = (id, list) => localStorage.setItem(msgKey(id), JSON.stringify(list.slice(-200)));
++  const newId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
++  let server = { models: [], profiles: [], mic: false, speaker: false, studio: {} };
++  let busy = false;
++  let pollTimer = null;
++
++  function toast(text) {
++    const t = $('toast'); t.textContent = text; t.style.display = 'block';
++    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.style.display = 'none', 2600);
++  }
++
++  async function api(body) {
++    const response = await fetch('/api', {
++      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pi': '1' },
++      body: JSON.stringify(body),
++    });
++    const data = await response.json();
++    if (!response.ok) throw new Error(data.error || 'Request failed');
++    return data;
++  }
++
++  function currentSession() {
++    let chats = store.chats;
++    if (!chats.length) {
++      const id = newId();
++      chats = [{ id, title: 'New chat', created: Date.now() }];
++      store.chats = chats; store.active = id;
++    }
++    if (!chats.find((c) => c.id === store.active)) store.active = chats[0].id;
++    return store.active;
++  }
++
++  function renderChatList() {
++    const list = $('chatlist'); list.innerHTML = '';
++    const active = currentSession();
++    store.chats.slice().reverse().forEach((chat) => {
++      const b = document.createElement('button');
++      b.textContent = chat.title;
++      if (chat.id === active) b.classList.add('active');
++      b.onclick = () => { store.active = chat.id; showChat(); };
++      list.appendChild(b);
++    });
++  }
++
++  function addMessage(role, text, extra, persist) {
++    const wrap = $('messages');
++    const node = document.createElement('div');
++    node.className = 'msg ' + role;
++    const who = document.createElement('div');
++    who.className = 'who'; who.textContent = role === 'user' ? 'You' : 'G';
++    const body = document.createElement('div');
++    body.className = 'body'; body.textContent = text;
++    node.append(who, body);
++    wrap.appendChild(node);
++    if (extra) node.classList.add(extra);
++    if (persist) { const id = currentSession(); const list = loadMsgs(id); list.push({ role, text }); saveMsgs(id, list); }
++    $('chat').scrollTop = $('chat').scrollHeight;
++    return node;
++  }
++
++  function renderMessages() {
++    const wrap = $('messages'); wrap.innerHTML = '';
++    const list = loadMsgs(currentSession());
++    if (!list.length) return showEmpty();
++    list.forEach((m) => addMessage(m.role, m.text, null, false));
++  }
++
++  function showEmpty() {
++    const wrap = $('messages');
++    wrap.innerHTML = '';
++    const box = document.createElement('div'); box.className = 'empty';
++    box.innerHTML = '<h1>What would you like to know?</h1><div class="hint">Ask in plain words. Grove answers from its memory and shows where it found the answer.</div>';
++    const chips = document.createElement('div'); chips.className = 'chips';
++    ['What time is it?', 'How do I purify drinking water?', 'Remind me to check the well tomorrow', 'Explain how a gravity water supply works'].forEach((text) => {
++      const b = document.createElement('button'); b.textContent = text;
++      b.onclick = () => { $('input').value = text; send(); };
++      chips.appendChild(b);
++    });
++    box.appendChild(chips); wrap.appendChild(box);
++  }
++
++  function showChat() {
++    renderChatList();
++    $('title').textContent = (store.chats.find((c) => c.id === currentSession()) || {}).title || 'Grove';
++    renderMessages();
++  }
++
++  async function send() {
++    const input = $('input');
++    const text = input.value.trim();
++    if (!text || busy) return;
++    const session = currentSession();
++    busy = true; $('send').disabled = true;
++    const empty = document.querySelector('#messages .empty'); if (empty) empty.remove();
++    addMessage('user', text, null, true);
++    input.value = ''; autosize();
++    const pending = addMessage('assistant', 'Thinking…', 'typing');
++    try {
++      const data = await api({ action: 'ask', session, text, model: $('model').value, profile: $('profile').value, speak: $('speak').checked });
++      const turns = data.turns || [];
++      const answer = turns.length ? turns[turns.length - 1][1] : 'No answer.';
++      pending.remove();
++      addMessage('assistant', answer, null, true);
++      const chats = store.chats;
++      const chat = chats.find((c) => c.id === session);
++      if (chat && chat.title === 'New chat') { chat.title = text.slice(0, 40); store.chats = chats; }
++      renderChatList();
++      $('title').textContent = (store.chats.find((c) => c.id === session) || {}).title || 'Grove';
++    } catch (error) {
++      pending.remove();
++      addMessage('assistant', 'Sorry, that did not work: ' + error.message, null, true);
++    } finally {
++      busy = false; $('send').disabled = !$('input').value.trim();
++    }
++  }
++
++  function autosize() {
++    const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 200) + 'px';
++    $('send').disabled = busy || !t.value.trim();
++  }
++
++  function newChat() {
++    const id = newId();
++    const chats = store.chats; chats.push({ id, title: 'New chat', created: Date.now() });
++    store.chats = chats; store.active = id;
++    showChat();
++  }
++
++  function fillSelect(select, items, fallback) {
++    select.innerHTML = '';
++    (items.length ? items : [fallback]).forEach((name) => {
++      const o = document.createElement('option'); o.value = name; o.textContent = name; select.appendChild(o);
++    });
++  }
++
++  async function loadStatus() {
++    try {
++      const response = await fetch('/status');
++      server = await response.json();
++      fillSelect($('model'), server.models || [], 'Local tools');
++      fillSelect($('profile'), server.profiles || [], 'Default');
++      $('mic').style.display = server.mic ? '' : 'none';
++      $('speakWrap').style.display = server.speaker ? '' : 'none';
++      const versions = (server.studio && server.studio.versions) || [];
++      fillSelect($('parent'), versions, 'No completed runs yet');
++      const d = server.training_defaults;
++      if (d) {
++        for (const key of ['steps', 'width', 'heads', 'layers', 'context', 'rate']) $(key).value = d[key];
++        $('rope').value = d.rope ? '1' : '0';
++      }
++    } catch (error) {
++      toast('Could not reach Grove');
++    }
++  }
++
++  function showPanel(name) {
++    const panels = { chat: 'chat', learn: 'learn', library: 'library', reader: 'reader', settings: 'settings' };
++    for (const [key, id] of Object.entries(panels)) $(id).classList.toggle('show', key === name);
++    $('composerBar').style.display = name === 'chat' ? '' : 'none';
++    $('navChat').classList.toggle('active', name === 'chat');
++    $('navLearn').classList.toggle('active', name === 'learn');
++    $('navLibrary').classList.toggle('active', name === 'library' || name === 'reader');
++    $('navSettings').classList.toggle('active', name === 'settings');
++    if (name === 'learn') { pollTrain(); startPolling(); } else stopPolling();
++    if (name === 'settings') { loadWeb(); loadPanels(); }
++    if (name === 'library') loadLibrary();
++  }
++
++  function showLearn(on) { showPanel(on ? 'learn' : 'chat'); }
++
++  // ---- settings: web access -------------------------------------------------
++  function el(tag, attrs = {}, children = []) {
++    const node = document.createElement(tag);
++    for (const [key, value] of Object.entries(attrs)) {
++      if (key === 'text') node.textContent = value;
++      else if (key === 'className') node.className = value;
++      else if (key === 'onclick') node.onclick = value;
++      else node.setAttribute(key, value);
++    }
++    for (const child of children) node.append(child);
++    return node;
++  }
++
++  function chipList(target, items, emptyText, removeCommand) {
++    target.replaceChildren(...items.map((item) => el('span', { className: 'chip' }, [
++      el('span', { text: item }),
++      el('button', { text: '×', title: 'Remove', 'aria-label': 'Remove ' + item,
++                     onclick: () => webCommand({ command: removeCommand, host: item }) }),
++    ])));
++    if (!items.length) target.append(el('div', { className: 'none', text: emptyText }));
++  }
++
++  function renderWeb(s) {
++    $('webEnabled').checked = !!s.enabled;
++    $('openOn').checked = !!s.open_browsing;
++    const on = !!s.enabled;
++    $('webPill').textContent = on ? 'On' : 'Off';
++    $('webPill').classList.toggle('on', on);
++    $('webSummary').textContent = on
++      ? `Grove can open pages on ${s.allowlist.length} site(s) you chose, and on ${s.approved_domains.length} site(s) you approved for open browsing.`
++      : 'Grove opens no web pages right now.';
++
++    chipList($('allowChips'), s.allowlist, 'No sites yet. Grove opens nothing until you add one.', 'unallow');
++    chipList($('approvedChips'), s.approved_domains, 'No sites approved for open browsing.', 'revoke-domain');
++    chipList($('adChips'), s.ad_overrides, 'No ads-list exceptions.', 'revoke-ads');
++
++    const subjects = $('scheduleSubject');
++    if (!subjects.options.length) for (const name of s.subjects) subjects.append(new Option(name, name));
++    const list = $('scheduleList');
++    if (!s.schedule.length) list.replaceChildren(el('div', { className: 'none', text: 'No scheduled pages.' }));
++    else list.replaceChildren(...s.schedule.map((item) => el('div', { className: 'item' }, [
++      el('div', {}, [el('span', { text: item.url }),
++                     el('small', { text: `Every ${item.every_hours} hours · ${item.subject}` })]),
++      el('button', { className: 'btn ghost', text: 'Remove',
++                     onclick: () => webCommand({ command: 'unschedule', url: item.url }) }),
++    ])));
++
++    const lists = s.blocklists;
++    $('blSummary').textContent = lists
++      ? `Last updated ${new Date(lists.updated).toLocaleString()}. Lists come from fixed sources: ${Object.values(lists.sources).join(', ')}.`
++      : 'Blocklists are not installed yet. Grove fetches nothing until they are installed.';
++    $('blTable').textContent = lists
++      ? Object.entries(lists.lists).map(([name, info]) => `${name}: ${info.entries.toLocaleString()} entries`).join('\n')
++      : '';
++
++    const log = $('logList');
++    if (!s.log.length) log.replaceChildren(el('div', { className: 'none', text: 'No activity yet.' }));
++    else log.replaceChildren(...s.log.map((entry) => {
++      const when = new Date(entry.time * 1000).toLocaleString();
++      const what = entry.change ? `${entry.change}${entry.host ? ' ' + entry.host : ''}${entry.url ? ' ' + entry.url : ''}`
++                                : `${entry.mode || ''} ${entry.url || ''}`.trim();
++      const result = entry.result ? ` · ${entry.result}` : '';
++      const reason = entry.reason ? ` — ${entry.reason}` : '';
++      return el('div', { className: 'logline' }, [el('b', { text: what }), document.createTextNode(result + reason + ' · ' + when)]);
++    }));
++  }
++
++  async function loadWeb() {
++    try {
++      const response = await fetch('/web');
++      renderWeb(await response.json());
++    } catch (error) {
++      toast('Could not load web settings');
++    }
++  }
++
++  async function webCommand(request) {
++    try {
++      const data = await api({ action: 'web', session: 'settings', ...request });
++      renderWeb(data);
++      return data;
++    } catch (error) {
++      toast(error.message);
++      loadWeb();
++    }
++  }
++
++  // ---- library and reader -------------------------------------------------------
++  let libraryData = { sources: [], books: [] };
++  let reader = null;
++
++  function libraryCall(body) {
++    return api({ action: 'library', session: currentSession(), ...body });
++  }
++
++  async function loadLibrary() {
++    try {
++      libraryData = await libraryCall({ command: 'list' });
++    } catch (error) {
++      toast(error.message);
++      return;
++    }
++    renderLibrary();
++  }
++
++  function renderLibrary() {
++    const query = $('libQuery').value.trim().toLowerCase();
++    const shown = libraryData.sources.filter((item) =>
++      !query || item.title.toLowerCase().includes(query) || item.subject.toLowerCase().includes(query));
++    const list = $('sourceList');
++    if (!shown.length) { list.replaceChildren(el('div', { className: 'none', text: query ? 'No sources match.' : 'No sources yet.' })); }
++    else {
++      const rows = [];
++      let subject = null;
++      for (const item of shown) {
++        if (item.subject !== subject) {
++          subject = item.subject;
++          rows.push(el('h3', { text: subject.charAt(0).toUpperCase() + subject.slice(1) }));
++        }
++        rows.push(el('div', { className: 'item' }, [
++          el('div', {}, [el('span', { text: item.title }),
++                         el('small', { text: `${item.license} · ${item.characters.toLocaleString()} characters` })]),
++          el('div', { className: 'row', style: 'margin:0' }, [
++            el('button', { className: 'btn ghost', text: 'Read', onclick: () => openSource(item.id, item.title) }),
++            el('button', { className: 'btn ghost', text: 'Load into this chat', onclick: () => loadSource(item.id) }),
++          ]),
++        ]));
++      }
++      list.replaceChildren(...rows);
++    }
++
++    const books = $('bookList');
++    if (!libraryData.books.length) books.replaceChildren(el('div', { className: 'none', text: 'No books saved in this chat yet.' }));
++    else books.replaceChildren(...libraryData.books.map((book) => el('div', { className: 'item' }, [
++      el('div', {}, [el('span', { text: book.name }),
++                     el('small', { text: `${book.parts.toLocaleString()} passages · ${book.chars.toLocaleString()} characters` })]),
++      el('button', { className: 'btn ghost', text: 'Read', onclick: () => openBook(book.id, book.name) }),
++    ])));
++  }
++
++  async function loadSource(id) {
++    toast('Loading into this chat…');
++    try {
++      const data = await libraryCall({ command: 'load-source', source: id });
++      toast(data.message.startsWith('Already') ? 'Already loaded in this chat' : 'Loaded into this chat');
++      await loadLibrary();
++    } catch (error) {
++      toast(error.message);
++    }
++  }
++
++  function openSource(id, title) {
++    reader = { kind: 'source', id, title, cursor: 0, stack: [] };
++    showPanel('reader');
++    readCurrent();
++  }
++
++  function openBook(id, name) {
++    reader = { kind: 'book', id, title: name, cursor: 0, stack: [] };
++    showPanel('reader');
++    readCurrent();
++  }
++
++  async function readCurrent() {
++    if (!reader) return;
++    $('readerTitle').textContent = reader.title;
++    $('readerBody').textContent = 'Loading…';
++    try {
++      const data = reader.kind === 'source'
++        ? await libraryCall({ command: 'read-source', source: reader.id, offset: reader.cursor })
++        : await libraryCall({ command: 'read-book', book: reader.id, after: reader.cursor });
++      reader.next = data.next;
++      if (reader.kind === 'source') {
++        $('readerBody').textContent = data.text || 'This text is empty.';
++        const end = Math.min(data.offset + data.text.length, data.total);
++        $('readerPos').textContent = `Characters ${data.offset.toLocaleString()}–${end.toLocaleString()} of ${data.total.toLocaleString()}`;
++      } else {
++        const body = data.passages.length
++          ? data.passages.map((p) => `${p.label}\n${p.body}`).join('\n\n')
++          : 'No passages in this book.';
++        $('readerBody').textContent = body;
++        $('readerPos').textContent = data.passages.length ? `Passages ${data.passages[0].seq}–${data.passages[data.passages.length - 1].seq}` : '';
++      }
++      $('readerPrev').disabled = reader.stack.length === 0;
++      $('readerNext').disabled = reader.next === null || reader.next === undefined;
++    } catch (error) {
++      $('readerBody').textContent = error.message;
++      $('readerPrev').disabled = true;
++      $('readerNext').disabled = true;
++    }
++  }
++
++  function setupLibrary() {
++    $('libQuery').oninput = renderLibrary;
++    $('librarySearch').onsubmit = (event) => event.preventDefault();
++    $('readerBack').onclick = () => showPanel('library');
++    $('readerNext').onclick = () => { reader.stack.push(reader.cursor); reader.cursor = reader.next; readCurrent(); };
++    $('readerPrev').onclick = () => { reader.cursor = reader.stack.pop(); readCurrent(); };
++    $('navLibrary').onclick = () => showPanel('library');
++  }
++
++  // ---- settings: voice, training, library (read-only) -----------------------
++  async function loadPanels() {
++    try {
++      const response = await fetch('/panels');
++      renderPanels(await response.json());
++    } catch (error) {
++      toast('Could not load these settings');
++    }
++  }
++
++  function renderPanels(p) {
++    const v = p.voice;
++    $('speakerInfo').textContent = v.speaker ? 'A speaker is connected.' : 'No speaker is connected. Voice settings apply when one is set up.';
++    const voiceSelect = $('voiceSelect');
++    const names = v.choices.includes(v.device_voice) ? v.choices : [v.device_voice, ...v.choices];
++    voiceSelect.replaceChildren(...names.map((name) => new Option(name, name)));
++    voiceSelect.value = v.device_voice;
++    const voiceForm = $('voiceForm');
++    voiceForm.speed.value = v.speed;
++    voiceForm.volume.value = v.volume;
++
++    const style = $('styleList');
++    style.replaceChildren(...p.styles.map((item) => el('div', { className: 'item' }, [
++      el('div', {}, [el('span', { text: item.name }), el('small', { text: item.description })]),
++    ])));
++
++    const d = p.training_defaults;
++    const trainForm = $('trainForm');
++    for (const key of ['steps', 'width', 'heads', 'layers', 'context', 'rate']) trainForm[key].value = d[key];
++    trainForm.rope.value = d.rope ? '1' : '0';
++    $('trainFormNote').textContent = '';
++
++    $('trainingInfo').textContent = p.training.status;
++
++    const lib = p.library;
++    $('libSummary').textContent = lib.installed
++      ? `${lib.sources.length} sources in the public library. Read them, or load one into a chat, in the Library.`
++      : lib.note;
++    $('libList').replaceChildren(el('div', {}, [el('button', { className: 'btn ghost', text: 'Open Library', onclick: () => showPanel('library') })]));
++  }
++
++  async function panelCommand(request, doneText) {
++    try {
++      const data = await api({ action: 'panels', session: 'settings', ...request });
++      renderPanels(data);
++      toast(data.notice || doneText);
++      return data;
++    } catch (error) {
++      toast(error.message);
++      loadPanels();
++    }
++  }
++
++  function setupSettings() {
++    $('openLearn').onclick = () => showPanel('learn');
++    $('voiceForm').onsubmit = (event) => {
++      event.preventDefault();
++      const form = event.target;
++      panelCommand({ command: 'save-voice', voice: form.voice.value, speed: Number(form.speed.value),
++                     volume: Number(form.volume.value) }, 'Voice saved');
++    };
++    $('trainForm').onsubmit = (event) => {
++      event.preventDefault();
++      const form = event.target;
++      panelCommand({ command: 'save-training', steps: form.steps.value, width: form.width.value, heads: form.heads.value,
++                     layers: form.layers.value, context: form.context.value, rope: form.rope.value === '1',
++                     rate: form.rate.value }, 'Training defaults saved');
++    };
++    for (const tab of document.querySelectorAll('.tab')) {
++      tab.onclick = () => {
++        for (const other of document.querySelectorAll('.tab')) other.classList.toggle('active', other === tab);
++        for (const pane of document.querySelectorAll('.tabpane')) pane.classList.toggle('show', pane.id === 'pane-' + tab.dataset.tab);
++      };
++    }
++    $('webStop').onclick = () => webCommand({ command: 'stop' }).then((data) => data && toast('Web access stopped'));
++    $('webEnabled').onchange = (event) => webCommand({ command: event.target.checked ? 'enable' : 'disable' });
++    $('openOn').onchange = (event) => webCommand({ command: event.target.checked ? 'open-on' : 'open-off' });
++    $('blUpdate').onclick = () => webCommand({ command: 'update-blocklists' }).then((data) => data && toast('Blocklists updated'));
++    for (const form of document.querySelectorAll('.addrow')) {
++      form.onsubmit = (event) => {
++        event.preventDefault();
++        const input = form.querySelector('input');
++        const host = input.value.trim();
++        if (!host) return;
++        webCommand({ command: form.dataset.kind, host }).then((data) => { if (data) input.value = ''; });
++      };
++    }
++    $('scheduleForm').onsubmit = (event) => {
++      event.preventDefault();
++      const form = event.target;
++      webCommand({ command: 'schedule', url: form.url.value.trim(), hours: Number(form.hours.value),
++                   subject: form.subject.value }).then((data) => { if (data) form.url.value = ''; });
++    };
++  }
++
++  async function uploadBook() {
++    const file = $('bookFile').files[0];
++    if (!file) return toast('Choose a file first');
++    $('bookStatus').textContent = 'Reading ' + file.name + '…';
++    try {
++      const response = await fetch('/book', {
++        method: 'POST',
++        headers: { 'X-Pi': '1', 'X-Session': encodeURIComponent(currentSession()), 'X-Book': encodeURIComponent(file.name),
++                   'Content-Type': 'application/octet-stream' },
++        body: file,
++      });
++      const data = await response.json();
++      if (!response.ok) throw new Error(data.error || 'Upload failed');
++      $('bookStatus').textContent = data.message || 'Done.';
++    } catch (error) {
++      $('bookStatus').textContent = 'Could not add the file: ' + error.message;
++    }
++  }
++
++  async function addDoc() {
++    const name = $('docName').value.trim() || 'notes.txt';
++    const content = $('docText').value;
++    if (!content.trim()) return toast('Paste some text first');
++    $('docStatus').textContent = 'Indexing…';
++    try {
++      await api({ action: 'index', session: currentSession(), name, content, semantic: false });
++      $('docStatus').textContent = 'Added ' + name + '. Chat can now find it.';
++    } catch (error) {
++      $('docStatus').textContent = 'Could not add: ' + error.message;
++    }
++  }
++
++  function trainBody(extra) {
++    return Object.assign({
++      action: 'train', session: currentSession(),
++      steps: Number($('steps').value), width: Number($('width').value), heads: Number($('heads').value),
++      layers: Number($('layers').value), context: Number($('context').value), merges: 0,
++      rope: $('rope').value === '1', modern: false, content: $('corpus').value, validation: $('heldout').value,
++    }, extra);
++  }
++
++  async function startTrain() {
++    if (!$('corpus').value.trim()) return toast('Paste training text first');
++    try { await api(trainBody({})); $('trainStatus').textContent = 'Training started.'; pollTrain(); }
++    catch (error) { $('trainStatus').textContent = 'Could not start: ' + error.message; }
++  }
++
++  async function continueTrain() {
++    const parent = $('parent').value;
++    if (!parent || parent.startsWith('No ')) return toast('No finished model to continue');
++    try {
++      await api({ action: 'train', session: currentSession(), steps: Number($('steps').value), parent,
++                  rate: Number($('rate').value), content: $('corpus').value, validation: $('heldout').value });
++      $('trainStatus').textContent = 'Continuing from ' + parent + '.'; pollTrain();
++    } catch (error) { $('trainStatus').textContent = 'Could not continue: ' + error.message; }
++  }
++
++  async function stopTrain() {
++    try { await api({ action: 'stop', session: currentSession() }); $('trainStatus').textContent = 'Stopped.'; pollTrain(); }
++    catch (error) { $('trainStatus').textContent = 'Could not stop: ' + error.message; }
++  }
++
++  async function pollTrain() {
++    try {
++      const response = await fetch('/status'); const data = await response.json();
++      const s = data.studio || {};
++      const lastLoss = s.losses && s.losses.length ? s.losses[s.losses.length - 1][1] : null;
++      const lastVal = s.validation && s.validation.length ? s.validation[s.validation.length - 1][1] : null;
++      $('trainStatus').textContent =
++        (s.running ? 'Training in progress.' : 'Not training.') +
++        (lastLoss !== null ? '\nLast training loss: ' + lastLoss : '') +
++        (lastVal !== null ? '\nLast validation loss: ' + lastVal : '') +
++        (s.last ? '\nLog: ' + s.last : '');
++      fillSelect($('parent'), s.versions || [], 'No completed runs yet');
++    } catch (error) { /* keep the last message */ }
++  }
++
++  function startPolling() { stopPolling(); pollTimer = setInterval(pollTrain, 4000); }
++  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
++
++  // Speech input: uses the server's microphone when the voice service is configured.
++  $('mic').onclick = async () => {
++    const session = currentSession();
++    $('mic').classList.add('on');
++    const empty = document.querySelector('#messages .empty'); if (empty) empty.remove();
++    try {
++      const data = await api({ action: 'listen', session, text: '', model: $('model').value, profile: $('profile').value, speak: $('speak').checked });
++      const turns = data.turns || [];
++      if (turns.length) {
++        const [heard, answer] = turns[turns.length - 1];
++        addMessage('user', heard, null, true);
++        addMessage('assistant', answer, null, true);
++      }
++    } catch (error) { toast('Listening failed: ' + error.message); }
++    finally { $('mic').classList.remove('on'); }
++  };
++
++  $('input').addEventListener('input', autosize);
++  $('input').addEventListener('keydown', (event) => {
++    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); }
++  });
++  $('send').onclick = send;
++  $('newChat').onclick = newChat;
++  $('navChat').onclick = () => showLearn(false);
++  $('navLearn').onclick = () => showLearn(true);
++  $('navSettings').onclick = () => showPanel('settings');
++  setupSettings();
++  setupLibrary();
++  $('uploadBook').onclick = uploadBook;
++  $('addDoc').onclick = addDoc;
++  $('startTrain').onclick = startTrain;
++  $('continueTrain').onclick = continueTrain;
++  $('stopTrain').onclick = stopTrain;
++
++  loadStatus().then(() => showChat());
++})();
++</script>
++</body>
++</html>

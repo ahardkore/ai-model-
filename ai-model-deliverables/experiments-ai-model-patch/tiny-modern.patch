@@ -1,0 +1,1090 @@
+diff --git a/.gitignore b/.gitignore
+index cfa545e..e6fb04e 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -82,3 +82,6 @@ grove.so
+ !models/Grove-Planner-v0.99.npz
+ 
+ !models/Grove-Scale-v0.99.npz
++
++# Generated benchmark corpora (rebuild with bench/corpus_large.py)
++experiments/ai-model-patch/data/
+diff --git a/README.md b/README.md
+index 3824bb0..eccfb31 100644
+--- a/README.md
++++ b/README.md
+@@ -68,7 +68,7 @@ python tiny.py example.txt first.npz --steps 500 --checkpoint state.npz
+ python tiny.py example.txt next.npz --steps 250 --checkpoint state.npz --resume
+ ```
+ 
+-Steps are additional (750 total here). Keep corpus, width, context and heads unchanged. Use a fresh inference output each time. Every 500 steps and at completion, the checkpoint is atomically replaced with full precision weights, Adam moments, step and random state, even with `--int8`. Resume from the checkpoint, not the inference output.
++Steps are additional (750 total here). Keep width, context, heads and architecture flags unchanged. The corpus may grow between runs (more shards or appended text) as long as every character already appears in the checkpoint's vocabulary: resume reuses that vocabulary and rejects new characters instead of remapping indices. Use a fresh inference output each time. Every 500 steps and at completion, the checkpoint is atomically replaced with full precision weights, Adam moments, step and random state, even with `--int8`. Resume from the checkpoint, not the inference output.
+ 
+ ### Optional GGUF chat history
+ 
+@@ -96,7 +96,52 @@ python tiny.py example.txt stacked.npz --heads 2 --layers 2 --merges 8 --int8
+ python pi_ai.py complete Hello --model stacked.npz --temperature .7 --top-k 10 --top-p .9 --length 40
+ ```
+ 
+-The corpus may also be a directory of UTF-8 `.txt` files, loaded recursively in sorted order into RAM. `--merges` learns up to that many repeated adjacent token merges over characters (not raw bytes). Keep merges and layers unchanged on resume. `--validation separate.txt` reports final pre-quantization mean next-token loss on separate text with known characters. Compare losses only with the same tokenizer. Stacked models normalize inputs per block and cache each layer until the window slides. Intermediate layers require quadratic attention space during full window rebuilds. Length and benchmark throughput count tokens, not characters. Temperature zero is greedy. For GGUF personality profiles use `--policy` with different text files.
++The corpus may also be a directory of UTF-8 `.txt` files, loaded recursively in sorted order into RAM; several paths, globs and repeated `--data` options are accepted too (see [Larger corpora](#larger-corpora-shards-and-held-out-files)). `--merges` learns up to that many repeated adjacent token merges over characters (not raw bytes). Keep merges and layers unchanged on resume. `--validation separate.txt` reports final pre-quantization mean next-token loss on separate text with known characters. Compare losses only with the same tokenizer. Stacked models normalize inputs per block and cache each layer until the window slides. Intermediate layers require quadratic attention space during full window rebuilds. Length and benchmark throughput count tokens, not characters. Temperature zero is greedy. For GGUF personality profiles use `--policy` with different text files.
++
++## Modern training options
++
++```sh
++python tiny.py example.txt tuned.npz --qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006
++```
++
++`--qk-norm` RMS-normalizes the queries and keys of each head and sharpens both by 1.2, `--relu2` swaps the tanh MLP for a squared ReLU, and `--embed-norm` normalizes token embeddings before the blocks. `--scaled-init` uses wider embeddings, a tiny output head, uniform projections and zeroed residual writes. These follow the model and initialization choices in [nanochat](https://github.com/karpathy/nanochat) (`nanochat/gpt.py`, MIT).
++
++`--warmdown .8` decays the learning rate linearly over the last 80% of the run to `--final-lr-frac`, and `--weight-decay .1` adds decoupled decay on a cosine schedule. Both scale with `--horizon`, which defaults to the steps of this invocation and is stored in the checkpoint, so a resume finishes the same schedule instead of stretching it. Pass `--horizon` explicitly to interrupt and resume a run and still match one uninterrupted run.
++
++`--muon` moves every 2D matrix to Muon: Nesterov momentum, a Polar Express orthogonalized update with factored second moments, and cautious decay, with embeddings and the head left in AdamW. It is opt-in because it needs about three times the compute per step in NumPy and did not beat the tuned AdamW recipe below on CPU at these sizes.
++
++Measured validation loss, three corpus crops, width 64, two layers, context 64, 800 steps, same tokenizer:
++
++| Recipe | Loss | Seconds |
++| --- | --- | --- |
++| default, `--learning-rate .003` | 2.660 | 2.4 |
++| `--qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006` | 2.437 | 2.7 |
++| the same with `--muon --learning-rate .02` | 2.482 | 7.4 |
++
++The gap widened to 11% at width 128 with three layers and narrowed to 3% at width 32 with one layer. Without the flags every result stays bit-identical to before, and archived flags travel in the NPZ so `pi_ai.py` and the dashboard rebuild the same graph.
++
++## Larger corpora: shards and held-out files
++
++Train on several files, a directory or globs, and keep the held-out text in a separate place:
++
++```sh
++python experiments/ai-model-patch/bench/corpus_large.py   # optional: builds the ~12 MB benchmark corpus (ignored by Git)
++python tiny.py --data 'notes/*.txt' --data docs/ --validation heldout/ --report vocab.json \
++  --width 128 --layers 3 --heads 8 --context 64 --rope --clip 1 --warmup 50 \
++  --qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006 \
++  --steps 40000 --checkpoint state.npz large.npz
++```
++
++- **Inputs.** Every path except the last is a corpus file, a directory (its `*.txt` files, recursively) or a glob; the last path is the output. `python tiny.py corpus.txt out.npz` still works. Repeated files are used once.
++- **Shards.** Shards are joined with `--separator` (a newline by default; `--separator ''` for raw concatenation). One file and the same bytes split into three shards give the same vocabulary, counts, tokens and trained weights; `test_tiny.py` checks this.
++- **Vocabulary.** The vocabulary is the sorted set of characters across all training shards. `--report` writes the shard sizes and each character's count. Held-out characters outside the vocabulary are dropped and counted, never remapped.
++- **Token store.** Tokens are a `uint16` NumPy array, two bytes per character, so 11 million characters take about 22 MB instead of a Python list of ints. Training samples random windows from it.
++- **Resume with a grown corpus.** A checkpoint stores its vocabulary, and resume encodes the corpus with that vocabulary. A corpus with more shards or appended text resumes into the same embedding table as long as every character already appears in the checkpoint. A corpus with a new character is rejected, and the error lists the characters. Checkpoints written before this change still resume when their text is unchanged; a changed text is rejected for them, as before.
++- **Held-out text.** Use `--validation` with a file, directory or glob, kept outside the training shards. `--eval-tokens N` caps the held-out text scored in each logged validation line (0 = all, the default); it does not change training. The scale runs below score the full held-out set.
++- **Batches and seeds.** `--batch N` averages the gradient over N random windows per step (default 1, the previous behavior). `--seed` sets initialization and window sampling (default 42).
++- **Legacy runs are unchanged.** Against the previous code, 106 arrays from seven configurations (plain, merges, modern, RoPE with grouped-query attention, the lean recipe, byte mode and chat) are bit-identical.
++
++Results for this corpus and the three-seed comparison are in `experiments/ai-model-patch/README.md` under *Measurements*.
+ 
+ ## Offline voice and still camera (optional, Raspberry Pi OS Bookworm)
+ 
+diff --git a/optimizer.py b/optimizer.py
+new file mode 100644
+index 0000000..8cb50b8
+--- /dev/null
++++ b/optimizer.py
+@@ -0,0 +1,66 @@
++"""Muon and AdamW updates, ported from nanochat's mixed optimizer (optim.py:102-182)."""
++import numpy as np
++
++# Polar Express coefficients for the orthogonalizing iteration.
++COEFFS = ((8.156554524902461, -22.48329292557795, 15.878769915207462),
++          (4.042929935166739, -2.808917465908714, 0.5000178451051316),
++          (3.8916678022926607, -2.772484153217685, 0.5060648178503393),
++          (3.285753657755655, -2.3681294933425376, 0.46449024233003106),
++          (2.3465413258596377, -1.7097828382687081, 0.42323551169305323))
++
++
++def orthogonalize(grad, steps=5):
++    """Replace a 2D update with its nearest semi-orthogonal factor."""
++    if grad.ndim != 2:
++        raise ValueError('Muon updates need 2D matrices')
++    x = grad / (np.linalg.norm(grad)*1.01 + 1e-6)
++    tall = x.shape[0] > x.shape[1]
++    for a, b, c in COEFFS[:steps]:
++        gram = x.T @ x if tall else x @ x.T
++        delta = b*gram + c*(gram @ gram)
++        x = a*x + (x @ delta if tall else delta @ x)
++    # Muon+ renormalization: snap the Frobenius norm to sqrt(min(m, n)).
++    return x * (min(grad.shape)**.5 / max(np.linalg.norm(x), 1e-6))
++
++
++def second_moment(value):
++    """Factored second-moment buffer shape for a 2D weight."""
++    shape = (value.shape[0], 1) if value.shape[0] >= value.shape[1] else (1, value.shape[1])
++    return np.zeros(shape, dtype='f')
++
++
++def muon(w, grad, m, v, keys, rate, momentum=.95, beta2=.9, weight_decay=0., steps=5):
++    """Nesterov momentum, orthogonalized step and factored second moment for 2D weights."""
++    for key in keys:
++        g = grad[key]
++        # Wide matrices get their step scaled up so every shape moves at a similar rate.
++        step_rate = rate*max(1., g.shape[0]/g.shape[1])**.5
++        m[key] = momentum*m[key] + (1-momentum)*g
++        g = (1-momentum)*g + momentum*m[key]
++        # Row equilibration rescales each row to the mean row norm before orthogonalization.
++        target = np.linalg.norm(g)/g.shape[0]**.5
++        g = g*(target/np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6))
++        g = orthogonalize(g, steps)
++        # Factored second moment along the shorter axis, then a variance-normalized step.
++        axis = -1 if g.shape[0] >= g.shape[1] else -2
++        mean = (g*g).mean(axis=axis, keepdims=True)
++        size = g.shape[axis]
++        if key not in v or v[key].shape != mean.shape:
++            v[key] = np.zeros(mean.shape, dtype=g.dtype)
++        v[key] = beta2*v[key] + (1-beta2)*mean
++        step = np.maximum(v[key], 1e-10)**-.5
++        fresh = np.sqrt(((mean*size)*step**2).sum())
++        g = g*step*(np.sqrt(mean.sum()*size)/max(fresh, 1e-10))
++        # Cautious weight decay only opposes the update where it agrees with the weight sign.
++        w[key] = w[key] - step_rate*g - step_rate*weight_decay*w[key]*((g*w[key]) >= 0)
++
++
++def adamw(w, grad, m, r, keys, rate, step, beta1=.9, beta2=.999, eps=1e-8, weight_decay=0.):
++    """AdamW with decoupled weight decay."""
++    for key in keys:
++        g = grad[key]
++        if weight_decay:
++            w[key] *= 1 - rate*weight_decay
++        m[key] = beta1*m[key] + (1-beta1)*g
++        r[key] = beta2*r[key] + (1-beta2)*g*g
++        w[key] -= rate*(m[key]/(1-beta1**step))/(np.sqrt(r[key]/(1-beta2**step))+eps)
+diff --git a/shards.py b/shards.py
+new file mode 100644
+index 0000000..462acd3
+--- /dev/null
++++ b/shards.py
+@@ -0,0 +1,101 @@
++"""Multi-shard text corpora with a character vocabulary built across every shard.
++
++A corpus is a list of files, directories (their ``*.txt`` files, recursively) or
++glob patterns, read in the order given. Shards are joined with a separator, so a
++corpus with three shards and a corpus with one file holding the same text give
++the same vocabulary, counts and token stream.
++"""
++import glob
++from pathlib import Path
++import numpy as np
++
++GLOB_CHARS = frozenset('*?[')
++
++
++def expand(paths):
++    """Resolve files, directories and globs to files, keeping argument order."""
++    found, seen = [], set()
++    for raw in paths:
++        path = Path(raw)
++        if path.is_dir():
++            matches = sorted(path.rglob('*.txt'))
++        elif path.exists():
++            matches = [path]
++        elif GLOB_CHARS & set(str(raw)):
++            matches = [Path(p) for p in sorted(glob.glob(str(raw), recursive=True))]
++        else:
++            raise FileNotFoundError(f'No corpus file at {raw}')
++        if not matches:
++            raise ValueError(f'No corpus files match {raw}')
++        for match in matches:
++            if match.is_file() and match.resolve() not in seen:
++                seen.add(match.resolve())
++                found.append(match)
++    if not found:
++        raise ValueError('Need at least one corpus file')
++    return found
++
++
++def load(paths, separator='\n'):
++    """Return (text, shards): non-empty shards joined by ``separator``.
++
++    ``shards`` lists (path, characters) for each file that contributed text.
++    """
++    shards = [(path, path.read_text(encoding='utf8')) for path in expand(paths)]
++    shards = [(path, text) for path, text in shards if text]
++    if not shards:
++        raise ValueError('Corpus files are all empty')
++    text = separator.join(body for _, body in shards)
++    return text, [(str(path), len(body)) for path, body in shards]
++
++
++def _points(text):
++    return np.frombuffer(text.encode('utf-32-le'), dtype='<u4')
++
++
++def counts(text):
++    """Sorted vocabulary and the number of occurrences of each character."""
++    if not text:
++        raise ValueError('Need at least one character')
++    unique, number = np.unique(_points(text), return_counts=True)
++    return [chr(code) for code in unique], number
++
++
++def token_dtype(size):
++    """Smallest unsigned type that stores every index of a vocabulary this size."""
++    return np.uint16 if size <= 65536 else np.uint32
++
++
++def tokens(text, chars, drop_unknown=False):
++    """Map text to indices in ``chars`` without a Python list of ints.
++
++    Unknown characters raise, so a corpus cannot silently change the vocabulary.
++    With ``drop_unknown`` (held-out text only) they are removed and counted.
++    """
++    points = _points(text)
++    largest = max(int(points.max()) if len(points) else 0, max(map(ord, chars)))
++    lookup = np.full(largest+1, -1, dtype=np.int64)
++    lookup[[ord(c) for c in chars]] = np.arange(len(chars))
++    ids = lookup[points]
++    missing = ids < 0
++    dropped = int(missing.sum())
++    if dropped and not drop_unknown:
++        unknown = sorted(set(chr(c) for c in points[missing][:10000]))
++        raise ValueError(f'Corpus has characters outside the vocabulary: {unknown[:20]}')
++    if drop_unknown:
++        ids = ids[~missing]
++    if not len(ids):
++        raise ValueError('Need at least one encoded token')
++    return ids.astype(token_dtype(len(chars))), dropped
++
++
++def report(shards, chars, number, held_out=(), dropped=0):
++    """JSON-serialisable summary of the shards and the vocabulary they built."""
++    return dict(
++        shards=[dict(path=path, characters=size) for path, size in shards],
++        vocabulary=len(chars),
++        characters=int(np.sum(number)),
++        counts={c: int(n) for c, n in zip(chars, number)},
++        held_out=[str(p) for p in held_out],
++        dropped_held_out=dropped,
++    )
+diff --git a/test_optimizer.py b/test_optimizer.py
+new file mode 100644
+index 0000000..c16aa37
+--- /dev/null
++++ b/test_optimizer.py
+@@ -0,0 +1,87 @@
++import unittest
++try:
++    import numpy as np
++except ImportError:
++    np = None
++
++
++@unittest.skipIf(np is None, 'requires numpy')
++class Optimizer(unittest.TestCase):
++    def test_orthogonalize_spectrum(self):
++        from optimizer import orthogonalize
++        rng = np.random.default_rng(0)
++        for shape in [(16,8),(8,16),(12,12),(64,64),(64,128)]:
++            out = orthogonalize(rng.normal(size=shape))
++            self.assertEqual(out.shape, shape)
++            sv = np.linalg.svd(out, compute_uv=False)
++            self.assertLess(sv.max()/sv.min(), 2.)
++            np.testing.assert_allclose(np.linalg.norm(out), min(shape)**.5, rtol=1e-6)
++            np.testing.assert_array_equal(orthogonalize(rng.normal(size=shape)*1e3, 5).shape, shape)
++
++    def test_orthogonalize_rejects_vector(self):
++        from optimizer import orthogonalize
++        with self.assertRaises(ValueError):
++            orthogonalize(np.ones(4))
++
++    def test_orthogonalize_converges(self):
++        from optimizer import orthogonalize
++        rng = np.random.default_rng(1)
++        g = rng.normal(size=(16,16))
++        spread = lambda t: np.subtract(*np.linalg.svd(t, compute_uv=False)[[0,-1]].tolist())
++        self.assertLess(spread(orthogonalize(g, 5)), spread(g))
++        np.testing.assert_allclose(orthogonalize(g, 5), orthogonalize(g, 8), atol=1e-6)
++
++    def test_muon_step(self):
++        from optimizer import muon
++        rng = np.random.default_rng(2)
++        w = {'F': rng.normal(size=(6,12)).astype('f')}
++        grad = {'F': rng.normal(size=(6,12))}
++        m = {'F': np.zeros_like(w['F'])}
++        v = {'F': np.zeros_like(w['F'])}
++        before = w['F'].copy()
++        muon(w, grad, m, v, ['F'], .02)
++        self.assertTrue(np.isfinite(w['F']).all())
++        self.assertTrue(np.isfinite(v['F']).all())
++        self.assertEqual(v['F'].shape, (1,12))
++        np.testing.assert_allclose(m['F'], .05*grad['F'], rtol=1e-6)
++        step = w['F']-before
++        # The orthogonalized update is rescaled per row, so only its scale is bounded.
++        self.assertLess(float(np.linalg.norm(step)), 3*.02*2**.5)
++        self.assertGreater(float(np.linalg.norm(step)), .5*.02*2**.5)
++        again = {'F': before.copy()}
++        muon(again, grad, {'F': np.zeros_like(w['F'])}, {'F': np.zeros_like(w['F'])}, ['F'], .02)
++        np.testing.assert_array_equal(again['F'], w['F'])
++
++    def test_adamw_decoupled_decay(self):
++        from optimizer import adamw
++        w = {'E': np.ones((2,2))}
++        m, r = {'E': np.zeros((2,2))}, {'E': np.zeros((2,2))}
++        adamw(w, {'E': np.zeros((2,2))}, m, r, ['E'], .1, 1, weight_decay=1.)
++        np.testing.assert_allclose(w['E'], .9)
++
++    def test_adamw_first_step(self):
++        from optimizer import adamw
++        w = {'E': np.zeros(3)}
++        m, r = {'E': np.zeros(3)}, {'E': np.zeros(3)}
++        adamw(w, {'E': np.array([1.,-2.,0.])}, m, r, ['E'], .01, 1)
++        np.testing.assert_allclose(w['E'], [-.01,.01,0.], atol=1e-12)
++
++    def test_lr_multiplier(self):
++        from tiny import lr_multiplier
++        self.assertEqual(lr_multiplier(0, 100, 10, 0.), 0.)
++        self.assertEqual(lr_multiplier(5, 100, 10, 0.), .5)
++        self.assertEqual(lr_multiplier(10, 100, 10, 0.), 1.)
++        self.assertEqual(lr_multiplier(55, 100, 10, 0.), 1.)
++        self.assertEqual(lr_multiplier(100, 100, 10, .5), 0.)
++        self.assertAlmostEqual(lr_multiplier(80, 100, 10, .4), .5)
++        self.assertAlmostEqual(lr_multiplier(100, 100, 10, .4, .1), .1)
++        self.assertAlmostEqual(lr_multiplier(90, 100, 10, .4, .1), .325)
++
++    def test_decay_multiplier(self):
++        from tiny import decay_multiplier
++        self.assertAlmostEqual(decay_multiplier(1, 100), 1.)
++        self.assertAlmostEqual(decay_multiplier(101, 100), 0.)
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/test_tiny.py b/test_tiny.py
+index 411c91f..8e9b041 100644
+--- a/test_tiny.py
++++ b/test_tiny.py
+@@ -136,6 +136,63 @@ class Tiny(unittest.TestCase):
+                 value[idx] = old
+                 self.assertAlmostEqual(grad[key][idx], (plus-minus)/2e-5, places=5)
+ 
++    def test_architecture_flags(self):
++        from tiny import Engine, forward, train
++        from tempfile import TemporaryDirectory
++        from pathlib import Path
++        opts = dict(width=8, context=6, heads=2, layers=2, rope=True, scaled_init=True,
++                    qk_norm=True, relu2=True, embed_norm=True)
++        model = train('abcabcabcabd', 4, **opts)
++        self.assertEqual({k for k in model if model[k].dtype.kind == 'i'},
++                         {'qk_norm', 'squared', 'embed_norm', 'heads', 'pairs'})
++        with TemporaryDirectory() as folder:
++            path = Path(folder)/'flags.npz'
++            np.savez(path, **model)
++            engine = Engine(path)
++            cache = {}
++            for ids in ([0,1,2], [0,1,2,0,1], [2,0,1,2]):
++                np.testing.assert_allclose(engine.logits(ids, cache), forward(engine.w, ids, heads=2)[-1], atol=3e-6)
++            packed = Path(folder)/'packed.npz'
++            np.savez(packed, **__import__('tiny').quantize(model))
++            self.assertEqual(len(Engine(packed).generate('ab', 3)), 5)
++            w = {k: v.astype(float) if v.dtype.kind == 'f' else v for k,v in engine.w.items()}
++            def run():
++                return forward(w, ids[:-1], ids[1:], heads=2)
++            _, grad = run()
++            for name in ('Q','K','F','G','E','O'):
++                index = np.unravel_index(abs(grad[name]).argmax(), w[name].shape)
++                old = w[name][index]
++                w[name][index] = old+1e-4
++                plus = run()[0]
++                w[name][index] = old-1e-4
++                minus = run()[0]
++                w[name][index] = old
++                self.assertAlmostEqual(grad[name][index], (plus-minus)/2e-4, places=4)
++
++    def test_scaled_init(self):
++        from tiny import initialize
++        w = initialize('abc', 4, 3, np.random.default_rng(0), scaled=True)
++        self.assertFalse(w['G'].any())
++        self.assertLess(abs(w['O']).max(), .01)
++        self.assertGreater(abs(w['E']).max(), .5)
++        self.assertEqual(set(w), set(initialize('abc', 4, 3, np.random.default_rng(0))))
++
++    def test_muon_resume(self):
++        from tiny import train
++        from tempfile import TemporaryDirectory
++        from pathlib import Path
++        with TemporaryDirectory() as folder:
++            checkpoint = Path(folder)/'state.npz'
++            opts = dict(width=8, layers=2, heads=2, modern=True, muon=True,
++                        weight_decay=.02, warmdown=.5, warmup=2, horizon=4)
++            train('abcdeabcdeabc', 2, checkpoint=checkpoint, **opts)
++            model = train('abcdeabcdeabc', 2, checkpoint=checkpoint, resume=True, **opts)
++            for key, value in train('abcdeabcdeabc', 4, **opts).items():
++                np.testing.assert_array_equal(model[key], value)
++            for change in (dict(muon=False), dict(weight_decay=.01), dict(warmdown=0.), dict(qk_norm=True)):
++                with self.assertRaises(ValueError):
++                    train('abcdeabcdeabc', 1, checkpoint=checkpoint, resume=True, **dict(opts, **change))
++
+     def test_native(self):
+         from pathlib import Path
+         if not Path(__file__).with_name('grove.so').exists():
+@@ -194,3 +251,175 @@ class Tiny(unittest.TestCase):
+                 for h in range(4):
+                     weights = softmax(k[:end,h//2] @ q[i,h] / np.sqrt(8))
+                     np.testing.assert_allclose(actual[i,h], weights @ v[:end,h//2], atol=1e-6)
++
++    def test_shards_match_single_file(self):
++        from pathlib import Path
++        from tempfile import TemporaryDirectory
++        import shards
++        text = 'the quick brown fox\njumps over the lazy dog\nÜber café ok\n' * 2
++        cuts = [0, 17, 60, len(text)]
++        with TemporaryDirectory() as folder:
++            one = Path(folder)/'one.txt'
++            one.write_text(text, encoding='utf8')
++            parts = []
++            for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
++                parts.append(Path(folder)/f'part{i}.txt')
++                parts[-1].write_text(text[a:b], encoding='utf8')
++            whole, _ = shards.load([one])
++            split, _ = shards.load(parts, separator='')
++            self.assertEqual(whole, split)
++            joined, _ = shards.load(parts)
++            self.assertEqual(joined, '\n'.join(text[a:b] for a, b in zip(cuts, cuts[1:])))
++            self.assertEqual(shards.counts(whole)[0], shards.counts(split)[0])
++            np.testing.assert_array_equal(shards.counts(whole)[1], shards.counts(split)[1])
++            np.testing.assert_array_equal(shards.tokens(whole, shards.counts(whole)[0])[0],
++                                          shards.tokens(split, shards.counts(whole)[0])[0])
++            from tiny import train
++            a, b = train(whole, 3, width=8, context=5), train(split, 3, width=8, context=5)
++            for key in a:
++                np.testing.assert_array_equal(a[key], b[key])
++
++    def test_vocab_counts_stable(self):
++        from pathlib import Path
++        from tempfile import TemporaryDirectory
++        import shards
++        with TemporaryDirectory() as folder:
++            paths = []
++            for name, body in (('a.txt', 'hello world\n'), ('b.txt', 'abc abc\n'), ('c.txt', 'zz!\n')):
++                paths.append(Path(folder)/name)
++                paths[-1].write_text(body, encoding='utf8')
++            text, _ = shards.load(paths)
++            chars, number = shards.counts(text)
++            self.assertEqual(int(number.sum()), len(text))
++            self.assertEqual(chars, sorted(set(text)))
++            reverse, _ = shards.load(paths[::-1])
++            reverse_chars, reverse_number = shards.counts(reverse)
++            self.assertEqual(reverse_chars, chars)
++            self.assertEqual(dict(zip(reverse_chars, reverse_number.tolist())),
++                             dict(zip(chars, number.tolist())))
++            # A shard with only known characters leaves the vocabulary and indices alone.
++            extra = Path(folder)/'d.txt'
++            extra.write_text('lo', encoding='utf8')
++            grown, _ = shards.load(paths+[extra])
++            grown_chars, grown_number = shards.counts(grown)
++            self.assertEqual(grown_chars, chars)
++            self.assertEqual(int(grown_number.sum()), len(grown))
++            for i, c in enumerate(chars):
++                # The shard adds one 'l', one 'o' and the separator newline.
++                self.assertEqual(grown_number[i] - number[i], (c in 'lo') + (c == '\n'))
++
++    def test_expand_and_unknown_characters(self):
++        from pathlib import Path
++        from tempfile import TemporaryDirectory
++        import shards
++        with TemporaryDirectory() as folder:
++            root = Path(folder)
++            (root/'sub').mkdir()
++            (root/'sub'/'x.txt').write_text('x', encoding='utf8')
++            (root/'y.txt').write_text('y', encoding='utf8')
++            (root/'z.md').write_text('z', encoding='utf8')
++            found = shards.expand([root, str(root/'*.txt'), root/'y.txt'])
++            self.assertEqual([p.name for p in found], ['x.txt', 'y.txt'])
++            with self.assertRaises(FileNotFoundError):
++                shards.expand([root/'missing.txt'])
++            with self.assertRaises(ValueError):
++                shards.expand([str(root/'*.nothing')])
++            chars, _ = shards.counts('abc')
++            with self.assertRaises(ValueError):
++                shards.tokens('abz', chars)
++            ids, dropped = shards.tokens('abz', chars, drop_unknown=True)
++            self.assertEqual((ids.tolist(), dropped), ([0, 1], 1))
++            self.assertEqual(ids.dtype, np.uint16)
++
++    def test_resume_grown_corpus(self):
++        from tiny import train, forward
++        from tempfile import TemporaryDirectory
++        from pathlib import Path
++        with TemporaryDirectory() as folder:
++            path = Path(folder)/'state.npz'
++            first = train('abcabcabc', 2, context=5, checkpoint=path)
++            grown = train('abcabcabc'+'cbacba'*3+'ab', 4, context=5, checkpoint=path, resume=True)
++            self.assertEqual(grown['chars'].tolist(), first['chars'].tolist())
++            self.assertEqual(grown['E'].shape, first['E'].shape)
++            with self.assertRaises(ValueError):
++                train('abcabcabcZ', 1, context=5, checkpoint=path, resume=True)
++            # A shrunken corpus that still uses only checkpoint characters is allowed.
++            train('ab', 1, context=5, checkpoint=path, resume=True)
++
++    def test_resume_rejects_changed_vocabulary(self):
++        from tiny import train
++        from tempfile import TemporaryDirectory
++        from pathlib import Path
++        with TemporaryDirectory() as folder:
++            path = Path(folder)/'state.npz'
++            train('hello world', 2, context=4, checkpoint=path)
++            for changed in ('hello world!', 'hello world ÿ', 'HELLO'):
++                with self.assertRaises(ValueError):
++                    train(changed, 1, context=4, checkpoint=path, resume=True)
++
++    def test_legacy_checkpoint_resume(self):
++        from tiny import train
++        from tempfile import TemporaryDirectory
++        from pathlib import Path
++        import json, hashlib
++        text = 'a little training corpus'
++        with TemporaryDirectory() as folder:
++            path = Path(folder)/'state.npz'
++            train(text, 3, context=5, checkpoint=path)
++            with np.load(path, allow_pickle=False) as saved:
++                arrays = {k: saved[k] for k in saved.files if k not in ('chars', 'pairs', 'signature')}
++            digest = hashlib.sha256(text.encode()).hexdigest()
++            arrays['signature'] = np.array(json.dumps([digest, 32, 5, 1]))
++            np.savez(path, **arrays)
++            resumed = train(text, 4, context=5, checkpoint=path, resume=True)
++            for key, value in train(text, 7, context=5).items():
++                np.testing.assert_array_equal(resumed[key], value)
++            with self.assertRaises(ValueError):
++                train(text+'x', 1, context=5, checkpoint=path, resume=True)
++
++    def test_batch_and_seed(self):
++        from tiny import train
++        from tempfile import TemporaryDirectory
++        from pathlib import Path
++        text = 'abcdeabcdeabc'
++        with TemporaryDirectory() as folder:
++            path = Path(folder)/'state.npz'
++            train(text, 2, checkpoint=path, batch=2, width=8, context=6, layers=2, heads=2, modern=True)
++            resumed = train(text, 2, checkpoint=path, resume=True, batch=2, width=8, context=6, layers=2, heads=2, modern=True)
++            for key, value in train(text, 4, batch=2, width=8, context=6, layers=2, heads=2, modern=True).items():
++                np.testing.assert_array_equal(resumed[key], value)
++            with self.assertRaises(ValueError):
++                train(text, 1, checkpoint=path, resume=True, width=8, context=6, layers=2, heads=2, modern=True)
++            a = train(text, 2, width=8, context=6, seed=1)
++            b = train(text, 2, width=8, context=6, seed=2)
++            self.assertFalse(np.array_equal(a['E'], b['E']))
++
++    def test_cli_multi_shard(self):
++        import subprocess, sys
++        from pathlib import Path
++        from tempfile import TemporaryDirectory
++        root = Path(__file__).resolve().parent
++        with TemporaryDirectory() as folder:
++            data = Path(folder)/'data'
++            data.mkdir()
++            (data/'one.txt').write_text('alpha beta gamma\n', encoding='utf8')
++            (data/'two.txt').write_text('delta epsilon\n', encoding='utf8')
++            held = Path(folder)/'held.txt'
++            held.write_text('beta and zeta', encoding='utf8')
++            report = Path(folder)/'report.json'
++            out = Path(folder)/'model.npz'
++            proc = subprocess.run([sys.executable, str(root/'tiny.py'), '--data', str(data), '--data', str(data/'*.txt'),
++                                   '--validation', str(held), '--report', str(report),
++                                   '--width', '8', '--context', '6', '--steps', '2', str(out)],
++                                  capture_output=True, text=True, cwd=folder)
++            self.assertEqual(proc.returncode, 0, proc.stderr)
++            self.assertIn('corpus: 2 shards', proc.stdout)
++            import json
++            info = json.loads(report.read_text(encoding='utf8'))
++            self.assertEqual(len(info['shards']), 2)
++            self.assertEqual(info['dropped_held_out'], 1)
++            self.assertTrue(out.exists())
++            overlap = subprocess.run([sys.executable, str(root/'tiny.py'), '--validation', str(data/'one.txt'),
++                                      str(data/'one.txt'), str(Path(folder)/'x.npz')],
++                                     capture_output=True, text=True, cwd=folder)
++            self.assertNotEqual(overlap.returncode, 0)
+diff --git a/tiny.py b/tiny.py
+index 95d9c21..d3be0cf 100644
+--- a/tiny.py
++++ b/tiny.py
+@@ -1,16 +1,29 @@
+ """Small character-level causal transformer, trained with NumPy."""
+ import argparse
++import sys
+ from dialogue import byte_mode, chat_mode, format_records, response_mask, decode, prompt as chat_prompt, ASSISTANT
+ import hashlib
+ import json
+ import tempfile
+ from pathlib import Path
+ import numpy as np
++import optimizer
++import shards
+ from language import fit, encode, sample
+ 
+ 
+-def initialize(chars, width, context, rng):
++def initialize(chars, width, context, rng, scaled=False):
+     v = len(chars)
++    if scaled:
++        # nanochat init_weights: wide embedding, tiny output head, uniform projections,
++        # zeroed residual writes and a 0.4x first MLP layer.
++        s = 3**.5*width**-.5
++        w = dict(E=rng.normal(0, .8, (v,width)), P=rng.normal(0, .25, (context,width)),
++                 O=rng.normal(0, .001, (width,v)), G=np.zeros((width*2,width)),
++                 F=rng.uniform(-.4*s, .4*s, (width,width*2)))
++        for key in 'QKV':
++            w[key] = rng.uniform(-s, s, (width,width))
++        return {k: value.astype('f') for k, value in w.items()}
+     shapes = dict(E=(v,width), P=(context,width), Q=(width,width), K=(width,width),
+                   V=(width,width), F=(width,width*2), G=(width*2,width), O=(width,v))
+     return {k: rng.normal(0, .25 if k in ('E','P') else a**-.5, (a,b)).astype('f')
+@@ -22,9 +35,37 @@ def softmax(x):
+     return e / e.sum(axis=-1, keepdims=True)
+ 
+ 
+-def hidden(h, w, suffix=''):
++def normalize(t, scale=1.):
++    """RMS-normalize the last axis and optionally sharpen it, with its own backward."""
++    inv = ((t*t).mean(axis=-1, keepdims=True)+1e-5)**-.5
++    x = t*inv
++    def backward(dy):
++        dy = dy*scale
++        return inv*(dy - x*(dy*x).mean(axis=-1, keepdims=True))
++    return x*scale, backward
++
++
++def lr_multiplier(step, total, warmup, warmdown, final=.0):
++    """Linear warmup, then a linear warmdown to final times the peak rate."""
++    if warmup and step <= warmup:
++        return step/warmup
++    left = round(warmdown*total)
++    if left and step > total-left:
++        progress = (total-step)/left
++        return progress + (1-progress)*final
++    return 1.
++
++
++def decay_multiplier(step, total):
++    """Cosine decay from full strength to zero over the run."""
++    return .5*(1+np.cos(np.pi*(step-1)/max(1, total)))
++
++
++def hidden(h, w, suffix='', squared=False):
+     gate = h @ w['F'+suffix]
+     if 'U'+suffix not in w:
++        if squared:
++            return np.maximum(gate, 0)**2, gate
+         return np.tanh(gate), None
+     up = h @ w['U'+suffix]
+     sigmoid = .5 + .5*np.tanh(.5*gate)
+@@ -43,7 +84,7 @@ def rotate(x, start=0, inverse=False):
+     return out
+ 
+ 
+-def block(w, x, heads, norm, rope=False):
++def block(w, x, heads, norm, rope=False, qk=False, squared=False):
+     n = len(x)
+     rms = 'U' in w
+     if norm or rms:
+@@ -61,6 +102,10 @@ def block(w, x, heads, norm, rope=False):
+     groups = heads // k.shape[1]
+     if rope:
+         q, k = rotate(q), rotate(k)
++    if qk:
++        # nanochat normalizes queries and keys per head and then sharpens both by 1.2.
++        q, undo_q = normalize(q, 1.2)
++        k, undo_k = normalize(k, 1.2)
+     q = q.swapaxes(0,1)
+     k, v = (np.repeat(t, groups, axis=1).swapaxes(0,1) for t in (k,v))
+ 
+@@ -72,26 +117,31 @@ def block(w, x, heads, norm, rope=False):
+     scores[:, rows, cols] = -np.inf
+     a = softmax(scores)
+     h = x + merge(a @ v)
+-    f, gated = hidden(h, w)
++    squared = squared and 'U' not in w
++    f, gated = hidden(h, w, squared=squared)
+     z = h + f @ w['G']
+     def backward(dz):
+         df = dz @ w['G'].T
+         dh = dz
+         extra = {}
+-        if gated:
++        if squared:
++            df = df*(2*np.maximum(gated, 0))
++        elif gated is None:
++            df = df*(1-f*f)
++        else:
+             up, gate, sigmoid = gated
+             du = df * gate * sigmoid
+             extra['U'] = h.T @ du
+             dh = dh + du @ w['U'].T
+             df = df * up * sigmoid * (1 + gate*(1-sigmoid))
+-        else:
+-            df = df * (1 - f*f)
+         dh = dh + df @ w['F'].T
+         da = split(dh) @ v.swapaxes(1, 2)
+         ds = scale * a * (da - (a * da).sum(axis=-1, keepdims=True))
+         dq = (ds @ k).swapaxes(0,1)
+         dk = reduce_heads(ds.swapaxes(1,2) @ q)
+         dv = reduce_heads(a.swapaxes(1,2) @ split(dh))
++        if qk:
++            dq, dk = undo_q(dq), undo_k(dk)
+         if rope:
+             dq, dk = rotate(dq, inverse=True), rotate(dk, inverse=True)
+         dq, dk, dv = (t.reshape(n,-1) for t in (dq,dk,dv))
+@@ -107,12 +157,16 @@ def block(w, x, heads, norm, rope=False):
+ def forward(w, ids, targets=None, heads=1, mask=None):
+     n = len(ids)
+     rope = not w['P'].size
++    qk, squared, embed = 'qk_norm' in w, 'squared' in w, 'embed_norm' in w
+     z = w['E'][ids] if rope else w['E'][ids] + w['P'][:n]
++    undo_embed = None
++    if embed:
++        z, undo_embed = normalize(z)
+     stack = []
+     suffix = ''
+     while 'Q'+suffix in w:
+         layer = {key:w[key+suffix] for key in 'QKVFGU' if key+suffix in w}
+-        z, backward = block(layer, z, heads, 'Q1' in w, rope)
++        z, backward = block(layer, z, heads, 'Q1' in w, rope, qk, squared)
+         stack.append((suffix, backward))
+         suffix = str(len(stack))
+     logits = z @ w['O']
+@@ -135,6 +189,8 @@ def forward(w, ids, targets=None, heads=1, mask=None):
+     for suffix, backward in reversed(stack):
+         dx, partial = backward(dx)
+         grad.update({key+suffix:value for key,value in partial.items()})
++    if embed:
++        dx = undo_embed(dx)
+     np.add.at(grad['E'], ids, dx)
+     if not rope:
+         grad['P'][:n] = dx
+@@ -152,16 +208,30 @@ def evaluate(w, ids, heads, mask=None):
+     return total/(len(ids)-1 if mask is None else mask[1:].sum())
+ 
+ 
+-def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False, aligned=False):
++def saved_vocabulary(path):
++    """(chars, pairs) stored by an earlier run, or None for legacy checkpoints."""
++    with np.load(path, allow_pickle=False) as saved:
++        if 'chars' not in saved.files:
++            return None
++        return saved['chars'].tolist(), saved['pairs'].tolist()
++
++
++def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False, aligned=False,
++          scaled_init=False, qk_norm=False, relu2=False, embed_norm=False, muon=False, weight_decay=0., warmdown=0., final_lr_frac=0., horizon=None,
++          batch=1, seed=42, eval_tokens=0):
+     if heads < 1 or width % heads:
+         raise ValueError("heads must be a positive divisor of width")
+     if min(steps, width, context, len(text)-1) < 1:
+         raise ValueError('Need positive settings and at least two characters')
+-    rng = np.random.default_rng(42)
++    rng = np.random.default_rng(seed)
+     if layers < 1 or merges < 0:
+         raise ValueError('Need positive layers and nonnegative merges')
+     if clip < 0 or warmup < 0 or not np.isfinite(learning_rate) or learning_rate <= 0:
+         raise ValueError('Need positive learning rate and nonnegative clip and warmup')
++    if weight_decay < 0 or not 0 <= warmdown < 1 or not 0 <= final_lr_frac <= 1:
++        raise ValueError('Need nonnegative weight decay, warmdown fraction below 1 and final fraction in [0, 1]')
++    if batch < 1 or eval_tokens < 0:
++        raise ValueError('Need at least one window per step and a nonnegative evaluation size')
+     if best and (validation is None or best.exists() or best == checkpoint):
+         raise ValueError('Best export needs validation and a fresh separate destination')
+     best_loss = float('inf')
+@@ -180,11 +250,26 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
+         n = min(len(w['P']), len(data)-1)
+         width, context = w['E'].shape[1], len(w['P'])
+     else:
+-        chars, pairs, data = fit(text, merges, byte, chat)
++        # A checkpoint's vocabulary is authoritative: a grown corpus is encoded with it
++        # and any character it does not contain is rejected, never remapped.
++        resumed = saved_vocabulary(checkpoint) if resume else None
++        if resumed is not None:
++            chars, pairs = resumed
++            if pairs or byte or chat:
++                data = np.asarray(encode(text, chars, pairs), dtype=shards.token_dtype(len(chars)))
++            else:
++                data = shards.tokens(text, chars)[0]
++        elif merges or byte or chat:
++            chars, pairs, data = fit(text, merges, byte, chat)
++            data = np.asarray(data, dtype=shards.token_dtype(len(chars)))
++        else:
++            chars, _ = shards.counts(text)
++            pairs = []
++            data = shards.tokens(text, chars)[0]
+         n = min(context, len(data)-1)
+-        w = initialize(chars, width, n, rng)
++        w = initialize(chars, width, n, rng, scaled_init)
+         for i in range(1, layers):
+-            extra = initialize(chars, width, n, rng)
++            extra = initialize(chars, width, n, rng, scaled_init)
+             w.update({key+str(i):extra[key] for key in 'QKVFG'})
+         if kv_heads is None:
+             kv_heads = heads
+@@ -202,8 +287,18 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
+         if modern:
+             for i in range(layers):
+                 w['U'+str(i or '')] = rng.normal(0, width**-.5, (width, 2*width)).astype('f')
++    # Architecture markers ride along in the archive so inference rebuilds the same graph.
++    for name, enabled in (('embed_norm', embed_norm), ('qk_norm', qk_norm), ('squared', relu2)):
++        if enabled:
++            w[name] = np.array(1)
+     if validation is not None:
+-        heldout = encode(validation, chars, pairs)
++        if byte or chat or pairs:
++            heldout = np.asarray(encode(validation, chars, pairs))
++        else:
++            # Held-out text may contain characters the training shards never used.
++            heldout, dropped = shards.tokens(validation, chars, drop_unknown=True)
++            if dropped:
++                print(f'validation: dropped {dropped} characters outside the training vocabulary')
+         if len(heldout)<2:
+             raise ValueError('Need at least two validation tokens')
+     mask = response_mask(data) if chat else None
+@@ -222,27 +317,47 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
+         return dict(pairs=np.array(pairs,dtype=int).reshape(-1,2), chars=np.array(chars), heads=np.array(heads), **w)
+     m = {key: np.zeros_like(value) for key,value in w.items()}
+     r = {key: np.zeros_like(value) for key,value in w.items()}
++    v = {key: optimizer.second_moment(value) for key,value in w.items()
++         if muon and key[0] in 'QKVFGU'}
+     start = 0
+-    signature = json.dumps([hashlib.sha256(text.encode()).hexdigest(), width, context, heads])
++    # The signature no longer hashes the corpus text, so a corpus that grows between
++    # runs resumes into the same table; the vocabulary check above guards the alphabet.
++    # Checkpoints written before this change carry the text hash and still match
++    # while the text is unchanged (legacy).
++    legacy_head = json.dumps([hashlib.sha256(text.encode()).hexdigest(), width, context, heads])
++    extra = ''
++    if base:
++        extra += json.dumps(['base', hashlib.sha256(text.encode()).hexdigest()])
+     if byte or chat:
+-        signature += 'chat1' if chat else 'byte1'
++        extra += 'chat1' if chat else 'byte1'
+     if aligned:
+-        signature+='aligned'
++        extra+='aligned'
+     if layers != 1 or merges:
+-        signature += json.dumps([layers, merges])
++        extra += json.dumps([layers, merges])
+     if modern or clip or warmup:
+-        signature += json.dumps([modern, float(clip), warmup])
++        extra += json.dumps([modern, float(clip), warmup])
+     if rope or kv_heads != heads:
+-        signature += json.dumps([rope, kv_heads])
++        extra += json.dumps([rope, kv_heads])
+     if base:
+         with Path(base).open('rb') as source:
+-            signature += hashlib.file_digest(source, 'sha256').hexdigest()
++            extra += hashlib.file_digest(source, 'sha256').hexdigest()
+     if learning_rate != .003:
+-        signature += json.dumps(learning_rate)
++        extra += json.dumps(learning_rate)
++    if scaled_init or qk_norm or relu2 or embed_norm or muon or weight_decay or warmdown or final_lr_frac:
++        extra += json.dumps([scaled_init, qk_norm, relu2, embed_norm, muon,
++                             float(weight_decay), float(warmdown), float(final_lr_frac)])
++    if batch != 1:
++        extra += json.dumps(['batch', batch])
++    if seed != 42:
++        extra += json.dumps(['seed', seed])
++    signature = json.dumps([width, context, heads]) + extra
++    legacy = legacy_head + extra
+     groups = {'w': w, 'm': m, 'r': r}
++    if muon:
++        groups['v'] = v
+     if resume:
+         with np.load(checkpoint, allow_pickle=False) as saved:
+-            if str(saved['signature']) != signature:
++            if str(saved['signature']) not in (signature, legacy):
+                 raise ValueError('Corpus or model settings differ from checkpoint')
+             start = int(saved['step'])
+             rng.bit_generator.state = json.loads(str(saved['rng']))
+@@ -251,35 +366,60 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
+                     group[key] = saved[prefix + key]
+     elif checkpoint and checkpoint.exists():
+         raise FileExistsError('Use --resume or choose a new checkpoint')
+-    for t in range(start+1, start+steps+1):
++    if resume:
++        # Schedules end at the run horizon, so a resume inherits it instead of restretching it.
++        with np.load(checkpoint, allow_pickle=False) as saved:
++            if 'horizon' in saved.files and horizon is None:
++                horizon = int(saved['horizon'])
++    horizon = max(horizon or steps, start+steps)
++    def window():
+         if aligned:
+             idx=rng.integers(len(offsets))
+             i,end=offsets[idx],ends[idx]
+         else:
+             i = rng.choice(starts) if chat else rng.integers(len(data)-n)
+             end=i+n
+-        loss, grad = forward(w, data[i:end], data[i+1:end+1], heads, mask[i+1:end+1] if chat else None)
++        return forward(w, data[i:end], data[i+1:end+1], heads, mask[i+1:end+1] if chat else None)
++    for t in range(start+1, start+steps+1):
++        loss, grad = window()
++        for _ in range(batch-1):
++            # Batch rows are independent random windows; the gradient is their mean.
++            extra_loss, extra_grad = window()
++            loss += extra_loss
++            for key in grad:
++                grad[key] = grad[key] + extra_grad[key]
++        if batch > 1:
++            loss /= batch
++            for key in grad:
++                grad[key] = grad[key] / batch
+         if clip:
+             magnitude = np.sqrt(sum(np.sum(g*g) for g in grad.values()))
+             if magnitude > clip:
+                 for g in grad.values():
+                     g *= clip/magnitude
+-        rate = learning_rate * min(1., t/max(1, warmup))
+-        for key,g in grad.items():
+-            m[key] = .9*m[key] + .1*g
+-            r[key] = .999*r[key] + .001*g*g
+-            w[key] -= rate * (m[key]/(1-.9**t)) / (np.sqrt(r[key]/(1-.999**t))+1e-8)
++        rate = learning_rate * lr_multiplier(t, horizon, warmup, warmdown, final_lr_frac)
++        decay = weight_decay * decay_multiplier(t, horizon)
++        if muon:
++            # nanochat keeps 2D matrices in Muon and everything else in AdamW.
++            matrices = [key for key in grad if key[0] in 'QKVFGU']
++            optimizer.muon(w, grad, m, v, matrices, rate, weight_decay=decay)
++            optimizer.adamw(w, grad, m, r, [key for key in grad if key not in matrices],
++                            rate, t, weight_decay=decay)
++        else:
++            optimizer.adamw(w, grad, m, r, list(grad), rate, t, weight_decay=decay)
+         if checkpoint and (t % 500 == 0 or t == start + steps):
+             arrays = {prefix+k:v for prefix,g in groups.items() for k,v in g.items()}
+             with tempfile.TemporaryDirectory(dir=checkpoint.parent) as folder:
+                 tmp = Path(folder) / 'state.npz'
+-                np.savez(tmp, signature=signature, step=t,
++                np.savez(tmp, signature=signature, step=t, horizon=horizon,
++                         chars=np.array(chars), pairs=np.array(pairs,dtype=int).reshape(-1,2),
+                          rng=json.dumps(rng.bit_generator.state), **arrays)
+                 tmp.replace(checkpoint)
+         if t in (1, start+steps) or t % 500 == 0:
+             metrics = f'step {t}: training loss {loss:.4f}'
+             if validation is not None:
+-                score = evaluate(w, heldout, heads, response_mask(heldout) if chat else None)
++                scored = heldout[:eval_tokens] if eval_tokens else heldout
++                score = evaluate(w, scored, heads, response_mask(scored) if chat else None)
+                 metrics += f' validation loss {score:.4f}'
+                 if best and score < best_loss:
+                     best_loss = score
+@@ -343,6 +483,8 @@ class Engine:
+         x = w['E'][ids[start:]]
+         if not rope:
+             x = x + w['P'][start:n]
++        if 'embed_norm' in w:
++            x = x*((x*x).mean(-1, keepdims=True)+1e-5)**-.5
+         dim = x.shape[1] // self.heads
+         suffix = ''
+         depth = 0
+@@ -355,7 +497,11 @@ class Engine:
+                     cols = w[key].shape[1]
+                     cache[key] = np.empty((self.context, cols//dim, dim), dtype='f')
+                 values = (x @ w[key]).reshape(len(x),-1,dim)
+-                cache[key][start:n] = rotate(values,start) if rope and key.startswith('K') else values
++                if rope and key.startswith('K'):
++                    values = rotate(values, start)
++                if 'qk_norm' in w and key.startswith('K'):
++                    values = values*((values*values).mean(-1, keepdims=True)+1e-5)**-.5*1.2
++                cache[key][start:n] = values
+             k, v = (cache[key+suffix][:n] for key in ('K','V'))
+             depth += 1
+             # Intermediate layers need every newly appended position. The last
+@@ -365,6 +511,8 @@ class Engine:
+             q = (x @ w['Q'+suffix]).reshape(len(x), self.heads, -1)
+             if rope:
+                 q = rotate(q, n-len(q))
++            if 'qk_norm' in w:
++                q = q*((q*q).mean(-1, keepdims=True)+1e-5)**-.5*1.2
+             if self.native:
+                 from native import attention
+                 attended = attention(q,k,v)
+@@ -375,7 +523,7 @@ class Engine:
+                     scores[..., np.arange(n)[None,:] > np.arange(start,n)[:,None]] = -np.inf
+                 attended = np.einsum('hgtn,nhd->thgd', softmax(scores), v)
+             h = x + attended.reshape(x.shape)
+-            x = h + hidden(h, w, suffix)[0] @ w['G'+suffix]
++            x = h + hidden(h, w, suffix, 'squared' in w)[0] @ w['G'+suffix]
+             suffix = str(depth)
+         cache['ids'] = ids.copy()
+         return x[-1] @ w['O']
+@@ -402,8 +550,13 @@ def generate(path, prompt, length=120, temperature=.65):
+ 
+ if __name__ == '__main__':
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument('corpus', type=Path)
+-    parser.add_argument('output', type=Path)
++    parser.add_argument('paths', type=Path, nargs='+', metavar='PATH', help='Corpus files, directories (*.txt) or globs, then the output NPZ last')
++    parser.add_argument('--data', action='append', default=[], metavar='PATH', help='Extra corpus file, directory or glob; repeatable')
++    parser.add_argument('--separator', default='\n', help='Text placed between shards (use an empty string for raw concatenation)')
++    parser.add_argument('--report', type=Path, help='Write shard list, vocabulary counts and held-out statistics as JSON')
++    parser.add_argument('--batch', type=int, default=1, help='Random windows averaged per step')
++    parser.add_argument('--seed', type=int, default=42, help='Seed for initialization and window sampling')
++    parser.add_argument('--eval-tokens', type=int, default=0, help='Cap periodic validation at this many tokens (0 = all)')
+     parser.add_argument('--steps', type=int, default=1500)
+     parser.add_argument('--width', type=int, default=32)
+     parser.add_argument('--context', type=int, default=32)
+@@ -413,7 +566,7 @@ if __name__ == '__main__':
+     parser.add_argument('--resume', action='store_true')
+     parser.add_argument('--layers', type=int, default=1)
+     parser.add_argument('--merges', type=int, default=0)
+-    parser.add_argument('--validation', type=Path)
++    parser.add_argument('--validation', action='append', default=[], metavar='PATH', help='Held-out file, directory or glob; repeatable, kept outside the training shards')
+     parser.add_argument('--modern', action='store_true')
+     parser.add_argument('--clip', type=float, default=0.)
+     parser.add_argument('--warmup', type=int, default=0)
+@@ -424,21 +577,53 @@ if __name__ == '__main__':
+     parser.add_argument('--learning-rate', type=float, default=.003)
+     parser.add_argument('--byte',action='store_true',help='Use UTF-8 byte BPE')
+     parser.add_argument('--chat',action='store_true',help='Train on dialogue JSONL with response-only loss')
++    parser.add_argument('--scaled-init',action='store_true',help='nanochat initialization: small head, zeroed residual writes')
++    parser.add_argument('--qk-norm',action='store_true',help='RMS-normalize queries and keys per head')
++    parser.add_argument('--relu2',action='store_true',help='Squared-ReLU MLP instead of tanh or SwiGLU')
++    parser.add_argument('--embed-norm',action='store_true',help='RMS-normalize token embeddings before the blocks')
++    parser.add_argument('--muon',action='store_true',help='Muon for matrices, AdamW for embeddings and head')
++    parser.add_argument('--weight-decay',type=float,default=0.,help='Cosine-decayed weight decay')
++    parser.add_argument('--warmdown',type=float,default=0.,help='Fraction of steps that decay to the final rate')
++    parser.add_argument('--final-lr-frac',type=float,default=0.,help='Warmdown floor as a fraction of the peak rate')
++    parser.add_argument('--horizon',type=int,default=None,help='Step the warmdown and decay schedules end at; stored in the checkpoint')
+     args = parser.parse_args()
+-    if args.best and args.best.resolve() in [p.resolve() for p in (args.output,args.checkpoint) if p]:
++    output = args.paths[-1]
++    corpus_paths = args.paths[:-1] + [Path(p) for p in args.data]
++    if not corpus_paths:
++        parser.error('Need at least one corpus path')
++    if args.best and args.best.resolve() in [p.resolve() for p in (output,args.checkpoint) if p]:
+         parser.error('Use separate paths for best, output and checkpoint')
+     if args.resume and not args.checkpoint:
+         parser.error('--resume requires --checkpoint')
+-    if args.output.exists() or (args.checkpoint and args.output.resolve() == args.checkpoint.resolve()):
++    if args.resume and not args.checkpoint.exists():
++        parser.error(f'--resume needs an existing checkpoint at {args.checkpoint}')
++    if output.exists() or (args.checkpoint and output.resolve() == args.checkpoint.resolve()):
+         parser.error('Choose a fresh output path distinct from the checkpoint')
+-    files = sorted(args.corpus.rglob('*.txt')) if args.corpus.is_dir() else [args.corpus]
+-    if args.validation and args.validation.resolve() in [p.resolve() for p in files]:
+-        parser.error('Keep validation outside the training set')
+-    text = '\n'.join(p.read_text(encoding='utf8') for p in files)
+-    model = train(text, args.steps, args.width, args.context, args.heads, args.checkpoint, args.resume, args.layers, args.merges, args.modern, args.clip, args.warmup, args.rope, args.kv_heads,
+-                  validation=args.validation.read_text(encoding='utf8') if args.validation else None,
+-                  base=args.base, best=args.best, learning_rate=args.learning_rate, byte=args.byte, chat=args.chat)
++    try:
++        text, shard_sizes = shards.load(corpus_paths, args.separator)
++        held_out = shards.expand(args.validation) if args.validation else []
++        if held_out and {p.resolve() for p in held_out} & {p.resolve() for p in shards.expand(corpus_paths)}:
++            parser.error('Keep validation outside the training set')
++        validation = shards.load(args.validation, args.separator)[0] if args.validation else None
++    except (FileNotFoundError, ValueError) as error:
++        parser.error(str(error))
++    chars, number = shards.counts(text)
++    print(f'corpus: {len(shard_sizes)} shards, {len(text)} characters, {len(chars)} vocabulary symbols')
++    try:
++        model = train(text, args.steps, args.width, args.context, args.heads, args.checkpoint, args.resume, args.layers, args.merges, args.modern, args.clip, args.warmup, args.rope, args.kv_heads,
++                      validation=validation,
++                      base=args.base, best=args.best, learning_rate=args.learning_rate, byte=args.byte, chat=args.chat,
++                      scaled_init=args.scaled_init, qk_norm=args.qk_norm, relu2=args.relu2, embed_norm=args.embed_norm,
++                      muon=args.muon, weight_decay=args.weight_decay, warmdown=args.warmdown, final_lr_frac=args.final_lr_frac, horizon=args.horizon,
++                      batch=args.batch, seed=args.seed, eval_tokens=args.eval_tokens)
++    except ValueError as error:
++        sys.exit(f'tiny.py: error: {error}')
++    if args.report:
++        dropped = 0
++        if validation is not None and not (args.byte or args.chat):
++            dropped = shards.tokens(validation, chars, drop_unknown=True)[1]
++        args.report.write_text(json.dumps(shards.report(shard_sizes, chars, number, held_out, dropped), indent=1, ensure_ascii=False))
+     if args.int8:
+         model = quantize(model)
+-    with args.output.open('xb') as file:
++    with output.open('xb') as file:
+         np.savez(file, **model)

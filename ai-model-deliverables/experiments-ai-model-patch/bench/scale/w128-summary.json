@@ -1,0 +1,77 @@
+{
+ "tag": "w128",
+ "recipes": {
+  "plain": {
+   "lr": 0.003,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "val_loss": [
+    2.3857,
+    2.4533,
+    2.55816
+   ],
+   "val_loss_novel": [
+    2.45919,
+    2.53035,
+    2.63382
+   ],
+   "mean": 2.4657,
+   "sd": 0.0869,
+   "mean_novel": 2.5411,
+   "sd_novel": 0.0878,
+   "overlap_windows": [
+    0.2298,
+    0.2298,
+    0.2298
+   ],
+   "steps": 40000,
+   "context": 64,
+   "tokens_seen": 2560000,
+   "width": 128,
+   "layers": 3,
+   "heads": 8,
+   "parameters": 404736,
+   "train_seconds": 569.4
+  },
+  "lean": {
+   "lr": 0.006,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "val_loss": [
+    1.47132,
+    1.46376,
+    1.46524
+   ],
+   "val_loss_novel": [
+    1.59142,
+    1.58154,
+    1.5837
+   ],
+   "mean": 1.4668,
+   "sd": 0.004,
+   "mean_novel": 1.5856,
+   "sd_novel": 0.0052,
+   "overlap_windows": [
+    0.2298,
+    0.2298,
+    0.2298
+   ],
+   "steps": 40000,
+   "context": 64,
+   "tokens_seen": 2560000,
+   "width": 128,
+   "layers": 3,
+   "heads": 8,
+   "parameters": 404736,
+   "train_seconds": 512.4
+  }
+ },
+ "lean_vs_plain_full_pct": -40.51,
+ "lean_vs_plain_novel_pct": -37.6
+}

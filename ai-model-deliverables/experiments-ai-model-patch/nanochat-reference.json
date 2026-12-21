@@ -1,0 +1,173 @@
+{
+  "schema": "HistoricalSourceSummary",
+  "authority": "historical-reference",
+  "root_alias": "$REFERENCE_ROOT",
+  "manifest": {
+    "schema": "HistoricalSourceManifest",
+    "authority": "historical-reference",
+    "manifest_id": "hsm_9c72787b17000bee602b7df32a1fcbb396435b2733941dcbfeb8e2462a4bf3c5",
+    "graph_sha256": "6d4672bf03532a3ca59d7deacb760cde2c270a68e5e473995af4214a6d734536",
+    "root_sha256": "e707e017c0ae8e7e637b8a94a3a8c44214a37c342acadcda8d3d87c98b5de96b",
+    "inventory_state": "partial",
+    "entry_count": 62,
+    "relationship_count": 0
+  },
+  "inventory_state": "partial",
+  "provenance": {
+    "importer": "rea-agents",
+    "importer_version": "6.8.0",
+    "caller": "rea-cli"
+  },
+  "vcs": {
+    "kind": "git",
+    "head": "92d63d4e8bb4df75c3b71618f31ddde2378b2bcd",
+    "dirty": null
+  },
+  "languages": ["Markdown", "Python", "Shell", "TOML"],
+  "manifests": ["pyproject.toml"],
+  "counts": {
+    "entries": 62,
+    "files": 53,
+    "directories": 9,
+    "symlinks": 0,
+    "unknown": 0,
+    "relationships": 0,
+    "parse_failures": 0,
+    "exclusions": 1
+  },
+  "file_content_states": {
+    "hashed": 53,
+    "redacted-secret": 0,
+    "excluded": 0,
+    "unreadable": 0,
+    "unknown": 0
+  },
+  "directory_tree_states": {
+    "enumerated": 9,
+    "partial": 0,
+    "excluded": 0,
+    "unreadable": 0,
+    "unknown": 0
+  },
+  "file_sizes": { "known_bytes": "1123582", "unknown_file_count": 0 },
+  "exclusions": [
+    {
+      "path": ".git",
+      "entry_kind": "directory",
+      "reason": "default-ignored",
+      "pattern": ".git/"
+    }
+  ],
+  "limitations": [
+    "Path identity is revalidated around operations; Node lacks portable descriptor-relative openat traversal, so a syscall-boundary pathname race remains."
+  ],
+  "outline": {
+    "depth": 1,
+    "entries": [
+      {
+        "path": ".claude",
+        "classifications": ["unknown"],
+        "limitations": [],
+        "kind": "directory",
+        "tree_state": "enumerated"
+      },
+      {
+        "path": ".gitignore",
+        "kind": "file",
+        "language": null,
+        "size": 109,
+        "content_state": "hashed",
+        "classifications": ["config"],
+        "limitations": []
+      },
+      {
+        "path": ".python-version",
+        "kind": "file",
+        "language": null,
+        "size": 5,
+        "content_state": "hashed",
+        "classifications": ["unknown"],
+        "limitations": []
+      },
+      {
+        "path": "LICENSE",
+        "kind": "file",
+        "language": null,
+        "size": 1072,
+        "content_state": "hashed",
+        "classifications": ["documentation"],
+        "limitations": []
+      },
+      {
+        "path": "README.md",
+        "kind": "file",
+        "language": "Markdown",
+        "size": 16570,
+        "content_state": "hashed",
+        "classifications": ["documentation"],
+        "limitations": []
+      },
+      {
+        "path": "dev",
+        "classifications": ["unknown"],
+        "limitations": [],
+        "kind": "directory",
+        "tree_state": "enumerated"
+      },
+      {
+        "path": "nanochat",
+        "classifications": ["unknown"],
+        "limitations": [],
+        "kind": "directory",
+        "tree_state": "enumerated"
+      },
+      {
+        "path": "pyproject.toml",
+        "kind": "file",
+        "language": "TOML",
+        "size": 1310,
+        "content_state": "hashed",
+        "classifications": ["manifest"],
+        "limitations": []
+      },
+      {
+        "path": "runs",
+        "classifications": ["unknown"],
+        "limitations": [],
+        "kind": "directory",
+        "tree_state": "enumerated"
+      },
+      {
+        "path": "scripts",
+        "classifications": ["source"],
+        "limitations": [],
+        "kind": "directory",
+        "tree_state": "enumerated"
+      },
+      {
+        "path": "tasks",
+        "classifications": ["unknown"],
+        "limitations": [],
+        "kind": "directory",
+        "tree_state": "enumerated"
+      },
+      {
+        "path": "tests",
+        "classifications": ["source", "test"],
+        "limitations": [],
+        "kind": "directory",
+        "tree_state": "enumerated"
+      },
+      {
+        "path": "uv.lock",
+        "kind": "file",
+        "language": null,
+        "size": 473535,
+        "content_state": "hashed",
+        "classifications": ["generated"],
+        "limitations": []
+      }
+    ],
+    "omitted_entry_count": 49
+  }
+}

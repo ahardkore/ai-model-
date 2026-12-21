@@ -1,0 +1,394 @@
+{
+ "corpus": "data/stem-corpus: advanced-mathematics, english-grammar, physics, engineering (no chemistry: pending user confirmation). Train 5,611,120 chars; held-out 519,303 chars.",
+ "model": "width 128, 3 layers, context 64, RoPE, 6000 steps",
+ "plain": {
+  "flags": "--rope --warmup 50 (clip 1 by default)",
+  "learning_rate": 0.003
+ },
+ "lean": {
+  "flags": "--rope --warmup 50 --qk-norm --relu2 --warmdown .8 --weight-decay .1",
+  "learning_rate": 0.006
+ },
+ "loss": "natural-log cross-entropy per character (tiny.py uses np.log); final validation loss at step 6000, not the best checkpoint",
+ "runs": {
+  "plain": [
+   {
+    "seed": 1,
+    "final_validation_loss": 2.7182,
+    "final_training_loss": 3.4736,
+    "validation_curve": [
+     [
+      1,
+      6.2772
+     ],
+     [
+      500,
+      2.9673
+     ],
+     [
+      1000,
+      3.0736
+     ],
+     [
+      1500,
+      2.8533
+     ],
+     [
+      2000,
+      3.1016
+     ],
+     [
+      2500,
+      2.7062
+     ],
+     [
+      3000,
+      2.7097
+     ],
+     [
+      3500,
+      2.6355
+     ],
+     [
+      4000,
+      2.99
+     ],
+     [
+      4500,
+      2.8347
+     ],
+     [
+      5000,
+      2.7516
+     ],
+     [
+      5500,
+      2.7116
+     ],
+     [
+      6000,
+      2.7182
+     ]
+    ]
+   },
+   {
+    "seed": 2,
+    "final_validation_loss": 3.1563,
+    "final_training_loss": 2.939,
+    "validation_curve": [
+     [
+      1,
+      6.2059
+     ],
+     [
+      500,
+      2.8443
+     ],
+     [
+      1000,
+      2.6802
+     ],
+     [
+      1500,
+      2.9587
+     ],
+     [
+      2000,
+      2.8198
+     ],
+     [
+      2500,
+      2.7502
+     ],
+     [
+      3000,
+      2.7089
+     ],
+     [
+      3500,
+      2.7398
+     ],
+     [
+      4000,
+      2.7875
+     ],
+     [
+      4500,
+      2.8004
+     ],
+     [
+      5000,
+      3.3288
+     ],
+     [
+      5500,
+      3.188
+     ],
+     [
+      6000,
+      3.1563
+     ]
+    ]
+   },
+   {
+    "seed": 3,
+    "final_validation_loss": 5.1357,
+    "final_training_loss": 4.7056,
+    "validation_curve": [
+     [
+      1,
+      6.2233
+     ],
+     [
+      500,
+      2.801
+     ],
+     [
+      1000,
+      2.7922
+     ],
+     [
+      1500,
+      2.6061
+     ],
+     [
+      2000,
+      2.6056
+     ],
+     [
+      2500,
+      2.7011
+     ],
+     [
+      3000,
+      2.8786
+     ],
+     [
+      3500,
+      2.6487
+     ],
+     [
+      4000,
+      2.6001
+     ],
+     [
+      4500,
+      2.5962
+     ],
+     [
+      5000,
+      2.596
+     ],
+     [
+      5500,
+      2.5195
+     ],
+     [
+      6000,
+      5.1357
+     ]
+    ]
+   }
+  ],
+  "lean": [
+   {
+    "seed": 1,
+    "final_validation_loss": 2.0918,
+    "final_training_loss": 2.9497,
+    "validation_curve": [
+     [
+      1,
+      7.3978
+     ],
+     [
+      500,
+      2.6938
+     ],
+     [
+      1000,
+      2.808
+     ],
+     [
+      1500,
+      2.6266
+     ],
+     [
+      2000,
+      2.5955
+     ],
+     [
+      2500,
+      2.5018
+     ],
+     [
+      3000,
+      2.4611
+     ],
+     [
+      3500,
+      2.3685
+     ],
+     [
+      4000,
+      2.3161
+     ],
+     [
+      4500,
+      2.2457
+     ],
+     [
+      5000,
+      2.2084
+     ],
+     [
+      5500,
+      2.1348
+     ],
+     [
+      6000,
+      2.0918
+     ]
+    ]
+   },
+   {
+    "seed": 2,
+    "final_validation_loss": 2.3488,
+    "final_training_loss": 2.1412,
+    "validation_curve": [
+     [
+      1,
+      7.0967
+     ],
+     [
+      500,
+      2.8746
+     ],
+     [
+      1000,
+      3.2865
+     ],
+     [
+      1500,
+      3.1417
+     ],
+     [
+      2000,
+      2.9363
+     ],
+     [
+      2500,
+      2.8109
+     ],
+     [
+      3000,
+      2.6819
+     ],
+     [
+      3500,
+      2.6595
+     ],
+     [
+      4000,
+      2.5877
+     ],
+     [
+      4500,
+      2.5276
+     ],
+     [
+      5000,
+      2.4562
+     ],
+     [
+      5500,
+      2.3864
+     ],
+     [
+      6000,
+      2.3488
+     ]
+    ]
+   },
+   {
+    "seed": 3,
+    "final_validation_loss": 2.4134,
+    "final_training_loss": 2.4063,
+    "validation_curve": [
+     [
+      1,
+      7.1934
+     ],
+     [
+      500,
+      2.6712
+     ],
+     [
+      1000,
+      2.8156
+     ],
+     [
+      1500,
+      2.6305
+     ],
+     [
+      2000,
+      3.0801
+     ],
+     [
+      2500,
+      2.8611
+     ],
+     [
+      3000,
+      2.7512
+     ],
+     [
+      3500,
+      2.6835
+     ],
+     [
+      4000,
+      2.5924
+     ],
+     [
+      4500,
+      2.5565
+     ],
+     [
+      5000,
+      2.5286
+     ],
+     [
+      5500,
+      2.4566
+     ],
+     [
+      6000,
+      2.4134
+     ]
+    ]
+   }
+  ]
+ },
+ "summary": {
+  "plain": {
+   "validation_mean": 3.6701,
+   "validation_sd": 1.288,
+   "per_seed": [
+    2.7182,
+    3.1563,
+    5.1357
+   ]
+  },
+  "lean": {
+   "validation_mean": 2.2847,
+   "validation_sd": 0.1701,
+   "per_seed": [
+    2.0918,
+    2.3488,
+    2.4134
+   ]
+  }
+ },
+ "superseded": "data/stem-runs-superseded-with-chemistry (earlier run, corpus included chemistry; not used)"
+}

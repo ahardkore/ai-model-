@@ -1,0 +1,40 @@
+{
+ "tag": "w128-lean003",
+ "recipes": {
+  "lean": {
+   "lr": 0.003,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "val_loss": [
+    1.41738,
+    1.39955,
+    1.40293
+   ],
+   "val_loss_novel": [
+    1.53804,
+    1.51828,
+    1.52135
+   ],
+   "mean": 1.4066,
+   "sd": 0.0095,
+   "mean_novel": 1.5259,
+   "sd_novel": 0.0106,
+   "overlap_windows": [
+    0.2298,
+    0.2298,
+    0.2298
+   ],
+   "steps": 40000,
+   "context": 64,
+   "tokens_seen": 2560000,
+   "width": 128,
+   "layers": 3,
+   "heads": 8,
+   "parameters": 404736,
+   "train_seconds": 521.4
+  }
+ }
+}

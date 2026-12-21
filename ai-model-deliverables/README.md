@@ -1,0 +1,837 @@
+# Pi AI starter
+
+Three independent offline CLI modes, not a newly trained multimodal network. Use 64-bit Raspberry Pi OS. Each invocation loads just one component and reports elapsed time on stderr. For sustained use, keep models resident rather than repeatedly launching the CLI.
+
+## Commands — standard Python only
+
+```sh
+python3 pi_ai.py command 'please turn off the lights'
+```
+
+Edit commands.json to teach new examples without retraining. Nearest-example cosine similarity uses words and adjacent word pairs. No overlap returns unknown; partial matches can be wrong. This prints labels only, never executes commands.
+
+## Optional backends
+
+Use Python 3.11 on ARM64 with venv, build-essential and cmake installed. Install only the packages for the modes you need.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+# Chat
+pip install llama-cpp-python
+python pi_ai.py chat 'Why is the sky blue?' --model assistant.gguf
+# Images
+pip install 'numpy<2' pillow tflite-runtime
+python pi_ai.py image photo.jpg --model classifier.tflite --labels labels.txt
+```
+
+Supply weights separately. For Pi 4/5 try Qwen2.5-0.5B-Instruct Q4_K_M GGUF with embedded chat template. Chat defaults to single-turn; add `--policy rules.txt` for your own system prompt if supported. A prompt does not erase behavior learned in training. On low-memory boards start with commands only.
+
+For photos use a quantized MobileNet classifier expecting raw RGB bytes (NHWC, center crop), with one output vector and matching labels in index order, one per line. No object localization or camera capture.
+
+## Train your own intent model
+
+```sh
+python3 train.py commands.json intents.json
+python3 pi_ai.py command 'please switch off the lights' --model intents.json
+python3 -m unittest
+```
+
+Training needs only Python's standard library. Add labeled phrases in commands.json and choose a new output filename each time (existing files are protected). The trainer fits multinomial naive Bayes with uniform class priors and add-one smoothing over words and adjacent word pairs. The runtime ignores unseen features and returns unknown for ties or no known features. Shared words alone can still produce a wrong prediction. Evaluate with separate examples representative of your own speech before relying on it. This model predicts labels only; it doesn't train chat or vision.
+
+## Train a tiny text generator from scratch
+
+In the virtual environment:
+
+```sh
+pip install 'numpy<2'
+python tiny.py example.txt demo.npz --steps 1500 --width 32 --context 32
+python pi_ai.py complete 'User: Hello' --model demo.npz
+python -m unittest
+```
+
+This is separate from GGUF chat. A single causal attention head and feed-forward layer learn next-character prediction with Adam. Replace example.txt with your own UTF-8 corpus and use a fresh output filename. The NPZ stores float32 inference weights and the character vocabulary, not optimizer state. Prompts must use known characters. Completion samples 120 tokens, using the last context window. Attention memory grows quadratically with context. The example is deliberately small enough to memorize; it demonstrates training, not general question answering. Avoid private training data because completions can repeat it verbatim.
+
+### Multi-head attention and compact storage
+
+```sh
+python tiny.py example.txt compact.npz --heads 4 --int8
+python pi_ai.py complete 'User: Hello' --model compact.npz
+```
+
+`--heads` defaults to 1 and must divide `--width`. More heads split the same embedding width but increase attention score memory in proportion to head count. Older archives without head metadata use one head. `--int8` rounds each trained weight matrix using its own symmetric scale. This saves disk space only: loading restores float32 arrays, not integer inference. Omit the flag to preserve full precision.
+
+### Continue training
+
+```sh
+python tiny.py example.txt first.npz --steps 500 --checkpoint state.npz
+python tiny.py example.txt next.npz --steps 250 --checkpoint state.npz --resume
+```
+
+Steps are additional (750 total here). Keep width, context, heads and architecture flags unchanged. The corpus may grow between runs (more shards or appended text) as long as every character already appears in the checkpoint's vocabulary: resume reuses that vocabulary and rejects new characters instead of remapping indices. Use a fresh inference output each time. Every 500 steps and at completion, the checkpoint is atomically replaced with full precision weights, Adam moments, step and random state, even with `--int8`. Resume from the checkpoint, not the inference output.
+
+### Optional GGUF chat history
+
+```sh
+python pi_ai.py chat 'My project is called Finch.' --model assistant.gguf --memory chat.db --session workshop
+python pi_ai.py chat 'What is my project called?' --model assistant.gguf --memory chat.db --session workshop
+```
+
+Add `--policy style.txt` on each invocation for your own system prompt. SQLite retains all completed turns in plaintext until deleted. Keep the file private. Remove the database when idle to discard all sessions. Only the newest six pairs that fit an estimated token budget are included, newest prioritized. Use different session names for separate conversations. This is context replay, not model training, and does not affect tiny.py completion.
+
+### Measure performance on the Pi
+
+```sh
+python pi_ai.py hardware
+OPENBLAS_NUM_THREADS=1 python pi_ai.py benchmark Hello --model compact.npz --length 1000
+python pi_ai.py interactive --model compact.npz --length 80
+```
+
+Hardware suggestions use available Linux RAM, not measured throughput. Benchmark uses greedy token decoding, measures import plus model load separately from generation, and reports process peak RSS in KiB on Linux. Compare thread settings on the same device. Interactive mode accepts one independent prompt per line until EOF (Ctrl-D), keeping weights resident. Both modes use tiny.py archives only. The single-layer decoder computes just the final query and caches keys and values until the window slides; absolute positions then require rebuilding them. Attention scores use linear rather than quadratic space during decoding.
+
+## Language experiments
+
+```sh
+python tiny.py example.txt stacked.npz --heads 2 --layers 2 --merges 8 --int8
+python pi_ai.py complete Hello --model stacked.npz --temperature .7 --top-k 10 --top-p .9 --length 40
+```
+
+The corpus may also be a directory of UTF-8 `.txt` files, loaded recursively in sorted order into RAM; several paths, globs and repeated `--data` options are accepted too (see [Larger corpora](#larger-corpora-shards-and-held-out-files)). `--merges` learns up to that many repeated adjacent token merges over characters (not raw bytes). Keep merges and layers unchanged on resume. `--validation separate.txt` reports final pre-quantization mean next-token loss on separate text with known characters. Compare losses only with the same tokenizer. Stacked models normalize inputs per block and cache each layer until the window slides. Intermediate layers require quadratic attention space during full window rebuilds. Length and benchmark throughput count tokens, not characters. Temperature zero is greedy. For GGUF personality profiles use `--policy` with different text files.
+
+## Modern training options
+
+```sh
+python tiny.py example.txt tuned.npz --qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006
+```
+
+`--qk-norm` RMS-normalizes the queries and keys of each head and sharpens both by 1.2, `--relu2` swaps the tanh MLP for a squared ReLU, and `--embed-norm` normalizes token embeddings before the blocks. `--scaled-init` uses wider embeddings, a tiny output head, uniform projections and zeroed residual writes. These follow the model and initialization choices in [nanochat](https://github.com/karpathy/nanochat) (`nanochat/gpt.py`, MIT).
+
+`--warmdown .8` decays the learning rate linearly over the last 80% of the run to `--final-lr-frac`, and `--weight-decay .1` adds decoupled decay on a cosine schedule. Both scale with `--horizon`, which defaults to the steps of this invocation and is stored in the checkpoint, so a resume finishes the same schedule instead of stretching it. Pass `--horizon` explicitly to interrupt and resume a run and still match one uninterrupted run.
+
+`--muon` moves every 2D matrix to Muon: Nesterov momentum, a Polar Express orthogonalized update with factored second moments, and cautious decay, with embeddings and the head left in AdamW. It is opt-in because it needs about three times the compute per step in NumPy and did not beat the tuned AdamW recipe below on CPU at these sizes.
+
+Measured validation loss, three corpus crops, width 64, two layers, context 64, 800 steps, same tokenizer:
+
+| Recipe | Loss | Seconds |
+| --- | --- | --- |
+| default, `--learning-rate .003` | 2.660 | 2.4 |
+| `--qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006` | 2.437 | 2.7 |
+| the same with `--muon --learning-rate .02` | 2.482 | 7.4 |
+
+The gap widened to 11% at width 128 with three layers and narrowed to 3% at width 32 with one layer. Without the flags every result stays bit-identical to before, and archived flags travel in the NPZ so `pi_ai.py` and the dashboard rebuild the same graph.
+
+## Larger corpora: shards and held-out files
+
+Train on several files, a directory or globs, and keep the held-out text in a separate place:
+
+```sh
+python experiments/ai-model-patch/bench/corpus_large.py   # optional: builds the ~12 MB benchmark corpus (ignored by Git)
+python tiny.py --data 'notes/*.txt' --data docs/ --validation heldout/ --report vocab.json \
+  --width 128 --layers 3 --heads 8 --context 64 --rope --clip 1 --warmup 50 \
+  --qk-norm --relu2 --warmdown .8 --weight-decay .1 --learning-rate .006 \
+  --steps 40000 --checkpoint state.npz large.npz
+```
+
+- **Inputs.** Every path except the last is a corpus file, a directory (its `*.txt` files, recursively) or a glob; the last path is the output. `python tiny.py corpus.txt out.npz` still works. Repeated files are used once.
+- **Shards.** Shards are joined with `--separator` (a newline by default; `--separator ''` for raw concatenation). One file and the same bytes split into three shards give the same vocabulary, counts, tokens and trained weights; `test_tiny.py` checks this.
+- **Vocabulary.** The vocabulary is the sorted set of characters across all training shards. `--report` writes the shard sizes and each character's count. Held-out characters outside the vocabulary are dropped and counted, never remapped.
+- **Token store.** Tokens are a `uint16` NumPy array, two bytes per character, so 11 million characters take about 22 MB instead of a Python list of ints. Training samples random windows from it.
+- **Resume with a grown corpus.** A checkpoint stores its vocabulary, and resume encodes the corpus with that vocabulary. A corpus with more shards or appended text resumes into the same embedding table as long as every character already appears in the checkpoint. A corpus with a new character is rejected, and the error lists the characters. Checkpoints written before this change still resume when their text is unchanged; a changed text is rejected for them, as before.
+- **Held-out text.** Use `--validation` with a file, directory or glob, kept outside the training shards. `--eval-tokens N` caps the held-out text scored in each logged validation line (0 = all, the default); it does not change training. The scale runs below score the full held-out set.
+- **Batches and seeds.** `--batch N` averages the gradient over N random windows per step (default 1, the previous behavior). `--seed` sets initialization and window sampling (default 42).
+- **Legacy runs are unchanged.** Against the previous code, 106 arrays from seven configurations (plain, merges, modern, RoPE with grouped-query attention, the lean recipe, byte mode and chat) are bit-identical.
+
+Results for this corpus and the three-seed comparison are in `experiments/ai-model-patch/README.md` under *Measurements*.
+
+## Offline voice and still camera (optional, Raspberry Pi OS Bookworm)
+
+Install `alsa-utils`, `espeak-ng` and `rpicam-apps` with apt as needed. For microphone input install `pip install vosk` in the environment and unpack a compatible Vosk language model locally. Configure ALSA default capture for 16 kHz mono PCM and default playback. Camera classification needs the image backend, weights and labels described above.
+
+```sh
+python pi_ai.py command --listen ./vosk-model --seconds 4 --speak
+python pi_ai.py chat --listen ./vosk-model --model assistant.gguf --speak --policy style.txt
+python pi_ai.py camera --model classifier.tflite --labels labels.txt --speak
+```
+
+`--listen` replaces typed input for one command, chat or completion. Recording starts immediately for 1–30 seconds; audio stays in memory. Chat transcripts persist only if memory is enabled. Camera captures one temporary JPEG and deletes it after classification. No continuous monitoring. `--speak` uses eSpeak NG for these one-shot modes and image labels. Device tests mock external programs and models; verify physical peripherals separately.
+
+## Grove assistant and dashboard
+
+From the repository root on Pi OS with python3-venv installed, run `./install.sh` (needs internet for pip), then `.venv/bin/python dashboard.py`. Open http://127.0.0.1:8080 on the Pi. Alternatively `./install.sh --service` enables a systemd user service at login; stop with `systemctl --user disable --now grove.service`. Keep it loopback-only: no authentication, shared plaintext assistant.db. Do not expose to a network. `--preview` is for disposable demos, with separate preview.db and no peripherals. Do not enter personal data there.
+
+Edit settings.json and restart. Add named paths to `models`, e.g. `{"Tiny":"compact.npz","Chat":"assistant.gguf"}`. Only configured files appear. Profiles supply a GGUF system prompt or a tiny model prefix (can be truncated by context). The tiny model needs known input characters. The last six pairs are replayed per session. Try `recall`, `current time`, or a keyword from `knowledge`. Local tools needs no weights. To monitor training, run `.venv/bin/python -u tiny.py example.txt new.npz > training.log` separately. Dashboard shows the latest log line, not a job scheduler.
+
+Terminal: `.venv/bin/python assistant.py --model Tiny --session default` after configuring Tiny; `/exit` quits. Set `vosk` to a model directory, `speaker` to true, `camera` to a TFLite path and `labels` to its labels file to enable corresponding controls. See optional dependencies above. `--wake 'hey grove'` in assistant.py continuously records five-second chunks and requires that spoken prefix plus command in the same chunk; Ctrl-C stops. Not an always-on low-power detector. Say “hey grove camera” for a single classification. For an optional resistor-protected LED only, install gpiozero with an appropriate Pi backend and set `led_pin` to its BCM number. Only normalized “lights on” and “lights off” trigger output. Leave null to disable. Hardware settings are shared by local sessions.
+
+### Teach and retrieve without retraining
+
+In Grove or the terminal, enter `/teach project name = Finch`, then `project name`. Questions match exactly ignoring case. Repeat `/teach` to replace a fact. `/forget project name` removes the lookup but not earlier chat messages; Clear memory removes both for this session. These are plaintext session records, not model updates.
+
+For local document search, place trusted UTF-8 `.md` or `.txt` files in a dedicated folder and run `python knowledge.py documents/` from the project root. Requires SQLite FTS5. Re-run after changes to replace the index. Use `/search battery wiring` in chat to retrieve up to three ranked passages with filenames. This matches words, not semantic embeddings. The shared `knowledge.db` stores document text separately from chat; clearing a session does not delete the index. The preview searches its own shared studio uploads, not the local CLI index.
+
+## Model studio
+
+Launch dashboard.py and open **Model studio**. Paste training data or load one UTF-8 file; empty input uses example.txt. New run replaces the working checkpoint, not exported models. Resume adds steps using the saved corpus and dimensions. Stop terminates the worker; only steps through the last checkpoint (every 500 steps and at completion) are recoverable. The loss plot shows sampled training loss, not held-out accuracy. Select a completed version and Use model to switch back, or Export NPZ to download its INT8 archive. Keep the server running until the version appears. Files live under grove-data/; back up this directory before moving devices. Saved profiles are dashboard-specific. Dashboard uploads accept requests up to 16 MiB; start small since training is in RAM.
+
+Index file imports a .txt or .md into the shared dashboard library, replacing a document of the same name. Ordinary questions with matching keywords can now return ranked verbatim extracts with filenames before falling back to generation. `/search` retrieves longer passages. This is lexical retrieval, not semantic synthesis. The dashboard also reads the existing CLI index. Chat history clearing does not erase documents, training files or profiles. The preview uses separate shared preview-data/ storage, 8 KiB requests, fixed example dimensions and up to 2,000 steps per run; use sample data only.
+
+## Experimental training and native projections (CLI)
+
+```sh
+python tiny.py example.txt modern.npz --modern --heads 4 --layers 2 --clip 1 --warmup 100 --int8
+g++ -std=c++17 -O3 -fPIC -shared native.cpp -o grove.so
+python -m unittest
+OPENBLAS_NUM_THREADS=1 python pi_ai.py benchmark Hello --length 500 --model modern.npz
+OPENBLAS_NUM_THREADS=1 python pi_ai.py benchmark Hello --length 500 --model modern.npz --native
+```
+
+`--modern` switches every block to gain-free RMS normalization and SwiGLU. `--clip` caps the global gradient norm; `--warmup` linearly ramps the learning rate to 0.003 over this many steps. Repeat these settings on resume. Older exports and default training retain the original architecture.
+
+Build on the target device. Native mode in `complete`, `benchmark` and `interactive` uses the shared C++ kernel for INT8 projection weights, quantizing activations per row with int32 accumulation; embeddings, attention and caches remain float32. This can change predictions. ARM NEON is selected at compile time where available. Python calls into the library per projection and this can be slower than NumPy, particularly on small models. Compare repeated runs on your device before using it. Default inference remains NumPy. No ARM benchmark yet.
+
+### Rotary embeddings and grouped-query attention
+
+```sh
+python tiny.py example.txt rotary.npz --modern --rope --width 32 --heads 4 --kv-heads 1 --layers 2 --context 64 --int8
+g++ -std=c++17 -O3 -fPIC -shared native.cpp -o grove.so
+python pi_ai.py benchmark Hello --model rotary.npz --native
+```
+
+Rebuild the shared library after updating: native mode now includes C++ causal attention, with one temporary float score row rather than a full attention matrix. The rest of decoding still uses Python. RoPE rotates query/key channel pairs, requiring even width per head. `--kv-heads` must divide `--heads` and defaults to the same number. One KV head for four queries uses one quarter of the KV buffer, not one quarter of total RAM. Repeat architecture flags on resume. These are CLI training options; inference detects them from the archive. Existing learned-position archives remain supported. Sliding past the context still rebuilds the cache so deeper layers cannot retain information from discarded tokens. Training still uses a full attention matrix; test larger contexts incrementally.
+
+## Standalone decoder (64-bit little-endian Linux)
+
+```sh
+# Build on the target Pi; the binary does not require Python or grove.so.
+g++ -O3 -std=c++17 grove.cpp native.cpp -o grove
+# Convert once on a machine with NumPy, or select Native in Model studio.
+python convert.py rotary.npz rotary.grove
+./grove rotary.grove 'Hello' 120 0
+```
+
+Arguments: model, nonempty prompt, optional token count and temperature (zero for greedy). Output includes the prompt. Use your own trusted Grove exports. GROVE001 stores a UTF-8 vocabulary and BPE pairs, float embeddings, and transposed INT8 projections with per-matrix scales. Float NPZ weights are quantized during conversion. It supports learned positions or RoPE, grouped keys/values and both feed-forward types. It does not run GGUF, train, or read chat history. Copy only the .grove model to the Pi and compile the executable there. Cache rebuilds after the window fills can dominate longer generations.
+
+Local Model studio offers Nano, Micro, Lite and Standard architecture presets and custom KV heads, rotary and RMS/SwiGLU switches. Resume uses saved architecture. Estimates assume the requested context and maximum requested vocabulary; actual dimensions can be smaller after training. KV and attention figures are components, not total process memory. The hosted preview still trains fixed example dimensions.
+
+## Deploy the resident worker
+
+On 64-bit Raspberry Pi OS install `build-essential` and `python3-venv`, then run `./install.sh` from the checkout. This now builds `grove` and `grove.so` when g++ is installed. Copy trusted `.grove` archives into `models/` before starting `dashboard.py` or `assistant.py`. Files are discovered on startup, e.g. `models/finch.grove` becomes `Native · finch`. Restart an existing service after updating: `systemctl --user restart grove`. The assistant sends independent prompts (including session context) to one resident C++ process, with greedy 64-token completions. Switching inference models releases the previous native worker. `--worker` is reserved for framed binary communication, not an interactive terminal. Use `python3 benchmark_native.py models/finch.grove Hello` to report startup time and five warm requests. The hosted preview doesn't scan local models.
+
+## Prepare and evaluate a dataset
+
+```sh
+python3 prepare.py raw-documents/ split/ --percent 10
+.venv/bin/python tiny.py split/train.txt evaluated.npz --validation split/validation.txt --steps 1500 --int8
+```
+
+Use a fresh output directory outside the source. Each `.txt`/`.md` paragraph separated by a blank line is one record. Each `.jsonl` row is a pair like `{"user":"Hello","assistant":"Hi"}`. Exact duplicate records are removed. A deterministic split keeps all held-out characters in training where possible, so the fraction can be smaller than requested. Review the split for related passages or near-duplicates; the script doesn't detect them. Both files can be loaded separately in Model studio. Validation uses the training tokenizer and needs at least two encoded tokens. The graph samples training-window loss before the update and held-out mean token loss after the update at step 1, every 500 steps and the final step. Validation doesn't update weights. Resume reuses the studio's saved validation file. Compare only runs with matching validation data, tokenizer and context.
+
+## Incremental learning (CLI, Python 3.11+)
+
+```sh
+# Optional: export only current /teach entries from one session into your raw dataset.
+python3 feedback.py default raw-documents/corrections.jsonl
+python3 prepare.py raw-documents/ updated-split/
+.venv/bin/python tiny.py updated-split/train.txt updated.npz --base original.npz \
+  --validation updated-split/validation.txt --best best.npz --checkpoint tuning.npz \
+  --learning-rate 0.0003 --clip 1 --steps 1500
+.venv/bin/python compare.py updated-split/validation.txt updated.npz best.npz
+```
+
+`--base` takes a Grove inference NPZ, not an optimizer checkpoint or `.grove` binary. It inherits the architecture, context and merge rules instead of building a new model. New characters get new input/output vectors. Existing merges and trained rows are remapped, not relearned. Prefer a float export over an INT8 base. Starting a new corpus resets Adam. To resume the same tuning job repeat the base, corpus and settings with `--resume` and a fresh output name. `--best` needs a fresh path per invocation and saves full-precision inference weights at the lowest sampled validation loss of that invocation; it isn't a resumable checkpoint. Mix representative older data into new training to reduce forgetting. Evaluate on independent, preferably fixed references not used in any training stage. `compare.py` ranks by bits per UTF-8 byte after the first token, lower is better. All models need to recognize the reference characters. Use the same tokenizer and context for directly comparable losses.
+
+## Native performance experiments
+
+```sh
+g++ -std=c++17 -O3 -fopenmp grove.cpp native.cpp -o grove
+python3 benchmark_native.py models/finch.grove Hello --threads 1 2 4 --length 128
+```
+
+The updated installer enables OpenMP in the executable. Without `-fopenmp` it remains single threaded. Projections of at least 262,144 weights can use multiple threads; smaller ones avoid parallel work. Set `OMP_NUM_THREADS` for regular use. INT8 projection bytes are read directly from a read-only file mapping. Do not truncate or edit files while mapped: install a new version under a new name or use atomic replacement and restart the worker. Embeddings and KV buffers still occupy RAM. Window rebuilds skip unused last-layer queries but still recompute deeper context. Reports show peak worker RSS, thermal-zone temperature and available Linux hwmon power readings before and after the requests. Missing sensors give null or empty data. These are snapshots of individual sensors, not measured total-device energy.
+
+## Learning studio and project tools
+
+In Model studio, choose an existing Run under **Start from** to fine-tune it. Base architecture is inherited; the default tuning rate is 0.0003. **Append session corrections** copies `/teach` entries into the editable corpus, not the entire chat. Review the text before training. These copies and trained exports are separate from session memory. Starting a new job resets the working checkpoint. Resume continues that checkpoint instead of using the editor. With validation, successful jobs publish a final INT8 export and a full precision `-best` export. Select a version to see the base, rate and steps, and use **Compare two versions** with the validation file to rank by bits per byte. Comparison is synchronous. **Use model** switches the current chat; it does not change the startup default.
+
+Enter `/tools` in the assistant to list project commands. Examples:
+
+```text
+/calc (12 + 8) * 3
+/plan order components | assemble prototype | test cooling
+/tasks
+/done 1
+/note wiring = GPIO 17 controls the status LED
+/read wiring
+/remind 2027-01-01 10:00 check temperature
+/agenda
+/activity
+/device
+/tool {"name":"calc","argument":"2**8"}
+```
+
+Tools execute explicit commands, not generated instructions. Arithmetic uses floating point; plans are ordered lists of steps you supply. Reminders use device local time and appear on the open dashboard until completed; there are no background push notifications. Notes, tasks, reminders and activity are session-scoped SQLite records cleared by Clear memory. The optional `tools` list in settings.json selects which of the new commands are registered (names without `/`); omission registers all. `/device` reads the local hardware report. Camera and LED configuration remain independent.
+
+## Natural language routing
+
+Try “calculate seven times five and list tasks”, “remember that my fan uses GPIO 17”, “what does my fan use?”, “plan to buy parts then assemble”, “complete task one” and “remind me tomorrow at noon to check the battery”. If you omit the time, reply with “in ten minutes” or “at 3 pm” on the next turn. Times use the device clock and minute precision. Parsing uses English patterns, small spoken numbers (zero–twenty) and similarity matching for read-only requests. It isn't general natural language planning. Add lower-case `aliases` mapping exact phrases to slash commands or add `intent_examples` for `tasks`, `agenda`, `activity`, `device` or `tools` in settings.json, then restart. Explicit commands still work.
+
+## Headless voice service (optional)
+
+On the Pi install `alsa-utils` and `espeak-ng`, set `vosk` to an unpacked local Vosk model directory and set `speaker` true for spoken output. Run `./install.sh`, `.venv/bin/python -m pip install vosk`, then `.venv/bin/python voice_service.py` to test in the foreground. Alternatively `./install.sh --voice-service` installs Vosk and enables a separate systemd user service at login. Stop with `systemctl --user disable --now grove-voice`. Restart after edits with `systemctl --user restart grove-voice`. The service can run without the dashboard. Avoid competing for the same ALSA input with the dashboard mic button.
+
+While running, it continuously reads the default microphone at 16 kHz, segments utterances using a configurable RMS threshold and 700 ms silence, and runs Vosk locally on detected segments. Say “hey grove list tasks” or say “hey grove” followed by a separate command ending within eight seconds. This is transcript prefix detection, not a dedicated neural wake-word model. It closes capture during responses and announcements. Audio isn't saved by the service; accepted requests and answers enter the selected session history. Spoken reminders are checked roughly every ten seconds when idle and announced once per process per due item (restarts can repeat them). Without `speaker`, output goes to stdout/the service journal.
+
+Configure `voice_service` in settings.json: `wake`, `model`, `profile`, `session`, `threshold`, eSpeak `voice`, `speed`, `volume`. Optional `button_pin` and `status_pin` are BCM GPIO numbers; install gpiozero and use distinct pins from the command LED. A button connected to ground opens the same eight-second window, and the LED marks the window and response. Leave pins null for audio-only operation. Tune threshold in the deployment environment.
+
+## Project console, device health and recovery
+
+Use the Memory session field as a project name. **Project & memory** opens the current project's tasks, memory editor, search and backup. Changing the session switches workspaces. New dated tasks appear as reminders (device local time); check or uncheck to complete or reopen. Clear memory erases this project's records including preferences. `/summary` shows counts and recent requests, not a generated interpretation. `/history battery` returns the three highest-ranked matching conversations; dashboard search shows up to 20. Ranking uses case-insensitive matching terms, giving more weight to questions and breaking ties by recency. Before generation the assistant retrieves up to two relevant older conversations in addition to the six most recent. Preferences enter the model prompt; small contexts may truncate them. Preferences are not neural training or guaranteed behavior.
+
+**Diagnostics** shows a rolling set of up to 120 browser samples of CPU load, RAM and available temperature, plus the last 60 dashboard request timings (includes routing, excludes voice capture/playback). Server and resident worker memory are process RSS, not isolated model weight size. Local checks detect binaries, device nodes, Python packages and service status; these are not functional tests. The shared preview uses simulated deployment conditions, not the Pi. Use your own installation for private data; project names are not access controls.
+
+```sh
+.venv/bin/python diagnostics.py check
+# Stop other mic users before sampling the quiet room and normal speech:
+.venv/bin/python diagnostics.py calibrate
+.venv/bin/python diagnostics.py backup settings-backup.json
+.venv/bin/python diagnostics.py restore settings-backup.json
+```
+
+Calibration prints a suggested threshold; set `voice_service.threshold` manually. GPIO assignments are shown in diagnostics and edited in settings.json. Configuration restore replaces settings.json; restart affected services. Use trusted files. Configuration backups don't include model archives or studio data.
+
+Download a plaintext JSON project backup from **Backup** and restore into a new name. It includes conversations, taught answers, notes, preferences, tasks/reminders and tool activity. Tasks receive new IDs. Restore is transactional; it does not merge into populated projects. For larger local backups beyond dashboard request limits, use:
+
+```sh
+python3 workspace.py backup workshop workshop.json
+python3 workspace.py restore workshop-copy workshop.json
+```
+
+Protect the exported files. For a complete device migration also copy settings.json, models/, grove-data/ and any separate knowledge index or external model files. For a SQLite database copy, stop writers first. The browser preview is shared and temporary.
+
+## UTF-8 and response-only dialogue training
+
+```sh
+.venv/bin/python tiny.py conversations.jsonl dialogue.npz --chat --merges 12 --context 48 --steps 500 --int8
+.venv/bin/python pi_ai.py complete Hello --model dialogue.npz --temperature 0
+.venv/bin/python convert.py dialogue.npz dialogue.grove
+g++ -std=c++17 -O3 -fopenmp grove.cpp native.cpp -o grove
+./grove dialogue.grove Hello 64 0
+```
+
+`--byte` trains BPE over all 256 UTF-8 bytes on plain text. `--chat` includes byte encoding, three reserved turn boundaries and masked next-token training. Give it one JSON object per line with `user` and `assistant` strings, or `messages` containing complete alternating `role`/`content` pairs as in conversations.jsonl. Reserve U+001D through U+001F for dialogue markers. Pass a single JSONL file directly, not the older `prepare.py` plain-text conversion. If used, `--validation` needs the same format. Only assistant response tokens and their end markers contribute to dialogue loss. Generation stops on role/end markers or the token limit. `complete` and the standalone CLI print the original prompt followed by the new text. Byte decoding replaces malformed or incomplete output sequences with U+FFFD. All normal Unicode inputs can be represented, but language competence depends on training data. New exports use GROVEB01 or GROVEC01; rebuild the executable. Existing GROVE001 models remain supported. Fine-tuning inherits the base tokenizer; don't convert legacy weights by changing the training flag.
+
+## Context-vector retrieval and grounding
+
+```sh
+.venv/bin/python knowledge.py documents --semantic
+```
+
+The optional index stores 256-dimensional random-indexing vectors built from word co-occurrence in local passages. It combines cosine ranking with FTS5 rank, scans passage vectors per query and uses NumPy. Unlike a pretrained embedding model it cannot infer synonyms absent from the collection. Rebuild without the flag to revert to FTS only. In Model studio the context vectors checkbox applies to each whole library rebuild. Use `/ground question` to supply up to two short passages to a selected model and append the actual retrieved evidence with filenames. Local tools returns excerpts only. Generation can still be inaccurate or ignore evidence, especially with a short context.
+
+## Model quality lab
+
+```sh
+.venv/bin/python lab.py dialogue.npz dialogue.grove --suite evaluation.jsonl > quality.json
+```
+
+Model studio → Quality lab tests the selected completed NPZ. The CLI also accepts native versions. Tests run greedy model-only completions, not calculator, memory or retrieval tools. The sample suite is a smoke test, not proof of general capability. Each JSONL case has `category`, `prompt`, exact `accept` strings and optional chronological `history` pairs. Outer whitespace is stripped. Reports include case outputs, category totals, device info (CLI), time and process RSS, not model-only RAM. The native benchmark reports request latency instead of estimating throughput from the token cap for early-stopping dialogue models. Use held-out cases and compare quality alongside latency on the target device.
+
+## Grove v0.1 starter models and optional accelerated training
+
+Three small native test models are in `models/`. See [release results](releases/v0.1/README.md) before using them. For the Pi, compile the existing C++ runtime or run `./install.sh`; no PyTorch is needed for inference. Example from the training set:
+
+```sh
+./grove models/Grove-Lite-v0.1.grove 'What is RAM?' 32 0
+```
+
+For training on a separate computer, use a fresh Python 3.11 environment. Install PyTorch appropriate for your CPU/GPU (tested on CPU with torch 2.6.0). The following commands use the current checkout, a 64-bit Linux machine, g++ and new output paths:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install 'numpy<2' 'torch==2.6.0'
+g++ -O3 -std=c++17 -fopenmp grove.cpp native.cpp -o grove
+./reproduce.sh /tmp/grove-reproduction
+```
+
+For one model or your own JSONL corpus:
+
+```sh
+python foundation.py /tmp/grove-data-v1
+python accelerate_grove.py /tmp/grove-data-v1/train.jsonl /tmp/grove-data-v1/validation.jsonl \
+    /tmp/my-run --preset micro --epochs 20 --batch 8 --accumulate 2 --threads 1
+./grove /tmp/my-run/model.grove Hello 32 0
+```
+
+`accelerate_grove.py` is a separate CLI, not the existing NumPy dashboard trainer. It streams one JSONL file or a directory of files, fitting BPE on the first 16,384 formatted training characters only. Keep validation outside the training tree. Individual records are loaded in memory; long records use overlapping windows without scoring any response token twice. `--buffer` controls how many windows can be shuffled at once. Training memory also depends on record length, batch size, context and accumulation group. The progress log estimates time remaining after each reported epoch. Best validation weights are saved as `best.npz`, `compact.npz` and `model.grove`; `training.json` records the settings and loss curves. These are weight exports, not resumable PyTorch optimizer checkpoints. CUDA training is optional via `--device cuda`, with `--amp` for BF16-capable CUDA hardware; neither GPU path was tested here. Copy the native archive to the Pi's `models/` directory and restart the assistant. Do not install the GPU stack on the Pi just to run a `.grove` file.
+
+## Grove v0.2 · improved curriculum and training controls
+
+See [v0.2 results](releases/v0.2/README.md) for raw model versus assistant scores. Build the native executable as above. No PyTorch is required for the included models.
+
+```sh
+OMP_NUM_THREADS=1 ./grove models/Grove-Lite-v0.2.grove 'Explain a CPU.' 64 0
+python3 lab_hybrid.py models/Grove-Lite-v0.2.grove
+```
+
+In the training environment from the v0.1 setup, `./reproduce_v02.sh /tmp/grove-v02` runs the complete new pipeline. Or run one preset:
+
+```sh
+python curriculum.py /tmp/curriculum
+python accelerate_grove.py /tmp/curriculum/train.jsonl /tmp/curriculum/validation.jsonl /tmp/lite \
+  --preset lite --batch 32 --epochs 18 --lr .002 --decay --dropout .1 --patience 4 --checkpoint
+```
+
+After an interruption repeat the identical command with `--resume` and keep the output directory (including `best.npz` and `state.pt`). It restores the last completed epoch, not a mid-epoch position. Dataset fingerprints and training settings must match; epochs means total epochs. `--tie` optionally shares embeddings during training and materializes the output projection on export. Epoch reports include learning rate and early-stop status. Keep checkpoints outside Git.
+
+Hybrid routing handles simple arithmetic notation, spoken operators and `/echo`, `/upper`, `/lower`, `/reverse`. `/ground` selects short excerpts for the available prompt budget. The dashboard shows the route and, for rebuilt native workers, the geometric mean greedy token probability excluding the stop marker. This is not a calibrated estimate of factual accuracy. Native model-only evaluation remains independent of the assistant and its tools.
+
+## Grove v0.3 · curriculum, teaching and rolling inference
+
+See [v0.3 model card and results](releases/v0.3/README.md). Build the native engine on the device and try:
+
+```sh
+g++ -O3 -std=c++17 -fopenmp grove.cpp native.cpp -o grove
+OMP_NUM_THREADS=1 ./grove models/Grove-Lite-v0.3.grove 'In brief, describe a resistor.' 64 0
+```
+
+In the optional PyTorch training environment, `./reproduce_v03.sh /tmp/experiment` runs the compact curriculum and all four presets, including Standard (256 wide, six layers, eight query and two KV heads, 512 context). `python curriculum_v3.py /tmp/full --full` writes the larger, arithmetic-heavy corpus. `--bucket` in accelerate_grove.py caches all encoded examples in RAM and groups similar lengths to reduce padding; omit it to keep streaming. The separate probes.jsonl is for testing, not training.
+
+### Optional teacher data
+
+```sh
+python teacher_data.py /tmp/import examples.jsonl responses.jsonl
+```
+
+Use local JSONL files you supply. Supported fields: `user`/`assistant`, `instruction`/optional `input`/`output`, `prompt`/`response`, or alternating `messages`. The importer writes normalized `train.jsonl` with source hashes, record numbers and optional teacher names, plus `audit.json`. It merges exact duplicate answers for whitespace/case-normalized prompts, reports malformed rows, and retains differing answers for review. The quality hint only reflects echo, low character diversity and conflicts, not factual quality. Review the results and separate validation data before training. No external teacher service is called.
+
+For response-token logit distillation, use an accelerated modern Grove **NPZ** teacher, at least as long-context as the student, for example:
+
+```sh
+python accelerate_grove.py /tmp/import/train.jsonl /tmp/heldout.jsonl /tmp/student --preset nano \
+  --teacher /tmp/experiment/grove-lite/best.npz --mix .5 --temperature 2 --checkpoint
+```
+
+This uses the frozen teacher's tokenizer; `--merges` does not change it. Training mixes hard-label cross entropy and temperature-scaled KL on response targets only. Validation uses hard labels. Keep the same teacher and inputs for resume. `models/*.grove` are deployment artifacts, not training checkpoints.
+
+### Native rolling cache
+
+Set `GROVE_ROLLING=1` on native processes to use a circular KV cache with rotary models. It keeps the trained window size, feeds long prompts sequentially and keeps absolute positions as keys are evicted. Later layers may retain indirect information about older tokens, so output **can differ** from the default strict cropped-window rebuild. No cache persists across worker requests. Learned-position models continue using strict windows. Tokenization still materializes the input, and long prompt processing can cost more. For the v0.3 microbenchmark:
+
+```sh
+python benchmark_native.py models/Grove-Nano-v0.3.grove "$(python -c "print('#'*62)")" --compare-rolling --length 8
+```
+
+This synthetic input fills the 64-token window including role markers. Compare completions as well as times; early stopping can differ. Measure on your own board before selecting a mode. Do not enable rolling for reproducing the published strict-window scores.
+
+## Grove v0.4 · accuracy, local reasoning and Pi profiling
+
+Read the [v0.4 model card](releases/v0.4/README.md) before interpreting scores. The 1,000-question synthetic suite is intentionally narrow. Assistant tool matches are not learned neural capabilities. To try it, rebuild `grove` using `sh install.sh`, restart the dashboard and select a v0.4 model. Run the following on your target board:
+
+```sh
+python3 pi_profile.py --threads 1 2 4 > pi-results.json
+OMP_NUM_THREADS=1 python3 lab_hybrid.py models/Grove-Lite-v0.4.grove
+```
+
+On aarch64 the installer targets the build CPU. Native projections use ARM signed byte dot products if enabled by that compiler target and fall back to NEON multiply/accumulate or scalar elsewhere. Rebuild when moving to a different board. `pi_profile.py` compares all v0.4 models on four fixed short prompts and includes outputs for manual inspection.
+
+The shared assistant has additional local handlers for country capitals and codes, numeric comparisons, linear equations, simple arithmetic progressions, explicit series circuits and power calculations, reading named durations, label recall, and command references. Examples: `Solve 5x - 3 = 12`, `Which country has Lima as its capital?`, `Pump A ran for 8 minutes. Pump B ran for 3 minutes. How long did pump B run?`. These are pattern-based, not a general parser. Command references and Python examples are text, not executed. Troubleshooting replies suggest checks, not confirmed diagnoses. The route identifies the source.
+
+### Third-party data
+
+`countries.json` is a reduced offline extract of [GeoNames](https://www.geonames.org/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), through [geonamescache](https://github.com/yaph/geonamescache) 3.0.0 (MIT code). The extract retains country names, two-letter codes and nonempty capital names only. Geography conventions and names may vary. Rebuild with `python -m pip install geonamescache==3.0.0` and `python geography.py`. No package or network is needed at runtime. A small table was preferable here to a vector index or a general symbolic library because it supports exact bidirectional lookup without a resident external engine. The external math evaluation uses a local copy of the [GSM8K test set](https://github.com/openai/grade-school-math); source data is not redistributed.
+
+## Read & learn · session reader and neural self-training
+
+Use **Read & learn** below chat, or send `/study Mira built Solis in 2018. Solis is located in Bergen.` in the dashboard or terminal assistant. Ask `Who constructed Solis?`, `What year was Solis built?` or `Where is the project Mira built?`. `/ask question` also searches related sentences for partial matches. `/readings` lists passages. `/unlearn` deletes the current session's passage store and relevance weights. Clear memory removes them along with chat history. Neither operation modifies exported models or datasets. Passage text is stored locally in plaintext, including in chat history. Project history backups are not reader model backups. Use only public example text on the shared preview.
+
+`reader.py` extracts source spans for English definitions, locations, actors, dates, durations, causes and several verb relations. Each new passage automatically generates alternate questions and refits a small pairwise logistic relevance ranker on all session examples. Duplicate text is ignored. The ranker selects among candidate facts, not among arbitrary generated sentences. A simple location join can combine two facts. Replies include source IDs and sentence quotes. Competing top-ranked facts can appear together. Saved corrections take precedence in normal chat. Only explicit study input becomes training data, never model replies. This is not unrestricted language understanding: negation, ambiguity, long passages, arbitrary pronouns, complex narratives and unsupported syntax can produce wrong or missing examples. Check the evidence. Use short passages; training and search currently scan the session collection.
+
+For separate Transformer training, open Studio, **Load learned examples** (replaces the training editor) and train a new dialogue model. Alternatively, run an end-to-end local job with UTF-8 text files:
+
+```sh
+OPENBLAS_NUM_THREADS=1 .venv/bin/python self_train.py my-run reading_example.txt --session lesson --db lesson.db
+./grove my-run/reader.grove 'Who built Solis?' 64 0
+OPENBLAS_NUM_THREADS=1 .venv/bin/python self_train.py next-run more.txt --db lesson.db --session lesson --base my-run/reader.npz
+```
+
+Without file arguments this uses the existing session (`assistant.db`, `default` unless changed). Each run uses a fresh output directory, replays the session's generated examples, optionally fine-tunes a chat NPZ, and writes `examples.jsonl`, `reader.npz`, `reader.grove` and `recall.json`. The recall report uses greedy NPZ answers on **training prompts**, not an independent accuracy estimate. Copy a named `.grove` export into `models/` and restart the local dashboard to select it. The session relevance model updates automatically; the larger Transformer job runs separately and never silently changes the active base weights.
+
+## Book library · persistent long-document memory
+
+Open **Book library** below chat, select one or more files and press **Learn books**. Use the same session after restarting. Use public samples only in the shared preview (4 MiB per file and 5 million extracted characters). The local dashboard accepts 256 MiB per file. The separate binary upload bypasses chat JSON limits; it streams to a temporary file and indexes synchronously, so large imports can occupy the dashboard. Use the CLI for larger imports or batches:
+
+```sh
+.venv/bin/python books.py --session school textbook.pdf manual.epub notes.md
+.venv/bin/python books.py --session school --ask 'How is voltage measured?'
+.venv/bin/python books.py --session school --export school-training.jsonl
+```
+
+The CLI defaults to `assistant.db` and session `default`; use `--db` to select another database. SQLite with FTS5 is required. Supported sources: UTF-8 TXT/Markdown, text PDFs (`.venv/bin/pip install 'pypdf>=6,<8'` or updated installer), unencrypted UTF-8 EPUB reading order, DOCX body paragraphs. PDF page numbers are physical pages; EPUB sections are spine items, not necessarily chapter numbers. No OCR, image interpretation, layout preservation or DRM support. PDF extraction and compressed archive sections may require significant memory. Check extraction quality before relying on an answer. Keep originals separately.
+
+- `/books` lists IDs, sizes, passage and generated example counts. Identical files are deduplicated per session by SHA-256.
+- `/book question` searches all books. `/book 3 question` limits retrieval to book 3. `/passage 3 10` displays the full tenth passage. `/ask question` searches studied facts and library text; ordinary questions can also match automatically. `/ground question` can supply book evidence to the selected model.
+- `/removebook 3` deletes that index entry, not prior chat quotes or training exports. Clear memory removes the session library; `/unlearn` applies only to short readings. Project history exports do not back up books. Back up the database with SQLite backup or reimport the originals.
+
+The library retains extracted text even where the pattern-based reader cannot make training pairs. It stores passages of up to 1,600 characters, searches up to 12 ranked candidates, and returns up to three cited excerpts. This is lexical retrieval, not guaranteed comprehension or whole-book synthesis. The model still sees only bounded evidence. CLI `--export` streams supported generated dialogue pairs with source and sentence evidence to a fresh JSONL file for training (e.g. `accelerate_grove.py` with separate validation and without `--bucket`). Review generated examples: they may be incorrect or incomplete. Import does not alter Transformer weights.
+
+### Library navigation and linked evidence
+
+Imported books now have a derived SQLite index. Existing libraries build it on the first relationship or navigation request; allow time on large collections. Removing a book or clearing the session also removes its derived entries. Open **Book library** for shortcuts or use chat:
+
+| Command | Action |
+| --- | --- |
+| `/outline 1` | List up to 20 sections with passage ranges; `/outline 1 21` continues from section 21. |
+| `/digest 1` | Extract up to three representative sentences per section for the first five sections. `/digest 1 2` focuses on section 2. |
+| `/connect Where is the project Mira built?` | Follow builder → project → location across books in this session, citing both passages. |
+| `/timeline` | List up to 30 dated creation events in year order; optionally append a subject name. |
+| `/conflicts` | Show up to ten subject/relation pairs with differing values. `/conflicts Solis` limits the search to Solis. |
+
+Try importing two files containing “Mira built Solis in 1911.” and “Solis is located in Bergen.” Unscoped `/book` and natural questions also consult supported relationships. `/book 1 question` stays inside book 1. Search expands a small English synonym list (e.g. car/automobile); this is not a general embedding model. Locations, creators, dates and resources are extracted from specific sentence forms. Names are joined literally, ignoring ASCII case. Multiple values may indicate legitimate changes, collaborators or name collisions, not necessarily errors. Check the cited text. Summaries use local term frequency, not generated prose. Sections follow recognized Markdown and English headings, page/spine boundaries, or blocks of up to 20 passages. Book indexing does not retrain neural weights.
+
+### Library learning experiments (phases 73–80)
+
+Use **Train library search** or `.venv/bin/python books.py --session school --embed` after importing. `/semantic topic` shows the top three passages by cosine similarity. This optional 48-dimensional NumPy skip-gram model learns from just this session (up to 12,000 terms, 50,000 sampled adjacent pairs, ten epochs). It has no pretrained vocabulary. Small corpora can give poor rankings. Training occupies the dashboard synchronously; use CLI for large libraries. Changing session books invalidates those vectors. The search scans stored passage vectors, not all book text.
+
+`/trace Mira > -builder > location` follows links with evidence. Use `-` to go backwards. Up to six steps, eight values per lookup, twelve retained paths; use the relation names `author`, `builder`, `designer`, `founder`, `inventor`, `creator`, `resource`, `location` or a role plus ` year`. `/steps 2` lists the first 30 explicitly marked procedure lines from book 2. The graph attempts to resolve He/She to the previous actor and It to the previous object in the same passage (at most two continuations). This heuristic can misattribute references. No general narrative reasoning is implied.
+
+Optional English OCR for CLI imports (not web uploads): install `tesserocr`, `pillow`, `pypdfium2` in the virtual environment and Tesseract English data on the system. Platform-specific builds may require Tesseract and Leptonica development libraries. Point `TESSDATA_PREFIX` at the directory containing `eng.traineddata` (e.g. from https://github.com/tesseract-ocr/tessdata_fast). Run:
+
+```sh
+TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata .venv/bin/python books.py --session school --ocr scan.pdf diagram.png
+```
+
+Uses native text when present and renders only PDF pages with no text. Mixed pages may miss embedded image text. For a previously imported file, remove its old entry before reimporting with OCR. Review OCR evidence before training.
+
+`books.py --export` now also generates cross-book actor → project → location examples with both sources. Ambiguous names and multiple matching answers may create contradictory pairs. To periodically consolidate into separate neural snapshots, run the following manually or from a scheduler with the repository as working directory:
+
+```sh
+OPENBLAS_NUM_THREADS=1 .venv/bin/python consolidate.py --session school --limit 1000 --steps 1200
+```
+
+Each job hashes the generated stream, samples at most `--limit` records and trains a small new Transformer from scratch only for unseen data/settings. This is bounded replay, not an incremental update of active weights. The output under `grove-data/consolidated` includes plaintext samples, weights and in-sample recall. The cache key is based on session, examples, steps and replay size, not software version; use a fresh `--root` for a new experiment. Session clearing does not erase these exports. No background schedule is installed.
+
+`OPENBLAS_NUM_THREADS=1 .venv/bin/python reading_lab.py` runs a **v0.5 reading experiment**, not a model-family release. It requires the compiled runtime. See `reading_results.json`: a six-sentence synthetic corpus, 24 generated pairs, 12 unseen question strings testing familiar facts. The library uses hand-written patterns; the test is not blind or representative. Neural training recall 24/24; native model-only new wording 4/12; library first answer 12/12. The temporary experiment model is discarded. Do not compare these scores with general assistant accuracy.
+
+### v0.5 · passage training and word selection
+
+[Model card, exact results and reproduction](releases/v0.5/README.md). Select Pocket or Reader in the dashboard for experimental short passage generation. In any mode ask `/span A is red. B is blue. | Color of B?` for a separate **single-word** neural selector and evidence sentence. This is not a general answer verifier; it always selects a word. `/book` remains preferable for document citations.
+
+`OPENBLAS_NUM_THREADS=1 .venv/bin/python consolidate.py --session school --passages` samples direct questions, rule-based paraphrases and evidence-prefixed questions from the retained library to train a separate snapshot. The same bounded replay cap applies. Inspect `examples.jsonl` for extraction mistakes. Long items can be windowed beyond the small network's context. This optional book workflow is separate from the controlled practice-error replay in `release05.py`; no background training or live model replacement is enabled.
+
+### Grove Extract v0.6 · multi-word reading
+
+See [training, license, scores and limitations](releases/v0.6/README.md). This local specialist is called explicitly, not selected as a chat model. Open **Read & learn**, paste a passage, type a question and click **Extract answer**, or try:
+
+```text
+/extract The workshop moved to New York City in 2018. | Where did the workshop move?
+/findanswer Who conducted the experiment?
+/findanswer 1 Who conducted the experiment?
+/quiz 1
+/quiz 1 6
+```
+
+`/extract` answers from the supplied passage only; it does not add it to the library. `/findanswer` [ranks matching book passages](releases/v0.73/README.md), optionally restricted by book ID. With MobileBERT installed it compares up to two answer spans. Otherwise it uses the compact v0.19 reader on the highest-ranked passage. Both return a prediction and nearby text, not verified facts. For single-word structured examples `/span` is still available. `/quiz` lists five study cards and citations starting at an optional question number. Generate source-supported candidate questions from all supported sentences across the entire volume with `.venv/bin/python book_quiz.py 1 cards.jsonl --session school`. Review the cards before training. This exporter uses templates and original text, never treats neural guesses as training labels. Use `OPENBLAS_NUM_THREADS=1 .venv/bin/python profile06.py` on the target board for timing.
+
+## Grove v0.7 · mathematics and science
+
+Re-run `sh install.sh` and restart Grove. Open **Mathematics & science** under chat or use the following in any assistant session. See the [release report and benchmark limitations](releases/v0.7/README.md). `/math help` lists notation. `/science` lists formulas; `/science force` shows parameter order and default units. These commands run local tools, not generated code.
+
+```text
+/math 3/4 + 1/6
+/math 15% of 80
+/math solve x^2-5x+6=0
+/math verify (x+1)^2=x^2+2*x+1
+/math derivative sin(x)*x^2
+/math integrate x^2,0,3
+/math limit sin(x)/x,0
+/math root cos(x)-x,1
+/math system 2,1;1,-1|5,1
+/math binomial 5,2,1/2
+/convert 72 km/h to m/s
+/science force 200 g,5 m/s^2
+/science parallel 10 ohm,15 ohm
+/science heat 0.5 kg,4184 J/kg/K,20 K
+/science gas 1 mol,25 degC,1 L
+/science balance Fe + O2 -> Fe2O3
+/science mass Ca(OH)2
+/science bio heart
+/science orbit 5.972e24 kg,7000 km
+/science dimensions N
+/word A shop has 8 boxes with 6 pens each. How many pens are there?
+```
+
+Math uses real variable `x`, exact decimal/rational input, `pi`, `e`, `inf`, `^` for powers, radians by default and `sind/cosd/tand` for degrees. Use explicit `*` for multiplication. Matrix columns use commas, rows use semicolons and `|` separates operands. `stats`, `variance` and `stdev` describe populations. `root` is local to a starting guess. Symbolic results can be unevaluated; simplification may cancel domain restrictions. Use `/calc` for the earlier floating-point calculator.
+
+Science inputs are comma-separated; bare values use the listed units, explicit compatible units are converted. Use `K` for temperature changes and `degC`/`degF` for absolute Celsius/Fahrenheit. Cardiac rate defaults to beats per minute. `/science bio` lists reference topics. Some ordinary questions such as “What is 15% of 80?” or “Convert 2 hours to seconds” are recognized directly. `/word` is a separate experimental guess, not a reliable substitute for choosing an equation. Check the displayed operation.
+
+## Grove v0.8 · offline knowledge packs
+
+`sh install.sh` builds the local reference index on first install, separate from chat and books. **50 bundled packs**, about 20 MB to distribute and roughly 273 MiB indexed here. Allow extra free space for SQLite transactions. The packs are curated subsets and references, not complete mirrors. See [source coverage and licenses](packs/README.md) and [measured results](releases/v0.8/README.md). No network, extra Python packages or large language model are required for pack lookup. For a smaller Pi install, use `GROVE_PACKS=none sh install.sh` then select packs. If upgrading an existing index run `packs08.py install` explicitly to refresh all, including previously removed packs.
+
+```sh
+.venv/bin/python packs08.py install pi gpiozero formulas elements
+.venv/bin/python packs08.py list
+.venv/bin/python packs08.py ask '@pi BCM2712'
+.venv/bin/python packs08.py remove gpiozero
+.venv/bin/python packs08.py install     # all, skips unchanged packs
+```
+
+Open **Offline knowledge · v0.8** in the dashboard to inspect licenses, versions, record counts, install/update/remove bundled packs, or search. Changes are synchronous; large indexes may take minutes on a Pi. The preview uses `preview-packs.db`, not `packs.db`. To provision a fresh preview run `.venv/bin/python packs08.py --db preview-packs.db install`. Packs are **shared across sessions**, not private per-user memory. Removing a pack changes future searches, not prior chats, exports, trained weights, or files. SQLite can reuse freed pages without shrinking the file.
+
+Try these in chat (some require installing the corresponding packs):
+
+```text
+/packs
+/know @wiki greenhouse effect
+/know @pi Raspberry Pi 5 processor
+/know iron | symbol
+/know @wordnet automobile
+/comparefacts heart | definition
+/chain Japan > capital > definition
+/related who wrote the play Hamlet
+/ground climate change
+/choose Which is a planet? | Earth | Granite | Tree
+```
+
+`/know` combines exact labels, optional `subject | relation`, one-hop synonym expansion and keyword ranking. `@slug` restricts the returned sources. Exact natural requests such as “What is the symbol of iron?” also work as a fallback. `/ground` mixes pack evidence with books and indexed notes. `/chain` follows up to six named relations by exact normalized entity labels. Ambiguous labels can join unrelated entities. `/comparefacts` reports differing strings, not an automatic determination of truth. `/related` shows similar **training questions**, not necessarily answers to your question. `/choose` uses the experimental NumPy ranker; see scores before relying on it.
+
+### Adding local data and training
+
+JSON arrays, JSONL objects, CSV with headers, or XML `<facts><fact><subject>…</subject><relation>…</relation><value>…</value></fact></facts>`; optional `ref` for per-record citations. UTF-8; `.gz` accepted. Use JSONL or CSV for large imports. The schema is the same for all four; upstream-native formats need conversion. The following example uses your own CC0 data:
+
+```sh
+printf '%s\n' '{"subject":"Orchid","relation":"site","value":"Bergen","ref":"inventory 4"}' > /tmp/local.jsonl
+.venv/bin/python packs08.py import inventory --file /tmp/local.jsonl --title Inventory --version 1 --source workshop --license CC0
+.venv/bin/python packs08.py ask 'Orchid | site'
+.venv/bin/python packs08.py export inventory elements > /tmp/knowledge.jsonl
+OPENBLAS_NUM_THREADS=1 .venv/bin/python packs08.py train elements --limit 24 --steps 1600 --file grove-data/facts-run
+```
+
+Reimport the same custom slug with updated metadata to atomically replace that pack. Check licenses before sharing derived data. Export includes citations. Training uses the first eligible short pairs in pack order, writes source metadata and a **new** directory with NPZ, native model and training recall. For fine-tuning, pass `--base` with a compatible Grove byte-chat NPZ. No implicit changes to deployed models. For retrieval, use the database rather than expecting neural memorization of an entire reference library.
+
+## Grove v0.9 · accuracy experiments
+
+See [measured results, source credits, limits and training instructions](releases/v0.9/README.md). The included INT8 semantic vectors improve `/choose`, `/extract`, `/findanswer` and `/related` without requiring PyTorch at runtime. `/program` is a separate low-accuracy arithmetic experiment, not a replacement for `/math`. These are specialist models, not an upgraded general chat model.
+
+Optional local Qwen3-0.6B Q4_K_M chat and constrained `/choose` backend (about 397 MB download, allow additional space for installation):
+
+```sh
+.venv/bin/python -m pip install 'llama-cpp-python==0.3.16'
+.venv/bin/python fetch09.py
+```
+
+Restart the dashboard and select **Qwen3 0.6B · Q4**. The download is explicit and checksum verified; inference is offline. Use **Local tools** for the Grove semantic ranker. The Qwen model can still give false answers. No Raspberry Pi inference speed is claimed.
+
+## Grove v0.10 · task accuracy
+
+`/program` and `/word` now compare candidate calculations using a learned ranker and handle common equal-group, count and percentage questions. `/choose` adds training-corpus word associations in Local tools mode. `/extract` and `/findanswer` use the new contextual reader. Use `/program09`, `/word07`, `/choose09` or `/extract09` for the previous predictors. The algorithms remain experimental, especially arithmetic. See [matched results, regressions and training instructions](releases/v0.10/README.md).
+
+[Optional v0.11 Qwen2.5 backend and paired accuracy benchmarks](releases/v0.11/README.md)
+
+[Assisted word problems and evaluation (v0.12)](releases/v0.12/README.md)
+
+[Passage reading and trained question ranking (v0.13)](releases/v0.13/README.md)
+
+[Optional film evidence for /fact and evaluation](releases/v0.14/README.md)
+
+[Optional Hot 100 performer evidence and paired results](releases/v0.15/README.md)
+
+[Offline Wikipedia passage search and routing experiments](releases/v0.16/README.md)
+
+[Learned passage ranking and paired evaluation](releases/v0.17/README.md)
+
+[Compact joint span reader and full development results](releases/v0.18/README.md)
+
+[Compact reader context correction and paired results](releases/v0.19/README.md)
+
+[Optional MobileBERT reader: installation and paired benchmarks](releases/v0.20/README.md)
+
+[Army manuals: experimental Grove model and offline excerpt search](releases/v0.21/README.md)
+
+[Accuracy and retention audit, manual exam and release check](releases/v0.22/README.md) · try `/accuracy`
+
+[Exact decimal arithmetic category pass and independent tests](releases/v0.23/README.md)
+
+[Chronological location tracker and bAbI regression evaluation](releases/v0.24/README.md) · try `/track`
+
+[Controlled-English logic benchmark and usage](releases/v0.25/README.md) · try `/logic`
+
+[Physical conversion audit and reproducible external tests](releases/v0.26/README.md)
+
+[Offline intent classifier and CLINC150 benchmark](releases/v0.27/README.md) · try `/intent`
+
+[Optional dense factual retrieval experiment](releases/v0.28/README.md) · `/fact28`
+
+[Offline Wikipedia biographies and birth-year audit](releases/v0.29/README.md) · `/bio`
+
+[Offline biography keyword search and alternate names](releases/v0.30/README.md) · `/biosearch`
+
+[Two-source biography lookup and conflict reporting](releases/v0.31/README.md)
+
+[Country and territory lookup, source license and capital evaluation](releases/v0.32/README.md) · `/geo`
+
+[Multi-passage question answering and evaluation](releases/v0.33/README.md) · `/manualqa` and `/wikiqa`
+
+[Intent recognition with swapped-letter recovery](releases/v0.34/README.md)
+
+[Experimental worked-example arithmetic and resumable benchmark](releases/v0.35/README.md) · `/word35`
+
+[Experimental arithmetic retry](releases/v0.36/README.md) · `/word36`
+
+[Exact arithmetic program evaluation](releases/v0.37/README.md) · `/word37`
+
+[Experimental retrieval of worked arithmetic examples](releases/v0.38/README.md) · `/word38`
+
+[Learned arithmetic example selection](releases/v0.39/README.md) · `/word39`
+
+[Positional program transfer: rejected experiments and coverage analysis](releases/v0.40/README.md)
+
+[Local equation verification, MiniLM retrieval and Kiwix archives](releases/v0.41/README.md) · `/equation`, `/semantic41`, `/zim`
+
+[Hybrid manual retrieval](releases/v0.42/README.md) · `/manual42`
+
+[Evidence-weighted answer selection](releases/v0.43/README.md) · `/manualqa43`
+
+[Frozen 40-question manual transfer evaluation](releases/v0.44/README.md) · `/accuracy`
+
+[Phrase-assisted manual QA and retest](releases/v0.45/README.md) · `/manualqa45`
+
+[Experimental WebQuestions retrieval](releases/v0.46/README.md) · `/fact46`
+
+[Expanded offline encyclopedia search](releases/v0.47/README.md) · `/library47`
+
+[Passage-assisted factual retrieval](releases/v0.48/README.md) · `/fact48`
+
+[Relationship reranking experiments and negative results](releases/v0.49/README.md)
+
+[Multi-document selection and reading](releases/v0.50/README.md) · `/bridge`
+
+[Directed two-document reading](releases/v0.51/README.md) · `/bridge51`
+
+[Comparing dates and quantities across documents](releases/v0.52/README.md) · `/bridge52`
+
+[Command-free specialist selection and examples](releases/v0.53/README.md)
+
+[Linked geography questions and session follow-ups](releases/v0.54/README.md)
+
+[Biography follow-ups and age calculations](releases/v0.55/README.md)
+
+[Working memory and topic switching](releases/v0.56/README.md)
+
+[Semantic session search](releases/v0.57/README.md) · `/recall solar battery location`
+
+[Conversational recall](releases/v0.58/README.md) · “What did we discuss about solar batteries?”
+
+[Battery-bank calculations from conversation history](releases/v0.59/README.md)
+
+[Default passage reading](releases/v0.60/README.md) · `/extract` prefers installed MobileBERT in Local tools.
+
+[Two-document date comparison](releases/v0.61/README.md) · recovery of joined calendar dates.
+
+[Yes/no comparisons across documents](releases/v0.62/README.md) · optional local Qwen.
+
+[Semantic factual ranking](releases/v0.63/README.md) · `/fact63` with local MiniLM.
+
+[Full-bank MiniLM retrieval](releases/v0.64/README.md) · experimental `/fact64`.
+
+[Learned factual answer selector](releases/v0.65/README.md) · experimental `/fact65`.
+
+[Shared movement and pronoun tracking](releases/v0.66/README.md) · `Jo and Lee went to the lab. Then they walked to the park. Where is Lee?`
+
+[Short arithmetic stories](releases/v0.68/README.md) · `/school Each notebook costs 5 dollars. How much will 7 notebooks cost?`
+
+[Experimental multi-step answer ranking](releases/v0.69/README.md) · `/steps69` compares arithmetic programs.
+
+[Experimental arithmetic with quantity roles](releases/v0.71/README.md) · `/school71` for short stories.
+
+[Manual QA update and evaluated limitations](releases/v0.78/README.md) · `/manualqa` now uses phrase-aware reading with source-bound answer completion.
+
+[Open-book multiple choice](releases/v0.79/README.md) · Import a book, then try `/bookchoice Which planet is called the Red Planet? | Venus | Mars | Saturn`.
+
+[Library reading with and without choices](releases/v0.84/README.md) · `/readbooks [book number] question` compares passages using MobileBERT. `/bookchoice` now rejoins split paragraphs; `/bookchoice79` keeps the original method.
+
+[Ordinary chat accuracy and reference data](releases/v0.87/README.md) · Ask “Who wrote Pride and Prejudice?”, “How many feet are in a mile?” or “What is the atomic number of oxygen?” directly.
+
+### Optional Ollama chat (v0.88)
+
+Run Ollama on the same host as Grove. Use `ollama list` to choose an installed local model. Add an entry such as `"Local Qwen": "ollama:qwen3:8b"` inside `models` in `settings.json`, substituting the actual tag. Restart `python dashboard.py` (not `--preview`) and select Local Qwen. Alternatively use `python assistant.py --model 'Local Qwen'`. No weights are bundled or pulled automatically.
+
+Grove's existing specialists still answer first. For generation, the server sends the profile, recent conversation, question and any `/ground` excerpts to the local Ollama `/api/chat` endpoint on port 11434. Use a local rather than cloud-backed tag for offline use. Temperature is zero; optional top-level `ollama_context` defaults to 8192 tokens. Actual capacity and memory consumption depend on the model and hardware. The adapter does not enable image inputs or agent tools. Inspired by the [Ollama deployment example](https://github.com/Wassimyounes01/qwen38-uncensored/tree/fffca789e393a2d9c93d37e14c97cfc55a074eb1); no upstream prompt, scripts or model changes are required.
+
+[Real Qwen comparisons and mirrored choice scoring](releases/v0.89/README.md) · Select Qwen2.5 Coder 1.5B · Q4 and use `/stablechoice question | option A | option B`.
+
+[Offline hybrid library retrieval](releases/v0.93/README.md) · Import books, run `/indexbooks` once, then ask `/readbooks` questions or use the Local tools fallback.
+
+[Learned answer selection](releases/v0.94/README.md) · Indexed `/readbooks` compares up to 24 candidate spans. `/readbooks93` retains the previous decoder.
+
+[Answer-first multiple choice](releases/v0.96/README.md) · `/bookchoice` now checks a question-only extraction against the options in indexed libraries. `/bookchoice83` keeps the faster previous method.
+
+[Optional local reference search](releases/v0.98/README.md) · `/sources Who painted the Mona Lisa?` displays up to three related excerpts from indexed reference works.
+
+[Comparative geography and science](releases/v0.99/README.md) · Ask “Which planet is hotter, Mercury or Venus?” or “What is the capital of the largest country in South America?” in ordinary chat.
+
+### CSV questions (v0.99 tables)
+Import UTF-8 CSV under Books, select its number and use Ask table, or type
+`/table 1 sum Profit where Region = West`, `/table 1 Which city had the highest profit?`
+or `/table 1 What was the profit in Boston?`. Check the operation and data row numbers.
+**Estimated interpretation** is experimental; prefer explicit calculations.
+See [evaluation and limits](releases/v0.99-tables/README.md).
+
+Ordinary chat also answers [biographical date questions](releases/v0.99-bio/README.md), e.g. “When was Alan Turing born?”
+
+### Ordinary chat: historical records and dates
+
+Try “When did Marie Curie win the Nobel Prize?”, “Who was US president in 1865?”,
+“Who won the 2019 FIFA Women's World Cup?”, “What day of the week was July 4, 1776?”
+or “Convert 101010 from binary to hexadecimal”. These bundled lookups and calculators
+work without a model download. See [measurements, sources and limits](releases/v0.99-open/README.md).
+World Cup results derived from [The Fjelstul World Cup Database](https://www.github.com/jfjelstul/worldcup),
+© 2023 Joshua C. Fjelstul, Ph.D., [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode).
+
+### Experimental Reference QA
+
+Select **Qwen2.5 Coder 1.5B · Q4** and the **Reference QA** profile. Ask a short
+factual question ending in `?`. When Grove uses a local reference, it shows the
+passage below the generated answer. A consulted passage is not proof. See
+[setup, results and limitations](releases/v0.99-context/README.md).
+
+See the [independent inference and precision audit](releases/v0.99-runtime/README.md) for Qwen3 runtime, position sensitivity and BF16 comparisons.
+
+### Expanded references and learned evidence checks
+
+Reference QA now displays a local question–answer span score for answers found
+in the consulted excerpt. If absent it can show a separately labeled passage found
+**after** generation. Neither is proof. Build the optional 630,000-record DBpedia
+index with `python expand99.py /path/to/dbpedia_csv.tar.gz`. See [downloads,
+training, benchmark results and limits](releases/v0.99-foundation/README.md).
+
+### Evidence reader — answers from your own text
+
+Select **Local tools → Evidence reader**. Paste a passage in **Read & learn** and
+choose **Read with Evidence reader**, or upload text in **Book library**, click
+**Index paragraphs · MiniLM**, and ask a question in chat. Index again after
+adding books. Extracts include the source and a verbatim quote. The optional
+match label describes evidence strength, not verified truth. See [installation,
+training and measured accuracy](releases/v0.99-adapt/README.md).
+
+[Qwen3 Reference QA and experimental adapter](releases/v0.99-lora/README.md)
+
+[Long pasted documents](releases/v0.99-long/README.md): Read & learn → Read with Evidence reader. Separate paragraphs with blank lines. Answers include a section number and quotation when long-document reranking is active.
+
+[Offline cities, airports and time conversion](releases/v0.99-travel/README.md): try “How many miles from JFK to LAX?” or “What is the nearest airport to Mills, Wyoming?” in Default chat.
+
+[Historical US congressional records](releases/v0.99-civic/README.md): ask “Who represented Wyoming in the Senate on January 15, 2007?” or “What state did the US president in 2012 represent in the Senate?”
+
+[Offline knowledge graph](releases/v0.99-graph/README.md): `/graph relations` lists available links. Try `/graph NVDA > ^ticker > headquarters` or ask about the capital of a Nobel winner’s birth country. Also supports session books and imported fact packs.
+
+[Semantic planner](releases/v0.99-plan/README.md): Default chat can now infer paths through the knowledge graph. Try `/plan Which stock exchange lists Microsoft?` or `/plan books` followed by a question about linked facts in session books.
+
+[Optional disk atlas and training audit](releases/v0.99-scale/README.md): build offline with `python scale99.py`, then try `/graph atlas Tokyo, Japan > country > currency code` or `/graph atlas stats`. Population and biography records are historical snapshots.
+
+[Optional supplementary Wikipedia paragraphs](releases/v0.99-prose/README.md) for `/sources`, with revision links and local build instructions.
+
+[Optional semantic answer transfer](releases/v0.99-transfer/README.md) for Local tools → Default with an indexed Natural Questions pack.
+[Review of external AI/data repositories](releases/v0.99-resources/README.md): relevance, licensing cautions, and suggested evaluation paths.
+[Offline AIMA Zebra solver](releases/v0.99-aima/README.md): `/zebra` solves the five-house constraint puzzle.
+[Accuracy-focused repository audit](releases/v0.99-accuracy/README.md): repo priorities and a reproducible PopQA coverage diagnostic.

@@ -23,7 +23,10 @@ from tools import due_reminders
 import sqlite3
 from contextlib import closing
 from worker import discover
-from book_jobs import BookJobs
+if os.name == 'nt':
+    from windows_support import UnavailableJobs as BookJobs
+else:
+    from book_jobs import BookJobs
 
 book_jobs = None
 evaluation_jobs = None
@@ -40,7 +43,11 @@ def status():
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
     data.update(resident=bot.loaded, worker_mib=rss(worker) if worker else None,
                 server_mib=rss(os.getpid()), requests=list(timings))
-    data['load'] = round(os.getloadavg()[0], 2)
+    try:
+        data['load'] = round(os.getloadavg()[0], 2)
+    except (AttributeError, OSError):
+        data['load'] = None
+    data['windows_limitations'] = os.name == 'nt'
     try:
         data['temperature'] = round(float(Path('/sys/class/thermal/thermal_zone0/temp').read_text())/1000,1)
     except (OSError, ValueError):
@@ -204,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(check(cfg,args.preview))
         if self.path == '/status':
             with state_lock:
-                if not args.preview:
+                if not args.preview and os.name != 'nt':
                     from chat_model_setup import register
                     register(cfg, studio.root)
                 state = studio.status()
@@ -221,6 +228,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size = int(self.headers['Content-Length'])
             if self.path=='/book':
+                if os.name == 'nt':
+                    raise ValueError('Dashboard book import is not available on Windows yet; existing books are unchanged.')
                 from tempfile import TemporaryDirectory
                 from urllib.parse import unquote
                 if not 0<size<=(4 if args.preview else 256)*1024*1024:
@@ -270,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
         action, session = req['action'], req['session']
         # A finished setup can outlive its initiating tab. Restart Grove's
         # runtime on demand if the setup worker or prior dashboard stopped it.
-        if not args.preview and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
+        if not args.preview and os.name != 'nt' and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
             import chat_model_setup
             model = req.get('model')
             if isinstance(model, str) and any(model == name and cfg['models'].get(name) == 'ollama:' + tag
@@ -278,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
                 import grove_ollama
                 grove_ollama.ensure(studio.root)
         if action in ('setupChatModel', 'chatModelJob', 'cancelChatModelJob'):
+            if os.name == 'nt':
+                raise ValueError('Automatic chat-model setup is not available on Windows yet. Configure a local Ollama model in settings.json instead.')
             if args.preview:
                 raise ValueError('Model setup is disabled in shared preview.')
             if action == 'setupChatModel':
@@ -302,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Long-form writing is disabled in shared preview.')
             return self.reply(dict(passage=bot.draft_writing(req.get('model'), req.get('instruction'), req.get('notes'), req.get('excerpt'))))
         if action in ('codeInfo', 'codeRead', 'codeDraft', 'codeDraftBatch', 'codeFiles', 'codeRun', 'codeRunDraft', 'codeRecover', 'codeInspect', 'codeExplain', 'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove'):
+            if os.name == 'nt':
+                raise ValueError('The coding workspace and file inspection are not supported on Windows yet.')
             if args.preview or code_workspace is None:
                 raise ValueError('Coding workspace is disabled. An administrator must configure GROVE_PROJECT_ROOT on the local dashboard.')
             if action == 'codeInfo':
@@ -477,11 +490,12 @@ if __name__ == '__main__':
                         cfg['models'][f'Grove {size} · {version}'] = str(path)
     else:
         discover(cfg)
+    cfg['profiles'].setdefault('Default', '')
     cfg['profiles'].setdefault('Evidence reader', '')
     root = Path('preview-data' if args.preview else 'grove-data')
     cfg['studio_index'] = str(root/'documents.db')
     studio = Studio(root, cfg, args.preview)
-    if not args.preview:
+    if not args.preview and os.name != 'nt':
         from chat_model_setup import register
         register(cfg, root)
         if (root / 'chat-model.json').is_file():
@@ -494,7 +508,7 @@ if __name__ == '__main__':
     evaluation_jobs = BookJobs(root=root/'evaluation-jobs')
     analysis_jobs = BookJobs(root=root/'analysis-jobs')
     chat_jobs = BookJobs(timeout=3600, root=root/'chat-model-jobs')
-    if not args.preview and os.environ.get('GROVE_PROJECT_ROOT'):
+    if not args.preview and os.name != 'nt' and os.environ.get('GROVE_PROJECT_ROOT'):
         from code_workspace import CodeWorkspace
         code_workspace = CodeWorkspace(os.environ['GROVE_PROJECT_ROOT'])
     timings = []

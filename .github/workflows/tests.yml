@@ -13,6 +13,6 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m unittest test_grove_ollama test_chat_model_setup test_v88 test_stem07 test_code_workspace test_hardening test_books test_tools test_studio test_workspace test_runtime test_assistant test_linked test_knowledge test_dialogue
+      - run: python -m unittest test_windows_support test_release_packaging test_grove_ollama test_chat_model_setup test_v88 test_stem07 test_code_workspace test_hardening test_books test_tools test_studio test_workspace test_runtime test_assistant test_linked test_knowledge test_dialogue
         env:
           OPENBLAS_NUM_THREADS: '1'

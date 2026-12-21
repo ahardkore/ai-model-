@@ -1,5 +1,14 @@
 # Grove packaging: installers and updates
 
+> **Windows 1.0.3+ work in progress:** Do not install this branch over an
+> existing copy yet. The Windows compatibility layer, model installation,
+> coding workspace and background jobs are incomplete. The new Windows CI
+> workflow builds an installer and checks startup, reinstall and uninstall
+> data preservation; it has not been run for this branch. A passing smoke
+> test would not establish full feature parity or validate a real Ollama
+> download. Back up the existing installation and user data before any upgrade.
+
+
 Status is marked for each part. "Tested here" means run in this Linux sandbox. Nothing below has been run on a real Raspberry Pi or on Windows.
 
 ## Parts

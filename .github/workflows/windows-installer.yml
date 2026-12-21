@@ -1,0 +1,36 @@
+name: Windows installer pre-release checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build release archive
+        run: python ai-model-deliverables/packaging/build_release.py --source . --version 1.0.4 --out runner-release
+      - name: Build Windows installer
+        shell: pwsh
+        run: ./ai-model-deliverables/packaging/windows/build-windows.ps1 -Archive "$pwd/runner-release/grove-1.0.4.tar.gz" -Version '1.0.4'
+      - name: Fetch previous public Windows installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download windows-installer-v1.0.2 --repo ${{ github.repository }} --pattern 'GroveSetup-1.0.2.exe*' --dir runner-previous
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download previous installer' }
+          $expected = (Get-Content runner-previous/GroveSetup-1.0.2.exe.sha256 -Raw).Trim().Split(' ')[0]
+          $actual = (Get-FileHash runner-previous/GroveSetup-1.0.2.exe -Algorithm SHA256).Hash
+          if ($expected -ne $actual) { throw 'Previous installer checksum mismatch' }
+      - name: Test installation, startup, upgrade and uninstall
+        shell: pwsh
+        run: ./ai-model-deliverables/packaging/windows/test-installer.ps1 -Installer "$pwd/ai-model-deliverables/packaging/windows/dist/GroveSetup-1.0.4.exe" -PreviousInstaller "$pwd/runner-previous/GroveSetup-1.0.2.exe" -Scratch "$env:RUNNER_TEMP/grove-install-test"
+      - name: Windows fallback unit tests
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m unittest test_windows_support test_release_packaging

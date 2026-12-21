@@ -29,7 +29,16 @@ if (-not (Test-Path $Archive)) { throw "no such archive: $Archive" }
 
 # 1. The app: extract the release archive (tar.gz; Windows 10+ includes tar.exe).
 tar -xzf $Archive -C "$staging\app"
+if ($LASTEXITCODE -ne 0) { throw "Archive extraction failed: $LASTEXITCODE" }
 if (-not (Test-Path "$staging\app\dashboard.py")) { throw 'the archive does not contain dashboard.py' }
+# No owner data may be embedded in the code tree: the installer overwrites
+# staged files on upgrade and registers them for uninstall.
+foreach ($item in @('settings.json', 'assistant.db', 'packs.db', 'grove-data', 'models', 'data', 'training.log', 'conversations.jsonl', 'settings_changes.log')) {
+  if (Test-Path (Join-Path "$staging\app" $item)) { throw "Archive contains user-data path: $item" }
+}
+foreach ($item in @('windows_support.py', 'dashboard.html', 'grove_update.py')) {
+  if (-not (Test-Path (Join-Path "$staging\app" $item))) { throw "Archive missing required file: $item" }
+}
 Set-Content -Path "$staging\app\VERSION" -Value $Version -Encoding ASCII
 
 # 2. Python: the official embeddable package (no system-wide install).
@@ -45,8 +54,10 @@ Add-Content $pth.FullName -Value '..\app'
 # 3. pip and the pinned packages (same pins as install-pi.sh).
 Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile "$staging\get-pip.py"
 & "$staging\python\python.exe" "$staging\get-pip.py" --no-warn-script-location
+if ($LASTEXITCODE -ne 0) { throw "pip bootstrap failed: $LASTEXITCODE" }
 $pins = @('numpy<2', 'pypdf>=6,<8', 'sympy==1.14.0', 'periodictable==2.0.2', 'pint==0.25.2')
 & "$staging\python\python.exe" -m pip install --no-warn-script-location @pins
+if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed: $LASTEXITCODE" }
 
 # 4. Settings template, placed where the app reads it (app\settings.json). Installed only if missing.
 Copy-Item "$here\settings.template.json" "$staging\settings.json"

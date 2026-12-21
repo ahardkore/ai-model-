@@ -19,8 +19,12 @@ import re
 import tarfile
 from pathlib import Path
 
-ENTRY_POINTS = ['dashboard', 'voice_service', 'grove_update']
-BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
+# Worker programs are launched by filename rather than imported; AST traversal
+# cannot find them. Their own imports must also be included in the closure.
+ENTRY_POINTS = ['dashboard', 'voice_service', 'grove_update', 'job_supervisor',
+                'book_job_worker', 'evaluation_job_worker', 'analysis_job_worker',
+                'index_job_worker', 'chat_model_worker', 'ollama_launcher']
+BENCH = Path('ai-model-deliverables/experiments-ai-model-patch/bench')
 STATIC = ['chat.html', 'dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp']
 # Read at import time: packs08 reads packs/catalog.json; fetch11 (imported by teacher11, imported by assistant)
 # reads releases/v0.11/coder.json.
@@ -43,6 +47,10 @@ def local_modules(source):
     """Module name -> (path, archive name). Top-level modules, then the bench folder (added to sys.path at run time)."""
     modules = {path.stem: (path, path.name) for path in source.glob('*.py')}
     bench = source / BENCH
+    # The updater is an executable entry point and must be at the release root.
+    updater = bench / 'grove_update.py'
+    if updater.is_file():
+        modules.setdefault('grove_update', (updater, 'grove_update.py'))
     for path in bench.glob('*.py') if bench.exists() else []:
         modules.setdefault(path.stem, (path, f'bench/{path.name}'))
     return modules

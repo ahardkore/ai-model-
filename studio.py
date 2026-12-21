@@ -1,7 +1,10 @@
 """One local trainer, versioned exports, and a resumable working checkpoint."""
 import json
 import os
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows has no compatible flock/descriptor inheritance.
+    fcntl = None
 import re
 import subprocess
 import sys
@@ -31,6 +34,9 @@ class Studio:
             config['models'][path.stem] = str(path)
 
     def recover(self):
+        # Do not finalize a Linux trainer's work without its locking protocol.
+        if fcntl is None:
+            return
         # Multiple dashboard processes may notice the same marker at once.
         with (self.root / 'recovery.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -69,6 +75,8 @@ class Studio:
             manifest.unlink(missing_ok=True)
 
     def _training_locked(self):
+        if fcntl is None:
+            return False
         with (self.root / 'training.lock').open('a') as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -140,6 +148,8 @@ class Studio:
 
     def action(self, req):
         action = req['action']
+        if fcntl is None and action != 'profile':
+            raise ValueError('Studio training is not supported on Windows yet; existing models and checkpoints were not changed.')
         status = self.status()
         if action == 'stop':
             if status['running'] and not self.job:

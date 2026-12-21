@@ -31,9 +31,17 @@ jobs:
         shell: pwsh
         run: ./ai-model-deliverables/packaging/windows/test-installer.ps1 -Installer "$pwd/ai-model-deliverables/packaging/windows/dist/GroveSetup-1.0.4.exe" -PreviousInstaller "$pwd/runner-previous/GroveSetup-1.0.2.exe" -Scratch "$env:RUNNER_TEMP/grove-install-test"
       - name: Windows fallback unit tests
+        shell: pwsh
         run: |
           python -m pip install -r requirements-dev.txt
-          python -m unittest test_windows_book_jobs test_windows_chat_jobs test_windows_job test_windows_ollama test_windows_support test_release_packaging
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          python -m unittest test_windows_book_jobs test_windows_chat_jobs test_windows_job test_windows_ollama test_windows_support test_release_packaging 2>&1 | Tee-Object -FilePath windows-test-results.txt
+          $testExit = $LASTEXITCODE
+          if ($testExit -ne 0) {
+            $report = (Get-Content windows-test-results.txt -Raw) -replace '%','%25' -replace "`r",'%0D' -replace "`n",'%0A'
+            Write-Output "::error title=Windows unit tests::$report"
+            exit $testExit
+          }
   live-model:
     if: contains(github.event.head_commit.message, '[windows-live]')
     runs-on: windows-latest

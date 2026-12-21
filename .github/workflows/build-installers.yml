@@ -1,7 +1,7 @@
 # Builds the two Grove installer releases:
-#   windows-installer-v1.0.1   GroveSetup-1.0.1.exe  (Inno Setup on a real Windows runner,
+#   windows-installer-v1.0.2   GroveSetup-1.0.2.exe  (Inno Setup on a real Windows runner,
 #                              smoke-tested there: silent install + /status and dashboard page serve correctly)
-#   pi-installer-v1.0.1        grove-1.0.1.tar.gz + install-pi.sh + grove-1.0.1.manifest.json
+#   pi-installer-v1.0.2        grove-1.0.2.tar.gz + install-pi.sh + grove-1.0.2.manifest.json
 #                              (the Raspberry Pi installer payload; built and tested on Linux)
 #
 # Packaging lives under ai-model-deliverables/packaging. The Windows job runs
@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: choco install innosetup -y --no-progress
 
-      - name: Build GroveSetup-1.0.1.exe
+      - name: Build GroveSetup-1.0.2.exe
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -39,10 +39,10 @@ jobs:
             Sort-Object FullName | Select-Object -First 1
           if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
           $script = 'windows\build-windows.ps1'
-          $archive = 'releases-build\grove-1.0.1.tar.gz'
+          $archive = 'releases-build\grove-1.0.2.tar.gz'
           if (-not (Test-Path -LiteralPath $archive)) { throw "no such archive: $archive" }
           Write-Host "Using $($iscc.FullName)"
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Archive $archive -Version 1.0.1 -Iscc $iscc.FullName 2>&1 |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Archive $archive -Version 1.0.2 -Iscc $iscc.FullName 2>&1 |
             Tee-Object -FilePath build-windows.log
           if ($LASTEXITCODE -ne 0) { throw "build-windows.ps1 failed with exit code $LASTEXITCODE (see build-windows.log)" }
 
@@ -50,7 +50,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $setup = 'windows\dist\GroveSetup-1.0.1.exe'
+          $setup = 'windows\dist\GroveSetup-1.0.2.exe'
           if (-not (Test-Path -LiteralPath $setup)) { throw "missing $setup" }
           $installDir = Join-Path $env:RUNNER_TEMP 'grove-test'
           if (Test-Path -LiteralPath $installDir) { Remove-Item -LiteralPath $installDir -Recurse -Force }
@@ -91,24 +91,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = 'windows\dist\GroveSetup-1.0.1.exe'
+          $exe = 'windows\dist\GroveSetup-1.0.2.exe'
           if (-not (Test-Path -LiteralPath $exe)) { throw "missing $exe" }
           $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $shaFile = "${exe}.sha256"
-          Set-Content -Path $shaFile -Value "$sha  GroveSetup-1.0.1.exe" -Encoding ascii
+          Set-Content -Path $shaFile -Value "$sha  GroveSetup-1.0.2.exe" -Encoding ascii
           Write-Host "SHA256 $sha"
-          $notes = "Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml, then smoke-tested on the runner: silent install followed by /status returning JSON and / serving dashboard.html over HTTP 200.`n`nLimits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.1.exe.sha256.`n`nSHA256 $sha. Installer smoke test passed on the Windows Actions runner."
-          gh release view windows-installer-v1.0.1 2>$null
+          $notes = "Per-user Windows installer (no administrator rights needed). Built on windows-latest by build-installers.yml, then smoke-tested on the runner: silent install followed by /status returning JSON and / serving dashboard.html over HTTP 200.`n`nLimits: voice output and updates are not available on Windows yet; the Python engine is used. SHA256 is in GroveSetup-1.0.2.exe.sha256.`n`nSHA256 $sha. Installer smoke test passed on the Windows Actions runner."
+          gh release view windows-installer-v1.0.2 2>$null
           $viewExitCode = $LASTEXITCODE
           if ($viewExitCode -ne 0) {
-            gh release create windows-installer-v1.0.1 --target $env:GITHUB_SHA --title 'Grove 1.0.1 - Windows installer' --notes $notes 2>&1 |
+            gh release create windows-installer-v1.0.2 --target $env:GITHUB_SHA --title 'Grove 1.0.2 - Windows installer' --notes $notes 2>&1 |
               Tee-Object -FilePath publish-windows.log -Append
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
           }
-          gh release upload windows-installer-v1.0.1 $exe $shaFile --clobber 2>&1 |
+          gh release upload windows-installer-v1.0.2 $exe $shaFile --clobber 2>&1 |
             Tee-Object -FilePath publish-windows.log -Append
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
-          gh release edit windows-installer-v1.0.1 --notes $notes 2>&1 |
+          gh release edit windows-installer-v1.0.2 --notes $notes 2>&1 |
             Tee-Object -FilePath publish-windows.log -Append
           if ($LASTEXITCODE -ne 0) { throw "gh release edit failed with exit code $LASTEXITCODE" }
 
@@ -148,35 +148,39 @@ jobs:
         run: |
           set -Eeuo pipefail
           exec > >(tee -a "$GITHUB_WORKSPACE/ai-model-deliverables/packaging/build-pi.log") 2>&1
-          archive='releases-build/grove-1.0.1.tar.gz'
-          manifest='releases-build/grove-1.0.1.manifest.json'
+          archive='releases-build/grove-1.0.2.tar.gz'
+          manifest='releases-build/grove-1.0.2.manifest.json'
           test -s "$archive"
           test -s "$manifest"
           bash -n pi/install-pi.sh
+          runtime_test_dir=$(mktemp -d)
+          trap 'rm -rf "$runtime_test_dir"' EXIT
+          tar -xzf "$archive" -C "$runtime_test_dir" geo32.py releases/v0.32/atlas.json
+          (cd "$runtime_test_dir" && python3 -c "import geo32; assert geo32.lookup('capital of Japan') == ['Tokyo']")
           actual_sha=$(sha256sum "$archive" | cut -d ' ' -f 1)
-          manifest_sha=$(python3 -c 'import json; print(json.load(open("releases-build/grove-1.0.1.manifest.json"))["sha256"])')
+          manifest_sha=$(python3 -c 'import json; print(json.load(open("releases-build/grove-1.0.2.manifest.json"))["sha256"])')
           actual_size=$(stat -c '%s' "$archive")
-          manifest_size=$(python3 -c 'import json; print(json.load(open("releases-build/grove-1.0.1.manifest.json"))["size"])')
+          manifest_size=$(python3 -c 'import json; print(json.load(open("releases-build/grove-1.0.2.manifest.json"))["size"])')
           printf 'Archive SHA256: %s\nArchive size: %s\n' "$actual_sha" "$actual_size"
           if [[ "$actual_sha" != "$manifest_sha" || "$actual_size" != "$manifest_size" ]]; then
             echo 'Archive does not match the SHA-256 or size in its manifest.' >&2
             exit 1
           fi
-          if ! gh release view pi-installer-v1.0.1 >/dev/null 2>&1; then
+          if ! gh release view pi-installer-v1.0.2 >/dev/null 2>&1; then
             cat > pi-release-notes.md <<'EOF'
-          Grove 1.0.1 for 64-bit Raspberry Pi OS (aarch64, Python 3.11+).
+          Grove 1.0.2 for 64-bit Raspberry Pi OS (aarch64, Python 3.11+).
 
           Install:
-            sh install-pi.sh --archive grove-1.0.1.tar.gz        # add --voice for the voice service
+            sh install-pi.sh --archive grove-1.0.2.tar.gz        # add --voice for the voice service
             systemctl --user enable --now grove.service
 
-          The script never runs apt and never starts services by itself. grove-1.0.1.manifest.json carries the archive SHA-256 for the updater.
+          The script never runs apt and never starts services by itself. grove-1.0.2.manifest.json carries the archive SHA-256 for the updater. The archive includes the v0.32 country atlas required by `/geo` lookups.
 
-          Verified on Linux (x86, --force): dry run, approved install into a scratch folder, pinned venv, native engine build (g++), `/status` JSON and dashboard.html over HTTP 200, and grove_update.py status. Not yet run on a physical Pi.
+          Verified on Linux (x86, --force): dry run, approved install into a scratch folder, pinned venv, native engine build (g++), `/status` JSON and dashboard.html over HTTP 200, geography lookup from the packaged atlas, and grove_update.py status. Not yet run on a physical Pi.
           EOF
-            gh release create pi-installer-v1.0.1 --target "$GITHUB_SHA" --title 'Grove 1.0.1 - Raspberry Pi installer' --notes-file pi-release-notes.md
+            gh release create pi-installer-v1.0.2 --target "$GITHUB_SHA" --title 'Grove 1.0.2 - Raspberry Pi installer' --notes-file pi-release-notes.md
           fi
-          gh release upload pi-installer-v1.0.1 "$archive" "$manifest" pi/install-pi.sh --clobber
+          gh release upload pi-installer-v1.0.2 "$archive" "$manifest" pi/install-pi.sh --clobber
 
       - name: Report failure
         if: failure()

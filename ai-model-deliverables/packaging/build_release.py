@@ -26,9 +26,9 @@ RUNTIME_BENCH = ['grove_web', 'web_settings', 'settings_panels', 'kokoro_voice',
                  'library_learn', 'library_reader', 'library_search', 'corpus_public']
 BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
 STATIC = ['chat.html', 'dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp']
-# Read at import time: packs08 reads packs/catalog.json; fetch11 (imported by teacher11, imported by assistant)
-# reads releases/v0.11/coder.json.
-STATIC_TREES = ['packs', 'releases/v0.11']
+# Runtime data loaded by the app: packs08 reads packs/catalog.json; fetch11 (imported by teacher11,
+# imported by assistant) reads releases/v0.11/coder.json; geo32.py/accuracy22.py read releases/v0.32.
+STATIC_TREES = ['packs', 'releases/v0.11', 'releases/v0.32']
 EXCLUDE_DIRS = {'experiments', 'releases', 'models', 'data', 'voice-venv', '__pycache__'}
 
 

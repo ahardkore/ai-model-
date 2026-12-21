@@ -1,0 +1,8 @@
+{
+ "version": "1.0.2",
+ "url": "https://github.com/ahardkore/ai-model-/releases/download/pi-installer-v1.0.2/grove-1.0.2.tar.gz",
+ "sha256": "47e8ba193deeefc248a6669f5fa2d672de67e23093d6b99b1f0ddb7e627afe42",
+ "size": 19731808,
+ "files": 292,
+ "notes": "Grove 1.0.2 archive with the runtime country atlas required by geography lookups."
+}

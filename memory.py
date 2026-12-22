@@ -1,12 +1,14 @@
 """Opt-in local GGUF conversation history."""
+import database
 from contextlib import closing
-import sqlite3
 
 
 def history(path, session, *, append=None, clear=False):
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute('CREATE TABLE IF NOT EXISTS turns (id INTEGER PRIMARY KEY, session TEXT, question TEXT, answer TEXT)')
+    with closing(database.connect(path)) as db, db:
         if clear:
+            from session_state import advance
+            db.execute('BEGIN IMMEDIATE')
+            advance(db, session)
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             for name in ('turns','facts','work','notes','activity','preferences','readings','readers','books','book_text','chapters','edges','book_words','book_vectors'):
                 if name in tables:

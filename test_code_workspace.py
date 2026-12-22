@@ -343,7 +343,7 @@ class CodingRunnerTest(unittest.TestCase):
                 self.assertEqual((snapshot / 'test_app.py').read_text(), 'not executed by this test')
                 self.assertFalse((snapshot / '.env').exists())
                 return actual([sys.executable, '-c', 'print("mock run")'], **kwargs)
-            with patch('code_runner.available', return_value=(True, 'trusted-python:local')), patch('code_runner.subprocess.Popen', side_effect=fake_popen):
+            with patch('code_runner.available', return_value=(True, 'trusted-python:local')), patch('code_runner.subprocess.Popen', side_effect=fake_popen), patch('code_runner.subprocess.run', return_value=SimpleNamespace(returncode=0)):
                 result = code_runner.run_tests(space)
             self.assertEqual(result['status'], 0)
             self.assertIn('mock run', result['output'])
@@ -368,7 +368,7 @@ class CodingRunnerTest(unittest.TestCase):
                 self.assertEqual((root / 'app.py').read_text(), 'old')
                 self.assertFalse((root / 'sub').exists())
                 return actual([sys.executable, '-c', 'print("mock run")'], **kwargs)
-            with patch('code_runner.available', return_value=(True, 'trusted:local')), patch('code_runner.subprocess.Popen', side_effect=fake_popen):
+            with patch('code_runner.available', return_value=(True, 'trusted:local')), patch('code_runner.subprocess.Popen', side_effect=fake_popen), patch('code_runner.subprocess.run', return_value=SimpleNamespace(returncode=0)):
                 result = code_runner.run_tests(space, drafts=drafts)
             self.assertEqual(result['draft_files'], ['app.py', 'sub/test_app.py'])
             self.assertEqual((root / 'app.py').read_text(), 'old')

@@ -1,6 +1,2 @@
-# Dependencies for the supported dashboard regression suite.
-numpy>=1.24,<2
-pypdf>=6,<8
-sympy==1.14.0
-periodictable==2.0.2
-pint==0.25.2
+# The supported regression suite uses unittest from the standard library.
+-r requirements.txt

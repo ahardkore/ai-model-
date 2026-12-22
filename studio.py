@@ -26,6 +26,8 @@ class Studio:
         self.lineage = self.root/'lineage.json'
         self.state = self.root/'state.npz'
         self.log = self.root/'latest.log'
+        self.progress = self.root/'training-progress.json'
+        self._progress_cache = None
         self.options = self.root/'options.json'
         self.validation = self.root/'validation.txt'
         self.corpus = self.root/'corpus.txt'
@@ -114,20 +116,38 @@ class Studio:
             fcntl.flock(lock, fcntl.LOCK_UN)
             return False
 
-    def status(self):
+    def status(self, details=True):
         owned_running = self.job is not None and self.job.poll() is None
         running = owned_running or self._training_locked()
         if self.job and not owned_running:
             if self.job.returncode:
                 self.manifest.unlink(missing_ok=True)
             self.job = None
-        self.recover()
-        last, losses, validation = self._log_status()
+        if not running:
+            self.recover()
+        if not details:
+            return dict(running=running, can_stop=owned_running, preview=self.preview,
+                        resume=self.state.exists(), details=False)
+        last, losses, validation = self._progress_status()
         versions = self._versions()
         for name in versions:
             self.cfg['models'][name] = str(self.root / (name + '.npz'))
         return dict(records=self.records(), validation=[row[:] for row in validation], running=running, can_stop=owned_running, resume=self.state.exists(), losses=[row[:] for row in losses],
                     last=last, preview=self.preview, versions=versions)
+
+    def _progress_status(self):
+        from training_progress import read_progress
+        try:
+            stamp = self._signature(self.progress)
+            # Newer log output can contain an error or additional diagnostics.
+            if stamp is None or self.log.stat().st_mtime_ns > self.progress.stat().st_mtime_ns:
+                return self._log_status()
+            cache = self._progress_cache
+            if not cache or cache[0] != stamp or monotonic()-cache[1] >= 5:
+                self._progress_cache = stamp, monotonic(), read_progress(self.progress)
+            return deepcopy(self._progress_cache[2])
+        except (OSError, ValueError):
+            return self._log_status()
 
     def _log_status(self):
         # Polling an unchanged multi-megabyte log should not repeatedly parse
@@ -336,5 +356,7 @@ class Studio:
                 command.extend(['--'+name, str(value)])
         if resume:
             command.append('--resume')
+        self.progress.unlink(missing_ok=True)
+        self._progress_cache = None
         with self.log.open('w') as log:
             self.job = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, pass_fds=(lock_fd,))

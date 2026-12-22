@@ -4,6 +4,14 @@ import re
 from time import monotonic
 from datetime import datetime
 from pathlib import Path
+from deferred_module import DeferredModule
+
+# Numerical specialists load on first use, not before the console/server opens.
+planner99 = DeferredModule("planner99")
+rank_scale99 = DeferredModule("rank_scale99")
+transfer100 = DeferredModule("transfer100")
+library93 = DeferredModule("library93")
+
 from hybrid import evidence
 import reader
 import stem07
@@ -12,17 +20,13 @@ import natural87
 import travel99
 import civic99
 import graph99
-import planner99
 import zebra99
-import rank_scale99
-import transfer100
 import scale99
 import prizes99
 import history99
 import football99
 import calendar99
 import numerals99
-import library93
 import geo54
 import compare_facts99
 import bio55
@@ -263,6 +267,12 @@ class Assistant:
         if not text:
             raise ValueError('Enter a message')
         policy = self.cfg['profiles'][profile]
+        if text.partition(' ')[0] in ('/online', '/online-read'):
+            from internet import lookup
+            answer = lookup(text, self.cfg)
+            history(self.db, session, append=(text, answer))
+            return 'Internet lookup · explicit request', answer
+
         if zebra := zebra99.answer(text):
             history(self.db, session, append=(text, zebra))
             return 'AIMA Zebra solver', zebra

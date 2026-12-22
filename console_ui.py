@@ -25,6 +25,8 @@ HELP = """Console commands
   /exit, /quit         Close the console
 
 Assistant commands such as /teach, /tasks, /history and /summary still work.
+Optional internet: /online wiki QUERY, /online github QUERY, /online-read TITLE.
+Internet must be enabled in settings.json; only explicit queries go online.
 Use Ctrl-D or Ctrl-C to exit. Blank lines are ignored.
 """
 

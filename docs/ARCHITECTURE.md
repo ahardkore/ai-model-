@@ -11,6 +11,46 @@
 - `install.sh`: Linux/Pi deployment, native builds, optional user services.
 - `voice_service.py`: optional hardware/voice service; see README setup.
 
+## Frontend organization
+
+- `dashboard.html` owns semantic markup, dialogs and templates.
+- `web/dashboard.css` owns shared/responsive presentation.
+- `web/shared.js` owns DOM, JSON API and file-download primitives.
+- `web/dashboard.js` owns chat, documents, training/model controls and scheduling.
+- `web/workspace.js` owns workspace records, reminders and device charts.
+- `web/coding.js` and `web/writing.js` own the respective authoring tools;
+  `web/writing_recovery.js` owns optional browser-local draft recovery.
+- `web/bootstrap.js` initializes workspace selection and starts recovery/requests
+  only after the other feature scripts are ready.
+- `dashboard_assets.py` owns the asset allowlist and canonical script order.
+- `web/navigation.js` owns section shortcuts and focus behavior.
+- `static_page.py` handles cached identity/gzip representations and revalidation
+  for the page and explicitly allowlisted frontend assets.
+
+Classic deferred scripts preserve shared globals for existing inline controls.
+This separates presentation concerns without moving legacy numerical modules or
+changing Python entry points. Coding actions are extracted into `dashboard_coding.py`; other feature handlers
+and remaining training/document client logic are candidates for future incremental extraction. See
+[`web/README.md`](../web/README.md) for ownership, serving and development rules.
+
+## HTTP and coding application boundaries
+
+`dashboard.py` owns authentication, request limits, lock selection, managed
+runtime readiness, HTTP responses and error-to-status mapping.
+`dashboard_coding.py` owns the allowlisted coding application actions with
+explicit `req`, `code_workspace`, `bot` and `preview` dependencies. It returns
+payloads or raises errors; it neither sends responses nor acquires locks. The
+server still calls it under the existing assistant lock. Direct callers must
+provide equivalent authorization/serialization; the function is not a public
+unauthenticated endpoint. Preview/disabled workspace checks are retained there
+as defense in depth, and unknown actions cannot fall through to discard.
+
+`code_workspace.py` still owns path containment, session-bound proposal tokens,
+stale-file validation and file publication. `code_runner.py` still owns test
+execution boundaries. Extraction does not change proposal formats, review
+requirements, runtime startup or file permissions. Focused handler tests run
+without live models; existing workspace tests cover actual filesystem behavior.
+
 ## State and concurrency
 
 `assistant_lock` serializes assistant requests and session mutations within one
@@ -254,3 +294,154 @@ never shuts down a shared Ollama runtime. `GROVE_OLLAMA_KEEP_ALIVE` instead sets
 an explicit, validated per-chat-request keep-alive only when configured. Lifecycle
 knobs trade retained RAM for reload latency and do not promise a smaller Python
 RSS immediately. See README for configuration and the data-loss/I/O trade-offs.
+
+
+## Startup and document delivery
+
+`DeferredModule` delegates optional numerical specialists to normal importlib
+imports on first attribute access. It does not alter `sys.modules`, install
+import hooks, suppress errors, or change routing order. Assistant/dashboard
+imports no longer require NumPy; features using these specialists can still
+incur their import and model-load costs on first request. Tests check fresh
+process imports to avoid false results from the test runner's module cache.
+
+Dashboard startup only registers managed chat models. The existing serialized
+inference-request path starts Ollama when required, keeping runtime readiness
+waits off the server's startup path.
+
+`StaticPage` retains identity/gzip page and asset representations behind a lock, rebuilding
+on file device/inode/size/mtime/ctime changes. Gzip uses level 1 to bound the
+one-time compression work. Weak ETags permit revalidation across encodings;
+responses vary on Accept-Encoding and use private/no-cache (revalidation), not
+no-store. Authentication still precedes this path. Dynamic JSON endpoints keep
+their no-store policy. This caches only the static page, never conversation data.
+
+
+### Browser critical path
+
+Initial history and status requests run independently. HTML contains safe local
+tools/Default selections until status supplies the full inventory. Chat rendering
+and composer unlock no longer wait for reminder retrieval. Reminder fetches have
+a five-second AbortController deadline, supersede earlier reminder requests, and
+check both request identity and workspace before updating the DOM. Status uses a
+ten-second deadline and clears its in-flight guard on failure so polling can
+recover. Browser aborts are not server-job cancellation.
+
+Status samples remain bounded at 120; device chart DOM is rebuilt only while the
+health panel is visible, with the latest snapshot rendered on opening. Training
+parameter estimation from the corpus is skipped during status refreshes while
+Studio is closed, without suppressing explicit editor-change estimates.
+
+
+### Bounded requests and stale-response suppression
+
+The shared frontend JSON transport bounds both fetch and body parsing. It
+classifies network failures and selected HTTP transient statuses, but never
+retries itself. Only allowlisted job-status checks retry (three times with
+4/8/16-second backoff, minimum 15 seconds hidden); terminal errors are not
+retried. Recovery identifiers survive exhaustion. Failed/malformed submissions
+must not be replayed automatically because processing may have succeeded.
+
+Workspace rendering checks monotonically increasing request/panel revisions,
+the originating session and dialog liveness. Diagnostics use the panel revision;
+late successes and failures are ignored. Opening another workspace clears old
+record lists before fetching. Save completion clears editor fields only if they
+still equal the submitted values. UI deadlines and revision changes do not
+cancel database mutations or alter server-side session authorization.
+
+
+### Structured Studio progress and lightweight status
+
+`studio_train.py` wraps stdout with `training_progress.ProgressOutput`, forwarding
+text unchanged while recognizing completed metric/early-stop lines once. The
+wrapper atomically replaces a small JSON snapshot (versioned schema, last
+message, up to 100 samples per series); it does not modify the trainer's maths,
+random stream, checkpoint cadence or exports. Failed writes warn once and disable
+snapshot publication for that invocation. New launches clear old snapshots.
+`read_progress` bounds input at 32 KiB and rejects invalid/nonfinite metrics.
+Studio caches parsed snapshots and falls back to existing bounded log parsing
+when snapshots are absent/invalid or the log contains newer diagnostics.
+
+`Studio.status(details=False)` omits log/progress reading, lineage parsing and
+inventory scans. It still reports running/stop/resume/preview state and performs
+cached completion recovery when idle. `/status?details=0` selects this shape;
+`/status` and programmatic `status()` remain backwards-compatible full status.
+The browser selects full status only while Studio is open and follows an
+in-flight lightweight request with a full request when needed. Recovery scans
+are skipped while training owns the lock; completed outputs recover when idle.
+
+
+### API boundary schema and worker response validation
+
+`request_validation.py` owns the supported action set, basic required-field/type
+schema and session identity validation. `do_POST` validates decoded JSON before
+lock selection and dispatch, returning structured `invalid_request` errors with
+a field name. Upload session headers use the same session rules. Sessions are
+not silently trimmed/renamed. Unknown additive fields remain compatible;
+recognized fields get strict types. Registered model/profile checks apply to
+inference requests. Domain constraints, path containment, preview checks and
+authorization remain in their original owners. Internal direct `dispatch` calls
+are not substitutes for the validated/authenticated HTTP boundary.
+
+`Worker.generate` clears scores before I/O and rejects use after closure. Malformed
+response prefixes or statistics (missing separator, nonnumeric/nonfinite or
+out-of-range scores) close the worker, matching transport-error disposal. The
+native -1 no-samples sentinel maps to None. Complete '-' rejection frames remain
+application errors and do not desynchronize a framed stream, so they do not
+force a reload. Protocol tests exercise both normal and malformed frames.
+
+
+### Opt-in writing recovery
+
+Browser draft copies are separate from SQLite sessions and downloaded writing
+projects. The recovery module binds the editor to a workspace name, requires
+explicit consent before localStorage writes, debounces changes for one second,
+and attempts a save on editor close/pagehide. It stores the existing writing
+project shape inside a versioned record. Loaded copies require explicit restore
+or deletion before autosave can replace them; restore validates field limits and
+never assigns text as HTML. Storage errors warn without discarding editor text.
+A confirmed deletion removes that workspace's record and disables recovery.
+
+An active generation/import blocks rebinding the editor to another workspace,
+preventing its late result from being stored under a newly selected name.
+Session names are not authentication, localStorage is plaintext, and browser
+quota/cleanup/multiple writers can still cause loss. There is no server copy,
+encryption, cross-device synchronization or multi-tab transaction guarantee.
+
+
+### On-demand authoring scripts
+
+The canonical asset map distinguishes eager `SCRIPTS` from `OPTIONAL_SCRIPTS`.
+Only eager scripts appear as deferred document tags. The editor loader fetches
+optional scripts using same-origin allowlisted script URLs, sequencing recovery
+support before Writing. Cached promises prevent concurrent/repeated execution.
+Network errors remove failed entries for retry; a UI timeout retains the
+underlying load so late arrivals do not cause duplicate global declarations.
+The launcher opens the feature only after all dependencies finish, and reports
+failures outside the dialogs so chat remains available.
+
+
+## Explicit public-source internet access
+
+`internet.py` is imported only for `/online` and `/online-read`. A strict
+`internet.enabled == true` configuration opt-in is required. The built-in
+preview configuration omits it. The fixed API host/path construction supports
+Wikipedia search/introduction extracts and GitHub public-repository search,
+not general URL retrieval. HTTPSConnection uses normal TLS verification and
+no environment proxy or browser credentials. Response sizes are bounded,
+redirects and compression are rejected, and a watchdog closes the active socket
+on timeout (OS DNS lookup timing is outside that cancellation mechanism).
+
+Only the explicit query/title is encoded into API parameters; neither prior
+turns nor model prompts are sent. Source results are not passed to an agent,
+executed, downloaded as programs or treated as operational instructions. The
+assistant records the visible result in the originating session, preserving
+normal local history behavior. Provider errors/rate limits become user-facing
+lookup errors, with no automatic replay. Public lookup works independently of
+optional numerical/model backends and bypasses managed-model startup.
+
+The browser integration tier runs against the actual server with real auth,
+isolated temporary state and no route mocks. Deterministic frontend tests still
+cover slow/failing providers/assets; internet provider unit tests mock responses
+and validate encoding, opt-in, limits, malformed data and fixed egress. A live
+GitHub smoke test was performed; Wikipedia egress is unavailable in this sandbox.

@@ -5,6 +5,7 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 ## Quick navigation and development
 
 - **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).
+- **Frontend:** [dashboard file layout and development](web/README.md).
 
 - **Dashboard and assistant:** [setup and privacy](#grove-assistant-and-dashboard).
 - **CLI:** command classification, chat and image examples below. Model weights and optional backends are separate.
@@ -21,15 +22,169 @@ The optional Chromium UI regression tier is described in the [contributor guide]
 
 This suite uses temporary data and builds a test native binary. The full `python -m unittest` discovery includes additional experiments that may require extra dependencies, data, models or hardware; it is not the minimal smoke test. `install.sh` remains the Pi deployment installer.
 
+## Optional internet lookup
+
+Grove stays offline for ordinary questions. To enable the explicit public-source
+lookup tools, set the following in `settings.json` and restart Grove:
+
+```json
+"internet": {"enabled": true}
+```
+
+Then use the **Library → Internet lookup** panel (each search asks for
+confirmation), or type an explicit command in chat/the terminal:
+
+```text
+/online wiki Raspberry Pi
+/online-read Raspberry Pi
+/online github raspberry pi audio
+```
+
+Wikipedia search returns up to five titles/snippets/source links; `online-read`
+requests a short plain-text article introduction, not the full page. GitHub
+search returns up to five public repository descriptions and links. Results
+are displayed as external reference material, not synthesized or verified
+answers. Check the sources, timeliness, licenses and repository safety yourself.
+Explicit internet commands do not start a model runtime just to perform lookup.
+
+Only the entered query/title is sent, using fixed HTTPS API origins
+`en.wikipedia.org` and `api.github.com`; conversation history is not uploaded.
+Providers can log requests and impose rate limits. Requests send no API keys,
+cookies or credentials, ignore proxy environment settings, reject redirects,
+and cap responses at 512 KiB. Socket timeouts plus a 20-second request watchdog
+bound normal network waits; OS DNS resolution may have its own longer timeout.
+There is no arbitrary URL fetching, login, JavaScript execution, automatic
+link-following, or execution of source instructions. Ordinary chat never decides
+to go online automatically. Explicit lookup commands/results are saved in local
+conversation history like other turns.
+
+Lookup is off by default and unavailable in the shared preview. This setting
+controls these lookup tools, not separately approved model/pack downloads.
+The development sandbox has a restricted outbound-host list: a live GitHub
+repository-search smoke test passed; Wikipedia is covered by mocked tests but
+could not be live-tested here. Internet availability on your Pi depends on its
+network and provider policies. No new runtime dependencies are required.
+
 ## Add material in the dashboard
 
-1. Choose **Teach Grove** and select your files, then choose **Add material**. The dashboard supports text, Markdown, selectable-text PDF, EPUB, DOCX and CSV. Wait until the import finishes; scanned PDFs without selectable text need OCR separately.
+The dashboard has five section shortcuts: **Chat** (conversation), **Library**
+(documents and reference collections), **Training** (data preparation, model
+runs and evaluation), **Workspace** (tasks, notes and history), and **System**
+(device health and diagnostics). System labels its readings as device-wide and
+loads workspace records only when you select a workspace section. Writing and
+coding remain in **Create & organize**. These shortcuts open existing panels without switching your memory
+workspace or discarding unsaved work. Library/reference tools and calculation
+utilities are grouped separately; advanced controls remain collapsed.
+
+
+1. Choose **Library** in the section navigation and select your files, then choose **Add material**. The dashboard supports text, Markdown, selectable-text PDF, EPUB, DOCX and CSV. Wait until the import finishes; scanned PDFs without selectable text need OCR separately.
 2. Enter a question and choose **Find passages**. Grove searches the current workspace and shows relevant passages in the conversation. Check the source: matching text may not answer the question. Adding material does not change a model's weights. Imported books are not included in workspace backups and are removed when you clear the workspace.
 3. To train weights instead, choose **Train a small model**, paste text or choose a text file, pick a starting point and start training. This produces a separate experimental Studio model, not a retrained installed `.grove` model; its answers may be unreliable and training can reproduce the input. A new run replaces the working resume checkpoint (not saved versions). Once finished, select a saved version and **Use this model**. Advanced settings and tests are available in the training panel.
 
 In a shared preview use only public sample material. A workspace name is not a password.
 
 ## Running on Raspberry Pi and low-CPU systems
+
+### Faster startup and page loads
+
+Coding and Writing scripts now load only when those tools are first opened.
+The launcher shows loading/error feedback; subsequent opens reuse initialized
+scripts. A failed connection can be retried without affecting chat, and a slow
+asset response cannot cause duplicate script execution after a UI timeout.
+First opening an optional editor may take an extra network round trip; its
+markup remains in the page and runtime/model loading costs are unchanged.
+
+
+Dashboard API requests now receive shared boundary validation before dispatch:
+JSON must be an object with a supported action and a nonempty session name
+(up to 200 characters, without control characters). Required fields and known
+field types are checked, including integer/boolean distinctions and finite
+learning rates. Model/profile choices are checked against configuration for
+inference actions. Validation failures return HTTP 400 with `error`,
+`code: "invalid_request"`, and `field`; callers should not retry unchanged input.
+Existing endpoint-specific path, range, permission and preview checks remain.
+Previously tolerated malformed input, such as numeric strings for integer
+settings, is now rejected rather than implicitly coerced.
+
+Native worker replies now validate statistics-frame separators and finite
+probabilities in range, accepting the runtime's -1 "no samples" sentinel.
+Malformed replies dispose the worker and clear any previous score; the next
+inference can reload it. Complete application-error frames remain reusable.
+Token prediction scores still do not establish factual accuracy.
+
+
+While Training is closed, the dashboard requests `/status?details=0`, which
+omits lineage, saved-run inventory and loss curves. Opening Training fetches the
+full status immediately, including when a lightweight poll was already in
+flight. The legacy `/status` response remains full for existing clients.
+Completed-run recovery still occurs when idle so newly finished models register.
+
+Studio training now publishes a bounded `training-progress.json` alongside its
+log, atomically replaced at the existing metric-reporting cadence. The wrapper
+forwards stdout unchanged and retains at most 100 training/validation samples;
+status no longer needs to reparse up to 1 MiB of a growing log for those samples.
+Missing/invalid snapshots and newer log diagnostics fall back to log parsing.
+Progress-write failures warn and disable further snapshot writes for that job,
+without stopping training. Existing checkpoints, evaluation and model weights
+are unchanged. This adds one small file replacement per reported metric line;
+it is not power-loss durability and does not publish a write for every step.
+
+
+Conversation history now loads independently of device/Studio status, so a slow
+status scan does not block the chat feed. Built-in tools and the Default profile
+are available while the installed-model list loads. Completed answers render
+before background reminders finish; reminder fetches time out after five
+seconds and stale results from a previous workspace are discarded. Status
+fetches time out after ten seconds, allowing the normal polling loop to retry
+rather than remaining stuck indefinitely. These browser timeouts do not cancel
+server-side database work.
+
+Other JSON requests now use shared deadlines covering both headers and body
+parsing: ordinary reads and diagnostics use 15 seconds; inference/mutations
+normally use 180 seconds; document uploads use 150 seconds; pack installation
+uses 300 seconds. Errors restore existing UI controls. A timeout does **not**
+prove a write failed, so check the result before manually retrying. Mutations
+are never automatically replayed.
+
+Job-status checks retry transient network failures and HTTP 408/429/500/502/503/504
+up to three times after the initial failed check, with 4/8/16-second backoff
+(at least 15 seconds while hidden). A successful check resets that failure
+budget. Exhaustion leaves the saved job ID available for reconnection; an
+unknown-job response clears it. This retries checks, not job submission.
+
+Workspace requests discard responses that belong to an older search, panel or
+memory session. Diagnostics cannot overwrite a panel selected while a check
+was pending. Saving a note or task also preserves new text typed while the save
+was in progress. These guards affect presentation, not whether server-side
+mutations finish. Reopen/refresh the workspace to confirm changes after an
+interrupted or superseded request.
+
+Device charts are built only when Device details is open (the bounded sample
+history is still retained). Closed Studio panels no longer rescan the training
+corpus to refresh parameter estimates on every status poll. Opening the panels
+renders their current data.
+
+
+Optional numerical planner, ranking, library-QA and transfer specialists now
+import on first use instead of delaying the console/dashboard startup. Their
+first use can still pay that import cost; model loading and inference speed are
+unchanged. The dashboard registers installed chat models immediately but starts
+a Grove-managed Ollama runtime only when a relevant inference request needs it,
+not before the HTTP server opens. Setup/download jobs retain their existing
+behavior. A first chat after restart may therefore take longer than later ones.
+
+The dashboard document is cached in server memory, compressed once per file
+version for gzip-capable browsers, and revalidated with an ETag on reload.
+The HTML is private-cacheable but must be revalidated; APIs, history and status
+retain their existing no-store policy. Authorization is checked before page or
+304 responses. File changes invalidate the cached HTML without restarting.
+
+Initial optimization measurements (seven fresh Python processes per version,
+BLAS threads fixed to one) reduced median assistant import/compile time from
+0.145 s to 0.065 s. HTML transfer size fell from 106,327 to 37,459 bytes with
+gzip. These are sandbox measurements, not Raspberry Pi startup timings or
+end-to-end page-load guarantees.
+
 
 Use **64-bit Raspberry Pi OS** and `./install.sh` for the native C++ runtime.
 Start with **Built-in tools**, cited document search, or a small `.grove` model.
@@ -273,7 +428,31 @@ If an Ollama service is already listening on local port 11434, Grove uses that s
 
 Select **Write a document** and a configured Ollama or GGUF chat model. Enter continuity notes and instructions, then generate a passage. Review or edit it and explicitly add it to the document; repeat to build scenes or chapters. You can also type directly or open a UTF-8 text file. No model is included, and small built-in Grove models and Local tools do not support this feature.
 
-The editor is **not automatically saved**. Download a project backup regularly, verify the download, and reopen its JSON file to restore the document, continuity notes, instructions and pending passage. Downloading text exports only the document. The browser may warn before leaving; warnings and downloads are not guaranteed. Project files and text exports are not included in Grove workspace backups. The editor is limited to 500,000 characters; appending also checks a 1 MiB UTF-8 limit, and imports are limited to 8 MiB. Split longer works into separate projects.
+
+
+**Optional browser recovery:** expand **Browser draft recovery** and explicitly
+enable it for the current workspace. After one second without edits, Grove
+stores the document, notes, instructions and pending passage in browser-local
+plaintext; closing the editor or leaving the page also attempts a save. Nothing
+is restored automatically: reopen Writing and choose **Restore recovery draft**.
+A saved draft awaiting your decision is not overwritten by new edits. Restoring
+into a nonempty editor requires confirmation. Recovery is separate from server
+chat history, training data, workspace backups and downloaded writing projects.
+
+Anyone using the same browser profile/origin may access this text. **Delete
+recovery copy** removes the current workspace's browser copy and turns recovery
+off, without clearing editor text or downloads. Clearing conversation memory
+alone does not delete browser recovery. Copies are scoped by workspace name,
+which is not an access-control mechanism. Storage denial/full quota, browser
+cleanup, crashes before saving, private browsing, or multiple tabs editing the
+same workspace can lose or overwrite recovery data. Keep verified downloads.
+Recovery accepts up to 500,000 document characters and 1 MiB UTF-8, plus the
+existing notes/instruction/passage limits. Oversized edits leave the previous
+copy unchanged and show a warning. Switching writing workspaces requires
+confirmation before clearing nonempty editor content; an in-flight writing
+operation must finish before the editor can switch.
+
+The editor is **not automatically saved by default**. Download a project backup regularly, verify the download, and reopen its JSON file to restore the document, continuity notes, instructions and pending passage. Downloading text exports only the document. The browser may warn before leaving; warnings and downloads are not guaranteed. Project files and text exports are not included in Grove workspace backups. The editor is limited to 500,000 characters; appending also checks a 1 MiB UTF-8 limit, and imports are limited to 8 MiB. Split longer works into separate projects.
 
 Each generation requires confirmation and sends only the instructions (up to 300 UTF-8 bytes), notes (up to 500 bytes), and a selectable ending of the document (0–1,000 bytes) to the selected model. The GGUF path has a smaller 600-byte combined serialized prompt limit and a 256-token response budget; Ollama uses 512 output tokens. The passage can end abruptly, repeat content or contradict earlier chapters; the model does not see the entire manuscript. Maintain and revise continuity notes yourself, verify output, and use multiple passages for longer chapters. A model endpoint or its logs may retain what you send. Writing generation is disabled in shared preview.
 

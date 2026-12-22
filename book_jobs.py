@@ -62,11 +62,19 @@ class BookJobs:
         except FileNotFoundError:
             return False
 
-    def start(self, database, session, folder, name, preview):
+    def start(self, database, session, folder, name, preview, expected_generation=None):
+        from session_state import current
+        generation = current(database, session) if expected_generation is None else expected_generation
         def command(job):
             return [sys.executable, str(BOOK_WORKER), str(Path(database).resolve()), session,
-                    str(job / 'upload'), name, '1' if preview else '0', str(job / 'worker-result.json')]
+                    str(job / 'upload'), name, '1' if preview else '0', str(generation), str(job / 'worker-result.json')]
         return self._start(session, folder, command, 'Import', upload=True)
+
+    def start_preparation(self, session, folder, name, options):
+        def command(job):
+            return [sys.executable, str(HERE / 'training_data_worker.py'),
+                    str(job / 'upload'), name, json.dumps(options), str(job / 'worker-result.json')]
+        return self._start(session, folder, command, 'Training preparation', upload=True)
 
     def start_evaluation(self, session, folder, model, suite):
         def command(job):

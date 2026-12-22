@@ -1,8 +1,17 @@
 """Shared terminal/dashboard assistant. Hardware access is opt-in."""
 import json
 import re
+from time import monotonic
 from datetime import datetime
 from pathlib import Path
+from deferred_module import DeferredModule
+
+# Numerical specialists load on first use, not before the console/server opens.
+planner99 = DeferredModule("planner99")
+rank_scale99 = DeferredModule("rank_scale99")
+transfer100 = DeferredModule("transfer100")
+library93 = DeferredModule("library93")
+
 from hybrid import evidence
 import reader
 import stem07
@@ -11,17 +20,13 @@ import natural87
 import travel99
 import civic99
 import graph99
-import planner99
 import zebra99
-import rank_scale99
-import transfer100
 import scale99
 import prizes99
 import history99
 import football99
 import calendar99
 import numerals99
-import library93
 import geo54
 import compare_facts99
 import bio55
@@ -37,6 +42,7 @@ from tools import invoke
 from natural import route as route_request
 from workspace import recall, context as project_context
 from worker import Worker, discover
+from gguf_worker import GGUFWorker
 from memory import history, messages
 from pi_ai import classify, vision
 
@@ -85,27 +91,42 @@ class Assistant:
         self.packs = config.get('packs_db',packs08.DEFAULT)
         self.commands = json.loads(Path('commands.json').read_text())
         self.loaded = self.engine = self.led = None
+        self._engine_used = monotonic()
+        self.token_probability = None
+
+    def touch_engine(self):
+        if self.engine is not None:
+            self._engine_used = monotonic()
+
+    def release_engine(self):
+        """Call while holding the assistant request lock; never during inference."""
+        engine = self.engine
+        self.engine = self.loaded = None
+        self.token_probability = None
+        if isinstance(engine, Worker):
+            engine.close()
+        return engine is not None
+
+    def release_idle_engine(self, seconds):
+        if self.engine is None or monotonic()-self._engine_used < seconds:
+            return False
+        return self.release_engine()
 
     def load_engine(self, model):
         path = self.cfg['models'][model]
         gguf = path.endswith('.gguf')
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):
-            if isinstance(self.engine, Worker):
-                self.engine.close()
-            self.loaded = self.engine = None
-            if model == qwen09.NAME:
-                self.engine = qwen09.load()
-            elif model == teacher11.NAME:
-                self.engine = teacher11.load()
-            elif gguf:
-                from llama_cpp import Llama
-                self.engine = Llama(model_path=path, n_ctx=1024, verbose=False)
+            self.release_engine()
+            if gguf:
+                context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
+                self.engine = GGUFWorker(path, n_ctx=context)
             elif path.endswith('.grove'):
                 self.engine = Worker(path,stats=True)
             else:
                 from tiny import Engine
                 self.engine = Engine(path)
             self.loaded = model
+        self.touch_engine()
 
     def draft_writing(self, model, instruction, notes, excerpt):
         """Generate one bounded passage; the caller chooses whether to keep it."""
@@ -246,6 +267,12 @@ class Assistant:
         if not text:
             raise ValueError('Enter a message')
         policy = self.cfg['profiles'][profile]
+        if text.partition(' ')[0] in ('/online', '/online-read'):
+            from internet import lookup
+            answer = lookup(text, self.cfg)
+            history(self.db, session, append=(text, answer))
+            return 'Internet lookup · explicit request', answer
+
         if zebra := zebra99.answer(text):
             history(self.db, session, append=(text, zebra))
             return 'AIMA Zebra solver', zebra
@@ -781,10 +808,15 @@ if __name__ == '__main__':
     parser.add_argument('--profile', default='Default')
     parser.add_argument('--wake', help='Require this phrase at the start of each five-second recording')
     parser.add_argument('--session', default='terminal')
+    parser.add_argument('--plain', action='store_true', help='disable terminal banner, colors and answer decorations')
     args = parser.parse_args()
     config = json.loads(Path('settings.json').read_text())
     discover(config)
     bot = Assistant(config, 'assistant.db')
+    if not args.wake:
+        from console_ui import Console
+        Console(bot, args.session, args.model, args.profile, plain=args.plain).run()
+        raise SystemExit(0)
     while True:
         try:
             if args.wake:

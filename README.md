@@ -4,6 +4,9 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 
 ## Quick navigation and development
 
+- **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).
+- **Frontend:** [dashboard file layout and development](web/README.md).
+
 - **Dashboard and assistant:** [setup and privacy](#grove-assistant-and-dashboard).
 - **CLI:** command classification, chat and image examples below. Model weights and optional backends are separate.
 - **Development tests:** Python 3.11 and a C++17 compiler are needed for this focused regression suite:
@@ -12,18 +15,406 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-OPENBLAS_NUM_THREADS=1 python -m unittest test_grove_ollama test_chat_model_setup test_v88 test_stem07 test_code_workspace test_hardening test_books test_tools test_studio test_workspace test_runtime test_assistant test_linked test_knowledge test_dialogue
+python run_tests.py
 ```
+
+The optional Chromium UI regression tier is described in the [contributor guide](docs/ARCHITECTURE.md#browser-tests); it runs in a separate CI job. Reminder times are explicitly [device-local wall time](docs/ARCHITECTURE.md#reminders-device-local-wall-time), not portable UTC instants.
 
 This suite uses temporary data and builds a test native binary. The full `python -m unittest` discovery includes additional experiments that may require extra dependencies, data, models or hardware; it is not the minimal smoke test. `install.sh` remains the Pi deployment installer.
 
+## Optional internet lookup
+
+Grove stays offline for ordinary questions. To enable the explicit public-source
+lookup tools, set the following in `settings.json` and restart Grove:
+
+```json
+"internet": {"enabled": true}
+```
+
+Then use the **Library → Internet lookup** panel (each search asks for
+confirmation), or type an explicit command in chat/the terminal:
+
+```text
+/online wiki Raspberry Pi
+/online-read Raspberry Pi
+/online github raspberry pi audio
+```
+
+Wikipedia search returns up to five titles/snippets/source links; `online-read`
+requests a short plain-text article introduction, not the full page. GitHub
+search returns up to five public repository descriptions and links. Results
+are displayed as external reference material, not synthesized or verified
+answers. Check the sources, timeliness, licenses and repository safety yourself.
+Explicit internet commands do not start a model runtime just to perform lookup.
+
+Only the entered query/title is sent, using fixed HTTPS API origins
+`en.wikipedia.org` and `api.github.com`; conversation history is not uploaded.
+Providers can log requests and impose rate limits. Requests send no API keys,
+cookies or credentials, ignore proxy environment settings, reject redirects,
+and cap responses at 512 KiB. Socket timeouts plus a 20-second request watchdog
+bound normal network waits; OS DNS resolution may have its own longer timeout.
+There is no arbitrary URL fetching, login, JavaScript execution, automatic
+link-following, or execution of source instructions. Ordinary chat never decides
+to go online automatically. Explicit lookup commands/results are saved in local
+conversation history like other turns.
+
+Lookup is off by default and unavailable in the shared preview. This setting
+controls these lookup tools, not separately approved model/pack downloads.
+The development sandbox has a restricted outbound-host list: a live GitHub
+repository-search smoke test passed; Wikipedia is covered by mocked tests but
+could not be live-tested here. Internet availability on your Pi depends on its
+network and provider policies. No new runtime dependencies are required.
+
 ## Add material in the dashboard
 
-1. Choose **Teach Grove** and select your files, then choose **Add material**. The dashboard supports text, Markdown, selectable-text PDF, EPUB, DOCX and CSV. Wait until the import finishes; scanned PDFs without selectable text need OCR separately.
+The dashboard has five section shortcuts: **Chat** (conversation), **Library**
+(documents and reference collections), **Training** (data preparation, model
+runs and evaluation), **Workspace** (tasks, notes and history), and **System**
+(device health and diagnostics). System labels its readings as device-wide and
+loads workspace records only when you select a workspace section. Writing and
+coding remain in **Create & organize**. These shortcuts open existing panels without switching your memory
+workspace or discarding unsaved work. Library/reference tools and calculation
+utilities are grouped separately; advanced controls remain collapsed.
+
+
+1. Choose **Library** in the section navigation and select your files, then choose **Add material**. The dashboard supports text, Markdown, selectable-text PDF, EPUB, DOCX and CSV. Wait until the import finishes; scanned PDFs without selectable text need OCR separately.
 2. Enter a question and choose **Find passages**. Grove searches the current workspace and shows relevant passages in the conversation. Check the source: matching text may not answer the question. Adding material does not change a model's weights. Imported books are not included in workspace backups and are removed when you clear the workspace.
 3. To train weights instead, choose **Train a small model**, paste text or choose a text file, pick a starting point and start training. This produces a separate experimental Studio model, not a retrained installed `.grove` model; its answers may be unreliable and training can reproduce the input. A new run replaces the working resume checkpoint (not saved versions). Once finished, select a saved version and **Use this model**. Advanced settings and tests are available in the training panel.
 
 In a shared preview use only public sample material. A workspace name is not a password.
+
+## Running on Raspberry Pi and low-CPU systems
+
+### Faster startup and page loads
+
+Coding and Writing scripts now load only when those tools are first opened.
+The launcher shows loading/error feedback; subsequent opens reuse initialized
+scripts. A failed connection can be retried without affecting chat, and a slow
+asset response cannot cause duplicate script execution after a UI timeout.
+First opening an optional editor may take an extra network round trip; its
+markup remains in the page and runtime/model loading costs are unchanged.
+
+
+Dashboard API requests now receive shared boundary validation before dispatch:
+JSON must be an object with a supported action and a nonempty session name
+(up to 200 characters, without control characters). Required fields and known
+field types are checked, including integer/boolean distinctions and finite
+learning rates. Model/profile choices are checked against configuration for
+inference actions. Validation failures return HTTP 400 with `error`,
+`code: "invalid_request"`, and `field`; callers should not retry unchanged input.
+Existing endpoint-specific path, range, permission and preview checks remain.
+Previously tolerated malformed input, such as numeric strings for integer
+settings, is now rejected rather than implicitly coerced.
+
+Native worker replies now validate statistics-frame separators and finite
+probabilities in range, accepting the runtime's -1 "no samples" sentinel.
+Malformed replies dispose the worker and clear any previous score; the next
+inference can reload it. Complete application-error frames remain reusable.
+Token prediction scores still do not establish factual accuracy.
+
+
+While Training is closed, the dashboard requests `/status?details=0`, which
+omits lineage, saved-run inventory and loss curves. Opening Training fetches the
+full status immediately, including when a lightweight poll was already in
+flight. The legacy `/status` response remains full for existing clients.
+Completed-run recovery still occurs when idle so newly finished models register.
+
+Studio training now publishes a bounded `training-progress.json` alongside its
+log, atomically replaced at the existing metric-reporting cadence. The wrapper
+forwards stdout unchanged and retains at most 100 training/validation samples;
+status no longer needs to reparse up to 1 MiB of a growing log for those samples.
+Missing/invalid snapshots and newer log diagnostics fall back to log parsing.
+Progress-write failures warn and disable further snapshot writes for that job,
+without stopping training. Existing checkpoints, evaluation and model weights
+are unchanged. This adds one small file replacement per reported metric line;
+it is not power-loss durability and does not publish a write for every step.
+
+
+Conversation history now loads independently of device/Studio status, so a slow
+status scan does not block the chat feed. Built-in tools and the Default profile
+are available while the installed-model list loads. Completed answers render
+before background reminders finish; reminder fetches time out after five
+seconds and stale results from a previous workspace are discarded. Status
+fetches time out after ten seconds, allowing the normal polling loop to retry
+rather than remaining stuck indefinitely. These browser timeouts do not cancel
+server-side database work.
+
+Other JSON requests now use shared deadlines covering both headers and body
+parsing: ordinary reads and diagnostics use 15 seconds; inference/mutations
+normally use 180 seconds; document uploads use 150 seconds; pack installation
+uses 300 seconds. Errors restore existing UI controls. A timeout does **not**
+prove a write failed, so check the result before manually retrying. Mutations
+are never automatically replayed.
+
+Job-status checks retry transient network failures and HTTP 408/429/500/502/503/504
+up to three times after the initial failed check, with 4/8/16-second backoff
+(at least 15 seconds while hidden). A successful check resets that failure
+budget. Exhaustion leaves the saved job ID available for reconnection; an
+unknown-job response clears it. This retries checks, not job submission.
+
+Workspace requests discard responses that belong to an older search, panel or
+memory session. Diagnostics cannot overwrite a panel selected while a check
+was pending. Saving a note or task also preserves new text typed while the save
+was in progress. These guards affect presentation, not whether server-side
+mutations finish. Reopen/refresh the workspace to confirm changes after an
+interrupted or superseded request.
+
+Device charts are built only when Device details is open (the bounded sample
+history is still retained). Closed Studio panels no longer rescan the training
+corpus to refresh parameter estimates on every status poll. Opening the panels
+renders their current data.
+
+
+Optional numerical planner, ranking, library-QA and transfer specialists now
+import on first use instead of delaying the console/dashboard startup. Their
+first use can still pay that import cost; model loading and inference speed are
+unchanged. The dashboard registers installed chat models immediately but starts
+a Grove-managed Ollama runtime only when a relevant inference request needs it,
+not before the HTTP server opens. Setup/download jobs retain their existing
+behavior. A first chat after restart may therefore take longer than later ones.
+
+The dashboard document is cached in server memory, compressed once per file
+version for gzip-capable browsers, and revalidated with an ETag on reload.
+The HTML is private-cacheable but must be revalidated; APIs, history and status
+retain their existing no-store policy. Authorization is checked before page or
+304 responses. File changes invalidate the cached HTML without restarting.
+
+Initial optimization measurements (seven fresh Python processes per version,
+BLAS threads fixed to one) reduced median assistant import/compile time from
+0.145 s to 0.065 s. HTML transfer size fell from 106,327 to 37,459 bytes with
+gzip. These are sandbox measurements, not Raspberry Pi startup timings or
+end-to-end page-load guarantees.
+
+
+Use **64-bit Raspberry Pi OS** and `./install.sh` for the native C++ runtime.
+Start with **Built-in tools**, cited document search, or a small `.grove` model.
+The installer’s compact chat model is optional; loading a larger model does not
+make a low-memory device suitable for it. Keep model processes resident for
+repeated requests instead of launching a fresh CLI for every question.
+
+Grove now uses conservative resource defaults:
+
+- Hardware reports and training-size suggestions use the smaller of host RAM
+  and readable Linux cgroup v1/v2 memory limits, with available RAM capped by
+  cgroup usage. The dashboard RAM meter shows this effective budget;
+  `host_memory_mib` in the report preserves host totals. Common cgroup mounts
+  and nested memberships/parents are checked. Nonstandard mount layouts may
+  fall back to host RAM. This is a changing estimate, not a reservation or OOM
+  guarantee; swap is not counted as model capacity. Suggestions do not change
+  your selected training settings or enforce admission limits.
+
+- BLAS/OpenMP numerical thread defaults remain one, unless explicitly set by
+  the operator before launch. The dashboard, background workers and headless
+  voice service apply these before importing numerical backends.
+- GGUF and Ollama chat use a small inference-thread budget (normally one or two),
+  accounting for CPU affinity and common Linux cgroup quotas. Larger machines
+  can opt in to more threads; fewer threads favor responsiveness and are not
+  guaranteed to maximize tokens per second. Effective CPU/thread counts are
+  included in `/status`; the dashboard shows available rather than just host cores.
+- Grove-managed Ollama defaults to **one loaded model** and **one parallel
+  request**, avoiding multiple model/KV allocations. Explicit `OLLAMA_NUM_PARALLEL`
+  and `OLLAMA_MAX_LOADED_MODELS` values are respected. These defaults do not
+  reconfigure an already-running external Ollama service.
+- Idle dashboard status checks run every **15 seconds**, versus **2.5 seconds**
+  while the training dialog shows a running job. Hidden tabs do not poll status;
+  becoming visible or opening Advanced tools refreshes immediately. Active job
+  polling is separate: two seconds visible, fifteen seconds hidden.
+- Repeated dashboard microphone requests reuse **one Vosk model**, but create a
+  new recognizer each time. This avoids repeated disk/model initialization while
+  retaining model RAM. Set `GROVE_SPEECH_CACHE=0` on memory-constrained devices to
+  release it between requests instead. Restart Grove after replacing speech-model
+  files; backend callers can also call `devices.release_speech_model()` while idle.
+  The headless voice loop already keeps its model resident.
+- Background jobs retain their lower OS scheduling priority (`nice +10` by
+  default), so interactive work has preference. This is **not** a thermal or CPU
+  quota: sustained jobs can still occupy an otherwise idle core.
+
+For example, launch with one inference thread:
+
+```sh
+GROVE_INFERENCE_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python dashboard.py
+```
+
+`GROVE_INFERENCE_THREADS` accepts 1–64 and is clamped to the detected available
+CPU count. Invalid values fall back to conservative defaults. Container CPU
+reporting is approximate; unusual/nested cgroup layouts may need an explicit
+thread setting. With a user service, add `Environment=GROVE_INFERENCE_THREADS=1`
+under `[Service]` using `systemctl --user edit grove.service`, then restart it.
+
+### Reduce SD-card writes and release idle model RAM
+
+Validation and resume-checkpoint intervals are now independent. The dashboard
+checks validation every 100 steps by default but writes full optimizer/resume
+state only every **500 steps** (plus completion or early stop). This avoids a full
+checkpoint write at every validation check. **Best-validation model exports are
+still saved on improvement** and can still cause writes; they are not optimizer
+checkpoints. Changing checkpoint cadence does not change sampled training windows,
+optimizer arithmetic or final weights.
+
+Use **Resume checkpoint every N steps** in training settings, or CLI
+`--checkpoint-every 500`. Zero saves a resume checkpoint only on successful
+completion or early stop. A manual stop, crash or power loss may lose progress
+since the last periodic checkpoint; a newly started run may have no resume state
+yet. Completed and early-stopped runs save their actual final step. Atomic file
+replacement is used, but is not a guarantee against filesystem/power failure.
+
+For memory reclamation, **Conversation settings → Release local model memory**
+releases resident `.grove`, GGUF and NumPy inference models plus the cached
+one-shot speech model. It does **not** delete models, conversations, libraries or
+training jobs. Busy inference returns a retryable error rather than unloading a
+model in use. The next request reloads the model, so expect additional latency.
+Releasing objects does not guarantee an immediate drop in reported Python RSS.
+
+Optional automatic release is disabled by default to preserve warm-model speed:
+
+```sh
+GROVE_MODEL_IDLE_SECONDS=120 .venv/bin/python dashboard.py
+```
+
+This only releases a local inference model after inactivity and after acquiring
+the same lock used by interactive requests. Active assistant/model requests defer
+the timeout; history/status polling does not. The check runs at most every 30
+seconds, so release can happen somewhat after the configured timeout. Speech
+cache is not automatically released by this timer—use the manual button or
+`GROVE_SPEECH_CACHE=0` for that. Idle release accepts 0–86400 seconds; invalid values
+disable it. It is not a model eviction policy for the separate headless service.
+
+Ollama models have a separate lifecycle. To request a shorter keep-alive after
+Grove's Ollama chat requests:
+
+```sh
+GROVE_OLLAMA_KEEP_ALIVE=60 .venv/bin/python dashboard.py
+```
+
+The value is integer seconds (0–86400). Zero asks Ollama to unload after the
+request, which saves retained memory but can make every request pay model-load
+cost. If unset, Grove leaves Ollama's keep-alive default unchanged. These requests
+also apply when using an external Ollama server on the configured local port;
+other clients may keep its model active. The manual local-release button does
+not send an Ollama unload request. Review this trade-off before using zero.
+
+Unchanged Studio model inventories and lineage files are cached. High-resolution
+file/directory signatures invalidate the caches after changes; a five-second
+fallback refresh handles coarse filesystem timestamps. Returned records are
+copies, so editing a response cannot mutate the cached/persisted lineage.
+
+### Keep PDF training validation affordable
+
+Dashboard training now defaults to scoring **up to 4,096 target tokens** from
+fixed, evenly spaced holdout windows at each validation check. This can avoid
+re-reading an entire long PDF holdout every 100 steps. It does not remove text
+from the prepared dataset, reduce the training context, or change training
+examples. Sampled loss and early stopping can differ from a full evaluation;
+compare runs only with the same holdout, budget and context. Dialogue validation
+still counts response tokens only; windows without response targets are skipped.
+
+Set **Validation target-token budget → 0** for full validation. The standalone
+trainer also supports `--validation-tokens 4096` and defaults to full validation
+unless that flag is supplied. Settings are saved for resume and recorded in model
+lineage; logs label sampled validation explicitly. A final independent accuracy
+check remains necessary—sampled prediction loss is not a factual benchmark.
+
+To measure this specific cost on your device, without downloading a model:
+
+```sh
+.venv/bin/python benchmark_low_cpu.py --tokens 32768 --budget 4096 --repeats 3
+```
+
+This is a synthetic validation microbenchmark, not a Pi performance guarantee or
+an accuracy measurement. Test your real model and corpus, watch temperature and
+available RAM, use adequate power/cooling, and avoid concurrent OCR/training on
+small Pis. Native ARM64 and browser regressions are configured in CI; physical
+Pi hardware and peripherals still need device-specific validation.
+
+## Easier PDF training (local dashboard)
+
+For factual questions about a PDF, **Teach Grove → Add material → Find passages**
+is usually the better first step: it retrieves cited source text instead of
+expecting a tiny model to memorize the document. Check the cited pages yourself.
+Raw-document training does **not** establish question-answering accuracy and does
+not retrain an installed Ollama/GGUF model.
+
+To train a separate small model, open **Advanced tools → Train a small model**:
+
+1. Choose a PDF (or TXT, Markdown, CSV, EPUB or DOCX) under **Start with a PDF or
+   document**, then choose **Prepare and review text**. The ordinary training-file
+   picker also recognizes PDFs and routes them through preparation, never as
+   raw PDF bytes. Preparation is local and does not train or change a library.
+2. Check the page/source sample, empty/sparse-page warnings, duplicate counts and
+   reading order. Repeated page-edge headers/footers and page numbers are removed
+   by default; you can keep them. Common typographic ligatures and soft hyphens
+   are normalized. Joining line-end hyphenated words is **off** by default because
+   it can alter legitimate words. Try layout extraction for difficult PDFs, but
+   neither extraction mode guarantees correct columns, tables, formulas or captions.
+3. Download the **full prepared dataset** to inspect all retained text. Where
+   possible, roughly 20% is held out by whole page; very short documents use
+   paragraphs instead. Exact duplicate pages and whitespace/case-normalized
+   duplicate paragraphs are removed, including across the split. Similar or
+   paraphrased content can still leak: this is a same-document prediction holdout,
+   **not an independent accuracy test**. Very small results have no automatic
+   validation; provide your own separate file rather than trusting training loss.
+4. Choose **Use reviewed text and suggested settings**. This fills editable
+   training and validation text, starts from scratch with UTF-8 byte encoding,
+   and selects a small Nano (or optional Micro) configuration. The initial budget
+   is 1,000 steps with validation every 100 on up to 4,096 sampled target tokens; when a holdout exists, early stopping
+   uses three checks without improvement. These are starting settings, not a
+   speed or quality guarantee. A large PDF needs more coverage than a short run.
+   A selected validation file overrides the editable validation text.
+5. Explicitly choose **Start training**. A new run replaces the working resume
+   checkpoint after startup succeeds; saved versions remain. Prefer the saved
+   **-best** validation snapshot over merely choosing the last step. Validation
+   loss measures text prediction, not truth. Test representative questions against
+   the original PDF before relying on any answer. Nothing changes the active model
+   until you choose **Use this model**.
+
+Preparation supports cancellation and same-tab reconnection after reload. It
+shares the analysis-job slot with comparison, indexing and library-search
+training. Limits: 256 MiB upload, 2,000 PDF pages, 1 MiB extracted UTF-8 text,
+1 GiB worker address space, 300 CPU seconds and a 600-second wall-clock watchdog.
+Split larger or particularly complex documents. The whole operation fails rather
+than silently truncating text when these size limits are exceeded. Preparation is
+disabled in shared preview. Private plaintext results remain in retained analysis
+job records until normal pruning or explicit offline deletion; workspace backups
+and clearing do not remove downloaded datasets or those job records. Unsubmitted
+editor changes are not recovered after reload; download your dataset first.
+
+### Scanned PDFs and OCR
+
+OCR is explicit and optional. Preparation's **OCR pages without text** uses the
+existing local English OCR backend. It does not install or download anything.
+Install Tesseract with English language data and the virtual-environment packages
+`tesserocr`, `pillow`, and `pypdfium2`; platform builds may also need Tesseract and
+Leptonica development libraries. For example, on Debian/Pi OS:
+
+```sh
+sudo apt install tesseract-ocr tesseract-ocr-eng libtesseract-dev libleptonica-dev
+.venv/bin/python -m pip install tesserocr pillow pypdfium2
+```
+
+Set `TESSDATA_PREFIX` to the directory containing `eng.traineddata` if needed.
+Native PDF text is preferred; only pages without text are rendered for OCR.
+Pages with a native page number but scanned body, or mixed image/text pages, can
+still lose content. Sparse-page warnings help reveal this; OCR such pages with a
+separate tool if necessary. Check names, numbers, tables and equations carefully.
+The **Use this file for cited answers instead** shortcut selects the original file
+in Teach Grove and still requires **Add material**; that library import does not
+use the preparation OCR checkbox. Use an already-OCRed PDF for scanned-library
+imports, or the existing `books.py --ocr` CLI workflow.
+
+For scripted extraction without changing model weights:
+
+```sh
+.venv/bin/python training_data.py manual.pdf reviewed-dataset.json
+# Optional: --ocr, --layout, --keep-headers, --rejoin
+```
+
+The JSON contains plaintext `content`, `validation`, and the quality report; keep
+it private. The CLI refuses to overwrite output and enforces text/page limits,
+but does not add the dashboard worker's memory/CPU/wall-clock isolation. Existing
+`tiny.py` workflows can use `--eval-every 100 --patience 3 --validation heldout.txt
+--best best.npz`; early stopping requires separate validation text. Patience and
+best-loss tracking restart for each invocation, including resume.
 
 ## Set up a chat model in Grove
 
@@ -37,7 +428,31 @@ If an Ollama service is already listening on local port 11434, Grove uses that s
 
 Select **Write a document** and a configured Ollama or GGUF chat model. Enter continuity notes and instructions, then generate a passage. Review or edit it and explicitly add it to the document; repeat to build scenes or chapters. You can also type directly or open a UTF-8 text file. No model is included, and small built-in Grove models and Local tools do not support this feature.
 
-The editor is **not automatically saved**. Download a project backup regularly, verify the download, and reopen its JSON file to restore the document, continuity notes, instructions and pending passage. Downloading text exports only the document. The browser may warn before leaving; warnings and downloads are not guaranteed. Project files and text exports are not included in Grove workspace backups. The editor is limited to 500,000 characters; appending also checks a 1 MiB UTF-8 limit, and imports are limited to 8 MiB. Split longer works into separate projects.
+
+
+**Optional browser recovery:** expand **Browser draft recovery** and explicitly
+enable it for the current workspace. After one second without edits, Grove
+stores the document, notes, instructions and pending passage in browser-local
+plaintext; closing the editor or leaving the page also attempts a save. Nothing
+is restored automatically: reopen Writing and choose **Restore recovery draft**.
+A saved draft awaiting your decision is not overwritten by new edits. Restoring
+into a nonempty editor requires confirmation. Recovery is separate from server
+chat history, training data, workspace backups and downloaded writing projects.
+
+Anyone using the same browser profile/origin may access this text. **Delete
+recovery copy** removes the current workspace's browser copy and turns recovery
+off, without clearing editor text or downloads. Clearing conversation memory
+alone does not delete browser recovery. Copies are scoped by workspace name,
+which is not an access-control mechanism. Storage denial/full quota, browser
+cleanup, crashes before saving, private browsing, or multiple tabs editing the
+same workspace can lose or overwrite recovery data. Keep verified downloads.
+Recovery accepts up to 500,000 document characters and 1 MiB UTF-8, plus the
+existing notes/instruction/passage limits. Oversized edits leave the previous
+copy unchanged and show a warning. Switching writing workspaces requires
+confirmation before clearing nonempty editor content; an in-flight writing
+operation must finish before the editor can switch.
+
+The editor is **not automatically saved by default**. Download a project backup regularly, verify the download, and reopen its JSON file to restore the document, continuity notes, instructions and pending passage. Downloading text exports only the document. The browser may warn before leaving; warnings and downloads are not guaranteed. Project files and text exports are not included in Grove workspace backups. The editor is limited to 500,000 characters; appending also checks a 1 MiB UTF-8 limit, and imports are limited to 8 MiB. Split longer works into separate projects.
 
 Each generation requires confirmation and sends only the instructions (up to 300 UTF-8 bytes), notes (up to 500 bytes), and a selectable ending of the document (0–1,000 bytes) to the selected model. The GGUF path has a smaller 600-byte combined serialized prompt limit and a 256-token response budget; Ollama uses 512 output tokens. The passage can end abruptly, repeat content or contradict earlier chapters; the model does not see the entire manuscript. Maintain and revise continuity notes yourself, verify output, and use multiple passages for longer chapters. A model endpoint or its logs may retain what you send. Writing generation is disabled in shared preview.
 
@@ -210,7 +625,31 @@ From the repository root on Pi OS with python3-venv installed, run `./install.sh
 
 Edit settings.json and restart. Add named paths to `models`, e.g. `{"Tiny":"compact.npz","Chat":"assistant.gguf"}`. Only configured files appear. Profiles supply a GGUF system prompt or a tiny model prefix (can be truncated by context). The tiny model needs known input characters. The last six pairs are replayed per session. Try `recall`, `current time`, or a keyword from `knowledge`. Local tools needs no weights. To monitor training, run `.venv/bin/python -u tiny.py example.txt new.npz > training.log` separately. Dashboard shows the latest log line, not a job scheduler.
 
-Terminal: `.venv/bin/python assistant.py --model Tiny --session default` after configuring Tiny; `/exit` quits. Set `vosk` to a model directory, `speaker` to true, `camera` to a TFLite path and `labels` to its labels file to enable corresponding controls. See optional dependencies above. `--wake 'hey grove'` in assistant.py continuously records five-second chunks and requires that spoken prefix plus command in the same chunk; Ctrl-C stops. Not an always-on low-power detector. Say “hey grove camera” for a single classification. For an optional resistor-protected LED only, install gpiozero with an appropriate Pi backend and set `led_pin` to its BCM number. Only normalized “lights on” and “lights off” trigger output. Leave null to disable. Hardware settings are shared by local sessions.
+### Terminal console
+
+Run `.venv/bin/python assistant.py` for local tools, or
+`.venv/bin/python assistant.py --model Tiny --session default` after configuring Tiny.
+Interactive terminals show the active session/model/profile, labeled answers,
+routing and elapsed request time. There is no animation, polling loop, new UI
+dependency, or console-written history file. Existing chat history still uses
+`assistant.db`.
+
+- `/help` lists console controls; `/models` and `/profiles` list valid selections.
+- `/model NAME`, `/profile NAME`, and `/session NAME` switch without restarting.
+  Names may contain spaces; switching sessions does not erase history.
+- `/status` shows current selections and the loaded local model.
+- `/release` releases local inference and cached speech models, not model files,
+  history, or Ollama's resident models. The next local inference reloads as needed.
+- `/exit`, `/quit`, Ctrl-D or Ctrl-C close the console and release local inference.
+  Blank lines are ignored; ordinary assistant commands still pass through.
+
+`--plain` removes the banner, colors and answer decorations. Redirected input or
+output automatically uses quiet plain output without prompts. `NO_COLOR` or
+`TERM=dumb` disables color while retaining the interactive layout. Answers keep
+their original line breaks and indentation; terminal control sequences in
+responses are removed. Voice wake mode retains its existing presentation.
+
+ Set `vosk` to a model directory, `speaker` to true, `camera` to a TFLite path and `labels` to its labels file to enable corresponding controls. See optional dependencies above. `--wake 'hey grove'` in assistant.py continuously records five-second chunks and requires that spoken prefix plus command in the same chunk; Ctrl-C stops. Not an always-on low-power detector. Say “hey grove camera” for a single classification. For an optional resistor-protected LED only, install gpiozero with an appropriate Pi backend and set `led_pin` to its BCM number. Only normalized “lights on” and “lights off” trigger output. Leave null to disable. Hardware settings are shared by local sessions.
 
 ### Teach and retrieve without retraining
 
@@ -544,7 +983,7 @@ Use **Train library search** or `.venv/bin/python books.py --session school --em
 
 `/trace Mira > -builder > location` follows links with evidence. Use `-` to go backwards. Up to six steps, eight values per lookup, twelve retained paths; use the relation names `author`, `builder`, `designer`, `founder`, `inventor`, `creator`, `resource`, `location` or a role plus ` year`. `/steps 2` lists the first 30 explicitly marked procedure lines from book 2. The graph attempts to resolve He/She to the previous actor and It to the previous object in the same passage (at most two continuations). This heuristic can misattribute references. No general narrative reasoning is implied.
 
-Optional English OCR for CLI imports (not web uploads): install `tesserocr`, `pillow`, `pypdfium2` in the virtual environment and Tesseract English data on the system. Platform-specific builds may require Tesseract and Leptonica development libraries. Point `TESSDATA_PREFIX` at the directory containing `eng.traineddata` (e.g. from https://github.com/tesseract-ocr/tessdata_fast). Run:
+Optional English OCR for CLI imports and guided training preparation (not Teach Grove library web uploads): install `tesserocr`, `pillow`, `pypdfium2` in the virtual environment and Tesseract English data on the system. Platform-specific builds may require Tesseract and Leptonica development libraries. Point `TESSDATA_PREFIX` at the directory containing `eng.traineddata` (e.g. from https://github.com/tesseract-ocr/tessdata_fast). Run:
 
 ```sh
 TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata .venv/bin/python books.py --session school --ocr scan.pdf diagram.png

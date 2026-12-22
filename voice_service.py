@@ -1,10 +1,14 @@
 """Headless local voice loop. Audio stays in RAM and is paused for playback."""
+from cpu_policy import configure_cpu_threads
+configure_cpu_threads()  # Before tools/assistant can import numerical backends.
 from collections import deque
 from contextlib import ExitStack, contextmanager
 from array import array
 import json
 from pathlib import Path
 import subprocess
+import select
+from peripheral_process import run as run_device, stop as stop_device
 from time import monotonic
 from tools import due_reminders
 
@@ -60,15 +64,16 @@ def microphone():
     try:
         yield proc.stdout
     finally:
-        proc.terminate()
-        proc.stdout.close()
-        proc.wait()
+        try:
+            stop_device(proc)
+        finally:
+            proc.stdout.close()
 
 
 def play(message, options):
     print(message,flush=True)
-    subprocess.run(['espeak-ng','-v',options.get('voice','en-us'),'-s',str(options.get('speed',160)),
-                    '-a',str(options.get('volume',100)),'--stdin'],input=message,text=True,check=True)
+    run_device(['espeak-ng','-v',options.get('voice','en-us'),'-s',str(options.get('speed',160)),
+                    '-a',str(options.get('volume',100)),'--stdin'],input=message,text=True,timeout=min(300, 10+len(message)/5))
 
 
 def run(config):
@@ -99,10 +104,21 @@ def run(config):
             message = command = None
             speech.reset()
             with microphone() as audio:
+                pending_audio = bytearray()
+                frame_deadline = monotonic()+5
                 while True:
-                    frame = audio.read(640)
-                    if len(frame)!=640:
+                    remaining = frame_deadline-monotonic()
+                    if remaining <= 0 or not select.select([audio], [], [], remaining)[0]:
+                        raise RuntimeError('Microphone stalled; check the recording device')
+                    chunk = audio.read1(640-len(pending_audio))
+                    if not chunk:
                         raise RuntimeError('Microphone stream ended')
+                    pending_audio.extend(chunk)
+                    if len(pending_audio)<640:
+                        continue
+                    frame = bytes(pending_audio)
+                    pending_audio.clear()
+                    frame_deadline = monotonic()+5
                     now = monotonic()
                     if led is not None:
                         led.value = now<wake.until

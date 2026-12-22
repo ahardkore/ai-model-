@@ -2,6 +2,14 @@
 
 from http.client import HTTPConnection, HTTPException
 import json
+import os
+import socket
+import threading
+from cpu_policy import inference_threads
+
+MAX_RESPONSE = 1024 * 1024
+REQUEST_TIMEOUT = 180
+DEFAULT_OUTPUT = 512
 
 
 def complete(tag, question, policy, recent, context=8192, max_tokens=None):
@@ -17,11 +25,36 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None):
         model=tag,
         messages=messages,
         stream=False,
-        options=dict(num_ctx=int(context), temperature=0),
+        options=dict(num_ctx=int(context), num_thread=inference_threads(), temperature=0),
     )
-    if max_tokens is not None:
-        payload["options"]["num_predict"] = int(max_tokens)
-    conn = HTTPConnection("127.0.0.1", 11434, timeout=180)
+    keep_alive = os.environ.get('GROVE_OLLAMA_KEEP_ALIVE')
+    if keep_alive is not None:
+        try:
+            seconds = int(keep_alive)
+        except ValueError as error:
+            raise ValueError('GROVE_OLLAMA_KEEP_ALIVE must be 0–86400 seconds') from error
+        if not 0 <= seconds <= 86400:
+            raise ValueError('GROVE_OLLAMA_KEEP_ALIVE must be 0–86400 seconds')
+        payload['keep_alive'] = seconds
+    tokens = DEFAULT_OUTPUT if max_tokens is None else int(max_tokens)
+    if not 1 <= tokens <= 4096:
+        raise ValueError('Output budget must be between 1 and 4096 tokens')
+    payload['options']['num_predict'] = tokens
+    conn = HTTPConnection("127.0.0.1", 11434, timeout=REQUEST_TIMEOUT)
+    response_socket = [None]
+    expired = threading.Event()
+    def expire():
+        expired.set()
+        sock = conn.sock or response_socket[0]
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        conn.close()
+    timer = threading.Timer(REQUEST_TIMEOUT, expire)
+    timer.daemon = True
+    timer.start()
     try:
         conn.request(
             "POST",
@@ -30,7 +63,19 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None):
             {"Content-Type": "application/json"},
         )
         response = conn.getresponse()
-        data = json.loads(response.read())
+        # Capture the response socket too: HTTPConnection may detach it when
+        # the peer advertises Connection: close.
+        if conn.sock is None and getattr(response, 'fp', None) is not None:
+            raw = getattr(response.fp, 'raw', None)
+            response_socket[0] = getattr(raw, '_sock', None)
+        if expired.is_set():
+            raise ValueError('Ollama chat exceeded its total time limit')
+        raw_data = response.read(MAX_RESPONSE + 1)
+        if expired.is_set():
+            raise ValueError('Ollama chat exceeded its total time limit')
+        if len(raw_data) > MAX_RESPONSE:
+            raise ValueError('Ollama response exceeds the 1 MiB limit')
+        data = json.loads(raw_data)
         if not isinstance(data, dict):
             raise ValueError("Unexpected Ollama response.")
         if response.status != 200 or data.get("error"):
@@ -45,4 +90,5 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None):
             "Cannot read Ollama chat. Check ollama serve and ollama list on the Grove host."
         ) from exc
     finally:
+        timer.cancel()
         conn.close()

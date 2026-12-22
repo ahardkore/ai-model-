@@ -62,6 +62,8 @@ def run_tests(workspace, drafts=None):
     if not enabled:
         raise ValueError(image)
     listing = workspace.list_files(limit=201)
+    if listing.get('errors'):
+        raise ValueError('Project scan incomplete; could not read: ' + ', '.join(listing['errors'][:5]))
     if listing['limited'] or len(listing['files']) > 200:
         raise ValueError('Project exceeds the 200-file scan limit; use a smaller project folder.')
     if drafts is None:
@@ -152,22 +154,31 @@ def run_tests(workspace, drafts=None):
                         break
                 if reason:
                     break
-            if reason:
-                try:
-                    subprocess.run(['docker', '--host', SOCKET, 'rm', '-f', name],
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, timeout=5, check=False)
-                except (OSError, subprocess.TimeoutExpired):
-                    reason += ' Container cleanup could not be confirmed; check Docker.'
-                process.kill()
+        except Exception as error:
+            reason = 'Runner failed: ' + str(error)
+        finally:
+            selector.close()
+            # The container may outlive its CLI, including after read errors or
+            # early EOF. Always attempt removal and inspect Docker's exit code.
             try:
+                cleanup = subprocess.run(['docker', '--host', SOCKET, 'rm', '-f', name],
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.PIPE, timeout=5, check=False)
+                # --rm may already have removed a normally exited container.
+                absent = b'No such container:' in (getattr(cleanup, 'stderr', b'') or b'')
+                if cleanup.returncode and not absent:
+                    reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
+            except (OSError, subprocess.TimeoutExpired):
+                reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
+            try:
+                if reason and process.poll() is None:
+                    process.kill()
                 status = process.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 process.kill()
                 status = process.wait(timeout=5)
-        finally:
-            selector.close()
-            process.stdout.close()
+            finally:
+                process.stdout.close()
         return {'status': status, 'output': output.decode('utf-8', errors='replace'),
                 'draft_files': sorted(drafts),
                 'message': reason or ('Tests finished successfully.' if status == 0 else 'Tests failed or the container could not start.')}

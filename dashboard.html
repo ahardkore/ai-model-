@@ -1,581 +1,1275 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grove · Your personal assistant</title>
-<style>
-:root{color-scheme:light;--ink:#17372e;--muted:#62766d;--forest:#194b3b;--forest-dark:#123b30;--lime:#d8f3aa;--paper:#fbfcf8;--line:#dce6da;--soft:#eef5eb;--warm:#f6f3e9;--orange:#a64127}
-*{box-sizing:border-box}body{margin:0;background:#f3f6ef;color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.52;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #80b85b;outline-offset:3px}button,input,select,textarea{border:1px solid #cfddd0;background:#fff;border-radius:10px}button{min-height:42px;padding:9px 14px;font-weight:650}button:hover:not(:disabled){background:#eef6e9;border-color:#a9c8a4}input,select,textarea{padding:11px 12px;min-width:0}textarea{width:100%;resize:vertical}label{display:block;font-size:13px;font-weight:650;color:#50675b}label input:not([type=checkbox]),label select{display:block;width:100%;margin-top:6px}p{margin:0;color:var(--muted)}h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.035em}h2{font-size:19px}h3{font-size:18px}a{color:#276b4e}small{color:var(--muted)}[hidden]{display:none!important}
-.topbar{background:var(--forest-dark);color:#fff}.topbar-inner{max-width:1380px;margin:auto;padding:17px 5%;display:flex;align-items:center;gap:12px}.brand-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#d9f1be;color:#1b563c}.brand-mark svg{width:23px;height:23px}.brand-name{font-weight:800;font-size:20px;letter-spacing:-.05em}.brand-sub{font-size:12px;color:#c6d9cb;margin-top:-2px}.top-actions{display:flex;align-items:center;gap:14px;margin-left:auto}.connection{font-size:12px;color:#d0e5cf;white-space:nowrap}.topbar button{background:transparent;border-color:#658678;color:white;font-size:13px}.topbar button:hover:not(:disabled){background:#2b5c48;border-color:#94b49e}
-main{max-width:1380px;margin:auto;padding:38px 5% 60px}.intro{display:flex;align-items:end;justify-content:space-between;gap:24px}.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:#5d8467;margin-bottom:9px}.intro h1{font-size:clamp(30px,4vw,43px);font-weight:760}.intro p{margin-top:8px;font-size:15px}.intro-note{display:flex;align-items:center;gap:9px;font-size:12px;color:#647c6d}.intro-note span{width:8px;height:8px;background:#80b56a;border-radius:50%}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:22px;margin-top:26px;align-items:start}.card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 24px #24452f08}.chat-card{overflow:hidden;min-width:0}.chat-head{display:flex;gap:12px;align-items:center;padding:19px 22px;border-bottom:1px solid #edf2eb}.chat-avatar{width:41px;height:41px;display:grid;place-items:center;background:#e4f3d6;border-radius:13px;color:#347448;font-size:18px}.chat-heading h2{font-size:16px}.chat-heading p{font-size:12px;margin-top:2px}.chat-head-actions{margin-left:auto;display:flex;align-items:center;gap:10px}.badge{font-size:11px;font-weight:700;color:#416a4a;background:#edf7e6;border-radius:100px;padding:6px 10px}.quiet{background:transparent;border-color:transparent;color:#526c5d;font-size:13px}.chat-body{padding:0 22px 18px}.feed{min-height:360px;height:46vh;max-height:570px;overflow-y:auto;padding:20px 0;overflow-wrap:anywhere}.bubble{background:#f0f5ee;border:1px solid #e4ede1;border-radius:4px 15px 15px 15px;padding:13px 16px;width:fit-content;max-width:83%;margin:10px 0;line-height:1.55;white-space:pre-wrap}.bubble.user{margin-left:auto;background:#205c46;border-color:#205c46;color:white;border-radius:15px 4px 15px 15px}.empty-state{max-width:470px;margin:34px auto;text-align:center}.empty-icon{width:72px;height:72px;border-radius:24px;background:#edf6e6;margin:0 auto 19px;display:grid;place-items:center;color:#398057}.empty-icon svg{width:36px;height:36px}.empty-state h3{font-size:23px}.empty-state p{margin:9px auto 0;max-width:380px;font-size:14px}.suggestions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:22px}.suggestions button{font-size:12px;border-radius:30px;background:#fff;min-height:38px}.composer{border:1px solid #cbdccc;border-radius:14px;padding:6px;display:flex;align-items:center;gap:6px;box-shadow:0 4px 14px #243c2c09}.composer:focus-within{border-color:#80ad83;box-shadow:0 0 0 3px #e0efdc}.composer input{flex:1;border:0;box-shadow:none;outline:0;min-width:0}.composer button{border:0}.send{background:var(--forest)!important;color:#fff;display:flex;align-items:center;gap:8px;padding:10px 16px}.send:hover:not(:disabled){background:#296b50!important}.send svg{width:15px}.composer-foot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:11px;color:#7b8b7e}.status-line{color:#68816d}#err{color:var(--orange);font-size:13px}#due{white-space:pre-wrap;background:#fff6e7;color:#795421;padding:12px 15px;border-radius:10px;margin-top:14px;overflow-wrap:anywhere}.response-details{margin-top:4px;font-size:11px;color:#788b7b}.response-details summary{cursor:pointer}.response-details p{font-size:12px;margin-top:5px}
-.sidebar{display:grid;gap:16px}.side-card{padding:21px}.side-card h2{font-size:16px}.side-card .support{font-size:12px;margin-top:5px}.quick-list{display:grid;gap:8px;margin-top:16px}.quick{width:100%;display:flex;text-align:left;align-items:center;gap:11px;padding:11px;background:#f8faf6;border-color:#edf2e9}.quick-icon{flex:none;width:35px;height:35px;border-radius:11px;display:grid;place-items:center;background:#e9f2e4;color:#3e7954;font-size:18px}.quick-copy{display:grid;gap:1px}.quick-copy strong{font-size:13px}.quick-copy small{font-size:11px;font-weight:400}.quick .arrow{margin-left:auto;font-size:16px;color:#92a894}.tip{background:#edf5e7;border-color:#e1ecd9}.tip .eyebrow{margin-bottom:7px}.tip p{font-size:13px;color:#526d5a}.tip strong{color:#294e39}.settings{margin-top:16px;border-top:1px solid #edf2eb;padding-top:13px}.settings summary,.tool-panel>summary,.advanced>summary{cursor:pointer;font-weight:700;list-style:none}.settings summary::-webkit-details-marker,.tool-panel>summary::-webkit-details-marker,.advanced>summary::-webkit-details-marker{display:none}.settings summary::after,.tool-panel>summary::after,.advanced>summary::after{content:'+';float:right;color:#719079;font-size:18px;line-height:1}.settings[open]>summary::after,.tool-panel[open]>summary::after,.advanced[open]>summary::after{content:'−'}.settings label{margin-top:13px}.settings-help{font-size:12px;line-height:1.5;margin-top:10px}.settings-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}.settings-actions button{font-size:12px;flex:1}.device-details{margin-top:12px}.device-details summary{font-size:12px;cursor:pointer;color:#54715f}.device-inner{margin-top:12px;padding:14px;border-radius:12px;background:#f7faf5}.device-inner .row{font-size:12px;margin:9px 0}.device-inner p{font-size:11px}.device-inner meter{width:100%;accent-color:#77aa5e}#log{overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace;margin-top:8px}
-.tools{border-top:1px solid #edf2eb;background:#fbfcfa;padding:18px 22px 22px}.tools-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.tools-top h2{font-size:14px}.tools-top p{font-size:12px}.tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tool-panel{border:1px solid #e2ebe0;background:#fff;border-radius:12px;padding:13px 14px;min-width:0}.tool-panel>summary{font-size:13px}.tool-panel[open]{grid-column:1/-1}.tool-panel p,.advanced p{font-size:13px;line-height:1.55;margin:10px 0}.tool-panel textarea,.tool-panel input:not([type=checkbox]),.tool-panel select{max-width:100%;margin:5px 0}.tool-panel button,.advanced button{font-size:12px;margin:4px 4px 4px 0}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.right{margin-left:auto}.advanced{border:1px solid #e0e9de;border-radius:12px;padding:13px;margin:14px 0}.advanced>summary{font-size:13px;color:#42664e}.notice{color:#9b4d31}
-dialog{width:min(680px,94vw);max-height:90vh;border:1px solid #d6e4d5;border-radius:20px;padding:25px;color:var(--ink);box-shadow:0 24px 80px #102d2540}dialog::backdrop{background:#102d2599}dialog p{font-size:13px;margin:9px 0}dialog .row{margin:10px 0}dialog textarea{margin:7px 0}dialog label{margin:12px 0}dialog button{white-space:normal}dialog a{font-size:12px}dialog hr{border:0;border-top:1px solid #e5ece3;margin:20px 0}.dialog-head{display:flex;align-items:center;gap:12px}.dialog-head button{margin-left:auto}.dialog-lead{max-width:540px}.dialog-section{background:#f8faf6;border:1px solid #e8efe5;border-radius:14px;padding:16px;margin-top:16px}#hub{width:min(760px,96vw)}#hub nav{display:flex;gap:6px;flex-wrap:wrap;margin:17px 0}#hub nav button{font-size:12px;min-height:38px}#hub nav button[aria-pressed=true]{background:var(--forest);border-color:var(--forest);color:white}#hub article{padding:13px;margin:9px 0;border:1px solid #e5ede3;border-radius:12px;overflow-wrap:anywhere}#codeDialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f4f7f2;padding:12px;border-radius:8px;font:12px/1.5 ui-monospace,monospace}#hub pre{white-space:pre-wrap;font:13px/1.5 system-ui;overflow-wrap:anywhere}#hub .row input:not([type=checkbox]),#hub .row select{flex:1;min-width:140px}#hub input[type=checkbox]{accent-color:var(--forest)}#hub .row span{flex:1}#hub p{white-space:pre-line;overflow-wrap:anywhere}#hubMessage{color:var(--orange)}#charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}#charts article{background:#f7faf5;margin:0}#charts svg{width:100%}#charts b{font-size:21px}#dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#notice{position:sticky;bottom:0;background:#fff;color:#934c30;padding:5px}#studio input[type=file]{max-width:100%}#studio .row select{min-width:0;flex:1}
-@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr) 250px}.intro-note{display:none}}@media(max-width:720px){.topbar-inner{padding:14px 5%}.brand-sub{display:none}.top-actions{gap:7px}.topbar button{font-size:12px;padding:8px 10px}.connection{font-size:11px}main{padding:28px 4% 42px}.layout{grid-template-columns:1fr;gap:15px;margin-top:20px}.sidebar{grid-row:2}.side-card{padding:17px}.quick-list{grid-template-columns:repeat(3,minmax(0,1fr))}.quick{display:grid;justify-items:start;gap:7px}.quick .arrow{display:none}.quick-copy small{display:none}.feed{height:42vh;min-height:300px}.chat-head,.chat-body{padding-left:16px;padding-right:16px}.tools{padding:16px}.chat-head-actions .badge{display:none}.chat-head-actions button{padding:7px}.composer-foot{flex-wrap:wrap}.intro h1{font-size:30px}dialog{padding:18px}#dims{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:380px){.topbar button{max-width:105px}.quick-list{grid-template-columns:1fr}.quick{display:flex}.quick-copy small{display:block}.tool-grid{grid-template-columns:1fr}.tool-panel[open]{grid-column:auto}}
-</style>
-</head>
-<body>
-<header class="topbar"><div class="topbar-inner">
-  <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="currentColor"><path d="M16 33Q0 32 1 17Q17 17 16 33M20 33Q36 32 35 17Q19 17 20 33M18 22Q5 11 18 0Q31 11 18 22"/></svg></div>
-  <div><div class="brand-name">grove</div><div class="brand-sub">YOUR PERSONAL ASSISTANT</div></div>
-  <div class="top-actions"><span id="online" class="connection" role="status">Connecting…</span><button id="openStudio" type="button">Advanced tools</button></div>
-</div></header>
-<main>
-  <div class="intro"><div><div class="eyebrow">A little help, right here</div><h1>What can we do together?</h1><p>Ask a question, make a plan, or get help with your documents.</p></div><div class="intro-note"><span></span> Your space to think and get things done</div></div>
-  <div class="layout">
-    <section class="card chat-card" aria-label="Conversation with Grove">
-      <div class="chat-head"><div class="chat-avatar" aria-hidden="true">✳</div><div class="chat-heading"><h2>Chat with Grove</h2><p>Start with a question or pick an idea below</p></div><div class="chat-head-actions"><span id="badge" class="badge">Built-in tools</span><button class="quiet" id="clear" type="button">Clear memory</button></div></div>
-      <div class="chat-body">
-        <div hidden id="due" role="status"></div><div id="feed" class="feed" aria-live="polite" aria-label="Recent conversation"></div>
-        <div id="err" role="alert"></div><div id="info" class="status-line" role="status">Ready when you are</div>
-        <form class="composer"><input id="text" placeholder="Type your message…" aria-label="Your message" autocomplete="off"><button type="button" hidden id="mic">Use microphone</button><button type="button" hidden id="cam">Use camera</button><button id="send" class="send" type="submit">Send <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5"/></svg></button></form>
-        <div class="composer-foot"><span>Grove can make mistakes. Check important answers.</span><span>Showing recent messages</span></div>
-        <details class="response-details"><summary>About the last answer</summary><p id="routeDetail">Details will appear after you ask a question.</p></details>
-      </div>
-      <div class="tools"><div class="tools-top"><div><h2>A little more help</h2><p>Open a tool when you need it.</p></div></div>
-        <div class="tool-grid">
-          <details class="tool-panel" id="bookPanel"><summary>Teach Grove with a document</summary>
-            <p><strong>1. Choose your material.</strong> Add text files, PDFs with selectable text, EPUBs, Word documents, or CSV files. Use only material you have permission to use.</p><p>Grove can search this material for relevant passages. This does not change the model itself. The files stay in this workspace and are not included in workspace backups.</p>
-            <label for="bookFiles">Choose one or more files</label><input type="file" id="bookFiles" multiple accept=".txt,.md,.pdf,.epub,.docx,.csv">
-            <div class="row"><button id="importBooks">Add material</button><button id="listBooks">Show my books</button><button id="cancelBook" disabled>Cancel import</button></div><p id="bookResult" role="status" style="white-space:pre-wrap"></p>
-            <p>In a shared demo, use public sample files only. Imported books belong to the current workspace; clearing its memory removes them.</p>
-            <div class="learn-next"><p><strong>2. Ask about your material.</strong> After adding your files, enter a question to find relevant passages in the conversation above. Results may not answer your question; check the original material.</p><label for="learnQuestion">Your question</label><div class="row"><input id="learnQuestion" placeholder="What does the document say about…?"><button id="learnAsk" type="button">Find passages</button></div></div><p>Want to change a model’s weights instead? <button id="openTraining" type="button">Train a small model</button></p><details class="advanced"><summary>More ways to explore books</summary><p>Use the number shown in “Show my books” to choose a book.</p>
-              <label for="volume">Book number</label><input id="volume" type="number" min="1" value="1"><div class="row"><button id="outline">Outline</button><button id="digest">Summary</button><button id="quiz">Study cards</button><button id="timeline">Timeline</button><button id="conflicts">Compare facts</button></div>
-              <p>For spreadsheets, choose the book number above and enter a calculation.</p><input id="tableQuery" aria-label="Question about a spreadsheet" placeholder="sum Profit where Region = West"><button id="tableAsk">Ask about table</button>
-              <p>Optional search tools may require separately installed components. They can take time to prepare.</p><button id="indexBooks">Prepare paragraph search</button><button id="embedLibrary">Improve library search</button><button id="cancelLibraryTraining" disabled>Cancel search setup</button>
-              <label for="choiceQuestion">Question about your books</label><input id="choiceQuestion" placeholder="Which planet is called the Red Planet?"><div class="row"><button id="adaptBooks">Find supporting passages</button><button id="readBooks">Find an answer (optional reader)</button></div>
-              <label for="bookOptions">Possible answers, one per line</label><textarea id="bookOptions" rows="3" placeholder="Venus&#10;Mars&#10;Saturn"></textarea><button id="bookChoice">Compare answers</button><p>Answers and summaries can be wrong. Check the original text.</p>
-            </details>
-          </details>
-          <details class="tool-panel" id="stemPanel"><summary>Math &amp; science</summary><p>Ask in chat, for example: “What is the wave speed if frequency is 2 kHz and wavelength is 50 cm?” Or choose a topic below. Natural-language recognition covers selected question formats, not every wording.</p><div class="row"><label>Topic<select id="stemMode"><option value="math">Math</option><option value="word">Word problems (experimental)</option><option value="science">Science formulas</option><option value="convert">Convert units</option><option value="chem">Chemistry</option><option value="bio">Life science</option></select></label><label>What would you like to do?<select id="stemOp"></select></label></div><p id="stemHint"></p><div id="stemFields"></div><div class="row"><button id="stemRun">Calculate</button><button id="stemHelp">See examples</button></div></details>
-          <details class="tool-panel"><summary>Ask about a passage</summary><p>Paste a short piece of text and ask a question about it. Check the original passage—the answer is a best guess.</p><label for="passage">Your passage</label><textarea id="passage" rows="4" placeholder="Mira built Solis in 2018. Solis is located in Bergen."></textarea><label for="extractQuery">Your question</label><input id="extractQuery" placeholder="When was Solis built?"><div class="row"><button id="adaptPassage">Find an answer</button><button id="studyPassage">Remember this passage</button></div><details class="advanced"><summary>More reading tools</summary><p>These alternative readers are experimental; one requires an optional component.</p><button id="extractAnswer">Try compact reader</button><button id="mobileAnswer">Try optional reader</button></details></details>
-          <details class="tool-panel" id="packPanel"><summary>Reference collections</summary><p>Browse optional collections of facts available on your device. Installing or removing one affects everyone using this dashboard.</p><p id="packTotal"></p><label for="packQ">What would you like to look up?</label><div class="row"><input id="packQ" value="iron | symbol"><button id="packAsk">Look up</button></div><label for="packName">Choose a collection</label><select id="packName" style="width:100%"></select><p id="packInfo" style="overflow-wrap:anywhere"></p><div class="row"><button id="packChange">Install</button><button id="packSearch">Search collection</button></div><p id="packMsg" role="status"></p><details class="advanced"><summary>Advanced examples</summary><p>Ask a question in chat, such as “Who wrote Pride and Prejudice?” For direct commands, try <code>/sources Who painted the Mona Lisa?</code> or <code>/graph relations</code>. Always check sources.</p></details></details>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grove · Your personal assistant</title>
+    <link rel="stylesheet" href="/assets/dashboard.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="currentColor">
+            <path
+              d="M16 33Q0 32 1 17Q17 17 16 33M20 33Q36 32 35 17Q19 17 20 33M18 22Q5 11 18 0Q31 11 18 22"
+            />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">grove</div>
+          <div class="brand-sub">YOUR PERSONAL ASSISTANT</div>
+        </div>
+        <div class="top-actions">
+          <span id="online" class="connection" role="status">Connecting…</span
+          ><button id="openStudio" type="button">Model studio</button>
         </div>
       </div>
-    </section>
-    <aside class="sidebar" aria-label="Workspace tools">
-      <article class="card side-card"><h2>Your workspace</h2><p class="support">A few useful places to get started.</p><div class="quick-list">
-        <button class="quick" id="quickBooks" type="button"><span class="quick-icon" aria-hidden="true">▤</span><span class="quick-copy"><strong>Teach Grove</strong><small>Add material and ask questions</small></span><span class="arrow" aria-hidden="true">›</span></button>
-        <button class="quick" id="openProject" type="button"><span class="quick-icon" aria-hidden="true">✓</span><span class="quick-copy"><strong>Tasks &amp; notes</strong><small>Keep track of what matters</small></span><span class="arrow" aria-hidden="true">›</span></button>
-        <button class="quick" id="openWriting" type="button"><span class="quick-icon" aria-hidden="true">✎</span><span class="quick-copy"><strong>Write a document</strong><small>Draft stories and chapters in passages</small></span><span class="arrow" aria-hidden="true">›</span></button>
-        <button class="quick" id="openCode" type="button"><span class="quick-icon" aria-hidden="true">⌘</span><span class="quick-copy"><strong>Build an app</strong><small>Draft and review file changes</small></span><span class="arrow" aria-hidden="true">›</span></button>
-        <button class="quick" id="quickMath" type="button"><span class="quick-icon" aria-hidden="true">⌁</span><span class="quick-copy"><strong>Math &amp; science</strong><small>Work through a calculation</small></span><span class="arrow" aria-hidden="true">›</span></button>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <div class="eyebrow">A little help, right here</div>
+          <h1>What can we do together?</h1>
+          <p>Ask a question, make a plan, or get help with your documents.</p>
+        </div>
+        <div class="intro-note">
+          <span></span> Your space to think and get things done
+        </div>
       </div>
-      <details class="settings"><summary>Conversation settings</summary><p class="settings-help">The built-in tools handle simple tasks. For open-ended chat, select an installed chat model.</p><details><summary>Install a chat model</summary><p>Grove installs its own Ollama runtime and chat model for Linux x86-64 or ARM64 (including Raspberry Pi 4/5). Setup needs internet and at least 13 GiB free disk space. Runtime download is about 2 GB, plus the model. If Ollama is already running locally, Grove uses it.</p><label>Model size<select id="chatSetupSize"><option value="compact">Compact · Qwen2.5 0.5B · about 400 MB</option><option value="standard">Standard · Qwen2.5 1.5B · about 1 GB</option></select></label><p>Compact is a starting point for Raspberry Pi; standard generally needs more memory. Both are limited and may write poor or inconsistent prose. Ollama downloads model files; sizes may change.</p><div class="row"><button id="chatSetup" type="button">Download chat model</button><button id="chatSetupCancel" type="button" disabled>Cancel</button><button id="chatSetupRetry" type="button" hidden>Reconnect</button></div><p id="chatSetupStatus" role="status"></p></details><label>Chat option<select id="model"></select></label><label>Response style<select id="profile"></select></label><label>Workspace name<input type="text" id="session" value="default" maxlength="48"></label><p class="settings-help">A workspace keeps its own conversation, notes, tasks, and imported books. A name is not a password.</p><label hidden id="voice"><input type="checkbox" id="speak"> Read answers aloud</label><div class="settings-actions"><button id="openDevice">Device details</button></div></details>
-      </article>
-      <article class="card side-card tip"><div class="eyebrow">A useful thing to know</div><p><strong>Make it yours.</strong> Ask Grove to remember a note, help with a calculation, or work with a document you add.</p></article>
-      <details class="card side-card device-details"><summary>Device &amp; activity</summary><div class="device-inner" id="machine"><p id="board"></p><div class="row">Memory used <b class="right" id="ram"></b></div><meter id="bar" aria-label="Memory used"></meter><div class="row">Processor load <b class="right" id="load"></b></div><div class="row">Temperature <b class="right" id="temp"></b></div><p id="log">No recent activity</p></div></details>
-    </aside>
-  </div>
-</main>
-<template id="welcome"><div id="empty" class="empty-state"><div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 30C8 28 5 20 6 10c8 0 13 4 12 14M18 30c10-2 13-10 12-20-8 0-13 4-12 14M18 31V16"/></svg></div><h3>Hi, I’m Grove.</h3><p>Let’s start with something simple. Built-in tools handle tasks and calculations; choose an installed chat option in settings for open-ended conversation.</p><div class="suggestions"><button type="button">Show my tasks</button><button type="button">Calculate 24 times 7</button><button type="button">Remind me tomorrow at noon to check the battery</button></div></div></template>
-<dialog id="hub" aria-labelledby="hubTitle"><div class="dialog-head"><div><div class="eyebrow">Your space</div><h2 id="hubTitle">Tasks, notes &amp; more</h2></div><button class="quiet" onclick="$('hub').close()">Close</button></div><p>Workspace: <strong id="projectTitle"></strong></p>
-<nav aria-label="Workspace sections"><button data-tab="boardTab">Tasks</button><button data-tab="memoryTab">Notes &amp; preferences</button><button data-tab="historyTab">Past conversations</button><button data-tab="healthTab">Device</button><button data-tab="backupTab">Back up</button></nav><p id="hubMessage" role="status"></p>
-<div id="boardTab"><p id="overview"></p><div class="row"><input id="taskText" placeholder="What do you need to do?" aria-label="New task"><input type="datetime-local" id="taskDate" aria-label="Optional reminder date and time"><button id="createTask">Add task</button></div><div id="taskList"></div></div>
-<div id="memoryTab"><p>Save notes, answers to specific questions, or preferences for how Grove should respond.</p><label for="entryType">What would you like to save?</label><select id="entryType"><option value="notes">A note</option><option value="facts">An answer</option><option value="preferences">A preference</option></select><label for="entryTitle">Name or question</label><input type="text" id="entryTitle"><label for="entryBody">What should Grove remember?</label><textarea rows="3" id="entryBody" placeholder="Write it here"></textarea><button id="saveEntry">Save</button><div id="entryList"></div></div>
-<div id="historyTab"><p>Find something from an earlier conversation.</p><div class="row"><input id="query" placeholder="Search past conversations" aria-label="Search past conversations"><button id="findTurn">Search</button></div><div id="turnList"></div></div>
-<div id="healthTab"><p>Technical details about your device and recent activity.</p><div id="charts"></div><p id="processInfo"></p><h3>Setup checks</h3><div id="checks"></div></div>
-<div id="backupTab"><h3>Save a copy of this workspace</h3><p>Your backup includes messages, notes, preferences and tasks as readable text. It does not include imported books, models or device settings. Keep it somewhere private.</p><button id="backup">Download backup</button><hr><h3>Restore a backup</h3><p>Choose a new workspace name. Restore requires an empty workspace; imported books are not included in the backup.</p><label>New workspace name<input type="text" id="restoreName" maxlength="48"></label><label>Backup file<input type="file" id="restoreFile" accept=".json"></label><button id="restore">Restore and switch</button></div>
-</dialog>
-<dialog id="writingDialog" aria-labelledby="writingTitle"><div class="dialog-head"><div><div class="eyebrow">Long-form writing</div><h2 id="writingTitle">Write with Grove</h2></div><button type="button" onclick="$('writingDialog').close()">Close</button></div>
-<p>Build a document passage by passage. Keep important plot, character and style notes here; Grove sees only those notes and the end of your document, so check continuity. Use an installed Ollama or GGUF chat model. Shared preview is disabled.</p>
-<p><strong>Your work is not automatically saved.</strong> Download a project backup regularly; closing or reloading the page loses unsaved work. Text export contains the document only, not the notes or pending passage.</p>
-<label for="writeNotes">Continuity notes (up to 500 UTF-8 bytes)</label><textarea id="writeNotes" maxlength="500" rows="4" placeholder="Characters, outline and important facts"></textarea>
-<label for="writeDoc">Document</label><textarea id="writeDoc" maxlength="500000" rows="14" placeholder="Write here or generate a passage below."></textarea><p id="writeCount"></p>
-<label for="writeInstruction">What should happen next? (up to 300 UTF-8 bytes)</label><textarea id="writeInstruction" maxlength="300" rows="3" placeholder="Write the opening scene of chapter one..."></textarea>
-<label for="writeContext">Recent document context</label><select id="writeContext"><option value="200">Last 200 UTF-8 bytes</option><option value="0">None</option><option value="500">Last 500 UTF-8 bytes</option><option value="1000">Last 1,000 UTF-8 bytes</option></select><p>The next request sends the instruction, notes and selected document ending to the model. GGUF has a 600-byte combined prompt limit including formatting; shorten the notes, instruction or context if needed. The selected model may be remote.</p><div class="row"><button id="writeGenerate" type="button">Generate passage</button></div><p id="writeStatus" role="status"></p>
-<div id="writeReview" hidden><label for="writePassage">Review and edit this passage before adding it</label><textarea id="writePassage" maxlength="16000" rows="9"></textarea><div class="row"><button id="writeAppend" type="button">Add passage to document</button><button id="writeDiscard" type="button">Discard passage</button></div></div>
-<hr><div class="row"><button id="writeBackup" type="button">Download project backup</button><button id="writeExport" type="button">Download document as text</button></div><label for="writeImport">Open a project backup or UTF-8 text file (replaces current work)</label><input id="writeImport" type="file" accept=".txt,.md,.json,application/json,text/plain">
-</dialog>
-<dialog id="codeDialog" aria-labelledby="codeTitle"><div class="dialog-head"><div><div class="eyebrow">Project files</div><h2 id="codeTitle">Build with Grove</h2></div><button class="quiet" type="button" onclick="$('codeDialog').close()">Close</button></div>
-<p>Draft up to eight text files together with an installed Ollama or GGUF chat model. Review and approve each file separately. Files are saved individually, not as an atomic batch; back up your project first.</p>
-<p id="codeRoot" role="status">Checking project folder…</p><p id="codeRecoveryNotice" role="status"></p><div class="row"><button id="codeRetry" type="button" hidden>Retry draft recovery</button><button id="codeForget" type="button" hidden>Forget saved draft references</button></div><p>Reviewed drafts can be reconnected in this browser tab for up to 15 minutes while Grove stays running. Unsubmitted editor changes are not preserved.</p><p>Only the configured folder is available. Hidden paths, symbolic links and hard-linked files are excluded.</p>
-<button id="codeFiles" type="button">List project files</button><pre id="codeList" hidden></pre>
-<details class="advanced"><summary>Inspect a file (read-only)</summary><p>Examine a saved file without running it. Grove can identify common file formats, show Python structure, ELF section metadata, or list ZIP archive names. Binary analysis is limited to metadata and optional readable strings; it does not disassemble programs.</p><label for="inspectPath">File path inside the project folder</label><input id="inspectPath" placeholder="my-app/main.py" maxlength="512"><label><input type="checkbox" id="inspectStrings"> Include readable strings from binary files (may expose secrets)</label><label><input type="checkbox" id="inspectSource"> Include a text source excerpt (may expose secrets)</label><button id="codeInspect" type="button">Inspect saved file</button><p id="inspectMessage" role="status"></p><pre id="inspectReport" hidden></pre><label for="inspectQuestion">Question about this report (optional)</label><textarea id="inspectQuestion" rows="2" maxlength="1500" placeholder="For example: What does this file appear to do?"></textarea><p>Only if you ask, the entire displayed report—including any selected strings or source excerpt—will be sent to the selected chat model. That model may use a remote provider. File contents may be misleading; check any explanation.</p><button id="codeExplain" type="button" disabled>Ask Grove to explain</button><pre id="inspectAnswer" hidden></pre></details>
-<label>Files to create or change, one path per line<textarea id="codePath" rows="3" placeholder="my-app/index.html&#10;my-app/app.js"></textarea></label><button id="codeRead" type="button">View one current file</button><pre id="codeCurrent" hidden></pre>
-<label>Other files Grove should read for context (optional, one path per line)<textarea id="codeReferences" rows="2" placeholder="my-app/README.md"></textarea></label>
-<label>What should Grove build or change?<textarea id="codeRequest" rows="4" maxlength="8000" placeholder="For example: Create a simple to-do list page with a button to add tasks."></textarea></label><p>The selected chat model receives the request and the selected file contents. Model output can be incomplete or unsafe.</p><button id="codeDraft" type="button">Draft changes</button><p id="codeMessage" role="status"></p>
-<section id="codeReview" hidden><h3>Review before saving</h3><p id="codeReviewPath"></p><p id="codeCheck"></p><p>Changes (− removed, + added):</p><pre id="codeDiff"></pre><label for="codeEdit">Complete proposed file (you can edit this draft)</label><textarea id="codeEdit" rows="12" spellcheck="false"></textarea><p id="codeEditStatus" role="status"></p><div class="row"><button id="codeRevise" type="button">Update review from my edits</button><button id="codeUndo" type="button">Undo my edits</button></div><label for="codeFeedback">Ask Grove to revise this file</label><textarea id="codeFeedback" rows="2" maxlength="4000" placeholder="For example: handle an empty input safely"></textarea><p>Grove sees this file’s reviewed draft and your feedback, not the other proposed files. Check the new diff before saving.</p><button id="codeImprove" type="button">Revise with Grove</button><div class="row"><button id="codeApply" type="button">Approve and save this file</button><button id="codeDiscard" type="button">Discard this file</button></div><p>Other proposed files are not saved automatically. There is no automatic rollback for files already saved.</p></section>
-<details class="advanced"><summary>Run Python tests (optional)</summary><p>Runs Python unittest discovery on a temporary project copy. You can test saved files or overlay all pending drafts without saving them. Tests execute project code in a restricted local Docker container with no network; Docker shares the host kernel and is not a perfect security boundary. Only use trusted projects and images. No packages are installed.</p><p id="codeTestInfo"></p><div class="row"><button id="codeRun" type="button" disabled>Test saved project</button><button id="codeRunDraft" type="button" disabled>Test pending drafts</button></div><p>Draft testing includes every pending draft and may execute their code, including files not yet individually reviewed. Results apply only to the snapshot tested; review changes before saving.</p><pre id="codeTestOutput" hidden></pre></details>
-</dialog>
-<dialog id="studio" aria-labelledby="studioTitle"><div class="dialog-head"><div><div class="eyebrow">More options</div><h2 id="studioTitle">Advanced tools</h2></div><button class="quiet" onclick="$('studio').close()">Close</button></div><p class="dialog-lead">Add a short document for Grove to search, customize a response style, or explore the more technical model tools below.</p><p id="demo" hidden>Shared demo: use public sample text only. Some settings are limited.</p>
-<div class="dialog-section"><h3>Search a document</h3><p>Add a plain-text or Markdown file. Grove can quote relevant passages when answering a question.</p><label>Choose a file<input type="file" id="doc" accept=".md,.txt"></label><label><input type="checkbox" id="semantic"> Also prepare related-word search (can take longer)</label><div class="row"><button id="index">Add document</button><button id="cancelIndex" disabled>Cancel</button></div></div>
-<details class="advanced"><summary>Customize a response style</summary><p>Give this style a name and describe how you’d like supported chat models to respond.</p><label>Style name<input id="pname" placeholder="For example, Friendly and brief"></label><label>Instructions<textarea id="instructions" rows="2" placeholder="Answer in short, simple sentences."></textarea></label><button id="profileSave">Save style</button></details>
-<div class="dialog-section" id="trainingSection"><h3>Train a small model</h3><p>This creates a separate experimental model from text. It does not retrain installed Grove .grove models or automatically improve document answers. For most documents, use Teach Grove instead. Training can take a long time and may repeat your material.</p><p><strong>1. Choose a starting point and add text.</strong> Use plain text you have permission to use. A new run replaces the working checkpoint used to resume an earlier run; saved model versions remain.</p>
-<label>Starting point<select id="baseModel"></select></label><p>Continue a previously trained small model, or start a new one from scratch.</p><label>Paste your training text<textarea id="corpus" rows="5" placeholder="Paste your material here, or choose a text file below"></textarea></label>
-<label>Or choose a training file<input type="file" id="dataset" accept=".txt,.md,.jsonl"></label><p><strong>2. Start training.</strong> Follow progress below. When a version appears, choose it and select “Use this model”. The small model may not answer questions reliably.</p><div class="row"><button id="train">Start training</button><button id="resume">Resume previous run</button><button id="stop">Stop training</button></div><p id="progress" role="status"></p><p id="trainingNotice" role="status"></p><div class="row"><select id="versions" aria-label="Saved model version"></select><a id="download">Download NPZ</a><a id="binary">Download native file</a><button id="use">Use this model</button></div><p id="lineage"></p><details class="advanced"><summary>Training settings and tests</summary><label>Tuning rate<input id="rate" type="number" value="0.0003" step="0.0001"></label><label>Text format<select id="encoding"><option value="char">Character BPE</option><option value="byte">UTF-8 byte BPE</option><option value="chat">Dialogue JSONL · response only</option></select></label><button id="fromReading">Use learned examples</button><button id="feedback">Add saved corrections</button><label>Separate validation file (optional)<input type="file" id="validation" accept=".txt,.md,.jsonl"></label><label>Model size<select id="preset"><option>Custom</option><option>Nano</option><option>Micro</option><option>Lite</option><option>Standard</option></select></label><div id="dims"></div><div class="row"><label><input type="checkbox" id="modern"> RMS + SwiGLU</label><label><input type="checkbox" id="rope"> Rotary positions</label></div><p id="estimate"></p><p>A new run replaces the working checkpoint. Resume uses the saved training settings.</p>
-<svg viewBox="0 0 500 90" style="background:#eff6ec;width:100%;border-radius:10px" aria-label="Training loss"><polyline id="heldout" stroke="#c46723" fill="none" stroke-width="3"/><polyline id="curve" stroke="#277455" fill="none" stroke-width="3"/></svg><small>Green: training · Orange: validation</small>
-<details class="advanced"><summary>Test a model</summary><p>Run a small set of exact-match questions. This does not establish general accuracy.</p><button id="evaluate">Run test</button><button id="cancelEvaluation" disabled>Cancel test</button><div id="reportCard"></div></details><details class="advanced"><summary>Compare two versions</summary><p>Choose a second version and a validation file above. Lower bits per byte is better.</p><div class="row"><select id="other" aria-label="Second version"></select><button id="compare">Compare</button><button id="cancelComparison" disabled>Cancel comparison</button></div><div id="scores"></div></details></details></div>
-<p id="notice" role="status"></p></dialog>
-<script>
-const $=id=>document.getElementById(id), value=id=>$(id).value;let busy=false;
-for(const [key,n] of Object.entries({steps:1500,width:32,heads:4,layers:1,context:32,merges:0,kv:4})){
- let l=document.createElement('label');l.textContent=key==='kv'?'KV heads':key;let i=document.createElement('input');i.id=key;i.type='number';i.value=n;l.append(i);$('dims').append(l)
-}
-const presets={Nano:[32,2,1,64,1],Micro:[64,4,2,128,1],Lite:[128,8,4,256,2],Standard:[256,8,6,512,2]};
-function estimate(){
- const [w,h,l,c,k]=['width','heads','layers','context','kv'].map(id=>Number(value(id)));
- const text=value('corpus'), vocab=(value('encoding')==='char'?new Set(text).size:value('encoding')==='byte'?256:259)+Number(value('merges'));
- const n=l*w*w*(5+2*k/h+($('modern').checked?2:0))+($('rope').checked?0:c*w);
- const info=text?`${[...text].length.toLocaleString()} characters · up to ${(n+2*w*vocab).toLocaleString()} parameters · `:'Upload text for parameter count · ';
- $('estimate').textContent=info+`${(8*l*c*w*k/h/1024).toFixed(1)} KiB KV cache · ${(4*h*l*c*c/1048576).toFixed(2)} MiB training attention scores (excludes gradients and other buffers)`;
-}
-$('preset').onchange=()=>{const vals=presets[value('preset')];if(!vals)return;['width','heads','layers','context','kv'].forEach((id,i)=>$(id).value=vals[i]);$('modern').checked=$('rope').checked=true;estimate()};
-for(const id of ['corpus','dims','modern','rope','encoding'])$(id).oninput=()=>{if(id!=='corpus')$('preset').value='Custom';estimate()};estimate();
-function displayName(id,name){
- const friendly={model:{'Local tools':'Built-in tools'},profile:{'Default':'Everyday','Brief':'Short answers','Evidence reader':'Answers from documents','Reference QA':'Short factual answers'}};
- return friendly[id]?.[name]||name;
-}
-function options(id,names){const el=$(id),old=el.value;if(JSON.stringify([...el.options].map(o=>o.value))===JSON.stringify(names))return;el.replaceChildren(...names.map(n=>new Option(displayName(id,n),n)));if(names.includes(old))el.value=old}
-function updateChatBadge(){$('badge').textContent=displayName('model',value('model'))||'Built-in tools'}
-let records={}, trainingPending=false;
-function lockDims(){
- const inherited=value('baseModel')!=='New model';
- $('rate').disabled=!inherited;$('encoding').disabled=inherited;
- for(const id of ['preset','modern','rope'])$(id).disabled=inherited||!$('demo').hidden;
- for(let i of document.querySelectorAll('#dims input'))i.disabled=(inherited||!$('demo').hidden)&&i.id!=='steps';
- if(inherited)$('estimate').textContent='Architecture inherited. New characters are added to the vocabulary.';else estimate();
-}
-$('baseModel').onchange=lockDims;
-function renderStudio(d){records=d.records;options('baseModel',['New model',...d.versions]);options('other',d.versions);$('demo').hidden=!d.preview;lockDims();$('train').disabled=d.running||trainingPending;$('stop').disabled=!d.can_stop;$('resume').disabled=d.running||!d.resume;
-$('progress').textContent=(d.running?(d.can_stop?'Running · ':'Running from another dashboard · '):'')+(d.last||'No runs yet');if(!d.running&&/^(Training started|Resuming training)/.test($('trainingNotice').textContent))$('trainingNotice').textContent='Training is no longer running. Check the progress message and saved versions below.';if(d.last)$('log').textContent=$('progress').textContent;
-let m=Math.max(.01,...d.losses.concat(d.validation).map(p=>p[1]));$('heldout').setAttribute('points',d.validation.map(([t,v],i)=>`${5+490*i/Math.max(1,d.validation.length-1)},${85-80*v/m}`).join(' '));$('curve').setAttribute('points',d.losses.map(([t,v],i)=>`${5+490*i/Math.max(1,d.losses.length-1)},${85-80*v/m}`).join(' '));options('versions',d.versions);$('versions').parentNode.hidden=!d.versions.length;$('versions').onchange()}
-$('versions').onchange=()=>{$('download').href='/export/'+value('versions');$('binary').href='/native/'+value('versions');const r=records[value('versions')];$('lineage').textContent=r?`${r.best?'Best validation snapshot':'Final export'} · ${r.resumed?'Resumed · ':''}${r.steps} steps · Base: ${r.parent||'from scratch'} · Rate: ${r.rate}`:''};$('use').onclick=()=>{$('model').value=value('versions');$('model').onchange();$('studio').close()};$('openStudio').onclick=()=>$('studio').showModal();$('dataset').onchange=async()=>{const file=$('dataset').files[0];if(!file)return;try{$('corpus').value=await file.text();$('trainingNotice').textContent='Loaded '+file.name+'. Review the text, then start training.';estimate()}catch(e){$('trainingNotice').textContent='Could not read the file: '+e.message}};
-for(const action of ['outline','digest','timeline','conflicts'])$(action).onclick=()=>run('ask','/'+action+(['outline','digest'].includes(action)?' '+value('volume'):''));
-$('tableAsk').onclick=()=>run('ask','/table '+value('volume')+' '+value('tableQuery'));
-$('indexBooks').onclick=()=>run('ask','/indexbooks');
-$('embedLibrary').onclick=async()=>{
- const status=$('bookResult'), session=sessionName();status.textContent='Starting library search training…';
- try{
-  const response=await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action:'embedLibrary',session})});
-  const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'Could not start training');
-  await runAnalysis({id:data.job,session,type:'embed'});
- }catch(e){status.textContent=e.message}
-};
-$('listBooks').onclick=()=>run('ask','/books');
-function rememberJob(key,job){try{sessionStorage.setItem(key,JSON.stringify(job))}catch(e){}}
-function forgetJob(key){try{sessionStorage.removeItem(key)}catch(e){}}
-function savedJob(key){try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch(e){return null}}
-async function pollJob(action,job,key,onProgress=null){
- while(true){
-  await new Promise(resolve=>setTimeout(resolve,document.hidden?3000:1000));
-  const response=await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action,session:job.session,job:job.id})});
-  const result=await response.json();if(!response.ok){if(result.error==='Unknown job')forgetJob(key);throw Error(result.error||'Job status failed')}
-  if(result.state==='done'){forgetJob(key);return result}
-  if(onProgress)onProgress(result);
- }
-}
-let currentBookJob=null;
-$('cancelBook').onclick=async()=>{
- if(!currentBookJob)return;
- try{await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action:'cancelBookJob',session:currentBookJob.session,job:currentBookJob.id})});}
- catch(e){$('bookResult').textContent+='Cancellation failed: '+e.message}
-};
-$('importBooks').onclick=async()=>{
- const files=Array.from($('bookFiles').files), status=$('bookResult'), session=value('session')||'default';
- if(!files.length){status.textContent='Choose one or more files first.';return}
- $('importBooks').disabled=true;status.textContent='';
- try{for(const file of files){
-  status.textContent+=`Adding ${file.name}… `;
-  const r=await fetch('/book',{method:'POST',headers:{'X-Pi':'1','X-Session':encodeURIComponent(session),'X-Book':encodeURIComponent(file.name)},body:file});
-  let d=await r.json();if(!r.ok)throw Error(d.error||'Upload failed');
-  currentBookJob={id:d.job,session};rememberJob('groveBookJob',currentBookJob);$('cancelBook').disabled=false;
-  d=await pollJob('bookJob',currentBookJob,'groveBookJob');
-  status.textContent+=(d.error||d.message)+'\n';
-  currentBookJob=null;$('cancelBook').disabled=true;
-  if(d.error)break;
-  if(file===files[files.length-1])status.textContent+='Ready. Enter a question below to find passages, and check the source.\n';
- }}catch(e){status.textContent+=e.message}finally{currentBookJob=null;$('cancelBook').disabled=true;$('importBooks').disabled=false}
-};
-let packList=[];
-function showPack(){
- const p=packList.find(p=>p.slug===value('packName'));if(!p)return;
- $('packInfo').textContent=`${p.title} · ${p.rows.toLocaleString()} records · ${p.version} · ${p.license} · ${p.source}`;
- $('packChange').disabled=!p.bundled;$('packChange').textContent=p.update?'Update':p.installed?'Remove':'Install';$('packSearch').disabled=!p.installed;
-}
-async function loadPacks(change=false){
- const name=value('packName'),p=packList.find(p=>p.slug===name);
- $('packMsg').textContent=change?'Updating the local index… Large packs can take a minute.':'Loading…';$('packChange').disabled=true;
- try{
- const res=change?await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action:p.installed&&!p.update?'removePack':'installPack',session:sessionName(),slug:name})}):await fetch('/packs');
- const data=await res.json();if(!res.ok)throw Error(data.error);packList=data;
- $('packName').replaceChildren(...data.map(p=>new Option((p.installed?'✓ ':'+ ')+p.slug,p.slug)));
- if(data.some(p=>p.slug===name))$('packName').value=name;
- const installed=data.filter(p=>p.installed);$('packTotal').textContent=`${installed.length} of ${data.length} installed · ${installed.reduce((n,p)=>n+p.rows,0).toLocaleString()} records`;
- $('packMsg').textContent=change?'Index updated.':'';
- }catch(e){$('packMsg').textContent=e.message}finally{showPack()}
-}
-$('packPanel').ontoggle=()=>{if($('packPanel').open)loadPacks()};$('packName').onchange=showPack;
-$('packChange').onclick=()=>loadPacks(true);$('packAsk').onclick=()=>run('ask','/know '+value('packQ'));
-$('packSearch').onclick=()=>run('ask','/know @'+value('packName')+' '+value('packQ'));
-const mathExamples={'': '1/3 + 0.25', solve:'x^2-5x+6=0',verify:'(x+1)^2=x^2+2*x+1', simplify:'sin(x)^2+cos(x)^2',factor:'x^2-9',expand:'(x+2)^3',derivative:'x^3',integrate:'x^2,0,3',limit:'sin(x)/x,0',root:'cos(x)-x,1',decimal:'sqrt(2)',ratio:'12,18',distance:'0,0,3,4',slope:'0,0,3,4',midpoint:'0,0,3,4',circle:'3',sphere:'3',triangle:'3,4',hypotenuse:'3,4',det:'1,2;3,4',inverse:'1,2;3,4',transpose:'1,2;3,4',rank:'1,2;3,4',system:'2,1;1,-1|5,1',matmul:'1,2|3;4',dot:'1,2|3,4',cross:'1,0,0|0,1,0',stats:'1,2,3,4',choose:'5,2',binomial:'5,2,1/2'};
-const chemExamples={mass:'H2O',moles:'H2O,36.03 g',element:'Fe',balance:'Fe + O2 -> Fe2O3',molarity:'',solute:'',solution_volume:'',dilution:''};
-let scienceData;
-function stemOptions(){
- const mode=value('stemMode');const names=mode==='bio'?scienceData.biology:Object.keys(mode==='math'?mathExamples:mode==='chem'?chemExamples:['convert','word'].includes(mode)?{'':''}:scienceData.formulas);
- $('stemOp').replaceChildren(...names.map(n=>new Option(n||'Expression',n)));stemFields();
-}
-function stemFields(){
- const mode=value('stemMode'),op=value('stemOp'),spec=scienceData.formulas[op];
- $('stemFields').replaceChildren();$('stemHint').textContent=spec?spec.rule+' → '+spec.unit:mode==='math'?'Use x, ^ for powers, sin for radians or sind for degrees.':mode==='word'?'Experimental: check the inferred expression. One to eight quantities; check the result against /math.':mode==='bio'?'Local reference notes.':'Edit the example below.';
- $('stemRun').textContent=mode==='bio'?'Look up':'Calculate';
- if(mode==='bio')return;
- const fields=spec?spec.inputs.split(' '):['Input:'];
- for(const field of fields){const [key,unit]=field.split(':');const label=document.createElement('label');label.textContent=key+(unit?' ('+unit+')':'');const input=document.createElement('input');input.value=spec?'1 '+unit:mode==='math'?mathExamples[op]:mode==='chem'?chemExamples[op]:mode==='word'?'A shop has 8 boxes with 6 pens each. How many pens are there?':'72 km/h to m/s';label.append(input);$('stemFields').append(label)}
-}
-$('stemPanel').ontoggle=async()=>{if(!$('stemPanel').open||scienceData)return;try{scienceData=await (await fetch('/stem')).json();stemOptions()}catch(e){$('stemHint').textContent=e.message}};
-$('stemMode').onchange=stemOptions;$('stemOp').onchange=stemFields;
-$('stemRun').onclick=()=>{const mode=value('stemMode'),op=value('stemOp'),args=[...$('stemFields').querySelectorAll('input')].map(i=>i.value.trim()).join(', ');run('ask',['/'+(['chem','bio'].includes(mode)?'science':mode),mode==='bio'?'bio':'',op,args].filter(Boolean).join(' '))};
-$('stemHelp').onclick=()=>run('ask','/math help');
-$('quiz').onclick=()=>run('ask','/quiz '+value('volume'));
-function askEvidence(pasted){
-  const q=value(pasted?'extractQuery':'choiceQuestion').trim();
-  const body=pasted?value('passage').trim():'';
-  if(!q||(pasted&&!body)){$('err').textContent=pasted?'Enter the passage and a question.':'Enter a book question.';return;}
-  if(q.length>400||body.length>32768){$('err').textContent='Use up to 400 question and 32,768 passage characters.';return;}
-  $('profile').value='Evidence reader';
-  run('ask',pasted?'Passage: '+body+'\nQuestion: '+q:(q.endsWith('?')?q:q+'?'));
-}
-$('adaptPassage').onclick=()=>askEvidence(true);
-$('adaptBooks').onclick=()=>askEvidence(false);
-$('learnAsk').onclick=()=>{const q=value('learnQuestion').trim();if(!q){$('bookResult').textContent='Enter a question about your material first.';$('learnQuestion').focus();return}if(q.length>400){$('bookResult').textContent='Keep your question under 400 characters.';return}if(busy){$('bookResult').textContent='Please wait for the current answer to finish.';return}$('bookResult').textContent='See the conversation above for results.';run('ask','/book '+q)};
-$('openTraining').onclick=()=>{ $('studio').showModal();$('trainingSection').scrollIntoView({block:'start'});$('corpus').focus() };
-$('readBooks').onclick=()=>{
-  const q=value('choiceQuestion').trim();
-  if(!q){$('bookResult').textContent='Enter a question first.';return;}
-  $('bookResult').textContent='';
-  run('ask','/readbooks '+q);
-};
-$('bookChoice').onclick=()=>{
-  const question=value('choiceQuestion').trim();
-  const options=value('bookOptions').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  if(!question||options.length<2||options.length>8||[question,...options].some(s=>s.includes('|'))){
-    $('bookResult').textContent='Enter a question and 2–8 choices without the | character.';
-    return;
-  }
-  $('bookResult').textContent='';
-  run('ask','/bookchoice '+[question,...options].join(' | '));
-};
-$('mobileAnswer').onclick=()=>run('ask','/extract20 '+value('passage')+' | '+value('extractQuery'));
-$('extractAnswer').onclick=()=>run('ask','/extract '+value('passage')+' | '+value('extractQuery'));
-$('studyPassage').onclick=()=>{if(value('passage').trim())run('ask','/study '+value('passage'))};
-$('fromReading').onclick=()=>submitStudio('readingExamples');
-function showReport(d){
- const card=$('reportCard');card.replaceChildren(make('p',`${d.passed}/${d.total} exact · ${Math.round(1000*d.median_seconds)} ms median · ${d.rss_mib} MiB worker RSS`));
- for(const row of d.results){const item=make('p',`${row.passed?'✓':'×'} ${row.prompt} → ${row.response||'(empty)'}`);card.append(item)}
-}
-function showScores(scores){
- $('scores').replaceChildren();for(const row of scores){const p=document.createElement('p'),bar=document.createElement('meter');p.textContent=row.model+' · '+row.bits_per_byte.toFixed(3)+' bits/byte';bar.max=Math.max(.01,...scores.map(r=>r.bits_per_byte));bar.value=row.bits_per_byte;$('scores').append(p,bar)}$('notice').textContent='Comparison complete.';
-}
-let currentAnalysis=null;
-for(const id of ['cancelLibraryTraining','cancelComparison','cancelIndex'])$(id).onclick=async()=>{
- if(!currentAnalysis)return;
- try{await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action:'cancelAnalysisJob',session:currentAnalysis.session,job:currentAnalysis.id})})}
- catch(e){$('notice').textContent=e.message}
-};
-async function runAnalysis(job){
- currentAnalysis=job;rememberJob('groveAnalysisJob',job);
- $('embedLibrary').disabled=true;$('compare').disabled=true;$('index').disabled=true;
- $(job.type==='embed'?'cancelLibraryTraining':job.type==='index'?'cancelIndex':'cancelComparison').disabled=false;
- if(job.type==='embed')$('bookResult').textContent='Training library search…';else $('notice').textContent=job.type==='index'?'Indexing document…':'Comparing models…';
- try{
-  const d=await pollJob('analysisJob',job,'groveAnalysisJob');if(d.error)throw Error(d.error);
-  if(job.type==='embed')$('bookResult').textContent=d.message;else if(job.type==='index')$('notice').textContent=d.message;else showScores(d.scores);
- }finally{
-  currentAnalysis=null;$('embedLibrary').disabled=false;$('compare').disabled=false;$('index').disabled=false;
-  $('cancelLibraryTraining').disabled=true;$('cancelComparison').disabled=true;$('cancelIndex').disabled=true;
- }
-}
-let currentEvaluation=null;
-$('cancelEvaluation').onclick=async()=>{if(!currentEvaluation)return;try{await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action:'cancelEvaluationJob',session:currentEvaluation.session,job:currentEvaluation.id})});}catch(e){$('notice').textContent=e.message}};
-async function submitStudio(action){if(action==='train'){if(trainingPending)return;trainingPending=true;$('train').disabled=true}try{let req={action,encoding:value('encoding'),session:value('session')||'default',modern:$('modern').checked,rope:$('rope').checked};for(let i of document.querySelectorAll('#dims input'))req[i.id]=Number(i.value);
-if(action==='evaluate'){req.version=value('versions');$('reportCard').textContent='Evaluating…';$('evaluate').disabled=true}
-if(action==='compare'){
- if(!$('validation').files.length)throw Error('Choose a validation file first');
- req.names=[value('versions'),value('other')];if(req.names[0]===req.names[1])throw Error('Select two different versions');
- req.reference=await $('validation').files[0].text();
-}
-if(action==='train'){if(!value('corpus').trim())throw Error('Paste training text or choose a file first.');if(!confirm('Start a new training run? This replaces the checkpoint used to resume the previous run. Saved model versions remain.'))return;req.encoding=value('encoding');req.parent=value('baseModel')==='New model'?'':value('baseModel');req.rate=Number(value('rate'));req.content=value('corpus');if($('validation').files.length)req.validation=await $('validation').files[0].text()}if(action==='index'){req.semantic=$('semantic').checked;let f=$('doc').files[0];if(!f)throw Error('Choose a file');req.name=f.name;req.content=await f.text()}
-if(action==='profile'){req.name=value('pname').trim();req.content=value('instructions');if(!req.name)throw Error('Enter a profile name')}
-let res=await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify(req)});let d=await res.json();if(d.error)throw Error(d.error);
-if(action==='evaluate'){
- currentEvaluation={id:d.job,session:req.session};rememberJob('groveEvaluationJob',currentEvaluation);$('cancelEvaluation').disabled=false;
- d=await pollJob('evaluationJob',currentEvaluation,'groveEvaluationJob');
- if(d.error)throw Error(d.error);
- showReport(d.report);return
-}
-if(action==='readingExamples'){
- if(!d.content)throw Error('Study a passage with extractable facts first.');
- $('baseModel').value='New model';$('encoding').value='chat';$('corpus').value=d.content;lockDims();
- $('notice').textContent='Learned examples loaded. Train to create a separate neural model.';return
-}
-if(action==='feedback'){
- if(!d.content)throw Error('Teach a correction first: /teach question = answer');
- $('corpus').value=[value('corpus'),d.content].filter(Boolean).join('\n\n');lockDims();$('notice').textContent='Corrections added to the editor.';return
-}
-if(action==='compare'){
- await runAnalysis({id:d.job,session:req.session,type:'compare'});return
-}
-if(action==='index'){
- await runAnalysis({id:d.job,session:req.session,type:'index'});return
-}
-$('notice').textContent=action==='index'?'Document indexed.':action==='profile'?'Profile saved.':'Request received.';if(['train','resume','stop'].includes(action))$('trainingNotice').textContent=action==='train'?'Training started. Progress will appear above.':action==='resume'?'Resuming training.':'Stop requested.';await refresh()}catch(e){$('notice').textContent=e.message;if(['train','resume','stop'].includes(action))$('trainingNotice').textContent=e.message;if(action==='evaluate')$('reportCard').textContent=e.message}finally{if(action==='train'){trainingPending=false;await refresh()}if(action==='evaluate'){currentEvaluation=null;$('evaluate').disabled=false;$('cancelEvaluation').disabled=true}}}
-let currentChatSetup=null, reconnectChatSetup=null;
-function showChatSetupProgress(result){
- if(result.cancelling){$('chatSetupStatus').textContent='Cancellation requested. Partial data may remain or the download may finish.';return}
- const progress=result.progress||{},labels={runtime_ready:'Runtime already installed.',downloading_runtime:'Downloading Grove runtime',verifying_runtime:'Verifying runtime download…',extracting_runtime:'Installing runtime files…',starting_runtime:'Starting local runtime…',downloading_model:'Downloading model',registering_model:'Registering model…'};
- let text=labels[progress.phase];if(!text)return;
- if(['downloading_runtime','downloading_model'].includes(progress.phase)){
-  if(Number.isSafeInteger(progress.completed)&&Number.isSafeInteger(progress.total)&&progress.total>0&&progress.completed>=0&&progress.completed<=progress.total){
-   const mib=n=>(n/1048576).toFixed(0);text+=': '+mib(progress.completed)+' / '+mib(progress.total)+' MiB'+(progress.phase==='downloading_model'?' (current layer)':'');
-  }else text+='…';
- }
- $('chatSetupStatus').textContent=text;
-}
-async function watchChatSetup(job){
- currentChatSetup=job;reconnectChatSetup=job;$('chatSetupRetry').hidden=true;rememberJob('groveChatModelJob',job);$('chatSetup').disabled=true;$('chatSetupCancel').disabled=false;$('chatSetupStatus').textContent='Installing the runtime and downloading the model; this can take a while…';
- try{const result=await pollJob('chatModelJob',job,'groveChatModelJob',showChatSetupProgress);reconnectChatSetup=null;if(result.error)throw Error(result.error);$('chatSetupStatus').textContent=result.message;await refresh();const name=result.model==='compact'?'Grove Chat · compact':'Grove Chat · standard';if([...$('model').options].some(o=>o.value===name)){$('model').value=name;updateChatBadge()}}
- catch(e){if(e.message==='Unknown job')reconnectChatSetup=null;$('chatSetupRetry').hidden=!reconnectChatSetup;$('chatSetupStatus').textContent=e.message+(reconnectChatSetup?' Reconnect to check the same download.':' A retry cleans up interrupted Grove runtime downloads; Ollama may retain partial model data.')}
- finally{currentChatSetup=null;$('chatSetup').disabled=!!reconnectChatSetup;$('chatSetupCancel').disabled=true}
-}
-$('chatSetup').onclick=async()=>{
- if(currentChatSetup||$('chatSetup').disabled)return;const model_size=value('chatSetupSize'),session=value('session')||'default';
- if(!confirm('Download '+(model_size==='compact'?'Qwen2.5 0.5B (about 400 MB)':'Qwen2.5 1.5B (about 1 GB)')+' and the Grove Ollama runtime (about 2 GB)? This needs at least 13 GiB free space. If Ollama is already running locally, Grove will use it and may update the same tag.'))return;
- $('chatSetup').disabled=true;$('chatSetupStatus').textContent='Starting model setup…';
- try{const result=await codeRequest('setupChatModel',{model_size,session});await watchChatSetup({id:result.job,session})}
- catch(e){$('chatSetupStatus').textContent=e.message;$('chatSetup').disabled=false}
-};
-$('chatSetupRetry').onclick=()=>{if(!currentChatSetup&&reconnectChatSetup)watchChatSetup(reconnectChatSetup)};
-$('chatSetupCancel').onclick=async()=>{if(!currentChatSetup)return;try{await codeRequest('cancelChatModelJob',{job:currentChatSetup.id,session:currentChatSetup.session});$('chatSetupStatus').textContent='Cancellation requested. Partial data may remain or the download may finish.'}catch(e){$('chatSetupStatus').textContent=e.message}};
-async function resumeJobs(){
- const chat=savedJob('groveChatModelJob');if(chat)watchChatSetup(chat);
- const book=savedJob('groveBookJob');
- if(book){
-  currentBookJob=book;$('importBooks').disabled=true;$('cancelBook').disabled=false;$('bookResult').textContent='Reconnecting to import…';
-  pollJob('bookJob',book,'groveBookJob').then(d=>{$('bookResult').textContent=d.error||d.message||'Import finished.'})
-   .catch(e=>{$('bookResult').textContent='Could not reconnect: '+e.message})
-   .finally(()=>{currentBookJob=null;$('cancelBook').disabled=true;$('importBooks').disabled=false});
- }
- const analysis=savedJob('groveAnalysisJob');
- if(analysis){
-  runAnalysis(analysis).catch(e=>{
-   if(analysis.type==='embed')$('bookResult').textContent='Could not reconnect: '+e.message;
-   else $('notice').textContent='Could not reconnect: '+e.message;
-  });
- }
- const evaluation=savedJob('groveEvaluationJob');
- if(evaluation){
-  currentEvaluation=evaluation;$('evaluate').disabled=true;$('cancelEvaluation').disabled=false;$('reportCard').textContent='Reconnecting to evaluation…';
-  pollJob('evaluationJob',evaluation,'groveEvaluationJob').then(d=>{if(d.error)throw Error(d.error);showReport(d.report)})
-   .catch(e=>{$('reportCard').textContent='Could not reconnect: '+e.message})
-   .finally(()=>{currentEvaluation=null;$('cancelEvaluation').disabled=true;$('evaluate').disabled=false});
- }
-}
-resumeJobs();
-for(let key of ['train','resume','stop','index','profileSave','compare','feedback','evaluate'])$(key).onclick=()=>submitStudio(key==='profileSave'?'profile':key);
-setInterval(()=>{if(!document.hidden&&$('studio').open)refresh()},1200);
-async function showDue(){
- const session=value('session')||'default';
- const response=await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({session,action:'due'})});
- const d=await response.json();if(session!==(value('session')||'default'))return;
- $('due').hidden=!d.due.length;$('due').textContent='Reminders due\n'+d.due.join('\n')+'\nOpen Tasks & notes to mark them complete.';
-}
-const sessionName=()=>value('session')||'default';let currentProject;
-function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
-function button(title,callback){const el=make('button',title);el.onclick=callback;return el}
-function projectView(d){
- currentProject=d;$('overview').textContent=d.summary;$('taskList').replaceChildren();
- if(!d.tasks.length)$('taskList').append(make('p','No tasks yet. Add a date to schedule a reminder.'));
- for(const [id,body,due,done] of d.tasks){const line=make('article',undefined,'row'),box=make('input');box.type='checkbox';box.checked=!!done;box.onchange=()=>projectRequest('toggleTask',{id});const label=make('span',body);if(done)label.style.textDecoration='line-through';line.append(box,label,make('small',due||'#'+id));$('taskList').append(line)}
- $('entryList').replaceChildren();const table=value('entryType');for(const [title,body] of d.entries[table]){const item=make('article');item.append(make('b',title),make('pre',body),button('Edit',()=>{$('entryTitle').value=title;$('entryBody').value=body;$('entryBody').focus()}),button('Remove',()=>projectRequest('removeEntry',{table,title})));$('entryList').append(item)}
- $('turnList').replaceChildren();if(!d.results.length)$('turnList').append(make('p','No matching conversations.'));for(const [id,q,a] of d.results){const item=make('article');item.append(make('b',q),make('pre',a),button('Remove turn',()=>projectRequest('removeTurn',{id})));$('turnList').append(item)}
-}
-async function projectRequest(action='project',params={}){
- $('hubMessage').textContent='';try{const res=await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action,session:sessionName(),query:value('query'),...params})});const d=await res.json();if(d.error)throw Error(d.error);
- if(action==='backup'){const link=make('a');link.download='grove-project.json';link.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);return}
- if(action==='restore'){$('session').value=params.session;$('projectTitle').textContent=params.session;$('hubMessage').textContent='Restored. You are now using '+params.session}
- projectView(d);if(action==='addTask')$('taskText').value=$('taskDate').value='';if(action==='saveEntry')$('entryTitle').value=$('entryBody').value='';if(['restore','removeTurn'].includes(action))await run('history');if(['toggleTask','addTask'].includes(action))await showDue();
- }catch(e){$('hubMessage').textContent=e.message}
-}
-$('createTask').onclick=()=>projectRequest('addTask',{body:value('taskText'),due:value('taskDate')});$('findTurn').onclick=()=>projectRequest();$('query').onkeydown=e=>{if(e.key==='Enter')projectRequest()};$('entryType').onchange=()=>{$('entryTitle').value=$('entryBody').value='';if(currentProject)projectView(currentProject)};
-$('saveEntry').onclick=()=>projectRequest('saveEntry',{table:value('entryType'),title:value('entryTitle'),body:value('entryBody')});$('backup').onclick=()=>projectRequest('backup');$('restore').onclick=async()=>{try{const file=$('restoreFile').files[0],session=value('restoreName').trim();if(!file||!session)throw Error('Choose a backup and enter a new name');await projectRequest('restore',{session,data:JSON.parse(await file.text())})}catch(e){$('hubMessage').textContent=e.message}};
-const samples=[];
-function plotDevice(s){const mem=s.memory_mib;samples.push([s.load,100*(1-mem.MemAvailable/mem.MemTotal),s.temperature]);if(samples.length>120)samples.shift();$('charts').replaceChildren();
- const curves=[['CPU load · 1 min','',samples.map(r=>r[0])],['RAM used','%',samples.map(r=>r[1])],['Temperature',' °C',samples.map(r=>r[2])],['Request time',' ms',s.requests]];
- for(const [label,unit,values] of curves){const card=make('article');card.append(make('p',label));const vals=values.filter(Number.isFinite);card.append(make('b',vals.length?Number(vals.at(-1).toFixed(2))+unit:'—'));if(vals.length){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'polyline');svg.setAttribute('viewBox','0 0 200 44');const max=Math.max(1,...vals);path.setAttribute('points',vals.map((n,i)=>`${i*200/Math.max(vals.length-1,1)},${42-40*n/max}`).join(' '));path.setAttribute('stroke','#31835d');path.setAttribute('stroke-width',2);path.setAttribute('fill','none');svg.append(path);card.append(svg)}$('charts').append(card)}
- $('processInfo').textContent=`Model: ${s.resident||'None loaded'} · Server: ${s.server_mib??'—'} MiB · Native worker: ${s.worker_mib??'—'} MiB\nLast ${samples.length} dashboard samples and ${s.requests.length} requests.`;
-}
-async function tab(id){for(const b of document.querySelectorAll('#hub nav button')){const active=b.dataset.tab===id;b.setAttribute('aria-pressed',active);$(b.dataset.tab).hidden=!active}if(id==='healthTab'){try{const checks=await(await fetch('/diagnostics')).json();$('checks').replaceChildren();for(const [name,result] of Object.entries(checks)){const line=make('div',undefined,'row');line.append(make('span',name),make('strong',result));$('checks').append(line)}}catch(e){$('hubMessage').textContent=e.message}}}
-for(const b of document.querySelectorAll('#hub nav button'))b.onclick=()=>tab(b.dataset.tab);
-function openHub(id){$('projectTitle').textContent=sessionName();for(const key of ['entryTitle','entryBody','query','taskText','taskDate','restoreName','restoreFile'])$(key).value='';$('hub').showModal();tab(id);projectRequest()}
-$('openProject').onclick=()=>openHub('boardTab');$('openDevice').onclick=()=>openHub('healthTab');
-let refreshInFlight=null;
-function refresh(){
- if(refreshInFlight)return refreshInFlight;
- refreshInFlight=(async()=>{try{const s=await(await fetch('/status')).json();$('online').textContent='●  Connected';for(const key of ['model','profile'])options(key,s[key+'s']);updateChatBadge();$('board').textContent=`${s.board} · ${s.architecture} · ${s.cores} cores`;
-const {MemTotal:t,MemAvailable:a}=s.memory_mib;$('ram').textContent=`${t-a} / ${t} MiB`;$('bar').value=(t-a)/t;$('load').textContent=s.load;$('temp').textContent=s.temperature==null?'Unavailable':s.temperature+' °C';$('log').textContent=s.training;renderStudio(s.studio);plotDevice(s);$('mic').hidden=!s.mic;$('cam').hidden=!s.camera;$('voice').hidden=!s.speaker}catch{$('online').textContent='Can’t connect'}})().finally(()=>{refreshInFlight=null});
- return refreshInFlight;
-}
-async function run(action,text=''){
- if(busy)return;
- busy=true;$('send').disabled=true;$('feed').setAttribute('aria-busy','true');$('err').textContent='';
- $('info').textContent=action==='listen'?'Listening for 5 seconds…':'Working on it…';$('session').disabled=true;
- try{
-  const r=await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action,text,session:value('session')||'default',model:value('model'),profile:value('profile'),speak:$('speak').checked})});
-  const d=await r.json();if(!r.ok||d.error)throw Error(d.error||'Something went wrong. Please try again.');
-  try{await showDue()}catch(e){$('due').hidden=true}
-  const f=$('feed');f.replaceChildren();if(!d.turns.length)f.append($('welcome').content.cloneNode(true));
-  for(const pair of d.turns)pair.forEach((t,i)=>{const bubble=document.createElement('div');bubble.className='bubble '+(i?'':'user');bubble.textContent=t;f.append(bubble)});
-  f.scrollTop=f.scrollHeight;$('info').textContent=action==='ask'?'Answer ready':'Ready when you are';
-  $('routeDetail').textContent=d.route?'How Grove answered: '+d.route+(d.token_probability==null?'':`. Word-prediction score: ${(100*d.token_probability).toFixed(1)}%. This does not measure whether an answer is correct.`):'Details will appear after you ask a question.';
-  if(action==='ask'&&value('text')===text)$('text').value='';
- }catch(e){$('err').textContent=e.message;$('info').textContent='Ready when you are'}
- finally{busy=false;$('send').disabled=false;$('feed').setAttribute('aria-busy','false');$('session').disabled=false}
-}
-function openTool(id){
- const panel=$(id);panel.open=true;panel.scrollIntoView({block:'start'});panel.querySelector('summary').focus();
-}
-let codeProposals=[], codeBusy=false, codeEnabled=false, codeTestReady=false, lastCodeInspection=null, codeRecoveryPending=false, codeStorageAvailable=true;
-function codeControls(){
- const proposal=codeProposals[0],dirty=!!proposal&&value('codeEdit')!==proposal.content;
- for(const id of ['codeRead','codeFiles','codeInspect'])$(id).disabled=codeBusy||!codeEnabled;
- $('codeDraft').disabled=codeBusy||!codeEnabled||codeRecoveryPending;
- $('codeRetry').hidden=!codeRecoveryPending;$('codeForget').hidden=!codeRecoveryPending;
- $('codeRetry').disabled=codeBusy||!codeEnabled;$('codeForget').disabled=codeBusy;
- $('codeExplain').disabled=codeBusy||!codeEnabled||!lastCodeInspection;
- for(const id of ['inspectPath','inspectStrings','inspectSource','inspectQuestion'])$(id).disabled=codeBusy||!codeEnabled;
- $('codeApply').disabled=codeBusy||!proposal||dirty;$('codeDiscard').disabled=codeBusy||!proposal;
- $('codeRevise').disabled=codeBusy||!proposal||!dirty;$('codeUndo').disabled=codeBusy||!proposal||!dirty;
- $('codeImprove').disabled=codeBusy||!proposal||dirty;$('codeEdit').disabled=codeBusy||!proposal;$('codeFeedback').disabled=codeBusy||!proposal;
- $('codeEditStatus').textContent=dirty?'Your edits are not in the reviewed diff. Update the review before saving or asking Grove to revise.':'';
- $('codeRun').disabled=codeBusy||!codeEnabled||!codeTestReady||codeRecoveryPending||!!codeProposals.length;
- $('codeRunDraft').disabled=codeBusy||!codeEnabled||!codeTestReady||!codeProposals.length||dirty;
-}
-function codePaths(id){return value(id).split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
-function showCodeReview(){
- const p=codeProposals[0];$('codeReview').hidden=!p;if(!p)return;
- $('codeReviewPath').textContent=(p.new?'New file: ':'Existing file: ')+p.path+' · Workspace: '+p.session+' · '+codeProposals.length+' file(s) left to review'+(p.stale?' · File may have changed; inspect it before saving.':'');
- $('codeCheck').textContent=p.check||'Syntax not checked.';$('codeDiff').textContent=p.diff;$('codeEdit').value=p.content;$('codeFeedback').value='';
-}
-async function codeRequest(action, extra={}){
- const response=await fetch('/api',{method:'POST',headers:{'X-Pi':'1'},body:JSON.stringify({action,session:value('session')||'default',...extra})});
- const result=await response.json();if(!response.ok||result.error)throw Error(result.error||'The request failed.');return result;
-}
-function persistCodeDrafts(){
- try{
-  if(!codeProposals.length)sessionStorage.removeItem('groveCodeDrafts');
-  else sessionStorage.setItem('groveCodeDrafts',JSON.stringify({session:codeProposals[0].session,proposals:codeProposals.map(p=>p.proposal)}));
-  codeStorageAvailable=true;$('codeRecoveryNotice').textContent='';return true;
- }catch(e){codeStorageAvailable=false;$('codeRecoveryNotice').textContent='Browser storage is unavailable. These drafts cannot be reconnected after a reload.';return false}
-}
-async function recoverCodeDrafts(){
- let saved,raw;
- try{raw=sessionStorage.getItem('groveCodeDrafts')}catch(e){codeStorageAvailable=false;codeRecoveryPending=false;$('codeRecoveryNotice').textContent='Browser storage is unavailable. Drafts cannot be reconnected after a reload.';return}
- try{
-  if(!raw){codeRecoveryPending=false;return}
-  saved=JSON.parse(raw);
-  if(!saved||typeof saved.session!=='string'||!Array.isArray(saved.proposals)||!saved.proposals.length||saved.proposals.length>8||!saved.proposals.every(x=>typeof x==='string'))throw Error('Saved draft references are invalid.');
-  codeRecoveryPending=true;$('codeRecoveryNotice').textContent='Reconnecting reviewed drafts…';
-  const result=await codeRequest('codeRecover',{session:saved.session,proposals:saved.proposals});
-  codeProposals=result.proposals.map(p=>({...p,session:saved.session}));codeRecoveryPending=false;showCodeReview();
-  const persisted=persistCodeDrafts();
-  if(persisted)$('codeRecoveryNotice').textContent=result.unavailable?`${result.unavailable} draft(s) could not be reconnected. They may have expired, been saved or discarded, or been lost on restart. Check the project before continuing.`:codeProposals.length?'Reviewed drafts reconnected. Review them again before saving.':'';
- }catch(e){codeRecoveryPending=true;$('codeRecoveryNotice').textContent='Could not reconnect saved drafts: '+e.message+'. Retry, or forget the saved references after checking the project.'}
-}
-async function codeAction(action){
- if(codeBusy)return;codeBusy=true;codeControls();$('codeMessage').textContent=['codeDraft','codeImprove','codeExplain'].includes(action)?'Working with the model… this may take a while.':['codeRun','codeRunDraft'].includes(action)?'Running tests in the configured container…':'Working…';
- try{
-  if(action==='codeInspect'){
-   const path=value('inspectPath').trim();if(!path)throw Error('Enter a file path to inspect.');
-   lastCodeInspection=null;$('inspectReport').hidden=true;$('inspectAnswer').hidden=true;$('inspectMessage').textContent='Inspecting without running the file…';
-   const result=await codeRequest(action,{path,strings:$('inspectStrings').checked,source:$('inspectSource').checked});
-   lastCodeInspection=result;$('inspectReport').hidden=false;$('inspectReport').textContent=JSON.stringify(result,null,2);$('inspectMessage').textContent='Inspection complete. The file was not run.';$('codeMessage').textContent='Inspection complete.';
-  }else if(action==='codeExplain'){
-   if(!lastCodeInspection||lastCodeInspection.path!==value('inspectPath').trim())throw Error('Inspect this file first.');
-   if(!confirm('Send the displayed inspection report to the selected chat model? It may contain source text, filenames, or sensitive strings.'))return;
-   $('inspectMessage').textContent='Asking the selected model…';$('inspectAnswer').hidden=true;
-   const result=await codeRequest(action,{report:lastCodeInspection,question:value('inspectQuestion'),model:value('model')});
-   $('inspectAnswer').hidden=false;$('inspectAnswer').textContent=result.answer;$('inspectMessage').textContent='Explanation ready. It may be incomplete or wrong.';$('codeMessage').textContent='Explanation ready.';
-  }else if(action==='codeFiles'){
-   const result=await codeRequest(action);$('codeList').hidden=false;$('codeList').textContent=(result.files.join('\n')||'No visible files found.')+(result.limited?'\nList is limited; not all files are shown.':'');$('codeMessage').textContent='Project files listed.';
-  }else if(action==='codeRead'){
-   const paths=codePaths('codePath');if(paths.length!==1)throw Error('Enter exactly one file path to view.');
-   const result=await codeRequest(action,{path:paths[0]});$('codeCurrent').hidden=false;$('codeCurrent').textContent=result.exists?result.content:'This file does not exist yet.';$('codeMessage').textContent='File checked.';
-  }else if(action==='codeDraft'){
-   if(codeRecoveryPending)throw Error('Reconnect or forget saved draft references first.');
-   if(codeProposals.length)throw Error('Apply or discard every current proposal before drafting another.');
-   const paths=codePaths('codePath'),references=codePaths('codeReferences'),request=value('codeRequest').trim(),session=value('session')||'default';
-   if(!paths.length)throw Error('Enter at least one file path.');
-   const result=paths.length===1&&!references.length?await codeRequest('codeDraft',{path:paths[0],request,model:value('model'),session}):await codeRequest('codeDraftBatch',{paths,references,request,model:value('model'),session});
-   codeProposals=(result.proposals||[result]).map(p=>({...p,session}));persistCodeDrafts();$('codeTestOutput').hidden=true;showCodeReview();$('codeMessage').textContent='Review each proposed file before saving.';
-  }else if(action==='codeRevise'||action==='codeImprove'){
-   const proposal=codeProposals[0];if(!proposal)throw Error('Create a proposal first.');
-   if(action==='codeImprove'&&value('codeEdit')!==proposal.content)throw Error('Update the review from your edits first.');
-   const fields=action==='codeRevise'?{content:value('codeEdit')}:{feedback:value('codeFeedback').trim(),model:value('model')};
-   const result=await codeRequest(action,{...fields,proposal:proposal.proposal,session:proposal.session});
-   codeProposals[0]={...result,session:proposal.session};persistCodeDrafts();$('codeTestOutput').hidden=true;showCodeReview();$('codeMessage').textContent='Draft updated. Review the new diff before saving.';
-  }else if(action==='codeRun'||action==='codeRunDraft'){
-   const testingDrafts=action==='codeRunDraft';
-   if(!testingDrafts&&codeProposals.length)throw Error('Finish reviewing drafts first. Saved-project tests use saved files only.');
-   const proposal=codeProposals[0];
-   if(testingDrafts&&(!proposal||value('codeEdit')!==proposal.content))throw Error('Update the review from your edits before testing.');
-   if(testingDrafts&&codeProposals.some(p=>p.session!==proposal.session))throw Error('Pending drafts belong to different workspaces.');
-   const names=testingDrafts?codeProposals.map(p=>p.path):[];
-   const prompt=testingDrafts?'Run Python tests on a copy containing ALL '+names.length+' pending drafts, including files not yet individually reviewed? Tests execute project code.\n\n'+names.join('\n'):'Run Python unittest discovery on a copy of the saved project in Docker? Tests execute project code.';
-   if(!confirm(prompt))return;
-   const result=await codeRequest(action,testingDrafts?{proposals:codeProposals.map(p=>p.proposal),session:proposal.session}:{});
-   $('codeTestOutput').hidden=false;
-   $('codeTestOutput').textContent=(testingDrafts?'Tested pending drafts: '+(result.draft_files||names).join(', '):'Tested saved project')+'\n'+result.message+'\nExit status: '+result.status+'\n'+result.output+'\nResults describe this snapshot only; files may change afterwards.';
-   $('codeMessage').textContent=result.message;
-  }else{
-   const proposal=codeProposals[0];if(!proposal)throw Error('Create a proposal first.');
-   if(action==='codeApply'&&value('codeEdit')!==proposal.content)throw Error('Update the review from your edits before saving.');
-   if(action==='codeDiscard'&&value('codeEdit')!==proposal.content&&!confirm('Discard this proposal and your unsaved draft edits?'))return;
-   if(action==='codeApply'&&!confirm('Save the reviewed changes to '+proposal.path+'? Other files will not be saved automatically.'))return;
-   const result=await codeRequest(action,{proposal:proposal.proposal,session:proposal.session});
-   $('codeMessage').textContent=action==='codeApply'?'Saved '+result.path+'.':'Proposal discarded.';codeProposals.shift();persistCodeDrafts();$('codeTestOutput').hidden=true;showCodeReview();$('codeCurrent').hidden=true;
-  }
- }catch(e){$('codeMessage').textContent=action==='codeApply'?'Could not confirm the save. Check the project file before retrying. '+e.message:e.message;if(['codeInspect','codeExplain'].includes(action))$('inspectMessage').textContent=e.message}finally{codeBusy=false;codeControls()}
-}
-$('openCode').onclick=async()=>{
- if(codeBusy||$('codeDialog').open)return;$('codeDialog').showModal();codeBusy=true;codeEnabled=false;codeTestReady=false;codeControls();
- try{const d=await codeRequest('codeInfo');$('codeRoot').textContent='Project folder: '+d.root;$('codeTestInfo').textContent=d.test_detail;codeTestReady=!!d.test_ready;codeEnabled=true;if(!codeProposals.length)await recoverCodeDrafts()}
- catch(e){$('codeRoot').textContent=e.message}finally{codeBusy=false;codeControls()}
-};
-$('codeRetry').onclick=async()=>{if(codeBusy)return;codeBusy=true;codeControls();try{await recoverCodeDrafts()}finally{codeBusy=false;codeControls()}};
-$('codeForget').onclick=()=>{if(!confirm('Forget these saved draft references? This does not delete or save any project files. Unavailable drafts may remain on the server until they expire.'))return;try{sessionStorage.removeItem('groveCodeDrafts');codeRecoveryPending=false;$('codeRecoveryNotice').textContent='Saved draft references forgotten. Check project files before continuing.'}catch(e){$('codeRecoveryNotice').textContent='Could not clear browser storage: '+e.message}codeControls()};
-window.addEventListener('beforeunload',e=>{const p=codeProposals[0];if(p&&(!codeStorageAvailable||value('codeEdit')!==p.content)){e.preventDefault();e.returnValue=''}});
-for(const [id,action] of [['codeRead','codeRead'],['codeFiles','codeFiles'],['codeInspect','codeInspect'],['codeExplain','codeExplain'],['codeDraft','codeDraft'],['codeApply','codeApply'],['codeDiscard','codeDiscard'],['codeRevise','codeRevise'],['codeImprove','codeImprove'],['codeRun','codeRun'],['codeRunDraft','codeRunDraft']])$(id).onclick=()=>codeAction(action);
-function resetInspection(){lastCodeInspection=null;$('inspectReport').hidden=true;$('inspectAnswer').hidden=true;$('inspectMessage').textContent='Inspect again to use these options.';codeControls()}
-$('inspectPath').oninput=resetInspection;$('inspectStrings').onchange=resetInspection;$('inspectSource').onchange=resetInspection;
-$('codeEdit').oninput=()=>{if(codeProposals.length&&value('codeEdit')!==codeProposals[0].content)$('codeTestOutput').hidden=true;codeControls()};
-$('codeUndo').onclick=()=>{if(codeProposals.length){$('codeEdit').value=codeProposals[0].content;codeControls()}};
-let writingBusy=false, writingDirty=false;
-function writingControls(){for(const id of ['writeGenerate','writeNotes','writeDoc','writeInstruction','writeContext','writePassage','writeAppend','writeDiscard','writeImport','writeBackup','writeExport'])$(id).disabled=writingBusy}
-function writingCount(){const text=value('writeDoc');$('writeCount').textContent=(text.trim()?text.trim().split(/\s+/).length:0)+' words · '+new TextEncoder().encode(text).length+' UTF-8 bytes'}
-function writingChanged(){writingDirty=true;writingCount()}
-function writingTail(text,limit){let size=0,out=[];const encoder=new TextEncoder();for(const ch of Array.from(text).reverse()){const n=encoder.encode(ch).length;if(size+n>limit)break;size+=n;out.push(ch)}return out.reverse().join('')}
-function writingDownload(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('openWriting').onclick=()=>{$('writingDialog').showModal();writingCount()};
-for(const id of ['writeDoc','writeNotes','writeInstruction','writePassage'])$(id).addEventListener('input',writingChanged);
-$('writeGenerate').onclick=async()=>{
- if(writingBusy)return;if(!$('writeReview').hidden&&!confirm('Replace the pending passage? It has not been added to the document.'))return;
- const instruction=value('writeInstruction'),notes=value('writeNotes'),excerpt=writingTail(value('writeDoc'),Number(value('writeContext'))||0),encoder=new TextEncoder();
- if(!instruction.trim()||encoder.encode(instruction).length>300||encoder.encode(notes).length>500){$('writeStatus').textContent='Enter instructions up to 300 UTF-8 bytes and notes up to 500 UTF-8 bytes.';return}
- if(!confirm('Send your instructions, continuity notes and the last '+encoder.encode(excerpt).length+' UTF-8 bytes of the document to the selected model?'))return;
- writingBusy=true;writingControls();$('writeStatus').textContent='Generating a passage…';
- try{const result=await codeRequest('writePassage',{model:value('model'),instruction,notes,excerpt});$('writePassage').value=result.passage;$('writeReview').hidden=false;writingDirty=true;$('writeStatus').textContent='Review this passage before adding it. It may end abruptly or contradict earlier text.'}
- catch(e){$('writeStatus').textContent=e.message}finally{writingBusy=false;writingControls()}
-};
-$('writeAppend').onclick=()=>{const p=value('writePassage');if(!p.trim())return;const doc=value('writeDoc');if((doc+'\n\n'+p).length>500000||new TextEncoder().encode(doc+'\n\n'+p).length>1048576){$('writeStatus').textContent='Document limit is 500,000 characters or 1 MiB for appending. Export and start a new file.';return}$('writeDoc').value=doc+(doc.trim()?'\n\n':'')+p;$('writePassage').value='';$('writeReview').hidden=true;writingChanged();$('writeStatus').textContent='Passage added; download a backup to keep it.'};
-$('writeDiscard').onclick=()=>{if(confirm('Discard the pending passage?')){$('writePassage').value='';$('writeReview').hidden=true;writingChanged()}};
-$('writeBackup').onclick=()=>{writingDownload('grove-writing-project.json',JSON.stringify({format:'grove-writing-1',document:value('writeDoc'),notes:value('writeNotes'),instruction:value('writeInstruction'),passage:$('writeReview').hidden?null:value('writePassage')},null,2),'application/json;charset=utf-8');$('writeStatus').textContent='Project backup download requested. Verify the download before closing.'};
-$('writeExport').onclick=()=>{writingDownload('grove-document.txt',value('writeDoc'),'text/plain;charset=utf-8');$('writeStatus').textContent='Text download requested; notes and pending passage are not included.'};
-$('writeImport').onchange=async e=>{const input=e.target,file=input.files[0];if(!file)return;try{if(file.size>8388608)throw Error('Choose a file no larger than 8 MiB.');if((writingDirty||value('writeDoc')||value('writeNotes')||!$('writeReview').hidden)&&!confirm('Replace current writing and notes with this file?'))return;writingBusy=true;writingControls();const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());let data;if(file.name.toLowerCase().endsWith('.json')){data=JSON.parse(text);if(!data||data.format!=='grove-writing-1'||!['document','notes','instruction'].every(k=>typeof data[k]==='string')||(data.passage!==null&&typeof data.passage!=='string'))throw Error('Not a valid Grove writing project.')}else data={document:text,notes:'',instruction:'',passage:null};if(data.document.length>500000||data.notes.length>500||data.instruction.length>300||(data.passage||'').length>16000)throw Error('Project fields exceed the editor limits.');$('writeDoc').value=data.document;$('writeNotes').value=data.notes;$('writeInstruction').value=data.instruction;$('writePassage').value=data.passage||'';$('writeReview').hidden=data.passage===null;writingChanged();$('writeStatus').textContent='Opened. Download a backup to preserve any further changes.'}catch(err){$('writeStatus').textContent=err.message}finally{writingBusy=false;writingControls();input.value=''}};
-window.addEventListener('beforeunload',e=>{if(writingDirty||writingBusy){e.preventDefault();e.returnValue=''}});
-$('quickBooks').onclick=()=>openTool('bookPanel');
-$('quickMath').onclick=()=>openTool('stemPanel');
-$('feed').onclick=e=>{if(e.target.tagName==='BUTTON')run('ask',e.target.textContent)};document.querySelector('form').onsubmit=e=>{e.preventDefault();if(value('text').trim())run('ask',value('text'))};$('mic').onclick=()=>run('listen');$('cam').onclick=()=>run('ask','camera');$('model').onchange=updateChatBadge;$('session').onchange=()=>run('history');$('clear').onclick=()=>{if(confirm('Clear this workspace? This permanently removes its conversations, notes, saved answers, reminders, learned passages and imported books. Other workspaces and model files are not affected.'))run('clear')};if(location.hostname.endsWith('.e2b.app')){localStorage.groveSession ||= crypto.randomUUID();$('session').value=localStorage.groveSession}refresh().then(()=>run('history'));setInterval(()=>{if(!document.hidden)refresh()},5000)
-</script></html>
+      <nav class="section-nav" aria-label="Grove sections">
+        <button type="button" data-section="chat" aria-controls="text">
+          <strong>Chat</strong><small>Questions &amp; answers</small>
+        </button>
+        <button
+          type="button"
+          data-section="library"
+          aria-controls="libraryTools"
+        >
+          <strong>Library</strong><small>Documents &amp; reference</small>
+        </button>
+        <button
+          type="button"
+          data-section="training"
+          aria-controls="studio"
+          aria-haspopup="dialog"
+        >
+          <strong>Training</strong><small>Prepare, train &amp; evaluate</small>
+        </button>
+        <button
+          type="button"
+          data-section="workspace"
+          aria-controls="hub"
+          aria-haspopup="dialog"
+        >
+          <strong>Workspace</strong><small>Tasks, notes &amp; history</small>
+        </button>
+        <button
+          type="button"
+          data-section="system"
+          aria-controls="hub"
+          aria-haspopup="dialog"
+        >
+          <strong>System</strong><small>Device health &amp; diagnostics</small>
+        </button>
+      </nav>
+      <div class="layout">
+        <section class="card chat-card" aria-label="Conversation with Grove">
+          <div class="chat-head">
+            <div class="chat-avatar" aria-hidden="true">✳</div>
+            <div class="chat-heading">
+              <h2>Chat with Grove</h2>
+              <p>Start with a question or pick an idea below</p>
+            </div>
+            <div class="chat-head-actions">
+              <span id="badge" class="badge">Built-in tools</span
+              ><button class="quiet" id="clear" type="button">
+                Clear memory
+              </button>
+            </div>
+          </div>
+          <div class="chat-body">
+            <div hidden id="due" role="status"></div>
+            <div
+              id="feed"
+              class="feed"
+              aria-live="polite"
+              aria-label="Recent conversation"
+            ></div>
+            <div id="err" role="alert"></div>
+            <div id="info" class="status-line" role="status">
+              Ready when you are
+            </div>
+            <form class="composer">
+              <input
+                id="text"
+                placeholder="Type your message…"
+                aria-label="Your message"
+                autocomplete="off"
+              /><button type="button" hidden id="mic">Use microphone</button
+              ><button type="button" hidden id="cam">Use camera</button
+              ><button id="send" class="send" type="submit">
+                Send
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="M3 10h13M11 5l5 5-5 5" />
+                </svg>
+              </button>
+            </form>
+            <div class="composer-foot">
+              <span>Grove can make mistakes. Check important answers.</span
+              ><span>Showing recent messages</span>
+            </div>
+            <details class="response-details">
+              <summary>About the last answer</summary>
+              <p id="routeDetail">
+                Details will appear after you ask a question.
+              </p>
+            </details>
+          </div>
+          <section
+            class="tools"
+            id="libraryTools"
+            aria-labelledby="libraryTitle"
+          >
+            <div class="tools-top">
+              <div>
+                <h2 id="libraryTitle">Library &amp; reference</h2>
+                <p>
+                  Find cited passages, study text, or explore installed
+                  collections. This does not train a model.
+                </p>
+              </div>
+            </div>
+            <div class="tool-grid">
+              <details class="tool-panel" id="bookPanel">
+                <summary>Add &amp; search documents</summary>
+                <p>
+                  <strong>1. Choose your material.</strong> Add text files, PDFs
+                  with selectable text, EPUBs, Word documents, or CSV files. Use
+                  only material you have permission to use.
+                </p>
+                <p>
+                  Grove can search this material for relevant passages. This
+                  does not change the model itself. The files stay in this
+                  workspace and are not included in workspace backups.
+                </p>
+                <label for="bookFiles">Choose one or more files</label
+                ><input
+                  type="file"
+                  id="bookFiles"
+                  multiple
+                  accept=".txt,.md,.pdf,.epub,.docx,.csv"
+                />
+                <div class="row">
+                  <button id="importBooks">Add material</button
+                  ><button id="listBooks">Show my books</button
+                  ><button id="cancelBook" disabled>Cancel import</button>
+                </div>
+                <p
+                  id="bookResult"
+                  role="status"
+                  style="white-space: pre-wrap"
+                ></p>
+                <p>
+                  In a shared demo, use public sample files only. Imported books
+                  belong to the current workspace; clearing its memory removes
+                  them.
+                </p>
+                <div class="learn-next">
+                  <p>
+                    <strong>2. Ask about your material.</strong> After adding
+                    your files, enter a question to find relevant passages in
+                    the conversation above. Results may not answer your
+                    question; check the original material.
+                  </p>
+                  <label for="learnQuestion">Your question</label>
+                  <div class="row">
+                    <input
+                      id="learnQuestion"
+                      placeholder="What does the document say about…?"
+                    /><button id="learnAsk" type="button">Find passages</button>
+                  </div>
+                </div>
+                <p>
+                  Want to change a model’s weights instead?
+                  <button id="openTraining" type="button">
+                    Train a small model
+                  </button>
+                </p>
+                <details class="advanced">
+                  <summary>More ways to explore books</summary>
+                  <p>
+                    Use the number shown in “Show my books” to choose a book.
+                  </p>
+                  <label for="volume">Book number</label
+                  ><input id="volume" type="number" min="1" value="1" />
+                  <div class="row">
+                    <button id="outline">Outline</button
+                    ><button id="digest">Summary</button
+                    ><button id="quiz">Study cards</button
+                    ><button id="timeline">Timeline</button
+                    ><button id="conflicts">Compare facts</button>
+                  </div>
+                  <p>
+                    For spreadsheets, choose the book number above and enter a
+                    calculation.
+                  </p>
+                  <input
+                    id="tableQuery"
+                    aria-label="Question about a spreadsheet"
+                    placeholder="sum Profit where Region = West"
+                  /><button id="tableAsk">Ask about table</button>
+                  <p>
+                    Optional search tools may require separately installed
+                    components. They can take time to prepare.
+                  </p>
+                  <button id="indexBooks">Prepare paragraph search</button
+                  ><button id="embedLibrary">Improve library search</button
+                  ><button id="cancelLibraryTraining" disabled>
+                    Cancel search setup
+                  </button>
+                  <label for="choiceQuestion">Question about your books</label
+                  ><input
+                    id="choiceQuestion"
+                    placeholder="Which planet is called the Red Planet?"
+                  />
+                  <div class="row">
+                    <button id="adaptBooks">Find supporting passages</button
+                    ><button id="readBooks">
+                      Find an answer (optional reader)
+                    </button>
+                  </div>
+                  <label for="bookOptions">Possible answers, one per line</label
+                  ><textarea
+                    id="bookOptions"
+                    rows="3"
+                    placeholder="Venus&#10;Mars&#10;Saturn"
+                  ></textarea
+                  ><button id="bookChoice">Compare answers</button>
+                  <p>
+                    Answers and summaries can be wrong. Check the original text.
+                  </p>
+                </details>
+              </details>
+              <details class="tool-panel">
+                <summary>Ask about a passage</summary>
+                <p>
+                  Paste a short piece of text and ask a question about it. Check
+                  the original passage—the answer is a best guess.
+                </p>
+                <label for="passage">Your passage</label
+                ><textarea
+                  id="passage"
+                  rows="4"
+                  placeholder="Mira built Solis in 2018. Solis is located in Bergen."
+                ></textarea
+                ><label for="extractQuery">Your question</label
+                ><input id="extractQuery" placeholder="When was Solis built?" />
+                <div class="row">
+                  <button id="adaptPassage">Find an answer</button
+                  ><button id="studyPassage">Remember this passage</button>
+                </div>
+                <details class="advanced">
+                  <summary>More reading tools</summary>
+                  <p>
+                    These alternative readers are experimental; one requires an
+                    optional component.
+                  </p>
+                  <button id="extractAnswer">Try compact reader</button
+                  ><button id="mobileAnswer">Try optional reader</button>
+                </details>
+              </details>
+              <details class="tool-panel" id="packPanel">
+                <summary>Reference collections</summary>
+                <p>
+                  Browse optional collections of facts available on your device.
+                  Installing or removing one affects everyone using this
+                  dashboard.
+                </p>
+                <p id="packTotal"></p>
+                <label for="packQ">What would you like to look up?</label>
+                <div class="row">
+                  <input id="packQ" value="iron | symbol" /><button
+                    id="packAsk"
+                  >
+                    Look up
+                  </button>
+                </div>
+                <label for="packName">Choose a collection</label
+                ><select id="packName" style="width: 100%"></select>
+                <p id="packInfo" style="overflow-wrap: anywhere"></p>
+                <div class="row">
+                  <button id="packChange">Install</button
+                  ><button id="packSearch">Search collection</button>
+                </div>
+                <p id="packMsg" role="status"></p>
+                <details class="advanced">
+                  <summary>Advanced examples</summary>
+                  <p>
+                    Ask a question in chat, such as “Who wrote Pride and
+                    Prejudice?” For direct commands, try
+                    <code>/sources Who painted the Mona Lisa?</code> or
+                    <code>/graph relations</code>. Always check sources.
+                  </p>
+                </details>
+              </details>
+              <details class="tool-panel" id="internetPanel">
+                <summary>Internet lookup · optional</summary>
+                <p>
+                  Off by default. Enable <code>internet.enabled</code> in
+                  settings.json and restart Grove. Each lookup sends only the
+                  query you enter to Wikipedia or GitHub, not your conversation.
+                  Results are public reference material, not verified answers or
+                  instructions. No arbitrary pages are opened or executed.
+                </p>
+                <label
+                  >Source<select id="internetSource">
+                    <option value="wiki">Wikipedia</option>
+                    <option value="github">GitHub repositories</option>
+                  </select></label
+                >
+                <label
+                  >Search query<input
+                    id="internetQuery"
+                    maxlength="400"
+                    placeholder="For example: Raspberry Pi audio"
+                /></label>
+                <button id="internetSearch" type="button">Search online</button>
+                <p>
+                  To read an introduction, enter
+                  <code>/online-read Wikipedia title</code> in chat. Shared
+                  previews cannot use internet lookup.
+                </p>
+              </details>
+            </div>
+          </section>
+          <section class="tools" aria-labelledby="utilitiesTitle">
+            <div class="tools-top">
+              <div>
+                <h2 id="utilitiesTitle">Calculations &amp; utilities</h2>
+                <p>Built-in tools, without loading a chat model.</p>
+              </div>
+            </div>
+            <details class="tool-panel" id="stemPanel">
+              <summary>Math &amp; science</summary>
+              <p>
+                Ask in chat, for example: “What is the wave speed if frequency
+                is 2 kHz and wavelength is 50 cm?” Or choose a topic below.
+                Natural-language recognition covers selected question formats,
+                not every wording.
+              </p>
+              <div class="row">
+                <label
+                  >Topic<select id="stemMode">
+                    <option value="math">Math</option>
+                    <option value="word">Word problems (experimental)</option>
+                    <option value="science">Science formulas</option>
+                    <option value="convert">Convert units</option>
+                    <option value="chem">Chemistry</option>
+                    <option value="bio">Life science</option>
+                  </select></label
+                ><label
+                  >What would you like to do?<select id="stemOp"></select
+                ></label>
+              </div>
+              <p id="stemHint"></p>
+              <div id="stemFields"></div>
+              <div class="row">
+                <button id="stemRun">Calculate</button
+                ><button id="stemHelp">See examples</button>
+              </div>
+            </details>
+          </section>
+        </section>
+        <aside class="sidebar" aria-label="Workspace tools">
+          <article class="card side-card">
+            <h2>Create &amp; organize</h2>
+            <p id="editorLoadStatus" role="status" aria-live="polite"></p>
+            <p class="support">Writing, coding, and your workspace records.</p>
+            <div class="quick-list">
+              <button class="quick" id="quickBooks" type="button">
+                <span class="quick-icon" aria-hidden="true">▤</span
+                ><span class="quick-copy"
+                  ><strong>Library</strong
+                  ><small>Add material and ask questions</small></span
+                ><span class="arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="quick" id="openProject" type="button">
+                <span class="quick-icon" aria-hidden="true">✓</span
+                ><span class="quick-copy"
+                  ><strong>Tasks &amp; notes</strong
+                  ><small>Keep track of what matters</small></span
+                ><span class="arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="quick" id="openWriting" type="button">
+                <span class="quick-icon" aria-hidden="true">✎</span
+                ><span class="quick-copy"
+                  ><strong>Write a document</strong
+                  ><small>Draft stories and chapters in passages</small></span
+                ><span class="arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="quick" id="openCode" type="button">
+                <span class="quick-icon" aria-hidden="true">⌘</span
+                ><span class="quick-copy"
+                  ><strong>Build an app</strong
+                  ><small>Draft and review file changes</small></span
+                ><span class="arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="quick" id="quickMath" type="button">
+                <span class="quick-icon" aria-hidden="true">⌁</span
+                ><span class="quick-copy"
+                  ><strong>Math &amp; science</strong
+                  ><small>Work through a calculation</small></span
+                ><span class="arrow" aria-hidden="true">›</span>
+              </button>
+            </div>
+            <details class="settings">
+              <summary>Conversation settings</summary>
+              <p class="settings-help">
+                The built-in tools handle simple tasks. For open-ended chat,
+                select an installed chat model.
+              </p>
+              <details>
+                <summary>Install a chat model</summary>
+                <p>
+                  Grove installs its own Ollama runtime and chat model for Linux
+                  x86-64 or ARM64 (including Raspberry Pi 4/5). Setup needs
+                  internet and at least 13 GiB free disk space. Runtime download
+                  is about 2 GB, plus the model. If Ollama is already running
+                  locally, Grove uses it.
+                </p>
+                <label
+                  >Model size<select id="chatSetupSize">
+                    <option value="compact">
+                      Compact · Qwen2.5 0.5B · about 400 MB
+                    </option>
+                    <option value="standard">
+                      Standard · Qwen2.5 1.5B · about 1 GB
+                    </option>
+                  </select></label
+                >
+                <p>
+                  Compact is a starting point for Raspberry Pi; standard
+                  generally needs more memory. Both are limited and may write
+                  poor or inconsistent prose. Ollama downloads model files;
+                  sizes may change.
+                </p>
+                <div class="row">
+                  <button id="chatSetup" type="button">
+                    Download chat model</button
+                  ><button id="chatSetupCancel" type="button" disabled>
+                    Cancel</button
+                  ><button id="chatSetupRetry" type="button" hidden>
+                    Reconnect
+                  </button>
+                </div>
+                <p id="chatSetupStatus" role="status"></p>
+              </details>
+              <label
+                >Chat option<select id="model">
+                  <option value="Local tools">Built-in tools</option>
+                </select></label
+              ><label
+                >Response style<select id="profile">
+                  <option>Default</option>
+                </select></label
+              ><label
+                >Workspace name<input
+                  type="text"
+                  id="session"
+                  value="default"
+                  maxlength="48"
+              /></label>
+              <p class="settings-help">
+                A workspace keeps its own conversation, notes, tasks, and
+                imported books. A name is not a password.
+              </p>
+              <label hidden id="voice"
+                ><input type="checkbox" id="speak" /> Read answers aloud</label
+              >
+              <div class="settings-actions">
+                <button id="openDevice">Device details</button
+                ><button id="releaseResident" type="button">
+                  Release local model memory
+                </button>
+                <p>
+                  Releases resident Grove/GGUF/NPZ and cached speech models, not
+                  their files. The next local request reloads them. Ollama has a
+                  separate keep-alive policy.
+                </p>
+              </div>
+            </details>
+          </article>
+          <article class="card side-card tip">
+            <div class="eyebrow">A useful thing to know</div>
+            <p>
+              <strong>Make it yours.</strong> Ask Grove to remember a note, help
+              with a calculation, or work with a document you add.
+            </p>
+          </article>
+          <details class="card side-card device-details">
+            <summary>Device &amp; activity</summary>
+            <div class="device-inner" id="machine">
+              <p id="board"></p>
+              <div class="row">Memory used <b class="right" id="ram"></b></div>
+              <meter id="bar" aria-label="Memory used"></meter>
+              <div class="row">
+                Processor load <b class="right" id="load"></b>
+              </div>
+              <div class="row">Temperature <b class="right" id="temp"></b></div>
+              <p id="log">No recent activity</p>
+            </div>
+          </details>
+        </aside>
+      </div>
+    </main>
+    <template id="welcome"
+      ><div id="empty" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 36 36"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path
+              d="M18 30C8 28 5 20 6 10c8 0 13 4 12 14M18 30c10-2 13-10 12-20-8 0-13 4-12 14M18 31V16"
+            />
+          </svg>
+        </div>
+        <h3>Hi, I’m Grove.</h3>
+        <p>
+          Let’s start with something simple. Built-in tools handle tasks and
+          calculations; choose an installed chat option in settings for
+          open-ended conversation.
+        </p>
+        <div class="suggestions">
+          <button type="button">Show my tasks</button
+          ><button type="button">Calculate 24 times 7</button
+          ><button type="button">
+            Remind me tomorrow at noon to check the battery
+          </button>
+        </div>
+      </div></template
+    >
+    <dialog id="hub" aria-labelledby="hubTitle">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">Your space</div>
+          <h2 id="hubTitle">Tasks, notes &amp; more</h2>
+        </div>
+        <button class="quiet" onclick="$('hub').close()">Close</button>
+      </div>
+      <p id="workspaceScope">Workspace: <strong id="projectTitle"></strong></p>
+      <p id="systemScope" hidden>
+        Device-wide health and diagnostics are shared across workspaces. This is
+        not private workspace data.
+      </p>
+      <nav aria-label="Workspace sections">
+        <button data-tab="boardTab">Tasks</button
+        ><button data-tab="memoryTab">Notes &amp; preferences</button
+        ><button data-tab="historyTab">Past conversations</button
+        ><button data-tab="healthTab">Device</button
+        ><button data-tab="backupTab">Back up</button>
+      </nav>
+      <p id="hubMessage" role="status"></p>
+      <div id="boardTab">
+        <p id="overview"></p>
+        <div class="row">
+          <input
+            id="taskText"
+            placeholder="What do you need to do?"
+            aria-label="New task"
+          /><input
+            type="datetime-local"
+            id="taskDate"
+            aria-label="Optional reminder date and time on the Grove host"
+            title="Device-local time on the Grove host; timezone changes alter when reminders fire"
+          /><button id="createTask">Add task</button>
+        </div>
+        <div id="taskList"></div>
+      </div>
+      <div id="memoryTab">
+        <p>
+          Save notes, answers to specific questions, or preferences for how
+          Grove should respond.
+        </p>
+        <label for="entryType">What would you like to save?</label
+        ><select id="entryType">
+          <option value="notes">A note</option>
+          <option value="facts">An answer</option>
+          <option value="preferences">A preference</option></select
+        ><label for="entryTitle">Name or question</label
+        ><input type="text" id="entryTitle" /><label for="entryBody"
+          >What should Grove remember?</label
+        ><textarea
+          rows="3"
+          id="entryBody"
+          placeholder="Write it here"
+        ></textarea
+        ><button id="saveEntry">Save</button>
+        <div id="entryList"></div>
+      </div>
+      <div id="historyTab">
+        <p>Find something from an earlier conversation.</p>
+        <div class="row">
+          <input
+            id="query"
+            placeholder="Search past conversations"
+            aria-label="Search past conversations"
+          /><button id="findTurn">Search</button>
+        </div>
+        <div id="turnList"></div>
+      </div>
+      <div id="healthTab">
+        <p>Technical details about your device and recent activity.</p>
+        <div id="charts"></div>
+        <p id="processInfo"></p>
+        <h3>Setup checks</h3>
+        <div id="checks"></div>
+      </div>
+      <div id="backupTab">
+        <h3>Save a copy of this workspace</h3>
+        <p>
+          Your backup includes messages, notes, preferences and tasks as
+          readable text. It does not include imported books, models or device
+          settings. Keep it somewhere private.
+        </p>
+        <button id="backup">Download backup</button>
+        <hr />
+        <h3>Restore a backup</h3>
+        <p>
+          Choose a new workspace name. Restore requires an empty workspace;
+          imported books are not included in the backup.
+        </p>
+        <label
+          >New workspace name<input
+            type="text"
+            id="restoreName"
+            maxlength="48" /></label
+        ><label
+          >Backup file<input
+            type="file"
+            id="restoreFile"
+            accept=".json" /></label
+        ><button id="restore">Restore and switch</button>
+      </div>
+    </dialog>
+    <dialog id="writingDialog" aria-labelledby="writingTitle">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">Long-form writing</div>
+          <h2 id="writingTitle">Write with Grove</h2>
+        </div>
+        <button type="button" onclick="$('writingDialog').close()">
+          Close
+        </button>
+      </div>
+      <p>
+        Build a document passage by passage. Keep important plot, character and
+        style notes here; Grove sees only those notes and the end of your
+        document, so check continuity. Use an installed Ollama or GGUF chat
+        model. Shared preview is disabled.
+      </p>
+      <p>
+        <strong>Your work is not automatically saved by default.</strong>
+        Download a project backup regularly; closing or reloading the page loses
+        unsaved work. Text export contains the document only, not the notes or
+        pending passage.
+      </p>
+      <details class="advanced" id="writeRecoveryPanel">
+        <summary>Browser draft recovery · optional</summary>
+        <p>
+          Off by default. Opting in stores this workspace’s document, notes,
+          instructions and pending passage as plaintext in this browser profile,
+          not on Grove’s server. Other people using this browser profile may
+          access them. Browser storage can be cleared or fail; keep downloaded
+          backups. Clearing conversation memory does not delete this browser
+          recovery copy.
+        </p>
+        <label
+          ><input id="writeRecoveryToggle" type="checkbox" /> Enable browser
+          recovery for this workspace</label
+        >
+        <div class="row">
+          <button id="writeRecoveryRestore" type="button" disabled>
+            Restore recovery draft
+          </button>
+          <button id="writeRecoveryDelete" type="button" disabled>
+            Delete recovery copy
+          </button>
+        </div>
+        <p id="writeRecoveryStatus" role="status">Recovery is off.</p>
+      </details>
+      <small id="writeNotesBytes" role="status">0 / 500 UTF-8 bytes</small
+      ><label for="writeNotes">Continuity notes (up to 500 UTF-8 bytes)</label
+      ><textarea
+        aria-describedby="writeNotesBytes"
+        id="writeNotes"
+        maxlength="500"
+        rows="4"
+        placeholder="Characters, outline and important facts"
+      ></textarea>
+      <label for="writeDoc">Document</label
+      ><textarea
+        id="writeDoc"
+        maxlength="500000"
+        rows="14"
+        placeholder="Write here or generate a passage below."
+      ></textarea>
+      <p id="writeCount"></p>
+      <small id="writeInstructionBytes" role="status">0 / 300 UTF-8 bytes</small
+      ><label for="writeInstruction"
+        >What should happen next? (up to 300 UTF-8 bytes)</label
+      ><textarea
+        aria-describedby="writeInstructionBytes"
+        id="writeInstruction"
+        maxlength="300"
+        rows="3"
+        placeholder="Write the opening scene of chapter one..."
+      ></textarea>
+      <label for="writeContext">Recent document context</label
+      ><select id="writeContext">
+        <option value="200">Last 200 UTF-8 bytes</option>
+        <option value="0">None</option>
+        <option value="500">Last 500 UTF-8 bytes</option>
+        <option value="1000">Last 1,000 UTF-8 bytes</option>
+      </select>
+      <p>
+        The next request sends the instruction, notes and selected document
+        ending to the model. GGUF has a 600-byte combined prompt limit including
+        formatting; shorten the notes, instruction or context if needed. The
+        selected model may be remote.
+      </p>
+      <div class="row">
+        <button id="writeGenerate" type="button">Generate passage</button>
+      </div>
+      <p id="writeStatus" role="status"></p>
+      <div id="writeReview" hidden>
+        <label for="writePassage"
+          >Review and edit this passage before adding it</label
+        ><textarea id="writePassage" maxlength="16000" rows="9"></textarea>
+        <div class="row">
+          <button id="writeAppend" type="button">Add passage to document</button
+          ><button id="writeDiscard" type="button">Discard passage</button>
+        </div>
+      </div>
+      <hr />
+      <div class="row">
+        <button id="writeBackup" type="button">Download project backup</button
+        ><button id="writeExport" type="button">
+          Download document as text
+        </button>
+      </div>
+      <label for="writeImport"
+        >Open a project backup or UTF-8 text file (replaces current work)</label
+      ><input
+        id="writeImport"
+        type="file"
+        accept=".txt,.md,.json,application/json,text/plain"
+      />
+    </dialog>
+    <dialog id="codeDialog" aria-labelledby="codeTitle">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">Project files</div>
+          <h2 id="codeTitle">Build with Grove</h2>
+        </div>
+        <button class="quiet" type="button" onclick="$('codeDialog').close()">
+          Close
+        </button>
+      </div>
+      <p>
+        Draft up to eight text files together with an installed Ollama or GGUF
+        chat model. Review and approve each file separately. Files are saved
+        individually, not as an atomic batch; back up your project first.
+      </p>
+      <p id="codeRoot" role="status">Checking project folder…</p>
+      <p id="codeRecoveryNotice" role="status"></p>
+      <div class="row">
+        <button id="codeRetry" type="button" hidden>Retry draft recovery</button
+        ><button id="codeForget" type="button" hidden>
+          Forget saved draft references
+        </button>
+      </div>
+      <p>
+        Reviewed drafts can be reconnected in this browser tab for up to 15
+        minutes while Grove stays running. Unsubmitted editor changes are not
+        preserved.
+      </p>
+      <p>
+        Only the configured folder is available. Hidden paths, symbolic links
+        and hard-linked files are excluded.
+      </p>
+      <button id="codeFiles" type="button">List project files</button>
+      <pre id="codeList" hidden></pre>
+      <details class="advanced">
+        <summary>Inspect a file (read-only)</summary>
+        <p>
+          Examine a saved file without running it. Grove can identify common
+          file formats, show Python structure, ELF section metadata, or list ZIP
+          archive names. Binary analysis is limited to metadata and optional
+          readable strings; it does not disassemble programs.
+        </p>
+        <label for="inspectPath">File path inside the project folder</label
+        ><input
+          id="inspectPath"
+          placeholder="my-app/main.py"
+          maxlength="512"
+        /><label
+          ><input type="checkbox" id="inspectStrings" /> Include readable
+          strings from binary files (may expose secrets)</label
+        ><label
+          ><input type="checkbox" id="inspectSource" /> Include a text source
+          excerpt (may expose secrets)</label
+        ><button id="codeInspect" type="button">Inspect saved file</button>
+        <p id="inspectMessage" role="status"></p>
+        <pre id="inspectReport" hidden></pre>
+        <label for="inspectQuestion"
+          >Question about this report (optional)</label
+        ><textarea
+          id="inspectQuestion"
+          rows="2"
+          maxlength="1500"
+          placeholder="For example: What does this file appear to do?"
+        ></textarea>
+        <p>
+          Only if you ask, the entire displayed report—including any selected
+          strings or source excerpt—will be sent to the selected chat model.
+          That model may use a remote provider. File contents may be misleading;
+          check any explanation.
+        </p>
+        <button id="codeExplain" type="button" disabled>
+          Ask Grove to explain
+        </button>
+        <pre id="inspectAnswer" hidden></pre>
+      </details>
+      <label
+        >Files to create or change, one path per line<textarea
+          id="codePath"
+          rows="3"
+          placeholder="my-app/index.html&#10;my-app/app.js"
+        ></textarea></label
+      ><button id="codeRead" type="button">View one current file</button>
+      <pre id="codeCurrent" hidden></pre>
+      <label
+        >Other files Grove should read for context (optional, one path per
+        line)<textarea
+          id="codeReferences"
+          rows="2"
+          placeholder="my-app/README.md"
+        ></textarea>
+      </label>
+      <label
+        >What should Grove build or change?<textarea
+          id="codeRequest"
+          rows="4"
+          maxlength="8000"
+          placeholder="For example: Create a simple to-do list page with a button to add tasks."
+        ></textarea>
+      </label>
+      <p>
+        The selected chat model receives the request and the selected file
+        contents. Model output can be incomplete or unsafe.
+      </p>
+      <button id="codeDraft" type="button">Draft changes</button>
+      <p id="codeMessage" role="status"></p>
+      <section id="codeReview" hidden>
+        <h3>Review before saving</h3>
+        <p id="codeReviewPath"></p>
+        <p id="codeCheck"></p>
+        <p>Changes (− removed, + added):</p>
+        <pre id="codeDiff"></pre>
+        <label for="codeEdit"
+          >Complete proposed file (you can edit this draft)</label
+        ><textarea id="codeEdit" rows="12" spellcheck="false"></textarea>
+        <p id="codeEditStatus" role="status"></p>
+        <div class="row">
+          <button id="codeRevise" type="button">
+            Update review from my edits</button
+          ><button id="codeUndo" type="button">Undo my edits</button>
+        </div>
+        <label for="codeFeedback">Ask Grove to revise this file</label
+        ><textarea
+          id="codeFeedback"
+          rows="2"
+          maxlength="4000"
+          placeholder="For example: handle an empty input safely"
+        ></textarea>
+        <p>
+          Grove sees this file’s reviewed draft and your feedback, not the other
+          proposed files. Check the new diff before saving.
+        </p>
+        <button id="codeImprove" type="button">Revise with Grove</button>
+        <div class="row">
+          <button id="codeApply" type="button">
+            Approve and save this file</button
+          ><button id="codeDiscard" type="button">Discard this file</button>
+        </div>
+        <p>
+          Other proposed files are not saved automatically. There is no
+          automatic rollback for files already saved.
+        </p>
+      </section>
+      <details class="advanced">
+        <summary>Run Python tests (optional)</summary>
+        <p>
+          Runs Python unittest discovery on a temporary project copy. You can
+          test saved files or overlay all pending drafts without saving them.
+          Tests execute project code in a restricted local Docker container with
+          no network; Docker shares the host kernel and is not a perfect
+          security boundary. Only use trusted projects and images. No packages
+          are installed.
+        </p>
+        <p id="codeTestInfo"></p>
+        <div class="row">
+          <button id="codeRun" type="button" disabled>Test saved project</button
+          ><button id="codeRunDraft" type="button" disabled>
+            Test pending drafts
+          </button>
+        </div>
+        <p>
+          Draft testing includes every pending draft and may execute their code,
+          including files not yet individually reviewed. Results apply only to
+          the snapshot tested; review changes before saving.
+        </p>
+        <pre id="codeTestOutput" hidden></pre>
+      </details>
+    </dialog>
+    <dialog id="studio" aria-labelledby="studioTitle">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">More options</div>
+          <h2 id="studioTitle">Advanced tools</h2>
+        </div>
+        <button class="quiet" onclick="$('studio').close()">Close</button>
+      </div>
+      <p class="dialog-lead">
+        Add a short document for Grove to search, customize a response style, or
+        explore the more technical model tools below.
+      </p>
+      <p id="demo" hidden>
+        Shared demo: use public sample text only. Some settings are limited.
+      </p>
+      <div class="dialog-section">
+        <h3>Search a document</h3>
+        <p>
+          Add a plain-text or Markdown file. Grove can quote relevant passages
+          when answering a question.
+        </p>
+        <label
+          >Choose a file<input type="file" id="doc" accept=".md,.txt" /></label
+        ><label
+          ><input type="checkbox" id="semantic" /> Also prepare related-word
+          search (can take longer)</label
+        >
+        <div class="row">
+          <button id="index">Add document</button
+          ><button id="cancelIndex" disabled>Cancel</button>
+        </div>
+      </div>
+      <details class="advanced">
+        <summary>Customize a response style</summary>
+        <p>
+          Give this style a name and describe how you’d like supported chat
+          models to respond.
+        </p>
+        <label
+          >Style name<input
+            id="pname"
+            placeholder="For example, Friendly and brief" /></label
+        ><label
+          >Instructions<textarea
+            id="instructions"
+            rows="2"
+            placeholder="Answer in short, simple sentences."
+          ></textarea></label
+        ><button id="profileSave">Save style</button>
+      </details>
+      <div class="dialog-section" id="trainingSection">
+        <h3>Train a small model</h3>
+        <p>
+          This creates a separate experimental model from text. It does not
+          retrain installed Grove .grove models or automatically improve
+          document answers. For most documents, use Teach Grove instead.
+          Training can take a long time and may repeat your material.
+        </p>
+        <section id="prepareTraining">
+          <h4>Start with a PDF or document</h4>
+          <p>
+            <strong
+              >For accurate document answers, use cited passages first.</strong
+            >
+            Weight training is optional and experimental: raw PDF text does not
+            teach reliable question answering. Nothing below trains a model
+            until you review the text and explicitly start a run.
+          </p>
+          <label
+            >Document to prepare<input
+              id="trainingDocument"
+              type="file"
+              accept=".pdf,.txt,.md,.csv,.epub,.docx"
+          /></label>
+          <details>
+            <summary>PDF cleanup and OCR options</summary>
+            <label
+              ><input id="prepareHeaders" type="checkbox" checked /> Remove
+              repeated page-edge headers, footers and page numbers</label
+            ><label
+              ><input id="prepareLayout" type="checkbox" /> Try layout
+              extraction (check multi-column/table reading order)</label
+            ><label
+              ><input id="prepareRejoin" type="checkbox" /> Join line-end
+              hyphenated words (may change legitimate words)</label
+            ><label
+              ><input id="prepareOCR" type="checkbox" /> OCR pages without text
+              (optional local dependencies; slower, English by default)</label
+            >
+            <p>
+              OCR is off by default. No OCR software or models are downloaded.
+              Check equations, tables, names and numbers against the PDF.
+            </p>
+          </details>
+          <div class="row">
+            <button id="prepareDocument" type="button">
+              Prepare and review text</button
+            ><button id="cancelPreparation" type="button" disabled>
+              Cancel preparation</button
+            ><button id="retryPreparation" type="button" hidden>
+              Reconnect preparation</button
+            ><button id="trainingCitations" type="button">
+              Use this file for cited answers instead
+            </button>
+          </div>
+          <p id="preparationStatus" role="status"></p>
+          <div id="preparationReview" hidden>
+            <h4>Review before training</h4>
+            <p id="preparationSummary"></p>
+            <ul id="preparationWarnings"></ul>
+            <pre
+              id="preparationSample"
+              style="max-height: 20rem; overflow: auto; white-space: pre-wrap"
+            ></pre>
+            <p>
+              The sample is only part of the extracted text. Download the full
+              dataset to check it. Training and validation editors remain
+              editable after use.
+            </p>
+            <label
+              >Starting budget<select id="trainingPlan">
+                <option value="Nano">
+                  Small &amp; faster · 32-wide, 64-token context
+                </option>
+                <option value="Micro">
+                  More capacity · 64-wide, 128-token context (slower)
+                </option>
+              </select></label
+            >
+            <div class="row">
+              <button id="usePreparedTraining" type="button">
+                Use reviewed text and suggested settings</button
+              ><button id="downloadPreparedTraining" type="button">
+                Download full prepared dataset
+              </button>
+            </div>
+          </div>
+        </section>
+        <p>
+          <strong>1. Choose a starting point and add text.</strong> Use plain
+          text you have permission to use. A new run replaces the working
+          checkpoint used to resume an earlier run; saved model versions remain.
+        </p>
+        <label>Starting point<select id="baseModel"></select></label>
+        <p>
+          Continue a previously trained small model, or start a new one from
+          scratch.
+        </p>
+        <label
+          >Paste your training text<textarea
+            id="corpus"
+            rows="5"
+            placeholder="Paste your material here, or choose a text file below"
+          ></textarea>
+        </label>
+        <label
+          >Or choose a training file<input
+            type="file"
+            id="dataset"
+            accept=".txt,.md,.jsonl,.pdf"
+        /></label>
+        <p>
+          <strong>2. Start training.</strong> Follow progress below. When a
+          version appears, choose it and select “Use this model”. The small
+          model may not answer questions reliably.
+        </p>
+        <div class="row">
+          <button id="train">Start training</button
+          ><button id="resume">Resume previous run</button
+          ><button id="stop">Stop training</button>
+        </div>
+        <p id="progress" role="status"></p>
+        <p id="trainingNotice" role="status"></p>
+        <p id="trainingQuality" role="status"></p>
+        <div class="row">
+          <select id="versions" aria-label="Saved model version"></select
+          ><a id="download">Download NPZ</a
+          ><a id="binary">Download native file</a
+          ><button id="use">Use this model</button>
+        </div>
+        <p id="lineage"></p>
+        <details class="advanced">
+          <summary>Training settings and tests</summary>
+          <label
+            >Tuning rate<input
+              id="rate"
+              type="number"
+              value="0.0003"
+              step="0.0001" /></label
+          ><label
+            >Text format<select id="encoding">
+              <option value="char">Character BPE</option>
+              <option value="byte">UTF-8 byte BPE</option>
+              <option value="chat">Dialogue JSONL · response only</option>
+            </select></label
+          ><button id="fromReading">Use learned examples</button
+          ><button id="feedback">Add saved corrections</button
+          ><label
+            >Validation text (kept out of training)<textarea
+              id="validationText"
+              rows="4"
+              placeholder="Prepared holdout text appears here; or paste a separate sample."
+            ></textarea></label
+          ><label
+            >Check validation every
+            <input
+              id="evalEvery"
+              type="number"
+              min="1"
+              max="10000"
+              value="100"
+            />
+            steps</label
+          ><label
+            >Resume checkpoint every N steps (0 = completion/early stop
+            only)<input
+              id="checkpointEvery"
+              type="number"
+              min="0"
+              max="1000000"
+              value="500"
+          /></label>
+          <p>
+            Checkpointing less often reduces SD-card writes. A manual stop,
+            crash or power loss can lose work since the last checkpoint;
+            best-validation exports are separate.
+          </p>
+          <label
+            >Validation target-token budget (0 = full holdout)<input
+              id="evalTokens"
+              type="number"
+              min="0"
+              max="65536"
+              value="4096"
+          /></label>
+          <p>
+            A 4,096-token sample spread across the holdout saves CPU. It is an
+            estimate, not the full-set loss; compare only with the same budget
+            and context.
+          </p>
+          <label
+            >Stop after this many checks without improvement (0 =
+            disabled)<input
+              id="earlyPatience"
+              type="number"
+              min="0"
+              max="100"
+              value="0"
+          /></label>
+          <p>
+            With validation, a separate -best model is saved. Lower validation
+            loss is better text prediction, not proof of accurate answers.
+          </p>
+          <label
+            >Separate validation file (overrides validation text)<input
+              type="file"
+              id="validation"
+              accept=".txt,.md,.jsonl" /></label
+          ><label
+            >Model size<select id="preset">
+              <option>Custom</option>
+              <option>Nano</option>
+              <option>Micro</option>
+              <option>Lite</option>
+              <option>Standard</option>
+            </select></label
+          >
+          <div id="dims"></div>
+          <div class="row">
+            <label><input type="checkbox" id="modern" /> RMS + SwiGLU</label
+            ><label><input type="checkbox" id="rope" /> Rotary positions</label>
+          </div>
+          <p id="estimate"></p>
+          <p>
+            A new run replaces the working checkpoint. Resume uses the saved
+            training settings.
+          </p>
+          <svg
+            viewBox="0 0 500 90"
+            style="background: #eff6ec; width: 100%; border-radius: 10px"
+            aria-label="Training loss"
+          >
+            <polyline
+              id="heldout"
+              stroke="#c46723"
+              fill="none"
+              stroke-width="3"
+            />
+            <polyline
+              id="curve"
+              stroke="#277455"
+              fill="none"
+              stroke-width="3"
+            /></svg
+          ><small>Green: training · Orange: validation</small>
+          <details class="advanced">
+            <summary>Test a model</summary>
+            <p>
+              Run a small set of exact-match questions. This does not establish
+              general accuracy.
+            </p>
+            <button id="evaluate">Run test</button
+            ><button id="cancelEvaluation" disabled>Cancel test</button>
+            <div id="reportCard"></div>
+          </details>
+          <details class="advanced">
+            <summary>Compare two versions</summary>
+            <p>
+              Choose a second version and a validation file above. Lower bits
+              per byte is better.
+            </p>
+            <div class="row">
+              <select id="other" aria-label="Second version"></select
+              ><button id="compare">Compare</button
+              ><button id="cancelComparison" disabled>Cancel comparison</button>
+            </div>
+            <div id="scores"></div>
+          </details>
+        </details>
+      </div>
+      <p id="notice" role="status"></p>
+    </dialog>
+    <script src="/assets/shared.js" defer></script>
+    <script src="/assets/dashboard.js" defer></script>
+    <script src="/assets/workspace.js" defer></script>
+    <script src="/assets/editor_loader.js" defer></script>
+    <script src="/assets/navigation.js" defer></script>
+    <script src="/assets/bootstrap.js" defer></script>
+  </body>
+</html>

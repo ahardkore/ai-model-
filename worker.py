@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import struct
+import math
 import select
 import time
 import subprocess
@@ -78,6 +79,9 @@ class Worker:
             view = view[written:]
 
     def generate(self, prompt, length):
+        self.token_probability = None
+        if self.closed:
+            raise RuntimeError('Native worker stopped; retry to reload the model')
         if length != self.count:
             raise ValueError('Worker generation length is fixed at startup')
         data = prompt.encode('utf8')
@@ -91,15 +95,25 @@ class Worker:
             self.close()
             raise
         self.token_probability = None
-        if frame.startswith('='):
-            score, _, answer = frame[1:].partition('\n')
-            value = float(score)
-            if 0 <= value <= 1:
-                self.token_probability = value
-            return prompt + answer
-        if not frame.startswith('+'):
-            raise ValueError(frame[1:])
-        return prompt + frame[1:]
+        # A complete error frame is an application rejection, not stream damage.
+        if frame.startswith('-'):
+            raise ValueError(frame[1:] or 'Native worker rejected the request')
+        try:
+            if frame.startswith('='):
+                score, separator, answer = frame[1:].partition('\n')
+                if not separator:
+                    raise ValueError('Native worker statistics frame has no separator')
+                value = float(score)
+                if not math.isfinite(value) or (value != -1 and not 0 <= value <= 1):
+                    raise ValueError('Native worker returned invalid token statistics')
+                self.token_probability = value if value >= 0 else None
+                return prompt + answer
+            if not frame.startswith('+'):
+                raise ValueError('Native worker returned an unknown response type')
+            return prompt + frame[1:]
+        except (ValueError, TypeError):
+            self.close()
+            raise
 
     def close(self):
         if self.closed:
@@ -115,4 +129,4 @@ class Worker:
                 self.proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-                self.proc.wait()
+                self.proc.wait(timeout=2)

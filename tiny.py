@@ -195,19 +195,37 @@ def forward(w, ids, targets=None, heads=1, mask=None):
     return loss, grad
 
 
-def evaluate(w, ids, heads, mask=None):
-    total = 0.
-    context = len(w['P'])
-    for i in range(0, len(ids)-1, context):
+def evaluate(w, ids, heads, mask=None, max_tokens=0):
+    """Token-weighted loss; optional deterministic windows span the holdout.
+
+    A nonzero budget bounds target tokens scored, not tokenizer input size.
+    Compare losses only with the same holdout, budget and model context.
+    """
+    if type(max_tokens) is not int or max_tokens < 0:
+        raise ValueError('Validation token budget must be a nonnegative integer')
+    total, scored = 0., 0
+    context = min(len(w['P']), max_tokens) if max_tokens else len(w['P'])
+    offsets = range(0, len(ids)-1, context)
+    if max_tokens and len(offsets) > max(1, max_tokens//context):
+        indices = np.linspace(0, len(offsets)-1, max(1, max_tokens//context), dtype=int)
+        offsets = [offsets[int(i)] for i in indices]
+    for i in offsets:
         window = ids[i:i+context+1]
+        selected = None if mask is None else mask[i+1:i+len(window)]
+        count = len(window)-1 if selected is None else int(selected.sum())
+        if not count:
+            continue
         logits = forward(w, window[:-1], heads=heads)
         losses = np.logaddexp.reduce(logits, axis=1)-logits[np.arange(len(window)-1),window[1:]]
-        total += losses.sum() if mask is None else losses[mask[i+1:i+len(window)]].sum()
-    return total/(len(ids)-1 if mask is None else mask[1:].sum())
+        total += losses.sum() if selected is None else losses[selected].sum()
+        scored += count
+    if not scored:
+        raise ValueError('No validation targets in selected windows; increase the budget or use full validation')
+    return total/scored
 
 
 def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=False, layers=1, merges=0, modern=False, clip=0., warmup=0, rope=False, kv_heads=None, validation=None, base=None, best=None, learning_rate=.003, byte=False, chat=False, aligned=False,
-          scaled_init=False, qk_norm=False, relu2=False, embed_norm=False, muon=False, weight_decay=0., warmdown=0., final_lr_frac=0., horizon=None):
+          scaled_init=False, qk_norm=False, relu2=False, embed_norm=False, muon=False, weight_decay=0., warmdown=0., final_lr_frac=0., horizon=None, eval_every=500, patience=0, validation_tokens=0, checkpoint_every=500):
     if heads < 1 or width % heads:
         raise ValueError("heads must be a positive divisor of width")
     if min(steps, width, context, len(text)-1) < 1:
@@ -221,6 +239,15 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
         raise ValueError('Need nonnegative weight decay, warmdown fraction below 1 and final fraction in [0, 1]')
     if best and (validation is None or best.exists() or best == checkpoint):
         raise ValueError('Best export needs validation and a fresh separate destination')
+    if type(eval_every) is not int or eval_every < 1 or type(patience) is not int or patience < 0:
+        raise ValueError('Validation interval must be positive and patience nonnegative')
+    if type(checkpoint_every) is not int or checkpoint_every < 0:
+        raise ValueError('Checkpoint interval must be nonnegative')
+    if type(validation_tokens) is not int or validation_tokens < 0:
+        raise ValueError('Validation token budget must be nonnegative')
+    if patience and validation is None:
+        raise ValueError('Early stopping requires separate validation text')
+    stalled = 0
     best_loss = float('inf')
     original = load_model(base) if base else None
     if base:
@@ -325,6 +352,16 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
             if 'horizon' in saved.files and horizon is None:
                 horizon = int(saved['horizon'])
     horizon = max(horizon or steps, start+steps)
+    last_checkpoint = None
+    def save_checkpoint(step):
+        nonlocal last_checkpoint
+        arrays = {prefix+k:value for prefix,group in groups.items() for k,value in group.items()}
+        with tempfile.TemporaryDirectory(dir=checkpoint.parent) as folder:
+            tmp = Path(folder) / 'state.npz'
+            np.savez(tmp, signature=signature, step=step, horizon=horizon,
+                     rng=json.dumps(rng.bit_generator.state), **arrays)
+            tmp.replace(checkpoint)
+        last_checkpoint = step
     for t in range(start+1, start+steps+1):
         if aligned:
             idx=rng.integers(len(offsets))
@@ -333,6 +370,8 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
             i = rng.choice(starts) if chat else rng.integers(len(data)-n)
             end=i+n
         loss, grad = forward(w, data[i:end], data[i+1:end+1], heads, mask[i+1:end+1] if chat else None)
+        if not np.isfinite(loss):
+            raise ValueError('Training loss became non-finite; reduce the learning rate and check the data')
         if clip:
             magnitude = np.sqrt(sum(np.sum(g*g) for g in grad.values()))
             if magnitude > clip:
@@ -348,26 +387,34 @@ def train(text, steps, width=32, context=32, heads=1, checkpoint=None, resume=Fa
                             rate, t, weight_decay=decay)
         else:
             optimizer.adamw(w, grad, m, r, list(grad), rate, t, weight_decay=decay)
-        if checkpoint and (t % 500 == 0 or t == start + steps):
-            arrays = {prefix+k:v for prefix,g in groups.items() for k,v in g.items()}
-            with tempfile.TemporaryDirectory(dir=checkpoint.parent) as folder:
-                tmp = Path(folder) / 'state.npz'
-                np.savez(tmp, signature=signature, step=t, horizon=horizon,
-                         rng=json.dumps(rng.bit_generator.state), **arrays)
-                tmp.replace(checkpoint)
-        if t in (1, start+steps) or t % 500 == 0:
+        if checkpoint and ((checkpoint_every and t % checkpoint_every == 0) or t == start+steps):
+            save_checkpoint(t)
+        if t in (1, start+steps) or t % eval_every == 0:
             metrics = f'step {t}: training loss {loss:.4f}'
             if validation is not None:
-                score = evaluate(w, heldout, heads, response_mask(heldout) if chat else None)
+                score = evaluate(w, heldout, heads, response_mask(heldout) if chat else None, max_tokens=validation_tokens)
+                if not np.isfinite(score):
+                    raise ValueError('Validation loss became non-finite; reduce the learning rate and check the data')
                 metrics += f' validation loss {score:.4f}'
-                if best and score < best_loss:
+                if validation_tokens:
+                    metrics += f' (up to {validation_tokens} sampled target tokens)'
+                if score < best_loss:
                     best_loss = score
-                    with tempfile.TemporaryDirectory(dir=best.parent) as folder:
-                        tmp = Path(folder)/'best.npz'
-                        np.savez(tmp, **snapshot())
-                        tmp.replace(best)
-                    metrics += ' (best)'
+                    stalled = 0
+                    if best:
+                        with tempfile.TemporaryDirectory(dir=best.parent) as folder:
+                            tmp = Path(folder) / 'best.npz'
+                            np.savez(tmp, **snapshot())
+                            tmp.replace(best)
+                        metrics += ' (best)'
+                else:
+                    stalled += 1
             print(metrics)
+            if patience and stalled >= patience:
+                if checkpoint and last_checkpoint != t:
+                    save_checkpoint(t)
+                print(f'Early stopping at step {t}: validation did not improve for {patience} checks. Use the best validation snapshot, if saved.')
+                break
     return snapshot()
 
 
@@ -507,6 +554,10 @@ if __name__ == '__main__':
     parser.add_argument('--rope', action='store_true')
     parser.add_argument('--kv-heads', type=int)
     parser.add_argument('--base', type=Path, help='Fine-tune an existing NPZ; inherits architecture and merges')
+    parser.add_argument('--checkpoint-every', type=int, default=500, help='Save resume state every N steps; 0 saves only on completion/early stop')
+    parser.add_argument('--validation-tokens', type=int, default=0, help='Bound targets scored in deterministic holdout windows; 0 scores all')
+    parser.add_argument('--eval-every', type=int, default=500, help='Validate/checkpoint every N steps')
+    parser.add_argument('--patience', type=int, default=0, help='Stop after N validation checks without improvement; 0 disables')
     parser.add_argument('--best', type=Path, help='Export lowest validation loss this invocation')
     parser.add_argument('--learning-rate', type=float, default=.003)
     parser.add_argument('--byte',action='store_true',help='Use UTF-8 byte BPE')
@@ -535,7 +586,7 @@ if __name__ == '__main__':
                   validation=args.validation.read_text(encoding='utf8') if args.validation else None,
                   base=args.base, best=args.best, learning_rate=args.learning_rate, byte=args.byte, chat=args.chat,
                   scaled_init=args.scaled_init, qk_norm=args.qk_norm, relu2=args.relu2, embed_norm=args.embed_norm,
-                  muon=args.muon, weight_decay=args.weight_decay, warmdown=args.warmdown, final_lr_frac=args.final_lr_frac, horizon=args.horizon)
+                  muon=args.muon, weight_decay=args.weight_decay, warmdown=args.warmdown, final_lr_frac=args.final_lr_frac, horizon=args.horizon, eval_every=args.eval_every, patience=args.patience, validation_tokens=args.validation_tokens, checkpoint_every=args.checkpoint_every)
     if args.int8:
         model = quantize(model)
     with args.output.open('xb') as file:

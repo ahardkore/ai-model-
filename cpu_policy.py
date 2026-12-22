@@ -27,3 +27,39 @@ def lower_background_priority():
     except (OSError, AttributeError):
         # A restricted host must not break a job.
         pass
+
+
+def available_cpus():
+    """Respect affinity and common Linux cgroup quotas, not just host CPUs."""
+    from pathlib import Path
+    count = os.cpu_count() or 1
+    try:
+        count = min(count, len(os.sched_getaffinity(0)))
+    except (OSError, AttributeError):
+        pass
+    try:
+        quota, period = Path('/sys/fs/cgroup/cpu.max').read_text().split()
+        if quota != 'max':
+            count = min(count, max(1, int(quota)//int(period)))
+    except (OSError, ValueError, ZeroDivisionError):
+        try:
+            quota = int(Path('/sys/fs/cgroup/cpu/cpu.cfs_quota_us').read_text())
+            period = int(Path('/sys/fs/cgroup/cpu/cpu.cfs_period_us').read_text())
+            if quota > 0:
+                count = min(count, max(1, quota//period))
+        except (OSError, ValueError, ZeroDivisionError):
+            pass
+    return max(1, count)
+
+
+def inference_threads():
+    """Leave a CPU for the UI where possible; explicit choices remain bounded."""
+    available = available_cpus()
+    default = min(2, max(1, available-1))
+    try:
+        requested = int(os.environ.get('GROVE_INFERENCE_THREADS', str(default)))
+        if not 1 <= requested <= 64:
+            return default
+        return min(requested, available)
+    except ValueError:
+        return default

@@ -1,0 +1,164 @@
+"""Bounded resident GGUF RPC. Only allowlisted operations cross the boundary.
+
+No pickle, executable requests or model-selected commands. Linux subprocess
+limits are defense in depth, not a security sandbox for hostile model files.
+"""
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import threading
+from worker import Worker
+
+MAX_FRAME = 16 * 1024 * 1024
+
+
+class _Logits:
+    def __init__(self, worker):
+        self.worker = worker
+
+    def __getitem__(self, index):
+        return self.worker._request('logit', int(index))
+
+
+class _Context:
+    def __init__(self, worker):
+        self.worker = worker
+
+    def get_logits(self):
+        return _Logits(self.worker)
+
+
+class GGUFWorker(Worker):
+    def __init__(self, model, n_ctx=1024, timeout=120, memory_mib=2048):
+        self.timeout, self.closed = timeout, False
+        self._lock = threading.Lock()
+        self._ctx = _Context(self)
+        self.proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),
+                                      str(model), str(n_ctx), str(memory_mib), str(os.getpid())],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL)
+        try:
+            ready = json.loads(self._read())
+            if ready.get('error'):
+                raise ValueError(ready['error'])
+        except BaseException:
+            self.close()
+            raise
+
+    def _request(self, operation, *args, **kwargs):
+        with self._lock:
+            if self.closed:
+                raise ValueError('GGUF worker stopped; retry to reload the model')
+            data = json.dumps(dict(op=operation, args=args, kwargs=kwargs)).encode()
+            if len(data) > MAX_FRAME:
+                raise ValueError('GGUF request exceeds frame limit')
+            try:
+                self._write(struct.pack('<I', len(data)) + data)
+                result = json.loads(self._read())
+            except (OSError, ValueError, RuntimeError, TimeoutError):
+                self.close()
+                raise ValueError('GGUF inference failed or timed out; retry to reload the model') from None
+            if 'error' in result:
+                raise ValueError(result['error'])
+            return result['value']
+
+    def cancel(self):
+        # Interrupt even while another thread is blocked reading a native call.
+        if self.proc.poll() is None:
+            self.proc.kill()
+
+    def tokenize(self, text, **kwargs):
+        return self._request('tokenize', list(text), **kwargs)
+
+    def detokenize(self, tokens, **kwargs):
+        return bytes(self._request('detokenize', tokens, **kwargs))
+
+    def n_ctx(self):
+        return self._request('n_ctx')
+
+    def reset(self):
+        return self._request('reset')
+
+    def eval(self, tokens):
+        return self._request('eval', tokens)
+
+    def __call__(self, *args, **kwargs):
+        return self._request('call', *args, **kwargs)
+
+    def create_chat_completion(self, **kwargs):
+        return self._request('chat', **kwargs)
+
+
+def serve(engine, source, output):
+    def send(value):
+        data = json.dumps(value).encode()
+        if len(data) > MAX_FRAME:
+            data = b'{"error":"GGUF response exceeds frame limit"}'
+        output.write(struct.pack('<I', len(data)) + data)
+        output.flush()
+    send({'ready': True})
+    while True:
+        header = source.read(4)
+        if not header:
+            return
+        if len(header) != 4:
+            return
+        length, = struct.unpack('<I', header)
+        if length > MAX_FRAME:
+            return
+        data = source.read(length)
+        if len(data) != length:
+            return
+        try:
+            request = json.loads(data)
+            op, args, kwargs = request['op'], request['args'], request['kwargs']
+            if op == 'tokenize':
+                value = engine.tokenize(bytes(args[0]), **kwargs)
+            elif op == 'detokenize':
+                value = list(engine.detokenize(*args, **kwargs))
+            elif op == 'call':
+                value = engine(*args, **kwargs)
+            elif op == 'chat':
+                value = engine.create_chat_completion(**kwargs)
+            elif op == 'logit':
+                index = args[0]
+                if not 0 <= index < engine.n_vocab():
+                    raise ValueError('Invalid logit index')
+                value = float(engine._ctx.get_logits()[index])
+            elif op in ('n_ctx', 'reset', 'eval'):
+                value = getattr(engine, op)(*args, **kwargs)
+            else:
+                raise ValueError('Unsupported GGUF operation')
+            send({'value': value})
+        except Exception as error:
+            send({'error': str(error)[:1000]})
+
+
+def main():
+    import resource
+    from cpu_policy import configure_cpu_threads, inference_threads
+    configure_cpu_threads()
+    model, context, memory, parent = sys.argv[1:]
+    from job_supervisor import worker_parent_death
+    worker_parent_death(int(parent))
+    limit = int(memory) * 1024**2
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    # Keep native/library stdout away from the framing channel.
+    with os.fdopen(os.dup(sys.stdout.fileno()), 'wb') as output:
+        os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+        try:
+            from llama_cpp import Llama
+            engine = Llama(model_path=model, n_ctx=int(context), n_threads=inference_threads(),
+                           n_threads_batch=inference_threads(), verbose=False)
+            serve(engine, sys.stdin.buffer, output)
+        except Exception as error:
+            data = json.dumps({'error': 'Cannot load GGUF model: ' + str(error)[:800]}).encode()
+            output.write(struct.pack('<I', len(data)) + data)
+            output.flush()
+
+
+if __name__ == '__main__':
+    main()

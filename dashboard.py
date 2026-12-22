@@ -21,6 +21,7 @@ from time import perf_counter, monotonic
 from studio import Studio
 from tools import due_reminders
 import sqlite3
+import database
 from contextlib import closing
 from worker import discover
 from book_jobs import BookJobs
@@ -185,9 +186,11 @@ class Handler(BaseHTTPRequestHandler):
             extension = 'grove' if native else 'npz'
             with tempfile.TemporaryFile() if native else path.open('rb') as file:
                 if native:
-                    from convert import export
-                    export(path, file)
-                    file.seek(0)
+                    from native_export import export_limited
+                    try:
+                        export_limited(path, file)
+                    except ValueError as error:
+                        return self.reply(dict(error=str(error)), 503)
                 self.send_response(200)
                 self.send_header('Content-Type','application/octet-stream')
                 self.send_header('Content-Disposition', f'attachment; filename={name}.{extension}')
@@ -216,17 +219,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path not in ('/api','/book') or self.headers.get('X-Pi') != '1':
+        if self.path not in ('/api','/book','/prepare-training') or self.headers.get('X-Pi') != '1':
             return self.send_error(403)
         try:
             size = int(self.headers['Content-Length'])
-            if self.path=='/book':
+            if self.path in ('/book','/prepare-training'):
+                preparing = self.path == '/prepare-training'
+                if preparing and args.preview:
+                    raise ValueError('Training document preparation is disabled in shared preview')
                 from tempfile import TemporaryDirectory
                 from urllib.parse import unquote
                 if not 0<size<=(4 if args.preview else 256)*1024*1024:
                     raise ValueError('Book size limit: 4 MiB preview, 256 MiB local dashboard. Use books.py for larger files.')
                 session=unquote(self.headers['X-Session'])
                 name=Path(unquote(self.headers['X-Book'])).name
+                from session_state import current
+                accepted_generation = current(bot.db, session)
                 if not upload_slots.acquire(blocking=False):
                     return self.reply(dict(error='Too many concurrent uploads'), 503)
                 try:
@@ -234,7 +242,13 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         with (Path(folder.name)/'upload').open('wb') as stream:
                             self.read_body(size, stream)
-                        token = book_jobs.start(bot.db, session, folder, name, args.preview)
+                        if preparing:
+                            options = {key:self.headers.get(header) == '1' for key,header in
+                                       [('layout','X-Layout'),('ocr','X-OCR'),('rejoin','X-Rejoin')]}
+                            options['remove_headers'] = self.headers.get('X-Keep-Headers') != '1'
+                            token = analysis_jobs.start_preparation(session, folder, name, options)
+                        else:
+                            token = book_jobs.start(bot.db, session, folder, name, args.preview, expected_generation=accepted_generation)
                     except Exception:
                         folder.cleanup()
                         raise
@@ -262,12 +276,27 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     self.dispatch(req)
                 finally:
-                    assistant_lock.release()
+                    try:
+                        if action in ('ask','listen','writePassage','codeDraft','codeDraftBatch','codeImprove','codeExplain'):
+                            touch = getattr(bot, 'touch_engine', None)
+                            if touch:
+                                touch()
+                    finally:
+                        assistant_lock.release()
+        except database.DatabaseBusy as error:
+            self.reply(dict(error=str(error)), 503)
         except Exception as error:
             self.reply(dict(error=str(error)), 400)
 
     def dispatch(self, req):
         action, session = req['action'], req['session']
+        if action == 'releaseModel':
+            if args.preview:
+                raise ValueError('Model release is disabled in shared preview')
+            bot.release_engine()
+            from devices import release_speech_model
+            release_speech_model()
+            return self.reply(dict(message='Local inference and cached speech models released. Ollama models use their own keep-alive policy. No model files or conversations were deleted.'))
         # A finished setup can outlive its initiating tab. Restart Grove's
         # runtime on demand if the setup worker or prior dashboard stopped it.
         if not args.preview and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
@@ -428,7 +457,7 @@ class Handler(BaseHTTPRequestHandler):
             from reader import examples
             return self.reply(dict(content='\n'.join(json.dumps(row,ensure_ascii=False) for row in examples(bot.db,session))))
         if action == 'feedback':
-            with closing(sqlite3.connect(bot.db)) as db:
+            with closing(database.connect(bot.db)) as db:
                 rows = []
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='facts'").fetchone():
                     rows = db.execute('SELECT question,answer FROM facts WHERE session=? ORDER BY question',(session,))
@@ -499,4 +528,17 @@ if __name__ == '__main__':
         code_workspace = CodeWorkspace(os.environ['GROVE_PROJECT_ROOT'])
     timings = []
     bot = Assistant(cfg, 'preview.db' if args.preview else 'assistant.db')
-    BoundedHTTPServer(('0.0.0.0' if args.preview else '127.0.0.1', 8080), Handler).serve_forever()
+    from model_lifecycle import idle_seconds, start_reaper
+    stop_reaper = start_reaper(bot, assistant_lock, idle_seconds())
+    server = BoundedHTTPServer(('0.0.0.0' if args.preview else '127.0.0.1', 8080), Handler)
+    try:
+        server.serve_forever()
+    finally:
+        stop_reaper.set()
+        server.server_close()
+        # A request thread can still be finishing: do not release its engine.
+        if assistant_lock.acquire(blocking=False):
+            try:
+                bot.release_engine()
+            finally:
+                assistant_lock.release()

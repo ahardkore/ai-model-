@@ -82,3 +82,8 @@ grove.so
 !models/Grove-Planner-v0.99.npz
 
 !models/Grove-Scale-v0.99.npz
+
+# Browser test tooling and generated reports
+node_modules/
+playwright-report/
+test-results/

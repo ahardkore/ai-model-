@@ -1,0 +1,256 @@
+# Contributor map
+
+## Supported entry points
+
+- `pi_ai.py`: independent command classifier (standard library only), optional
+  GGUF chat and image backends. Command classification does not execute labels.
+- `dashboard.py`: local HTTP UI (`dashboard.html`), loopback-only by default.
+  `--preview` is shared access, requires a token and HTTPS at the proxy, and
+  disables sensitive local features. Workspace names are not authentication.
+- `assistant.py`: common CLI/dashboard routing and resident model lifecycle.
+- `install.sh`: Linux/Pi deployment, native builds, optional user services.
+- `voice_service.py`: optional hardware/voice service; see README setup.
+
+## State and concurrency
+
+`assistant_lock` serializes assistant requests and session mutations within one
+server. `state_lock` protects Studio actions/status; neither is a cross-process
+lock. `workspace.py` owns portable session records; `memory.py` owns history and
+clearing. `books.py` owns extracted library text and derived indexes. SQLite
+transactions serialize writes. `session_state.py` invalidates imports accepted
+before a workspace clear, including across process restarts.
+
+`studio.py` owns the resumable checkpoint and version metadata. A filesystem
+training lock is inherited by `studio_train.py`. Failed startup restores previous
+working files; this is not a power-loss transaction. Stop escalates from terminate
+to kill with bounded waits. Profiles use atomic replacement; malformed files
+are preserved and ignored with a warning so they can be repaired manually.
+
+`book_jobs.py` starts durable jobs; `job_supervisor.py` owns cancellation and
+wall-clock deadlines. Worker modules apply task-specific limits. Job directories
+contain private metadata and have bounded record retention. `index_publication.py`
+handles interrupted document publication. Clear is not secure disk erasure and
+does not erase exported models, backups, or retained job records (README details).
+
+Native downloads run conversion through `native_export.py`: one conversion per
+server, 120 seconds wall time, 90 seconds CPU, 1 GiB address space and 512 MiB output.
+Large models can exceed these limits and fail with an explicit error. Conversion
+slots are process-local; do not run multiple dashboards as a shared resource pool.
+
+`code_workspace.py` confines explicitly approved project reads/writes.
+`code_runner.py` snapshots selected project files and runs tests in a restricted
+local Docker image. Docker is defense in depth, not a hostile-code security proof.
+`code_inspection.py` is bounded static inspection, not execution or decompilation.
+
+## Models and repository layout
+
+`tiny.py` trains/loads NumPy `.npz` models; `convert.py` exports native `.grove`
+files; `grove.cpp`/`native.cpp` implement native inference; `worker.py` is the
+framed resident-process client. Optional GGUF and Ollama backends are separate.
+Imported documents do not retrain model weights.
+
+Numbered root modules include both active routing components and historical
+training/evaluation experiments. A number alone does **not** mean a file is dead:
+check imports from `assistant.py` and other runtime modules before moving it.
+`releases/` and the version sections of README document historical results.
+The README retains its existing version history to preserve links; start with
+its quick navigation rather than reading the release history as setup steps.
+
+## Development and test tiers
+
+Use Python 3.11 and a C++17 compiler (`build-essential` on Debian/Pi OS):
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python run_tests.py
+```
+
+`requirements.txt` is the common dashboard runtime dependency source used by
+both development and deployment. Hardware/model packages remain optional;
+install only the backends described in README. These are compatible ranges,
+not a fully reproducible lockfile.
+
+`run_tests.py` discovers `tests/test_*.py` automatically. Put new supported,
+offline tests there. `tests/test_supported.py` adapts the legacy regression
+modules (including v99); it is the single legacy-suite list. CI runs the same
+command on Linux x86-64 and ARM64 with a 20-minute job deadline. Tests build
+native binaries in temporary directories; no downloaded model is needed.
+
+Unrestricted root discovery also finds experiments requiring datasets, optional
+packages, models, or hardware. Run those explicitly after reading their inputs;
+they are not the supported smoke tier. Mocked Docker tests run in the smoke
+suite; real Docker, physical Pi peripherals and network model installation
+still require environment-specific integration validation.
+
+## Inference boundaries
+
+`ollama88.py` defaults to 512 output tokens (explicit budgets are limited to
+1–4096), caps each response at 1 MiB and enforces a 180-second total request
+limit, including trickling responses. Failed requests do not append history.
+
+Dashboard GGUF models, including the registered Qwen variants, load through
+`gguf_worker.py`, never `llama_cpp` inside the HTTP process. The resident Linux
+child has a 2 GiB address-space cap. Framed JSON RPC allows only tokenization,
+completion, context/reset/evaluation and individual logit reads. Frames are
+limited to 16 MiB; pipe writes and response reads each have a 120-second deadline
+(including model startup). A timeout or crash disposes the child; the next
+request reloads it. `GGUFWorker.cancel()` kills a pending call and forces reload.
+It is a backend cancellation primitive, not a new dashboard cancellation button.
+Linux parent-death signaling prevents orphaned inference when the server exits.
+This is resource isolation, not a sandbox for untrusted native libraries/models.
+Models exceeding the fixed address-space budget will fail to load; large-model
+support requires deliberately revisiting the budget rather than silently risking
+the dashboard. Offline tests use a fake engine in a real subprocess; real GGUF
+quality, performance and target-device memory use still need integration testing.
+
+## Database policy and history search
+
+`database.py` owns versioned migrations for the core session schema, sets WAL
+mode during migration, and applies a two-second busy timeout to shared session
+connections in history, workspace, library, reader and tool paths. Database-busy
+errors ask callers to retry; dashboard POST requests return HTTP 503 for them.
+WAL allows reads during imports but does not permit concurrent writers. Use a
+local filesystem that supports SQLite locking, not a network share. Back up a
+live database through SQLite's backup API, not by copying only the `.db` file:
+committed data can also reside in its WAL.
+
+History search uses FTS5 with insert/update/delete triggers and session-filtered
+results. Migration indexes existing turns once; allow time and extra disk space
+for a large first migration. FTS is token-based rather than the previous arbitrary
+substring match. Builds without FTS5 use a bounded fallback over the latest 1000
+eligible turns; older matches may not appear. FTS results are limited after ranking;
+common terms can still touch a large inverted-index posting list. This is not a
+constant-time or hard real-time search guarantee.
+
+Project scans now report unreadable entries as incomplete. Container tests refuse
+incomplete snapshots instead of silently omitting files. Normal hidden/generated
+path exclusions remain intentional and documented in the coding UI.
+
+## Reminders: device-local wall time
+
+Reminders deliberately retain the existing **device-local, timezone-free** policy.
+New and restored inputs with `Z` or UTC offsets are rejected rather than silently
+losing the offset. Check the Grove host's timezone (for example, `timedatectl`) and
+enter its local time, even when using a remote browser. Changing that timezone or
+moving a backup to another timezone changes when a wall-time reminder fires.
+A repeated DST hour is ambiguous; a skipped hour is first observed as due after
+the clock passes it. This is not an exact-instant scheduler. Existing stored rows
+are not rewritten; review old reminders after moving a database or changing time.
+
+## Browser tests
+
+The optional browser tier requires Node.js 22 and Chromium:
+
+```sh
+npm ci
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+CI runs this separately from Python/native tests. Playwright loads the real
+`dashboard.html` in Chromium with deterministic API fixtures: denied storage,
+workspace switching/clearing, pending-job reload recovery, draft approval and
+recovery, Unicode writing imports, text export, unload warnings, and failed/busy/
+malformed requests. The fixtures do not replace backend integration tests and
+never execute a drafted file. To use an already-installed compatible Chromium,
+set `CHROMIUM_EXECUTABLE_PATH`; the browser executable is not stored in Git.
+Browser tools, downloads, and reports are excluded from the repository.
+
+## Review-first PDF training
+
+`training_data.py` extracts bounded text, cleans common PDF artifacts, reports
+source-page quality, removes normalized exact duplicates, and creates a page- or
+paragraph-level holdout when enough material exists. It never generates facts or
+QA labels. `training_data_worker.py` runs this under the existing analysis-job
+supervisor; `/prepare-training` accepts explicit local uploads and is disabled in
+preview. Results contain private plaintext and follow analysis-job retention,
+not workspace clearing. The browser stores only the job reference for reload
+recovery; applying a prepared dataset and starting training are separate actions.
+See README's PDF workflow for limits, optional OCR installation, failure cases,
+and why retrieval is preferable for factual document questions.
+
+`tiny.train` accepts `eval_every` and `patience` (CLI `--eval-every`, `--patience`).
+Validation loss and best exports are evaluated at that interval, at the
+first step and at the final requested step. Resume checkpoint writes have a
+separate `checkpoint_every` interval (default 500); completion and early stop
+always save the actual last step, including when periodic writes are disabled.
+Patience and best-loss tracking restart each invocation. A final export is the
+last step, not implicitly the best model; choose the separately saved `-best`
+version. Non-finite losses abort rather than being accepted as a best snapshot.
+`tests/test_training_data.py` includes real PDF generation/extraction, worker/HTTP
+boundaries, OCR opt-in behavior, split/dedup tests, CLI overwrite protection and
+resumable early stopping. The legacy `test_tiny` numerical tests are now part of
+the supported regression tier as well.
+
+## Low-CPU policy
+
+`memory_policy.effective_memory()` caps host RAM by readable cgroup v1/v2
+limits and remaining usage headroom. It checks common mounts, membership
+paths from `/proc/self/cgroup`, and their parents; unlimited, malformed and
+missing limits are ignored. Missing usage still caps availability at the
+limit. It does not resolve arbitrary mountinfo layouts or reserve memory.
+Hardware reports retain `host_memory_mib` separately; `memory_mib` and
+training-size suggestions use the effective budget. The dashboard handles a
+zero-MiB budget without invalid graph/bar arithmetic. Swap is excluded.
+
+
+`cpu_policy.available_cpus()` considers host count, process affinity and common
+root-mounted cgroup v1/v2 CPU quotas. Detection is conservative, not a complete
+cgroup hierarchy resolver. `inference_threads()` defaults to at most two threads,
+leaving one CPU for other work where possible; `GROVE_INFERENCE_THREADS` permits
+a bounded override. GGUF and Ollama chat use it, while native OpenMP and NumPy
+respect the existing operator-overridable numerical thread defaults. Headless
+voice now applies those defaults before importing the assistant as well.
+
+Managed Ollama defaults to one parallel request and one loaded model; existing
+operator environment settings and external service configuration are untouched.
+`devices.listen()` caches one Vosk Model but never caches recognizers/audio;
+`GROVE_SPEECH_CACHE=0` trades repeated loading for lower retained RAM.
+
+The UI has one non-overlapping status scheduler: 15 seconds idle, 2.5 seconds for
+visible Studio training, none while hidden. Job polling independently uses a
+2/15-second visible/hidden interval. Visibility and tool-opening refreshes remain
+immediate. A slow response schedules the next periodic poll after completion.
+
+`tiny.evaluate(max_tokens=...)` optionally samples deterministic, evenly spaced,
+non-overlapping holdout windows, bounding target tokens and forward passes.
+Full evaluation remains the Python/CLI default. Dashboard requests default to
+4096 targets and expose a zero/full setting. A budget is saved in resume options
+and lineage, and sampled logs are labeled. Context and response-only masks remain
+honored. The budget changes the loss estimate and can change early stopping; it
+is not advertised as preserving the full-holdout score or proving model accuracy.
+`benchmark_low_cpu.py` measures only this synthetic validation work.
+
+`tests/test_low_cpu.py` exercises quota/thread overrides, managed runtime limits,
+model cache behavior and validation forward-call bounds. Browser clock tests
+check polling backoff, hidden tabs and active-training cadence. No Raspberry Pi
+speed, temperature or power claims are inferred from these portable tests.
+
+
+## SD-card I/O and model lifecycle
+
+`tiny.train(checkpoint_every=...)` / `--checkpoint-every` decouple optimizer-state
+writes from `eval_every`. The default is 500 steps; zero saves only at completion
+or early stop. Best-validation exports still occur on improvement. Tests compare
+final arrays exactly across write cadences and verify early-stop resume steps.
+
+Studio caches directory inventories, recovery scan signatures and parsed lineage
+for up to five seconds, invalidating on inode/size/mtime/ctime changes. Lineage
+callers get deep copies so failed publication cannot mutate the cache through a
+shared reference. Status logs retain their separate bounded tail cache.
+
+`Assistant.release_engine()` disposes the resident local decoder without changing
+files or history. The dashboard's `releaseModel` action runs under `assistant_lock`
+and also clears the one-shot speech cache. It is disabled in preview. Long-running
+or failed requests update the activity timestamp in a finally block before the
+lock is released. `model_lifecycle.py` starts an optional, stoppable idle-reaper
+thread only when `GROVE_MODEL_IDLE_SECONDS` is positive. It uses a nonblocking
+acquisition of that same lock and therefore never evicts an in-flight request.
+
+Ollama is not represented by `Assistant.engine`, and the release button/reaper
+never shuts down a shared Ollama runtime. `GROVE_OLLAMA_KEEP_ALIVE` instead sets
+an explicit, validated per-chat-request keep-alive only when configured. Lifecycle
+knobs trade retained RAM for reload latency and do not promise a smaller Python
+RSS immediately. See README for configuration and the data-loss/I/O trade-offs.

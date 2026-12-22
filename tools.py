@@ -1,11 +1,12 @@
 """Session-scoped, explicit assistant tools. No model-generated commands."""
+import database
 import ast
 from contextlib import closing
 from datetime import datetime
 import json
 import math
 import operator
-import sqlite3
+from reminder_time import normalize as reminder_time
 
 
 USAGE = {
@@ -53,10 +54,7 @@ def invoke(path, session, text, config):
         return 'Tools', '\n'.join(example for key,example in USAGE.items() if key in enabled)
     if name not in USAGE or name not in enabled:
         return None
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute('CREATE TABLE IF NOT EXISTS work(id INTEGER PRIMARY KEY, session TEXT, body TEXT, due TEXT, done INTEGER DEFAULT 0)')
-        db.execute('CREATE TABLE IF NOT EXISTS notes(session TEXT, title TEXT, body TEXT, PRIMARY KEY(session,title))')
-        db.execute('CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, session TEXT, stamp TEXT, command TEXT)')
+    with closing(database.connect(path)) as db, db:
         if name=='calc':
             answer = calculate(arg)
         elif name in ('echo','reverse','upper','lower'):
@@ -76,7 +74,9 @@ def invoke(path, session, text, config):
                 lines.append(f'{item.lastrowid}. {step}')
             answer = '\n'.join(lines)
         elif name=='remind':
-            due = datetime.strptime(arg[:16],'%Y-%m-%d %H:%M').strftime('%Y-%m-%d %H:%M')
+            if len(arg) <= 16 or arg[16] != ' ':
+                raise ValueError('Use /remind YYYY-MM-DD HH:MM message in device-local time, without a UTC offset')
+            due = reminder_time(arg[:16])
             if not arg[16:].strip():
                 raise ValueError(USAGE[name])
             item = db.execute('INSERT INTO work(session,body,due) VALUES(?,?,?)',(session,arg[16:].strip(),due))
@@ -111,7 +111,7 @@ def invoke(path, session, text, config):
 
 
 def due_reminders(path, session):
-    with closing(sqlite3.connect(path)) as db:
+    with closing(database.connect(path)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='work'").fetchone():
             return []
         rows = db.execute('SELECT id,body FROM work WHERE session=? AND done=0 AND due<=? ORDER BY due',

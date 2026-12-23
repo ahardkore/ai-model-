@@ -4,3 +4,11 @@ pypdf>=6,<8
 sympy==1.14.0
 periodictable==2.0.2
 pint==0.25.2
+
+# Built-in research browser and local scanned-PDF OCR (models bundled in the OCR wheel).
+playwright==1.66.0
+pypdfium2>=4.30,<6
+# Newer OpenCV requires NumPy 2, incompatible with the supported runtime.
+opencv-python-headless>=4.8,<4.12
+rapidocr==3.10.1
+onnxruntime>=1.20,<2

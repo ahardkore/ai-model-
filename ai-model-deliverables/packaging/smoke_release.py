@@ -32,7 +32,7 @@ def check(app,python):
                     break
                 except OSError:time.sleep(1)
             else:raise RuntimeError('Packaged dashboard readiness timeout')
-            for route in ('/','/assets/shared.js','/assets/activity.js','/assets/autonomy_settings.js','/assets/dashboard.css'):
+            for route in ('/','/assets/shared.js','/assets/applications.js','/assets/activity.js','/assets/autonomy_settings.js','/assets/dashboard.css'):
                 with urlopen('http://127.0.0.1:8080'+route,timeout=5) as response:
                     assert response.status==200 and response.read(),route
             for route in ('/activity','/autonomy/settings'):

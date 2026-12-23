@@ -2,6 +2,7 @@
 const editorAssets = new Map(),
   editorLoads = new Map();
 const editorDefinitions = {
+  applications: {button: "openApplications", template: "applicationTemplate", files: ["applications"], open: () => openApplicationBuilder()},
   coding: {
     button: "openCode",
     template: "codeTemplate",

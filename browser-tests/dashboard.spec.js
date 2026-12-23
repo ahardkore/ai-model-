@@ -14,7 +14,7 @@ async function setup(page, answer) {
     const request=route.request(), path=new URL(request.url()).pathname;
     if(path==='/')return route.fulfill({contentType:'text/html',body:html});
     const assets={'/assets/dashboard.css':['web/dashboard.css','text/css'], '/assets/dialog.css':['web/dialog.css','text/css']};
-    for(const name of ['shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','activity','autonomy_settings','bootstrap'])
+    for(const name of ['research','applications','shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','activity','autonomy_settings','bootstrap'])
       assets[`/assets/${name}.js`]=[`web/${name}.js`,'text/javascript'];
     if(assets[path])return route.fulfill({contentType:assets[path][1],body:fs.readFileSync(assets[path][0],'utf8')});
     if(path==='/status')return route.fulfill({json:status});
@@ -1075,4 +1075,233 @@ test('Activity persistently displays degraded worker monitoring as plain text',a
   await expect(page.locator('#workerMonitorStatus')).toContainText('<script>');
   await expect(page.locator('#workerMonitorStatus')).toContainText('Last check:');
   expect(await page.evaluate(()=>window.monitorInjected)).toBeUndefined();
+});
+
+test('application builder creates a separate starter, retains revisions and exports without deployment',async({page})=>{
+  let project={id:'a'.repeat(24),kind:'cli',description:'Build a useful tool',revision:null,status:'planned'};
+  let files={'app.py':'answer = 1\n','test_app.py':'# tests\n','README.md':'<script>window.appInjected=true</script>'};
+  const calls=await setup(page,async(data,route)=>{
+    if(!data.action.startsWith('app'))return;
+    let result={};
+    if(data.action==='appList')result={projects:project.revision?[project]:[]};
+    if(data.action==='appTools')result={tests:{available:false,detail:'Configure Docker.'},rea:{available:false,detail:'Optional REA not installed.'}};
+    if(data.action==='appCreate') {project.description=data.description;result={project};}
+    if(data.action==='appScaffold') {project={...project,revision:'b'.repeat(24),status:'scaffolded'};result={project};}
+    if(data.action==='appOpen')result={project,files};
+    if(data.action==='appSave') {expect(data.revision).toBe('b'.repeat(24));files={...files,...data.files};project={...project,revision:'c'.repeat(24),status:'edited'};result={project};}
+    if(data.action==='appExport')result={filename:'grove-app.zip',base64:Buffer.from('synthetic zip').toString('base64')};
+    await route.fulfill({json:result});return true;
+  });
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#openApplications').click();
+  await expect(page.locator('#applicationDialog')).toBeVisible();
+  await page.locator('#applicationDescription').fill('Build a useful tool');
+  await page.locator('#createApplication').click();
+  await expect(page.locator('#applicationSummary')).toContainText('scaffolded');
+  await expect(page.locator('#applicationContent')).toHaveValue('answer = 1\n');
+  await page.locator('#applicationContent').fill('answer = 42\n');
+  await page.locator('#saveApplicationFile').click();
+  await expect(page.locator('#applicationSummary')).toContainText('edited');
+  await expect(page.locator('#applicationContent')).toHaveValue('answer = 42\n');
+  await page.locator('#applicationFile').selectOption('README.md');
+  await expect(page.locator('#applicationContent')).toHaveValue('<script>window.appInjected=true</script>');
+  expect(await page.evaluate(()=>window.appInjected)).toBeUndefined();
+  const download=page.waitForEvent('download');
+  await page.locator('#exportApplication').click();
+  expect((await download).suggestedFilename()).toBe('grove-app.zip');
+  expect(calls.some(call=>['appGenerate','appRepair','codeApply','train'].includes(call.action))).toBe(false);
+});
+
+test('application generation failure preserves edited source and reports the failure',async({page})=>{
+  const project={id:'a'.repeat(24),kind:'cli',description:'A tool',revision:'b'.repeat(24),status:'scaffolded'};
+  await setup(page,async(data,route)=>{
+    if(!data.action.startsWith('app'))return;
+    if(data.action==='appGenerate'){await route.fulfill({status:400,json:{error:'Configured coding model is unavailable'}});return true;}
+    const result=data.action==='appTools'?{tests:{detail:'Docker'},rea:{detail:'Optional'}}:
+      data.action==='appList'?{projects:[project]}:{project,files:{'app.py':'answer=1\n'}};
+    await route.fulfill({json:result});return true;
+  });
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#openApplications').click();
+  await page.locator('#openApplication').click();
+  await expect(page.locator('#applicationContent')).toHaveValue('answer=1\n');
+  await page.locator('#generateApplication').click();
+  await expect(page.locator('#applicationStatus')).toContainText('coding model is unavailable');
+  await expect(page.locator('#applicationContent')).toHaveValue('answer=1\n');
+  await expect(page.locator('#applicationSummary')).toContainText('scaffolded');
+});
+
+test('application file growth, removal, dependencies and restore retain revision provenance',async({page})=>{
+  const id='a'.repeat(24), first='b'.repeat(24);
+  let project={id,kind:'cli',description:'Growing app',revision:first,status:'scaffolded'};
+  let files={'app.py':'answer=1\n','requirements.txt':'example==1.0\n'};
+  const originals={...files};
+  const history=[{revision:first,status:'scaffolded',paths:Object.keys(files)}];
+  let serial=0;
+  const calls=await setup(page,async(data,route)=>{
+    if(!data.action.startsWith('app'))return;
+    let result={};
+    if(data.action==='appTools')result={tests:{detail:'Configured runner'},rea:{detail:'Optional'}};
+    if(data.action==='appList')result={projects:[project]};
+    if(data.action==='appOpen')result={project,files,history:{revisions:history},dependencies:{dependencies:[{specification:'example==1.0'}],message:'Nothing installed'}};
+    if(data.action==='appSave' || data.action==='appRestore'){
+      if(data.action==='appRestore'){
+        expect(data.current_revision).toBe(project.revision);expect(data.revision).toBe(first);files={...originals};
+      }else{
+        expect(data.revision).toBe(project.revision);
+        for(const [path,content] of Object.entries(data.files)){if(content===null)delete files[path];else files[path]=content;}
+      }
+      project={...project,revision:String(++serial).repeat(24),status:data.action==='appRestore'?'restored':'edited'};
+      history.unshift({revision:project.revision,status:project.status,paths:Object.keys(files)});
+      result={project};
+    }
+    await route.fulfill({json:result});return true;
+  });
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#openApplications').click();
+  await page.locator('#openApplication').click();
+  await expect(page.locator('#applicationDependencies')).toContainText('example==1.0');
+  await page.locator('#applicationNewPath').fill('package.json');
+  await page.locator('#addApplicationFile').click();
+  await expect(page.locator('#applicationFile')).toHaveValue('package.json');
+  await expect(page.locator('#applicationContent')).toHaveValue('{}\n');
+  await page.locator('#removeApplicationFile').click();
+  await expect(page.locator('#applicationFile option')).toHaveCount(2);
+  await page.locator('#applicationHistory').selectOption(first);
+  await page.locator('#restoreApplication').click();
+  await expect(page.locator('#applicationSummary')).toContainText('restored');
+  expect(calls.filter(call=>call.action==='appSave')).toHaveLength(2);
+  expect(calls.some(call=>call.action==='appRestore')).toBe(true);
+  expect(calls.some(call=>['appGenerate','codeApply','installPack'].includes(call.action))).toBe(false);
+});
+
+test('model file planning feeds project creation and requested changes target selected files',async({page})=>{
+  const plan={summary:'A useful utility',files:[{path:'app.py',purpose:'Logic'},{path:'test_app.py',purpose:'Tests'}],acceptance:['Expected output for known input'],limitations:['Local use only']};
+  let project={id:'a'.repeat(24),kind:'utility',description:'A useful utility',revision:null,status:'planned',plan};
+  let files={'app.py':'answer=1\n','test_app.py':'# independent context\n'};
+  const calls=await setup(page,async(data,route)=>{
+    if(!data.action.startsWith('app'))return;
+    let result={};
+    if(data.action==='appTools')result={tests:{detail:'Configured'},rea:{detail:'Optional'}};
+    if(data.action==='appList')result={projects:project.revision?[project]:[]};
+    if(data.action==='appPlan')result={plan};
+    if(data.action==='appCreate'){expect(data.plan).toEqual(plan);expect(data.paths).toEqual(['app.py','test_app.py']);result={project};}
+    if(data.action==='appScaffold'){project={...project,revision:'b'.repeat(24),status:'scaffolded'};result={project};}
+    if(data.action==='appOpen')result={project,files};
+    if(data.action==='appChange'){
+      expect(data.paths).toEqual(['app.py']);expect(data.revision).toBe('b'.repeat(24));
+      expect(data.instruction).toBe('Return the corrected answer');
+      files={...files,'app.py':'answer=42\n'};project={...project,revision:'c'.repeat(24),status:'generated'};result={project};
+    }
+    await route.fulfill({json:result});return true;
+  });
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#openApplications').click();
+  await page.locator('#applicationKind').selectOption('utility');
+  await page.locator('#applicationDescription').fill('A useful utility');
+  await page.locator('#planApplication').click();
+  await expect(page.locator('#applicationPaths')).toHaveValue('app.py\ntest_app.py');
+  await expect(page.locator('#applicationPlan')).toContainText('Expected output for known input');
+  await page.locator('#createApplication').click();
+  await expect(page.locator('#applicationSummary')).toContainText('scaffolded');
+  await page.locator('#applicationInstruction').fill('Return the corrected answer');
+  await page.locator('#applicationTargets').fill('app.py');
+  await page.locator('#changeApplication').click();
+  await expect(page.locator('#applicationContent')).toHaveValue('answer=42\n');
+  expect(calls.some(call=>call.action==='appChange')).toBe(true);
+  expect(calls.some(call=>call.action==='appGenerate')).toBe(false);
+});
+
+test('application quality separates static findings, tests and advisory fresh-context review',async({page})=>{
+  const project={id:'a'.repeat(24),kind:'utility',description:'A useful library',revision:'b'.repeat(24),status:'scaffolded'};
+  let reviewed=false;
+  const calls=await setup(page,async(data,route)=>{
+    if(!data.action.startsWith('app'))return;
+    let result={};
+    if(data.action==='appTools')result={tests:{detail:'Configured'},rea:{detail:'Optional'}};
+    if(data.action==='appList')result={projects:[project]};
+    if(data.action==='appReview'){reviewed=true;result={review:{result:{verdict:'changes_requested',authority:'advisory only'}}};}
+    if(data.action==='appOpen')result={project,files:{'app.py':'def transform(text): return text.strip()\n'},quality:{
+      test_state:'not_run',review_state:reviewed?'current':'not_run',findings:[{message:'Starter content remains; <script>window.qualityInjected=true</script>'}],
+      review:reviewed?{result:{verdict:'changes_requested',authority:'advisory only'}}:null}};
+    await route.fulfill({json:result});return true;
+  });
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#openApplications').click();
+  await page.locator('#openApplication').click();
+  await page.getByText('Coding quality evidence and guidance',{exact:true}).click();
+  await expect(page.locator('#applicationQuality')).toContainText('not_run');
+  await expect(page.locator('#applicationQuality')).toContainText('Starter content remains');
+  await page.locator('#reviewApplication').click();
+  await expect(page.locator('#applicationQuality')).toContainText('changes_requested');
+  await expect(page.locator('#applicationQuality')).toContainText('advisory only');
+  expect(await page.evaluate(()=>window.qualityInjected)).toBeUndefined();
+  expect(calls.some(call=>call.action==='appReview')).toBe(true);
+  expect(calls.some(call=>['appGenerate','appRepair','codeApply'].includes(call.action))).toBe(false);
+});
+
+test('persistent research cites sources and labels model assessment as non-verified',async({page})=>{
+  const note={id:'a'.repeat(24),question:'Does this version support Unicode?',status:'evidence_collected_not_verified',sources:[{
+    url:'https://pypi.org/project/example/1.0/',version:'1.0',text:'Supports Unicode. <script>window.researchInjected=true</script>'}]};
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='researchCollect'){
+      expect(data.sources).toEqual([{kind:'pypi',package:'example',version:'1.0'}]);
+      await route.fulfill({json:{note}});return true;
+    }
+    if(data.action==='researchAssess'){
+      expect(data.research).toBe(note.id);
+      await route.fulfill({json:{note,assessment:{verdict:'supported',authority:'model-assisted assessment; not a verified fact',citations:[{source:1,quote:'Supports Unicode.',url:note.sources[0].url}]}}});return true;
+    }
+  });
+  await ready(page);
+  await page.locator('#internetPanel > summary').click();
+  await page.getByText('Save sources and assess a claim',{exact:true}).click();
+  await page.locator('#researchQuestion').fill(note.question);
+  await page.locator('#researchKind').selectOption('pypi');
+  await page.locator('#researchTarget').fill('example');
+  await page.locator('#researchDetail').fill('1.0');
+  await page.locator('#collectResearch').click();
+  await expect(page.locator('#researchEvidence')).toContainText('evidence_collected_not_verified');
+  await expect(page.locator('#researchId')).toHaveValue(note.id);
+  await page.locator('#assessResearch').click();
+  await expect(page.locator('#researchStatus')).toContainText('not a verified fact');
+  await expect(page.locator('#researchEvidence')).toContainText(note.sources[0].url);
+  expect(await page.evaluate(()=>window.researchInjected)).toBeUndefined();
+  expect(calls.some(call=>call.action==='researchAssess')).toBe(true);
+});
+
+test('general web tools expose search, document reading, browser assertions and research tasks',async({page})=>{
+  const note={id:'d'.repeat(24),status:'evidence_collected_not_verified',sources:[{url:'https://example.org/manual.pdf',text:'Document evidence'}]};
+  const calls=await setup(page,async(data,route)=>{
+    let result;
+    if(data.action==='researchSearch')result={status:'search_results_not_verified',results:[{title:'Manual',url:'https://example.org/manual.pdf'}]};
+    if(data.action==='researchCollect'){expect(data.sources).toEqual([{kind:'web',url:'https://example.org/manual.pdf'}]);result={note};}
+    if(data.action==='researchBrowser'){expect(data.local).toBe(true);expect(data.actions).toEqual([{type:'assert_text',text:'Ready'}]);result={browser:{text:'Ready',steps:[{type:'assert_text',status:'completed'}]}};}
+    if(data.action==='researchTask')result={status:'completed_with_advisory_assessment',note,assessment:{verdict:'insufficient_evidence'}};
+    if(result){await route.fulfill({json:result});return true;}
+  });
+  await ready(page);
+  await page.locator('#internetPanel > summary').click();
+  await page.getByText('Save sources and assess a claim',{exact:true}).click();
+  await page.locator('#researchQuery').fill('application API documentation');
+  await page.locator('#searchResearch').click();
+  await expect(page.locator('#researchEvidence')).toContainText('search_results_not_verified');
+  await page.locator('#researchKind').selectOption('web');
+  await page.locator('#researchTarget').fill('https://example.org/manual.pdf');
+  await page.locator('#researchQuestion').fill('What does the manual establish?');
+  await page.locator('#collectResearch').click();
+  await expect(page.locator('#researchId')).toHaveValue(note.id);
+  await page.locator('#researchTarget').fill('http://127.0.0.1:8080');
+  await page.locator('#researchActions').fill('[{"type":"assert_text","text":"Ready"}]');
+  await page.locator('#researchLocal').check();
+  await page.locator('#browserResearch').click();
+  await expect(page.locator('#researchEvidence')).toContainText('assert_text');
+  await page.locator('#taskResearch').click();
+  await expect(page.locator('#researchEvidence')).toContainText('insufficient_evidence');
+  expect(calls.some(call=>call.action==='researchTask')).toBe(true);
 });

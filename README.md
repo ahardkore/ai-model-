@@ -1964,3 +1964,43 @@ receipts, artifact caching and release review bundles. A configured coding model
 and isolated runner are required; deployment remains manual. See
 [idle autonomy: all 20 capabilities and operating limits](docs/AUTONOMY.md)
 for setup, evidence commands, exact-scope maintenance and validation boundaries.
+
+
+## Create complete development applications
+
+Open **Create application** beside the existing coding tool. Start a Python CLI,
+utility/library, or local web project; describe the intended behavior and
+acceptance criteria, and optionally provide up to sixteen file paths. A runnable
+starter requires no model. **Generate implementation** uses the selected coding
+model to implement the request in a fresh development revision. You can edit
+files, add/remove paths, restore retained revisions, inspect dependency manifests,
+run the existing configured Docker tests, perform up to two test/repair
+attempts, resume saved projects, and export a ZIP with instructions and evidence.
+Nothing is automatically installed, launched or deployed.
+
+REA 7.1.0 can optionally inspect a selected JavaScript file. The adapter uses the
+installed tool, not automatic `npx` downloads. See [application creation and REA](docs/APPLICATION_CREATION.md)
+for setup, CLI commands, limitations and test coverage.
+
+### Internet-backed coding references and fact assessment
+
+Grove can now save cited research from commit-pinned GitHub documents, exact-version
+PyPI metadata and revision-linked Wikipedia introductions. Open **Internet lookup
+→ Save sources and assess a claim**, or use `/research` in chat. Reuse saved IDs
+in **Create application** as explicit coding references. An optional model
+assessment must quote retrieved text and stays labeled as an opinion, not a
+verified fact. This is persistent reference learning, not model-weight training.
+The existing `internet.enabled` setting remains required; it is not silently
+enabled. See [internet research](docs/INTERNET_RESEARCH.md) for commands, privacy,
+source limits and evidence caveats.
+
+General research includes **built-in keyless web search** (DuckDuckGo, with
+optional Brave/SearXNG adapters), **public HTTPS page reading**, and **PDF/DOCX
+extraction with local scanned-PDF OCR**. The built-in Python Playwright browser
+supports actions/assertions and automatically downloads Chromium on first use;
+no separate Node/npm setup or search API key is needed. First-use download still
+requires internet access and host browser libraries. OCR dependencies/models are
+included in normal Python requirements and load only when needed. Task-driven
+research can save cited evidence and continue application generation in a new
+development revision. See [internet research](docs/INTERNET_RESEARCH.md) for
+setup, resource limits and supported-platform caveats.

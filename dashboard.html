@@ -350,6 +350,27 @@
                     placeholder="For example: Raspberry Pi audio"
                 /></label>
                 <button id="internetSearch" type="button">Search online</button>
+                <details id="researchPanel"><summary>Save sources and assess a claim</summary>
+                  <fieldset id="researchControls" disabled><legend>Source evidence</legend>
+                  <label>Question or claim<input id="researchQuestion" maxlength="2000"></label>
+                  <label>Source type<select id="researchKind"><option value="web">Web page / PDF / DOCX</option><option value="browser">Rendered web page</option><option value="github">GitHub document</option><option value="pypi">PyPI package version</option><option value="wikipedia">Wikipedia article</option></select></label>
+                  <label>URL, repository, package, or article title<input id="researchTarget" placeholder="python/cpython"></label>
+                  <label>Document path or exact package version<input id="researchDetail" placeholder="Doc/library/csv.rst"></label>
+                  <label>GitHub branch, tag or commit<input id="researchRef" placeholder="HEAD"></label>
+                  <label>Web search query<input id="researchQuery" maxlength="400"></label>
+                  <button id="searchResearch" type="button">Search the web</button>
+                  <button id="taskResearch" type="button">Research this question with selected model</button>
+                  <label>Browser actions (optional JSON array)<textarea id="researchActions" rows="3" placeholder='[{"type":"wait","selector":"main"}]'></textarea></label>
+                  <label><input id="researchLocal" type="checkbox"> Test an explicit local http://127.0.0.1:PORT application</label>
+                  <button id="browserResearch" type="button">Run browser actions / assertions</button>
+                  <button id="collectResearch" type="button">Retrieve and save cited evidence</button>
+                  <label>Saved research ID<input id="researchId"></label>
+                  <button id="readResearch" type="button">Read saved evidence</button>
+                  <button id="assessResearch" type="button">Assess with selected model</button>
+                  <button id="listResearch" type="button">List saved research</button>
+                  <p id="researchStatus" role="status">Only source identifiers are sent to these providers. The question stays local unless you request model assessment using a remote model.</p>
+                  <pre id="researchEvidence"></pre></fieldset>
+                </details>
                 <p>
                   To read an introduction, enter
                   <code>/online-read Wikipedia title</code> in chat. Shared
@@ -438,6 +459,7 @@
                   ><small>Draft and review file changes</small></span
                 ><span class="arrow" aria-hidden="true">›</span>
               </button>
+              <button class="quick" id="openApplications" type="button"><span class="quick-icon" aria-hidden="true">＋</span><span class="quick-copy"><strong>Create application</strong><small>New projects, tests, revisions and export</small></span><span class="arrow" aria-hidden="true">›</span></button>
               <button class="quick" id="quickMath" type="button">
                 <span class="quick-icon" aria-hidden="true">⌁</span
                 ><span class="quick-copy"
@@ -814,6 +836,51 @@
           type="file"
           accept=".txt,.md,.json,application/json,text/plain"
         />
+      </dialog>
+    </template>
+    <template id="applicationTemplate">
+      <dialog id="applicationDialog" aria-labelledby="applicationTitle">
+        <div class="dialog-head"><h2 id="applicationTitle">Create application</h2><button type="button" id="closeApplications">Close</button></div>
+        <p>Build in a separate development project. No packages are installed and no application is launched or deployed automatically.</p>
+        <label>Application type<select id="applicationKind"><option value="cli">Python command-line tool</option><option value="utility">Python utility/library</option><option value="web">Local web application</option></select></label>
+        <label>Describe the application<textarea id="applicationDescription" rows="4" maxlength="6000" placeholder="What should it do? Include inputs, outputs and acceptance criteria."></textarea></label>
+        <label>File plan (optional, one relative path per line; up to 16)<textarea id="applicationPaths" rows="3" placeholder="Leave blank for a runnable starter project"></textarea></label>
+        <button id="planApplication" type="button">Plan files with selected model</button>
+        <pre id="applicationPlan"></pre>
+        <button id="createApplication" type="button">Create starter project</button>
+        <button id="reloadApplications" type="button">Load saved projects</button>
+        <label>Saved project<select id="applicationList"><option value="">Choose a project</option></select></label>
+        <button id="openApplication" type="button">Open saved project</button>
+        <p id="applicationStatus" role="status">Create a starter without a model, then generate its implementation with the selected chat model.</p>
+        <fieldset id="applicationControls" disabled><legend>Current development revision</legend>
+          <p id="applicationSummary"></p>
+          <label>Requested improvement<textarea id="applicationInstruction" rows="3" maxlength="3000" placeholder="Describe the behavior to add or correct"></textarea></label>
+          <label>Files to revise (one existing path per line)<textarea id="applicationTargets" rows="2" placeholder="app.py&#10;test_app.py"></textarea></label>
+          <button id="changeApplication" type="button">Implement requested change</button>
+          <button id="generateApplication" type="button">Generate implementation</button>
+          <button id="testApplication" type="button">Test in configured container</button>
+          <button id="repairApplication" type="button">Test and repair (up to 2 attempts)</button>
+          <label>Research question needed to build this application<textarea id="applicationResearchQuestion" rows="2" maxlength="2000"></textarea></label>
+          <button id="researchBuildApplication" type="button">Research and regenerate implementation</button>
+          <pre id="applicationResearchTrace"></pre>
+          <label>Research IDs to use as coding references (up to 3, one per line)<textarea id="applicationResearchIds" rows="2"></textarea></label>
+          <button id="attachApplicationResearch" type="button">Use saved research for this project</button>
+          <button id="reviewApplication" type="button">Review with selected model (fresh context)</button>
+          <details><summary>Coding quality evidence and guidance</summary><pre id="applicationQuality"></pre></details>
+          <button id="exportApplication" type="button">Export project ZIP</button>
+          <label>File<select id="applicationFile"></select></label>
+          <label>File content<textarea id="applicationContent" rows="14" spellcheck="false"></textarea></label>
+          <label>New file path<input id="applicationNewPath" placeholder="src/helpers.py"></label>
+          <button id="addApplicationFile" type="button">Add file as new revision</button>
+          <button id="removeApplicationFile" type="button">Remove current file in new revision</button>
+          <label>Earlier revision<select id="applicationHistory"></select></label>
+          <button id="restoreApplication" type="button">Restore selected files as new revision</button>
+          <pre id="applicationDependencies"></pre>
+          <button id="saveApplicationFile" type="button">Save file as new revision</button>
+          <button id="inspectApplication" type="button">Inspect JavaScript with REA</button>
+        </fieldset>
+        <pre id="applicationEvidence"></pre>
+        <p id="applicationTools"></p>
       </dialog>
     </template>
     <template id="codeTemplate">

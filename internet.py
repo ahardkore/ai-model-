@@ -14,7 +14,7 @@ import time
 from urllib.parse import urlencode, quote
 
 MAX_BYTES = 512 * 1024
-HOSTS = frozenset({'en.wikipedia.org', 'api.github.com'})
+HOSTS = frozenset({'en.wikipedia.org', 'api.github.com','pypi.org'})
 
 
 def bounded_connection(address, timeout=5, source_address=None, **kwargs):

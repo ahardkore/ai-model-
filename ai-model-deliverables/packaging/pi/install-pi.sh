@@ -11,14 +11,14 @@
 #   home/versions/<version>/   the release code (extracted; an existing version is left alone)
 #   home/current               symlink to the active version
 #   home/data/                 settings.json (created only if missing), links for user data
-#   home/.venv/                Python virtual environment with the pinned packages
+#   home/versions/<version>/.venv/  Isolated Python environment for each release
 #   ~/.config/systemd/user/grove.service (and grove-voice.service with --voice); an existing unit is backed up first
-# It never installs system packages and never runs apt. Nothing starts unless you approve.
+# Chromium system libraries are installed with Playwright (apt/root or sudo required).
+# Chromium is stored in the version-specific .browsers folder. Grove services are not started here.
 # Native engine: built with g++ only when g++ is already present; otherwise skipped.
 
 set -eu
 
-PINS='numpy<2 pypdf>=6,<8 sympy==1.14.0 periodictable==2.0.2 pint==0.25.2'
 VOICE_PINS='vosk'
 
 archive=''
@@ -50,6 +50,8 @@ while [ $# -gt 0 ]; do
     *) fail "unknown option: $1" ;;
   esac
 done
+
+case "$home" in /*) ;; *) home="$PWD/$home" ;; esac
 
 [ -n "$archive" ] || [ -n "$url" ] || fail 'give --archive FILE or --url URL --sha256 HEX'
 if [ -n "$url" ]; then
@@ -94,6 +96,10 @@ case "$version" in
 esac
 
 target="$home/versions/$version"
+# Never modify code/dependencies of the running release on a same-version retry.
+if [ "$dry_run" -eq 0 ] && [ -L "$home/current" ] && [ "$(readlink -f "$home/current")" = "$(readlink -f "$target")" ]; then
+  fail 'this version is already active; use a new release version (active runtime left unchanged)'
+fi
 unit_main="$unit_dir/grove.service"
 unit_voice="$unit_dir/grove-voice.service"
 
@@ -104,7 +110,8 @@ printf '  install folder:     %s\n' "$home"
 printf '  release code:       %s\n' "$target"
 printf '  active link:        %s/current -> versions/%s\n' "$home" "$version"
 printf '  user data:          %s/data (kept on updates; settings.json created only if missing)\n' "$home"
-printf '  Python packages:    %s/.venv  (%s)\n' "$home" "$PINS"
+printf '  Python packages:    %s/.venv (release requirements.txt, including OCR models and Playwright)\n' "$target"
+printf '  browser:            download Chromium into the version-specific .browsers folder and verify startup\n'
 [ "$voice" -eq 1 ] && printf '  voice packages:     %s\n' "$VOICE_PINS"
 if command -v g++ >/dev/null 2>&1; then printf '  native engine:      build with the existing g++\n'; else printf '  native engine:      skipped (g++ not installed; the Python engine is used)\n'; fi
 if [ "$systemd" -eq 1 ]; then
@@ -114,7 +121,7 @@ if [ "$systemd" -eq 1 ]; then
 else
   printf '  user services:      none (--no-systemd)\n'
 fi
-printf '  system changes:     none (no apt, no packages outside the venv)\n'
+printf '  system changes:     Chromium system libraries installed via Playwright/apt (root or sudo required)\n'
 printf '  boot at startup:    not changed (for that you run: loginctl enable-linger %s, your choice)\n' "$(id -un)"
 
 if [ "$dry_run" -eq 1 ]; then
@@ -129,6 +136,63 @@ if [ "$approved" -eq 0 ]; then
 fi
 
 # ---- apply -------------------------------------------------------------------
+mkdir -p "$home/install-logs"
+command -v flock >/dev/null 2>&1 || fail 'flock (util-linux) is required'
+exec 9>"$home/.installer.lock"
+flock -n 9 || fail 'another installer is running for this installation'
+log="$home/install-logs/install-$version-$(date +%Y%m%d%H%M%S)-$$.log"
+printf 'Installer output: %s\n' "$log"
+# FIFO tee preserves the actual script exit code (unlike piping the installer).
+mkfifo "$work/output"
+tee "$log" < "$work/output" &
+logger=$!
+exec 3>&1 4>&2
+exec > "$work/output" 2>&1
+finish() {
+  result=$?
+  trap - EXIT
+  if [ "$result" -ne 0 ] && [ -f "$work/units-prepared" ]; then
+    for kind in main voice; do
+      if [ "$kind" = main ]; then unit="$unit_main"; else unit="$unit_voice"; fi
+      if [ -f "$work/$kind.existed" ]; then cp "$work/$kind.unit" "$unit" || true
+      elif [ -f "$work/$kind.created" ]; then rm -f "$unit"; fi
+    done
+    systemctl --user daemon-reload 2>/dev/null || true
+  fi
+  [ "$result" -eq 0 ] || printf 'Installation failed (exit %s); active version was not changed before activation. See %s\n' "$result" "$log"
+  exec 1>&3 2>&4
+  wait "$logger" || true
+  rm -rf "$work"
+  exit "$result"
+}
+trap finish EXIT
+# Preflight before modifying code, data, runtimes or service units.
+command -v apt-get >/dev/null 2>&1 || fail 'Chromium setup requires a supported Debian/Ubuntu/Raspberry Pi OS host with apt-get'
+if [ "$(id -u)" -ne 0 ]; then
+  command -v sudo >/dev/null 2>&1 || fail 'sudo is required for Chromium system libraries'
+  sudo -n true || fail 'run sudo -v first to authorize library installation, then retry as the Grove user'
+fi
+python3 - "$home" "$archive" <<'PY_PREFLIGHT'
+import os, pathlib, shutil, sys, tarfile
+home=pathlib.Path(sys.argv[1]).expanduser().absolute()
+ancestor=home
+while not ancestor.exists(): ancestor=ancestor.parent
+if not os.access(ancestor,os.W_OK):raise SystemExit('Install parent is not writable')
+if shutil.disk_usage(ancestor).free < 4*1024**3:raise SystemExit('At least 4 GiB free disk space is required')
+with tarfile.open(sys.argv[2],'r:gz') as archive:
+    for member in archive:
+        path=pathlib.PurePosixPath(member.name)
+        if path.is_absolute() or '..' in path.parts or member.issym() or member.islnk() or not (member.isfile() or member.isdir()):
+            raise SystemExit('Unsafe release archive member: '+member.name)
+# Resolve DNS early; actual TLS/download validation is performed by pip/Playwright.
+import socket
+for host in ('pypi.org','files.pythonhosted.org','cdn.playwright.dev'):
+    socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)
+PY_PREFLIGHT
+if [ -L "$home/current" ] && [ "$(readlink -f "$home/current")" = "$(readlink -f "$target")" ]; then
+  fail 'this version is already active; use a new version'
+fi
+printf 'Installing Grove %s; previous versions and runtimes are retained.\n' "$version"
 mkdir -p "$home/versions" "$home/data" "$home/data/grove-data"
 if [ -d "$target" ]; then
   printf 'version %s is already in place; keeping it\n' "$version"
@@ -166,16 +230,20 @@ JSON
   printf 'created %s/data/settings.json\n' "$home"
 fi
 
-# Python environment (created once; packages pinned).
-if [ ! -x "$home/.venv/bin/python" ]; then
-  python3 -m venv "$home/.venv"
+# Python and browser environment belong only to this inactive release.
+export PLAYWRIGHT_BROWSERS_PATH="$target/.browsers"
+if [ ! -x "$target/.venv/bin/python" ]; then
+  python3 -m venv "$target/.venv"
 fi
-"$home/.venv/bin/python" -m pip install --quiet --upgrade pip
-# shellcheck disable=SC2086
-"$home/.venv/bin/python" -m pip install --quiet $PINS
+"$target/.venv/bin/python" -m pip install --quiet --upgrade pip
+"$target/.venv/bin/python" -m pip install --quiet -r "$target/requirements.txt"
+# Provision browser libraries and the browser now, before activating this version.
+# Playwright uses apt (and sudo when not root) for supported Debian/Ubuntu hosts.
+"$target/.venv/bin/python" -m playwright install --with-deps chromium || fail 'Chromium/system-library installation failed'
+"$target/.venv/bin/python" "$target/research_runtime_setup.py" || fail 'OCR/browser readiness check failed'
 if [ "$voice" -eq 1 ]; then
   # shellcheck disable=SC2086
-  "$home/.venv/bin/python" -m pip install --quiet $VOICE_PINS
+  "$target/.venv/bin/python" -m pip install --quiet $VOICE_PINS
 fi
 
 # Native engine: only with an existing compiler, as before.
@@ -184,15 +252,16 @@ if command -v g++ >/dev/null 2>&1 && [ -f "$target/grove.cpp" ]; then
     || printf 'native engine did not build; the Python engine is used\n'
 fi
 
-# Make the active link point at this version.
-tmp_link="$home/.current.tmp"
-rm -f "$tmp_link"
-ln -s "versions/$version" "$tmp_link"
-mv -T "$tmp_link" "$home/current"
-
 # User service units. An existing unit is backed up before it is replaced.
 if [ "$systemd" -eq 1 ]; then
   mkdir -p "$unit_dir"
+  for kind in main voice; do
+    [ "$kind" = main ] || [ "$voice" -eq 1 ] || continue
+    if [ "$kind" = main ]; then unit="$unit_main"; else unit="$unit_voice"; fi
+    if [ -f "$unit" ]; then cp "$unit" "$work/$kind.unit"; touch "$work/$kind.existed"
+    else touch "$work/$kind.created"; fi
+  done
+  touch "$work/units-prepared"
   write_unit() {
     file="$1"; content="$2"
     printf '%s\n' "$content" > "$file.new"
@@ -205,7 +274,8 @@ if [ "$systemd" -eq 1 ]; then
 Description=Grove console
 [Service]
 WorkingDirectory=$home/current
-ExecStart=$home/.venv/bin/python dashboard.py
+ExecStart=$home/current/.venv/bin/python dashboard.py
+Environment=\"PLAYWRIGHT_BROWSERS_PATH=$home/current/.browsers\"
 Restart=on-failure
 UMask=0077
 [Install]
@@ -216,7 +286,8 @@ WantedBy=default.target"
 Description=Grove offline voice assistant
 [Service]
 WorkingDirectory=$home/current
-ExecStart=$home/.venv/bin/python voice_service.py
+ExecStart=$home/current/.venv/bin/python voice_service.py
+Environment=\"PLAYWRIGHT_BROWSERS_PATH=$home/current/.browsers\"
 Restart=on-failure
 RestartSec=5
 UMask=0077
@@ -229,5 +300,15 @@ WantedBy=default.target"
   [ "$voice" -eq 1 ] && printf '  systemctl --user enable --now grove-voice.service\n'
 fi
 
+# Preserve legacy runtime compatibility for manual rollback to pre-isolation releases.
+if [ -L "$home/current" ] && [ -d "$home/.venv" ] && [ ! -e "$home/current/.venv" ]; then
+  ln -s "$home/.venv" "$home/current/.venv"
+fi
+# Make the active link point at this version.
+tmp_link="$home/.current.tmp"
+rm -f "$tmp_link"
+ln -s "versions/$version" "$tmp_link"
+mv -T "$tmp_link" "$home/current"
+
 printf '\nGrove %s is installed in %s.\n' "$version" "$home"
-printf 'Updates: %s/.venv/bin/python %s/current/grove_update.py status --root %s\n' "$home" "$home" "$home"
+printf 'Updates: %s/current/.venv/bin/python %s/current/grove_update.py status --root %s\n' "$home" "$home" "$home"

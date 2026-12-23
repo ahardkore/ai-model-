@@ -19,7 +19,7 @@ import re
 import tarfile
 from pathlib import Path
 
-ENTRY_POINTS = ['dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'studio_train', 'gguf_worker', 'peripheral_process']
+ENTRY_POINTS = ['research_runtime_setup','browser_worker','web_document_worker','application_cli','dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'studio_train', 'gguf_worker', 'peripheral_process']
 BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
 STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improvement.json', 'requirements.txt', 'README.md']
 # Read at import time: packs08 reads packs/catalog.json; fetch11 (imported by teacher11, imported by assistant)

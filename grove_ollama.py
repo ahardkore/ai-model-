@@ -3,7 +3,7 @@
 Runtime is installed in the private Grove data directory, never system-wide.
 """
 import atexit
-import fcntl
+import file_locks as fcntl
 import hashlib
 from http.client import HTTPConnection, HTTPException
 import os
@@ -149,6 +149,8 @@ def ensure(root):
         if not exe.is_file() or not os.access(exe, os.X_OK):
             raise ValueError('Grove Ollama runtime is missing; run chat model setup again.')
         env = os.environ.copy()
+        env.setdefault('OLLAMA_NUM_PARALLEL', '1')
+        env.setdefault('OLLAMA_MAX_LOADED_MODELS', '1')
         env.update(OLLAMA_HOST='127.0.0.1:11434', OLLAMA_MODELS=str(root / 'ollama-models'))
         # The dashboard owns and stops its process on exit. A setup worker will
         # also stop its own process after the pull completes.

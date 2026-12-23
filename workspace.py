@@ -1,9 +1,10 @@
 """Session-local project records, searchable history and portable snapshots."""
+import database
 from contextlib import contextmanager, closing
 from datetime import datetime
+from reminder_time import normalize as reminder_time
 import heapq
 import re
-import sqlite3
 
 FIELDS = {
     'turns': 'question,answer', 'facts': 'question,answer', 'notes': 'title,body',
@@ -13,30 +14,33 @@ FIELDS = {
 
 @contextmanager
 def connect(path):
-    with closing(sqlite3.connect(path)) as db, db:
-        db.executescript('''
-            CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY, session TEXT, question TEXT, answer TEXT);
-            CREATE INDEX IF NOT EXISTS turns_project ON turns(session,id);
-            CREATE TABLE IF NOT EXISTS facts(session TEXT,question TEXT,answer TEXT,PRIMARY KEY(session,question));
-            CREATE TABLE IF NOT EXISTS notes(session TEXT,title TEXT,body TEXT,PRIMARY KEY(session,title));
-            CREATE TABLE IF NOT EXISTS preferences(session TEXT,title TEXT,body TEXT,PRIMARY KEY(session,title));
-            CREATE TABLE IF NOT EXISTS work(id INTEGER PRIMARY KEY,session TEXT,body TEXT,due TEXT,done INTEGER DEFAULT 0);
-            CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY,session TEXT,stamp TEXT,command TEXT);
-        ''')
+    with closing(database.connect(path)) as db, db:
         db.execute('BEGIN')
         yield db
 
 
 def search(db, session, query, limit=20, skip=0):
     terms = set(re.findall(r'\w+',query.casefold()))
-    rows = db.execute('SELECT id,question,answer FROM turns WHERE session=? ORDER BY id DESC LIMIT -1 OFFSET ?', (session,skip))
     if not terms:
-        return rows.fetchmany(limit)
+        return db.execute('SELECT id,question,answer FROM turns WHERE session=? ORDER BY id DESC LIMIT ? OFFSET ?', (session,limit,skip)).fetchall()
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='turns_fts'").fetchone():
+        # Query tokens, never raw MATCH syntax; weight question matches higher.
+        match = ' OR '.join('"' + term + '"' for term in sorted(terms)[:32])
+        return db.execute("""SELECT t.id,t.question,t.answer FROM turns_fts
+            JOIN turns t ON t.id=turns_fts.rowid
+            WHERE turns_fts MATCH ? AND t.session=?
+              AND t.question NOT LIKE '/history%' AND t.question NOT LIKE '/summary%'
+              AND t.id NOT IN (SELECT id FROM turns WHERE session=? ORDER BY id DESC LIMIT ?)
+            ORDER BY bm25(turns_fts,2.0,1.0),t.id DESC LIMIT ?""",
+            (match,session,session,skip,limit)).fetchall()
+    # Builds without FTS5 search at most the latest 1000 turns, never all history.
+    rows = db.execute('SELECT id,question,answer FROM turns WHERE session=? ORDER BY id DESC LIMIT 1000 OFFSET ?', (session,skip))
     def ranked():
         for idx,q,a in rows:
             if q.startswith(('/history','/summary')):
                 continue
-            score = sum(2 for term in terms if term in q.casefold()) + sum(1 for term in terms if term in a.casefold())
+            question, answer = q.casefold(), a.casefold()
+            score = sum(2 for term in terms if term in question) + sum(1 for term in terms if term in answer)
             if score:
                 yield score,idx,q,a
     return [(i,q,a) for _,i,q,a in heapq.nlargest(limit, ranked())]
@@ -75,8 +79,29 @@ def snapshot(db,session):
 
 
 def restore(db,session,data):
-    if data.get('format')!='grove-session-1':
+    if not isinstance(data, dict) or data.get('format')!='grove-session-1':
         raise ValueError('Expected a Grove session backup')
+    for table, fields in FIELDS.items():
+        rows = data.get(table)
+        if not isinstance(rows, list) or len(rows) > 100000:
+            raise ValueError('Invalid backup table: ' + table)
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) != len(fields.split(',')):
+                raise ValueError('Invalid record in ' + table)
+            for field, value in zip(fields.split(','), row):
+                if field == 'done':
+                    valid = type(value) is int and value in (0, 1)
+                elif field == 'due':
+                    valid = value is None or isinstance(value, str)
+                    if isinstance(value, str):
+                        try:
+                            reminder_time(value)
+                        except ValueError:
+                            valid = False
+                else:
+                    valid = isinstance(value, str) and len(value) <= 1000000
+                if not valid:
+                    raise ValueError('Invalid ' + table + '.' + field)
     for table,fields in FIELDS.items():
         if db.execute(f'SELECT 1 FROM {table} WHERE session=?',(session,)).fetchone():
             raise ValueError('Restore into a new, empty project')
@@ -98,7 +123,10 @@ def project(path, session, req):
             table = req['table']
             if table not in ('notes','facts','preferences'):
                 raise ValueError('Unknown entry category')
-            title = req['title'].strip().casefold()
+            title = req['title'].strip()
+            # Coach IDs are case-sensitive opaque keys, including existing IDs.
+            if not (table == 'notes' and title.startswith('grove-coach/')):
+                title = title.casefold()
             if not title:
                 raise ValueError('Enter a name')
             key = FIELDS[table].split(',')[0]
@@ -113,10 +141,16 @@ def project(path, session, req):
             body = req['body'].strip()
             if not body:
                 raise ValueError('Enter a task')
-            due = datetime.fromisoformat(req['due']).strftime('%Y-%m-%d %H:%M') if req.get('due') else None
+            due = reminder_time(req['due']) if req.get('due') else None
             db.execute('INSERT INTO work(session,body,due) VALUES(?,?,?)',(session,body,due))
         if action=='toggleTask':
-            db.execute('UPDATE work SET done=1-done WHERE session=? AND id=?',(session,req['id']))
+            if 'done' in req:
+                if type(req['done']) is not bool:
+                    raise ValueError('Task state must be true or false')
+                db.execute('UPDATE work SET done=? WHERE session=? AND id=?', (int(req['done']),session,req['id']))
+            else:
+                # Compatibility with older clients. New clients send desired state.
+                db.execute('UPDATE work SET done=1-done WHERE session=? AND id=?',(session,req['id']))
         if action=='removeTurn':
             db.execute('DELETE FROM turns WHERE session=? AND id=?',(session,req['id']))
         entries = {t:db.execute(f'SELECT {FIELDS[t]} FROM {t} WHERE session=? ORDER BY 1',(session,)).fetchall()

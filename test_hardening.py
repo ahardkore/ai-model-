@@ -632,6 +632,7 @@ class DashboardAccess(unittest.TestCase):
              patch.object(dashboard, 'studio', studio, create=True), \
              patch.object(dashboard, 'timings', [], create=True), \
              patch.object(dashboard, 'history', return_value=[]), \
+             patch('memory.history_page', return_value=dict(turns=[],before=None,has_more=False)), \
              patch.object(dashboard, 'due_reminders', return_value=[]), \
              patch.object(dashboard, 'analysis_jobs', manager), \
              patch.object(dashboard, 'status', return_value={}):
@@ -654,7 +655,7 @@ class DashboardAccess(unittest.TestCase):
                 conn.request('POST', '/api', json.dumps(dict(action='due', session='a')), headers)
                 response = conn.getresponse()
                 self.assertEqual(json.loads(response.read())['due'], [])
-                conn.request('POST', '/api', json.dumps(dict(action='ask', session='a')), headers)
+                conn.request('POST', '/api', json.dumps(dict(action='ask', session='a', text='Hello', model='Local tools', profile='Default')), headers)
                 response = conn.getresponse()
                 self.assertEqual(response.status, 503)
                 self.assertIn('busy', json.loads(response.read())['error'])

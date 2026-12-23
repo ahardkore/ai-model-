@@ -47,9 +47,24 @@ def available():
     return True, image
 
 
+def pin_image():
+    """Resolve the owner-configured local image without pulling or executing it."""
+    ready,image=available()
+    if not ready:raise ValueError(image)
+    try:
+        result=subprocess.run(['docker','--host',SOCKET,'image','inspect','--format={{.Id}}',image],
+                              stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=5,check=False)
+    except (OSError,subprocess.TimeoutExpired):
+        raise ValueError('Could not inspect configured local test image') from None
+    identifier=result.stdout.strip()
+    if result.returncode or not re.fullmatch(r'sha256:[a-f0-9]{64}',identifier):
+        raise ValueError('Configured test image is unavailable or has no immutable identity; no download attempted')
+    return identifier
+
+
 def command(image, snapshot, name):
     return ['docker', '--host', SOCKET, 'run', '--rm', '--name', name,
-            '--pull=never', '--network=none', '--read-only', '--user=65534:65534',
+            '--pull=never', '--network=none', '--read-only', f'--user={os.getuid() or 65534}:{os.getgid() or 65534}',
             '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64',
             '--memory=256m', '--cpus=1', '--ulimit=nofile=128:128',
             '--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=64m',
@@ -57,11 +72,16 @@ def command(image, snapshot, name):
             '--workdir=/project', '--entrypoint=python3', image, '-I', '-B', '-c', WRAPPER]
 
 
-def run_tests(workspace, drafts=None):
+def run_tests(workspace, drafts=None, *, image_id=None):
     enabled, image = available()
     if not enabled:
         raise ValueError(image)
+    if image_id is not None:
+        if not re.fullmatch(r'sha256:[a-f0-9]{64}',image_id):raise ValueError('Invalid pinned test image identity')
+        image=image_id
     listing = workspace.list_files(limit=201)
+    if listing.get('errors'):
+        raise ValueError('Project scan incomplete; could not read: ' + ', '.join(listing['errors'][:5]))
     if listing['limited'] or len(listing['files']) > 200:
         raise ValueError('Project exceeds the 200-file scan limit; use a smaller project folder.')
     if drafts is None:
@@ -107,17 +127,23 @@ def run_tests(workspace, drafts=None):
             raise ValueError('A proposed file conflicts with a project directory.')
     with tempfile.TemporaryDirectory(prefix='grove-test-') as folder:
         root = Path(folder)
-        root.chmod(0o755)
+        root.chmod(0o700)
+        if os.getuid() == 0:
+            os.chown(root, 65534, 65534)
         for name, content in files.items():
             target = root.joinpath(*name.split('/'))
             target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
             # Account for a restrictive service umask so uid 65534 can traverse.
             parent = target.parent
             while parent != root:
-                parent.chmod(0o755)
+                parent.chmod(0o700)
+                if os.getuid() == 0:
+                    os.chown(parent, 65534, 65534)
                 parent = parent.parent
             target.write_bytes(content.encode('utf-8'))
-            target.chmod(0o644)
+            target.chmod(0o600)
+            if os.getuid() == 0:
+                os.chown(target, 65534, 65534)
         # A draft's saved base must still match immediately before starting.
         # This is best-effort, not a cross-process lock on the project.
         for path, (before, _) in drafts.items():
@@ -125,7 +151,8 @@ def run_tests(workspace, drafts=None):
                 raise ValueError(f'{path} changed while preparing the test. Create a new draft.')
         name = 'grove-test-' + secrets.token_hex(12)
         try:
-            process = subprocess.Popen(command(image, folder, name), stdout=subprocess.PIPE,
+            invocation = command(image, folder, name)
+            process = subprocess.Popen(invocation, stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         except OSError as exc:
             raise ValueError('Could not start Docker: ' + str(exc)) from exc
@@ -152,22 +179,33 @@ def run_tests(workspace, drafts=None):
                         break
                 if reason:
                     break
-            if reason:
-                try:
-                    subprocess.run(['docker', '--host', SOCKET, 'rm', '-f', name],
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, timeout=5, check=False)
-                except (OSError, subprocess.TimeoutExpired):
-                    reason += ' Container cleanup could not be confirmed; check Docker.'
-                process.kill()
+        except Exception as error:
+            reason = 'Runner failed: ' + str(error)
+        finally:
+            selector.close()
+            # The container may outlive its CLI, including after read errors or
+            # early EOF. Always attempt removal and inspect Docker's exit code.
             try:
+                cleanup = subprocess.run(['docker', '--host', SOCKET, 'rm', '-f', name],
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.PIPE, timeout=5, check=False)
+                # --rm may already have removed a normally exited container.
+                absent = b'No such container:' in (getattr(cleanup, 'stderr', b'') or b'')
+                if cleanup.returncode and not absent:
+                    reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
+            except (OSError, subprocess.TimeoutExpired):
+                reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
+            try:
+                if reason and process.poll() is None:
+                    process.kill()
                 status = process.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 process.kill()
                 status = process.wait(timeout=5)
-        finally:
-            selector.close()
-            process.stdout.close()
-        return {'status': status, 'output': output.decode('utf-8', errors='replace'),
+            finally:
+                process.stdout.close()
+        return {'command': invocation, 'status': status, 'output': output.decode('utf-8', errors='replace'),
                 'draft_files': sorted(drafts),
+                'environment': {'image_id':image if image.startswith('sha256:') else None,
+                                'image':image,'network':'none','runner':'grove-isolated-unittest-v1'},
                 'message': reason or ('Tests finished successfully.' if status == 0 else 'Tests failed or the container could not start.')}

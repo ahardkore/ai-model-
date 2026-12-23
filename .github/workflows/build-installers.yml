@@ -1,0 +1,73 @@
+name: build-installers
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Installer version (MAJOR.MINOR.PATCH)
+        default: '1.0.4'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-24.04-arm
+            platform: pi
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build current source payload
+        run: python ai-model-deliverables/packaging/build_release.py --source . --version "${{ inputs.version }}" --out installer-build
+      - name: Install Inno Setup
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+      - name: Build and test Windows installer
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ inputs.version }}'
+          $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -File | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup compiler not found' }
+          & ./ai-model-deliverables/packaging/windows/build-windows.ps1 -Archive "installer-build/grove-$version.tar.gz" -Version $version -Iscc $iscc.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
+          $exe = "ai-model-deliverables/packaging/windows/dist/GroveSetup-$version.exe"
+          $target = Join-Path $env:RUNNER_TEMP 'grove-install-test'
+          $installer = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"") -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "Installer exit $($installer.ExitCode)" }
+          python ai-model-deliverables/packaging/smoke_release.py --app "$target/app" --python "$target/python/python.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed Windows smoke test failed' }
+          Copy-Item $exe installer-build/
+          $name = "GroveSetup-$version.exe"
+          $hash = (Get-FileHash "installer-build/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "installer-build/$name.sha256" -Value "$hash  $name" -Encoding ascii
+      - name: Install and test on Linux ARM64
+        if: matrix.platform == 'pi'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version='${{ inputs.version }}'
+          sh -n ai-model-deliverables/packaging/pi/install-pi.sh
+          sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --dry-run
+          sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --home "$RUNNER_TEMP/grove-test" --yes --no-systemd
+          python ai-model-deliverables/packaging/smoke_release.py --app "$RUNNER_TEMP/grove-test/current" --python "$RUNNER_TEMP/grove-test/.venv/bin/python"
+          cp ai-model-deliverables/packaging/pi/install-pi.sh installer-build/
+          (cd installer-build && sha256sum "grove-$version.tar.gz" > "grove-$version.tar.gz.sha256")
+      - name: Preserve tested installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: grove-${{ inputs.version }}-${{ matrix.platform }}
+          path: installer-build/*
+          retention-days: 30
+          if-no-files-found: error

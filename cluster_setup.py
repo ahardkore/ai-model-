@@ -1,0 +1,275 @@
+"""Owner-run worker setup and private enrollment import. No remote shell/scanning.
+
+Run worker setup on each chosen machine, then securely copy its private join
+file to the coordinator. Secrets are written to private files, never printed.
+"""
+import argparse
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+HERE=Path(__file__).resolve().parent
+WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','autonomy_control.py',
+              'code_workspace.py','code_runner.py','improvement_planner.py',
+              'cpu_policy.py','ollama88.py','worker_queue.py','autonomy_store.py',
+              'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py')
+
+
+def private_json(path,data):
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    private_text(path,json.dumps(data,indent=2)+'\n')
+
+
+def private_text(path,text):
+    path=Path(path)
+    fd,name=tempfile.mkstemp(dir=path.parent,prefix='.cluster-')
+    try:
+        with os.fdopen(fd,'w') as stream:
+            stream.write(text);stream.flush();os.fsync(stream.fileno())
+        os.replace(name,path)
+    finally:Path(name).unlink(missing_ok=True)
+
+
+def identifier(value):
+    if not isinstance(value,str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,31}',value):
+        raise ValueError('Use a worker id of lowercase letters, digits or hyphens, starting with a letter (max 32)')
+    return value
+
+
+def hostname(value):
+    try:
+        return 'IP:'+str(ipaddress.ip_address(value))
+    except ValueError:
+        if (not isinstance(value,str) or len(value)>253 or
+                not all(re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?',part) for part in value.split('.'))):
+            raise ValueError('Supply this worker’s reachable DNS name or IP address')
+        return 'DNS:'+value
+
+
+def quote(value):
+    if any(c in str(value) for c in '\n\r\x00'):
+        raise ValueError('Invalid service argument')
+    return '"'+str(value).replace('\\','\\\\').replace('"','\\"').replace('%','%%').replace('$','$$')+'"'
+
+
+def setup_worker(worker_id,host,port,home,models=(),image='',enable=True):
+    identifier(worker_id);san=hostname(host)
+    if type(port) is not int or not 1<=port<=65535:raise ValueError('Use a port from 1 to 65535')
+    if not shutil.which('openssl'):raise ValueError('Install your host’s OpenSSL package before setup')
+    if any(not isinstance(model,str) or not model.strip() or len(model)>200 for model in models):
+        raise ValueError('Use installed model tags up to 200 characters')
+    if image and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/:@-]{0,255}',image):
+        raise ValueError('Use a trusted preinstalled Docker image tag')
+    base=Path(home)/'.config/grove/workers'/worker_id
+    base.mkdir(parents=True,exist_ok=True,mode=0o700);base.chmod(0o700)
+    lock=base/'setup.lock'
+    import file_locks as fcntl
+    with lock.open('a') as stream:
+        fcntl.flock(stream,fcntl.LOCK_EX)
+        token_file=base/'worker.env';cert=base/'worker-cert.pem';key=base/'worker-key.pem'
+        join=base/'join.json'
+        if join.exists():
+            existing=json.loads(join.read_text())
+            expected='https://'+('['+host+']' if ':' in host else host)+':'+str(port)
+            if existing.get('url')!=expected:
+                raise ValueError('Existing identity has another address; use a new worker id or explicitly retire the old identity')
+            if not token_file.exists() or not cert.exists() or not key.exists():
+                raise ValueError('Existing setup is incomplete; inspect it locally instead of silently rotating credentials')
+            token=existing['token']
+        else:
+            if any(path.exists() for path in (token_file,cert,key)):
+                raise ValueError('Partial identity exists; inspect it locally before retrying')
+            # Standard TLS certificate generation, not a custom crypto protocol.
+            with tempfile.TemporaryDirectory(dir=base) as temporary:
+                stage=Path(temporary)
+                subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-sha256','-nodes',
+                                '-days','365','-subj','/CN='+host,'-addext','subjectAltName='+san,
+                                '-keyout',str(stage/'key.pem'),'-out',str(stage/'cert.pem')],
+                               check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=60)
+                private_text(key,(stage/'key.pem').read_text())
+                private_text(cert,(stage/'cert.pem').read_text())
+            token=secrets.token_urlsafe(48)
+        private_text(token_file,'GROVE_WORKER_TOKEN='+token+'\nGROVE_CODE_TEST_IMAGE='+image+'\n')
+        url='https://'+('['+host+']' if ':' in host else host)+':'+str(port)
+        private_json(join,dict(version=1,id=worker_id,url=url,token=token,certificate=cert.read_text(),models=list(models),test_image_configured=bool(image)))
+        directory=Path(home)/'.config/systemd/user';directory.mkdir(parents=True,exist_ok=True)
+        args=[sys.executable,str(HERE/'cluster_worker.py'),'--bind','::' if san.startswith('IP:') and ':' in host else '0.0.0.0','--port',str(port),
+              '--state',str(base/'state'),'--cert',str(cert),'--key',str(key)]
+        for model in models:args.extend(['--model',model])
+        service=('[Unit]\nDescription=Grove enrolled worker '+worker_id+'\n'
+                 '[Service]\nType=simple\nUMask=0077\nNice=10\n'
+                 'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'
+                 'ExecStart='+' '.join(quote(value) for value in args)+'\n'
+                 'Restart=on-failure\nRestartSec=10\n[Install]\nWantedBy=default.target\n')
+        unit='grove-worker-'+worker_id+'.service'
+        private_text(directory/unit,service)
+        if enable:
+            subprocess.run(['systemctl','--user','daemon-reload'],check=True)
+            subprocess.run(['systemctl','--user','enable','--now',unit],check=True)
+        return join
+
+
+def import_worker(join_file,inventory,home):
+    from cluster_client import load_inventory
+    with Path(join_file).open('rb') as stream:raw=stream.read(16385)
+    if len(raw)>16384:raise ValueError('Enrollment file too large')
+    data=json.loads(raw)
+    if not isinstance(data,dict) or data.get('version')!=1:raise ValueError('Unsupported enrollment file')
+    worker_id=identifier(data.get('id'))
+    token=data.get('token','')
+    if (not isinstance(token,str) or not re.fullmatch(r'[A-Za-z0-9_-]{32,128}',token)):
+        raise ValueError('Invalid enrollment credential')
+    certificate=data.get('certificate','')
+    import ssl
+    if not isinstance(certificate,str) or len(certificate)>8192:
+        raise ValueError('Invalid worker certificate')
+    try:ssl.create_default_context(cadata=certificate)
+    except (ssl.SSLError,ValueError):raise ValueError('Invalid worker certificate') from None
+    directory=Path(home)/'.config/grove';directory.mkdir(parents=True,exist_ok=True,mode=0o700)
+    inventory=Path(inventory).resolve();inventory.parent.mkdir(parents=True,exist_ok=True)
+    # Protect the inventory, credentials and CA update as one owner operation.
+    import file_locks as fcntl
+    with (directory/'enrollment.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        workers=load_inventory(inventory) if inventory.exists() else []
+        envname='GROVE_WORKER_TOKEN_'+worker_id.upper().replace('-','_')
+        ca=directory/('worker-'+worker_id+'-ca.pem')
+        row=dict(id=worker_id,url=data.get('url'),token_env=envname,ca_file=str(ca))
+        matches=[value for value in workers if value['id']==worker_id]
+        if matches and matches[0]!=row:
+            raise ValueError('Worker id already registered with different settings; retire it explicitly before replacement')
+        envfile=directory/'cluster.env'
+        lines=envfile.read_text().splitlines() if envfile.exists() else []
+        current=next((line.split('=',1)[1] for line in lines if line.startswith(envname+'=')),None)
+        if current is not None and current!=token:raise ValueError('Credential differs from existing enrollment; explicit rotation is required')
+        if ca.exists() and ca.read_text()!=certificate:raise ValueError('Certificate differs from existing enrollment; explicit rotation is required')
+        updated=workers if matches else workers+[row]
+        # Validate the complete inventory before writing any credentials.
+        with tempfile.TemporaryDirectory() as temporary:
+            check=Path(temporary)/'inventory.json';check.write_text(json.dumps({'workers':updated}))
+            load_inventory(check)
+        private_text(ca,certificate)
+        if current is None:lines.append(envname+'='+token)
+        private_text(envfile,'\n'.join(lines)+'\n')
+        private_json(inventory,dict(workers=updated))
+    return worker_id
+
+
+def configure_plan(path, inventory, model=None, remote_tests=False):
+    path=Path(path)
+    data=json.loads(path.read_text())
+    if not isinstance(data,dict) or not isinstance(data.get('tasks'),list):
+        raise ValueError('Use an existing improvement plan')
+    if model is not None and (not isinstance(model,str) or not model.strip() or len(model)>200):
+        raise ValueError('Supply an installed worker model tag')
+    current=data.get('cluster',{})
+    if not isinstance(current,dict):raise ValueError('Invalid existing cluster settings')
+    current=dict(current,inventory=str(Path(inventory).resolve()))
+    if model is not None:current['model']=model
+    if remote_tests:current['tests']=True
+    data['cluster']=current
+    private_json(path,data)
+
+
+def bundle(path):
+    path=Path(path)
+    # Exclusive creation: never overwrite an owner's existing file.
+    with path.open('xb') as stream, zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
+        for name in WORKER_FILES:archive.write(HERE/name,name)
+
+
+def prompt(label, default=''):
+    answer=input(label+(' ['+default+']' if default else '')+': ').strip()
+    return answer or default
+
+
+def wizard():
+    print('Grove cluster setup — runs only on machines you choose.')
+    role=prompt('Set up this machine as a worker, or import a join file? (worker/join)', 'worker')
+    if role=='worker':
+        default=re.sub('[^a-z0-9-]', '-', socket.gethostname().lower()).strip('-')[:28]
+        if not default or not default[0].isalpha():default='grove-worker'
+        name=prompt('Worker name',default)
+        host=prompt('DNS name or IP reachable from the main Grove',socket.gethostname())
+        model=prompt('Installed Ollama model tag (leave empty for no inference)')
+        image=prompt('Trusted installed Docker test image (leave empty for no tests)')
+        print('This creates a TLS identity/private credentials and enables a user worker service.')
+        print('It does not install Docker, Ollama, models or packages.')
+        if prompt('Proceed on this machine? (yes/no)','no').lower()!='yes':
+            print('Cancelled. Nothing was changed.');return
+        path=setup_worker(name,host,8091,Path.home(),[model] if model else [],image)
+        print('Worker setup requested. On the main Grove, open Activity → Add worker and select this private file:')
+        print(path)
+        print('Transfer it securely; do not paste its contents into chat. Check the worker service locally for startup errors.')
+    elif role=='join':
+        path=Path(prompt('Private enrollment file path')).expanduser()
+        inventory=HERE/'cluster.json'
+        name=import_worker(path,inventory,Path.home())
+        print('Registered '+name+'. No job was started. Use Activity to configure remote work, or the documented join options.')
+    else:raise ValueError('Choose worker or join')
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    commands=parser.add_subparsers(dest='command',required=True)
+    worker=commands.add_parser('worker',help='Run on a chosen worker host')
+    worker.add_argument('--id',required=True);worker.add_argument('--host',required=True)
+    worker.add_argument('--port',type=int,default=8091)
+    worker.add_argument('--model',action='append',default=[])
+    worker.add_argument('--test-image',default='')
+    worker.add_argument('--prepare-only',action='store_true',help='Write private identity/service files without enabling the service')
+    enroll=commands.add_parser('join',help='Import a private enrollment file on the coordinator')
+    enroll.add_argument('file',type=Path);enroll.add_argument('--inventory',type=Path,default=HERE/'cluster.json')
+    enroll.add_argument('--configure',type=Path,help='Also configure this existing improvement plan')
+    enroll.add_argument('--model',help='Installed worker model tag for that plan')
+    enroll.add_argument('--tests',action='store_true',help='Use registered workers for plan tests')
+    commands.add_parser('doctor',help='Read-only prerequisite check; installs nothing')
+    pack=commands.add_parser('bundle',help='Create a small credential-free worker source archive')
+    pack.add_argument('file',type=Path)
+    if len(sys.argv)==1:
+        try:
+            if not sys.stdin.isatty():
+                parser.error('Run interactively for guided setup, or use --help for explicit commands')
+            wizard()
+        except (EOFError,KeyboardInterrupt):
+            print('\nSetup cancelled. Existing files, if created, were retained for inspection.')
+        except (ValueError,OSError,subprocess.SubprocessError):
+            parser.exit(1,'Setup could not complete. Inspect local prerequisites or run cluster_setup.py doctor.\n')
+        return
+    args=parser.parse_args()
+    try:
+        if args.command=='doctor':
+            print(json.dumps(dict(python=sys.version.split()[0], openssl=bool(shutil.which('openssl')),
+                                  systemctl=bool(shutil.which('systemctl')), docker=bool(shutil.which('docker')),
+                                  note='Presence only, not service/model/image readiness. Nothing was installed.'),indent=2))
+        elif args.command=='worker':
+            path=setup_worker(args.id,args.host,args.port,Path.home(),args.model,args.test_image,not args.prepare_only)
+            print('Worker identity prepared. Private enrollment file: '+str(path))
+            print('Transfer this file securely to the coordinator; do not paste its contents into chat or commit it.')
+            print('Service activation was '+('skipped.' if args.prepare_only else 'requested; inspect systemctl --user status grove-worker-'+args.id+'.service'))
+        elif args.command=='join':
+            if (args.model or args.tests) and not args.configure:
+                raise ValueError('--model and --tests require --configure')
+            worker_id=import_worker(args.file,args.inventory,Path.home())
+            if args.configure:
+                configure_plan(args.configure,args.inventory,args.model,args.tests)
+            print('Registered worker '+worker_id+'. Credentials were saved privately; no remote job was run.')
+            print('Coordinator runs and daily services can use the private ~/.config/grove/cluster.env credentials. The daily timer is not enabled by joining.')
+        else:
+            bundle(args.file);print('Created credential-free worker bundle: '+str(args.file))
+    except (ValueError,OSError,subprocess.SubprocessError) as error:
+        # Enrollment parsing failures must never echo certificate/token content.
+        reason=str(error) if type(error) is ValueError else type(error).__name__+'; inspect local prerequisites and permissions'
+        parser.exit(1,'Setup failed: '+reason+'. No secrets were printed.\n')
+
+
+if __name__=='__main__':main()

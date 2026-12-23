@@ -54,7 +54,7 @@ def calibrate():
     levels = []
     for prompt in ('Remain quiet for three seconds','Speak normally for three seconds'):
         input(prompt+'. Press Enter to begin: ')
-        audio = subprocess.check_output(['arecord','-q','-d','3','-t','raw','-f','S16_LE','-c','1','-r','16000'])
+        audio = subprocess.check_output(['arecord','-q','-d','3','-t','raw','-f','S16_LE','-c','1','-r','16000'], timeout=8)
         frames = [array('h',audio[i:i+640]) for i in range(0,len(audio)-639,640)]
         levels.append(statistics.quantiles([math.sqrt(sum(x*x for x in f)/len(f)) for f in frames],n=10)[8])
     if levels[1]<=levels[0]:

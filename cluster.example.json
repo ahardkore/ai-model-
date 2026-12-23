@@ -1,0 +1,10 @@
+{
+  "workers": [
+    {
+      "id": "pi-1",
+      "url": "https://pi-1.example.internal:8091",
+      "token_env": "GROVE_WORKER_TOKEN_PI1",
+      "ca_file": "/absolute/path/to/your/cluster-ca.pem"
+    }
+  ]
+}

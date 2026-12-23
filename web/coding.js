@@ -1,0 +1,465 @@
+let codeProposals = [],
+  codeBusy = false,
+  codeEnabled = false,
+  codeTestReady = false,
+  lastCodeInspection = null,
+  codeRecoveryPending = false,
+  codeStorageAvailable = true;
+function codeControls() {
+  const proposal = codeProposals[0],
+    dirty = !!proposal && value("codeEdit") !== proposal.content;
+  for (const id of ["codeRead", "codeFiles", "codeInspect"])
+    $(id).disabled = codeBusy || !codeEnabled;
+  $("codeDraft").disabled = codeBusy || !codeEnabled || codeRecoveryPending;
+  $("codeRetry").hidden = !codeRecoveryPending;
+  $("codeForget").hidden = !codeRecoveryPending;
+  $("codeRetry").disabled = codeBusy || !codeEnabled;
+  $("codeForget").disabled = codeBusy;
+  $("codeExplain").disabled = codeBusy || !codeEnabled || !lastCodeInspection;
+  for (const id of [
+    "inspectPath",
+    "inspectStrings",
+    "inspectSource",
+    "inspectQuestion",
+  ])
+    $(id).disabled = codeBusy || !codeEnabled;
+  $("codeApply").disabled = codeBusy || !proposal || dirty;
+  $("codeDiscard").disabled = codeBusy || !proposal;
+  $("codeRevise").disabled = codeBusy || !proposal || !dirty;
+  $("codeUndo").disabled = codeBusy || !proposal || !dirty;
+  $("codeImprove").disabled = codeBusy || !proposal || dirty;
+  $("codeEdit").disabled = codeBusy || !proposal;
+  $("codeFeedback").disabled = codeBusy || !proposal;
+  $("codeEditStatus").textContent = dirty
+    ? "Your edits are not in the reviewed diff. Update the review before saving or asking Grove to revise."
+    : "";
+  $("codeRun").disabled =
+    codeBusy ||
+    !codeEnabled ||
+    !codeTestReady ||
+    codeRecoveryPending ||
+    !!codeProposals.length;
+  $("codeRunDraft").disabled =
+    codeBusy ||
+    !codeEnabled ||
+    !codeTestReady ||
+    !codeProposals.length ||
+    dirty;
+}
+function codePaths(id) {
+  return value(id)
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+function showCodeReview() {
+  const p = codeProposals[0];
+  $("codeReview").hidden = !p;
+  if (!p) return;
+  $("codeReviewPath").textContent =
+    (p.new ? "New file: " : "Existing file: ") +
+    p.path +
+    " · Workspace: " +
+    p.session +
+    " · " +
+    codeProposals.length +
+    " file(s) left to review" +
+    (p.stale ? " · File may have changed; inspect it before saving." : "");
+  $("codeCheck").textContent = p.check || "Syntax not checked.";
+  $("codeDiff").textContent = p.diff;
+  $("codeEdit").value = p.content;
+  $("codeFeedback").value = "";
+}
+function persistCodeDrafts() {
+  try {
+    if (!codeProposals.length) sessionStorage.removeItem("groveCodeDrafts");
+    else
+      sessionStorage.setItem(
+        "groveCodeDrafts",
+        JSON.stringify({
+          session: codeProposals[0].session,
+          proposals: codeProposals.map((p) => p.proposal),
+        }),
+      );
+    codeStorageAvailable = true;
+    $("codeRecoveryNotice").textContent = "";
+    return true;
+  } catch (e) {
+    codeStorageAvailable = false;
+    $("codeRecoveryNotice").textContent =
+      "Browser storage is unavailable. These drafts cannot be reconnected after a reload.";
+    return false;
+  }
+}
+async function recoverCodeDrafts() {
+  let saved, raw;
+  try {
+    raw = sessionStorage.getItem("groveCodeDrafts");
+  } catch (e) {
+    codeStorageAvailable = false;
+    codeRecoveryPending = false;
+    $("codeRecoveryNotice").textContent =
+      "Browser storage is unavailable. Drafts cannot be reconnected after a reload.";
+    return;
+  }
+  try {
+    if (!raw) {
+      codeRecoveryPending = false;
+      return;
+    }
+    saved = JSON.parse(raw);
+    if (
+      !saved ||
+      typeof saved.session !== "string" ||
+      !Array.isArray(saved.proposals) ||
+      !saved.proposals.length ||
+      saved.proposals.length > 8 ||
+      !saved.proposals.every((x) => typeof x === "string")
+    )
+      throw Error("Saved draft references are invalid.");
+    codeRecoveryPending = true;
+    $("codeRecoveryNotice").textContent = "Reconnecting reviewed drafts…";
+    const result = await apiRequest("codeRecover", {
+      session: saved.session,
+      proposals: saved.proposals,
+    });
+    codeProposals = result.proposals.map((p) => ({
+      ...p,
+      session: saved.session,
+    }));
+    codeRecoveryPending = false;
+    showCodeReview();
+    const persisted = persistCodeDrafts();
+    if (persisted)
+      $("codeRecoveryNotice").textContent = result.unavailable
+        ? `${result.unavailable} draft(s) could not be reconnected. They may have expired, been saved or discarded, or been lost on restart. Check the project before continuing.`
+        : codeProposals.length
+          ? "Reviewed drafts reconnected. Review them again before saving."
+          : "";
+  } catch (e) {
+    codeRecoveryPending = true;
+    $("codeRecoveryNotice").textContent =
+      "Could not reconnect saved drafts: " +
+      e.message +
+      ". Retry, or forget the saved references after checking the project.";
+  }
+}
+async function codeAction(action) {
+  if (codeBusy) return;
+  codeBusy = true;
+  codeControls();
+  $("codeMessage").textContent = [
+    "codeDraft",
+    "codeImprove",
+    "codeExplain",
+  ].includes(action)
+    ? "Working with the model… this may take a while."
+    : ["codeRun", "codeRunDraft"].includes(action)
+      ? "Running tests in the configured container…"
+      : "Working…";
+  try {
+    if (action === "codeInspect") {
+      const path = value("inspectPath").trim();
+      if (!path) throw Error("Enter a file path to inspect.");
+      lastCodeInspection = null;
+      $("inspectReport").hidden = true;
+      $("inspectAnswer").hidden = true;
+      $("inspectMessage").textContent = "Inspecting without running the file…";
+      const result = await apiRequest(action, {
+        path,
+        strings: $("inspectStrings").checked,
+        source: $("inspectSource").checked,
+      });
+      lastCodeInspection = result;
+      $("inspectReport").hidden = false;
+      $("inspectReport").textContent = JSON.stringify(result, null, 2);
+      $("inspectMessage").textContent =
+        "Inspection complete. The file was not run.";
+      $("codeMessage").textContent = "Inspection complete.";
+    } else if (action === "codeExplain") {
+      if (
+        !lastCodeInspection ||
+        lastCodeInspection.path !== value("inspectPath").trim()
+      )
+        throw Error("Inspect this file first.");
+      if (
+        !confirm(
+          "Send the displayed inspection report to the selected chat model? It may contain source text, filenames, or sensitive strings.",
+        )
+      )
+        return;
+      $("inspectMessage").textContent = "Asking the selected model…";
+      $("inspectAnswer").hidden = true;
+      const result = await apiRequest(action, {
+        report: lastCodeInspection,
+        question: value("inspectQuestion"),
+        model: value("model"),
+      });
+      $("inspectAnswer").hidden = false;
+      $("inspectAnswer").textContent = result.answer;
+      $("inspectMessage").textContent =
+        "Explanation ready. It may be incomplete or wrong.";
+      $("codeMessage").textContent = "Explanation ready.";
+    } else if (action === "codeFiles") {
+      const result = await apiRequest(action);
+      $("codeList").hidden = false;
+      $("codeList").textContent =
+        (result.files.join("\n") || "No visible files found.") +
+        (result.limited
+          ? "\nList is incomplete; not all files are shown."
+          : "") +
+        (result.errors?.length
+          ? "\nCould not scan: " + result.errors.join(", ")
+          : "");
+      $("codeMessage").textContent = "Project files listed.";
+    } else if (action === "codeRead") {
+      const paths = codePaths("codePath");
+      if (paths.length !== 1)
+        throw Error("Enter exactly one file path to view.");
+      const result = await apiRequest(action, { path: paths[0] });
+      $("codeCurrent").hidden = false;
+      $("codeCurrent").textContent = result.exists
+        ? result.content
+        : "This file does not exist yet.";
+      $("codeMessage").textContent = "File checked.";
+    } else if (action === "codeDraft") {
+      if (codeRecoveryPending)
+        throw Error("Reconnect or forget saved draft references first.");
+      if (codeProposals.length)
+        throw Error(
+          "Apply or discard every current proposal before drafting another.",
+        );
+      const paths = codePaths("codePath"),
+        references = codePaths("codeReferences"),
+        request = value("codeRequest").trim(),
+        session = value("session") || "default";
+      if (!paths.length) throw Error("Enter at least one file path.");
+      const result =
+        paths.length === 1 && !references.length
+          ? await apiRequest("codeDraft", {
+              path: paths[0],
+              request,
+              model: value("model"),
+              session,
+            })
+          : await apiRequest("codeDraftBatch", {
+              paths,
+              references,
+              request,
+              model: value("model"),
+              session,
+            });
+      codeProposals = (result.proposals || [result]).map((p) => ({
+        ...p,
+        session,
+      }));
+      persistCodeDrafts();
+      $("codeTestOutput").hidden = true;
+      showCodeReview();
+      $("codeMessage").textContent = "Review each proposed file before saving.";
+    } else if (action === "codeRevise" || action === "codeImprove") {
+      const proposal = codeProposals[0];
+      if (!proposal) throw Error("Create a proposal first.");
+      if (action === "codeImprove" && value("codeEdit") !== proposal.content)
+        throw Error("Update the review from your edits first.");
+      const fields =
+        action === "codeRevise"
+          ? { content: value("codeEdit") }
+          : { feedback: value("codeFeedback").trim(), model: value("model") };
+      const result = await apiRequest(action, {
+        ...fields,
+        proposal: proposal.proposal,
+        session: proposal.session,
+      });
+      codeProposals[0] = { ...result, session: proposal.session };
+      persistCodeDrafts();
+      $("codeTestOutput").hidden = true;
+      showCodeReview();
+      $("codeMessage").textContent =
+        "Draft updated. Review the new diff before saving.";
+    } else if (action === "codeRun" || action === "codeRunDraft") {
+      const testingDrafts = action === "codeRunDraft";
+      if (!testingDrafts && codeProposals.length)
+        throw Error(
+          "Finish reviewing drafts first. Saved-project tests use saved files only.",
+        );
+      const proposal = codeProposals[0];
+      if (
+        testingDrafts &&
+        (!proposal || value("codeEdit") !== proposal.content)
+      )
+        throw Error("Update the review from your edits before testing.");
+      if (
+        testingDrafts &&
+        codeProposals.some((p) => p.session !== proposal.session)
+      )
+        throw Error("Pending drafts belong to different workspaces.");
+      const names = testingDrafts ? codeProposals.map((p) => p.path) : [];
+      const prompt = testingDrafts
+        ? "Run Python tests on a copy containing ALL " +
+          names.length +
+          " pending drafts, including files not yet individually reviewed? Tests execute project code.\n\n" +
+          names.join("\n")
+        : "Run Python unittest discovery on a copy of the saved project in Docker? Tests execute project code.";
+      if (!confirm(prompt)) return;
+      const result = await apiRequest(
+        action,
+        testingDrafts
+          ? {
+              proposals: codeProposals.map((p) => p.proposal),
+              session: proposal.session,
+            }
+          : {},
+      );
+      $("codeTestOutput").hidden = false;
+      $("codeTestOutput").textContent =
+        (testingDrafts
+          ? "Tested pending drafts: " + (result.draft_files || names).join(", ")
+          : "Tested saved project") +
+        "\n" +
+        result.message +
+        "\nExit status: " +
+        result.status +
+        "\n" +
+        result.output +
+        "\nResults describe this snapshot only; files may change afterwards.";
+      $("codeMessage").textContent = result.message;
+    } else {
+      const proposal = codeProposals[0];
+      if (!proposal) throw Error("Create a proposal first.");
+      if (action === "codeApply" && value("codeEdit") !== proposal.content)
+        throw Error("Update the review from your edits before saving.");
+      if (
+        action === "codeDiscard" &&
+        value("codeEdit") !== proposal.content &&
+        !confirm("Discard this proposal and your unsaved draft edits?")
+      )
+        return;
+      if (
+        action === "codeApply" &&
+        !confirm(
+          "Save the reviewed changes to " +
+            proposal.path +
+            "? Other files will not be saved automatically.",
+        )
+      )
+        return;
+      const result = await apiRequest(action, {
+        proposal: proposal.proposal,
+        session: proposal.session,
+      });
+      $("codeMessage").textContent =
+        action === "codeApply"
+          ? "Saved " + result.path + "."
+          : "Proposal discarded.";
+      codeProposals.shift();
+      persistCodeDrafts();
+      $("codeTestOutput").hidden = true;
+      showCodeReview();
+      $("codeCurrent").hidden = true;
+    }
+  } catch (e) {
+    $("codeMessage").textContent =
+      action === "codeApply"
+        ? "Could not confirm the save. Check the project file before retrying. " +
+          e.message
+        : e.message;
+    if (["codeInspect", "codeExplain"].includes(action))
+      $("inspectMessage").textContent = e.message;
+  } finally {
+    codeBusy = false;
+    codeControls();
+  }
+}
+async function openCodingEditor() {
+  if (codeBusy || $("codeDialog").open) return;
+  $("codeDialog").showModal();
+  codeBusy = true;
+  codeEnabled = false;
+  codeTestReady = false;
+  codeControls();
+  try {
+    const d = await apiRequest("codeInfo");
+    $("codeRoot").textContent = "Project folder: " + d.root;
+    $("codeTestInfo").textContent = d.test_detail;
+    codeTestReady = !!d.test_ready;
+    codeEnabled = true;
+    if (!codeProposals.length) await recoverCodeDrafts();
+  } catch (e) {
+    $("codeRoot").textContent = e.message;
+  } finally {
+    codeBusy = false;
+    codeControls();
+  }
+}
+$("codeRetry").onclick = async () => {
+  if (codeBusy) return;
+  codeBusy = true;
+  codeControls();
+  try {
+    await recoverCodeDrafts();
+  } finally {
+    codeBusy = false;
+    codeControls();
+  }
+};
+$("codeForget").onclick = () => {
+  if (
+    !confirm(
+      "Forget these saved draft references? This does not delete or save any project files. Unavailable drafts may remain on the server until they expire.",
+    )
+  )
+    return;
+  try {
+    sessionStorage.removeItem("groveCodeDrafts");
+    codeRecoveryPending = false;
+    $("codeRecoveryNotice").textContent =
+      "Saved draft references forgotten. Check project files before continuing.";
+  } catch (e) {
+    $("codeRecoveryNotice").textContent =
+      "Could not clear browser storage: " + e.message;
+  }
+  codeControls();
+};
+window.addEventListener("beforeunload", (e) => {
+  const p = codeProposals[0];
+  if (p && (!codeStorageAvailable || value("codeEdit") !== p.content)) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+for (const [id, action] of [
+  ["codeRead", "codeRead"],
+  ["codeFiles", "codeFiles"],
+  ["codeInspect", "codeInspect"],
+  ["codeExplain", "codeExplain"],
+  ["codeDraft", "codeDraft"],
+  ["codeApply", "codeApply"],
+  ["codeDiscard", "codeDiscard"],
+  ["codeRevise", "codeRevise"],
+  ["codeImprove", "codeImprove"],
+  ["codeRun", "codeRun"],
+  ["codeRunDraft", "codeRunDraft"],
+])
+  $(id).onclick = () => codeAction(action);
+function resetInspection() {
+  lastCodeInspection = null;
+  $("inspectReport").hidden = true;
+  $("inspectAnswer").hidden = true;
+  $("inspectMessage").textContent = "Inspect again to use these options.";
+  codeControls();
+}
+$("inspectPath").oninput = resetInspection;
+$("inspectStrings").onchange = resetInspection;
+$("inspectSource").onchange = resetInspection;
+$("codeEdit").oninput = () => {
+  if (codeProposals.length && value("codeEdit") !== codeProposals[0].content)
+    $("codeTestOutput").hidden = true;
+  codeControls();
+};
+$("codeUndo").onclick = () => {
+  if (codeProposals.length) {
+    $("codeEdit").value = codeProposals[0].content;
+    codeControls();
+  }
+};

@@ -1,4 +1,5 @@
 """Persistent session library. Index complete text, not only recognized facts."""
+import database
 import argparse
 from contextlib import closing
 import hashlib
@@ -8,7 +9,6 @@ import os
 from pathlib import Path
 import posixpath
 import re
-import sqlite3
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -92,10 +92,17 @@ def sections(path,name,archive_limit=256*1024*1024):
 
 
 def docx_sections(stream):
-    for _,node in ET.iterparse(stream):
+    parents = []
+    for event, node in ET.iterparse(stream, events=('start', 'end')):
+        if event == 'start':
+            parents.append(node)
+            continue
         if node.tag.endswith('}p'):
             yield 'body',''.join(t.text or '' for t in node.iter() if t.tag.endswith('}t'))+'\n'
+            if len(parents) > 1:
+                parents[-2].remove(node)
             node.clear()
+        parents.pop()
 
 
 
@@ -132,13 +139,18 @@ def invalidate(db,session):
         clear(db,session)
 
 
-def learn(path,session,file,name=None,max_chars=None,ocr=False):
+def learn(path,session,file,name=None,max_chars=None,ocr=False,expected_generation=None):
     name=name or file.name
     digest=hashlib.sha256()
     with file.open('rb') as stream:
         while block:=stream.read(65536):
             digest.update(block)
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(database.connect(path)) as db,db:
+        if expected_generation is not None:
+            from session_state import generation
+            db.execute('BEGIN IMMEDIATE')
+            if generation(db, session) != expected_generation:
+                raise ValueError('Workspace was cleared after this import was accepted')
         init(db)
         cur=db.execute('INSERT OR IGNORE INTO books(session,name,digest) VALUES(?,?,?)',(session,name,digest.hexdigest()))
         if not cur.rowcount:
@@ -178,7 +190,7 @@ def pairs(body):
 
 def export(path,session,stream):
     import linked
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(database.connect(path)) as db,db:
         init(db)
         for row in linked.examples(db,session):
             print(json.dumps(row,ensure_ascii=False),file=stream)
@@ -202,7 +214,7 @@ def candidates(path,session,question,book=None,*,expanded=False):
     words=list(dict.fromkeys(w for w in re.findall(r'\w+',question.casefold()) if w not in reader.STOP))[:20]
     if not words:
         return []
-    with closing(sqlite3.connect(path)) as db:
+    with closing(database.connect(path)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='books'").fetchone():
             return []
         sql='''SELECT b.name,t.book,t.seq,t.label,t.body FROM book_text t JOIN books b ON t.book=b.id
@@ -252,7 +264,7 @@ def search(path,session,question,book=None):
 
 def reply(path,session,query,book=None,automatic=False):
     if book is None:
-        with closing(sqlite3.connect(path)) as db,db:
+        with closing(database.connect(path)) as db,db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='books'").fetchone():
                 result=book_graph.solve(db,session,query)
                 if result:
@@ -287,10 +299,10 @@ def command(path,session,text):
         return f'{value} [{name} · book {num} · {label} #{seq}] “{evidence}”'
     if cmd=='/semantic':
         from library_vectors import find
-        with closing(sqlite3.connect(path)) as db:
+        with closing(database.connect(path)) as db:
             return find(db,session,arg)
     if cmd in ('/trace','/steps','/outline','/digest','/connect','/timeline','/conflicts'):
-        with closing(sqlite3.connect(path)) as db,db:
+        with closing(database.connect(path)) as db,db:
             init(db)
             return book_graph.browse(db,session,cmd,arg.strip())
     if cmd not in ('/books','/book','/removebook','/passage'):
@@ -300,7 +312,7 @@ def command(path,session,text):
         if num.isdecimal() and question:
             return reply(path,session,question,int(num)) or 'No matching book text.'
         return reply(path,session,arg) or 'No matching book text.'
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(database.connect(path)) as db,db:
         init(db)
         if cmd=='/passage':
             if not re.fullmatch(r'\d+ +\d+',arg):
@@ -337,7 +349,7 @@ if __name__=='__main__':
         print(learn(args.db,args.session,file,ocr=args.ocr and file.suffix.lower() in ('.pdf','.png','.jpg','.jpeg','.tiff','.tif')))
     if args.embed:
         from library_vectors import build
-        with closing(sqlite3.connect(args.db)) as db,db:
+        with closing(database.connect(args.db)) as db,db:
             init(db)
             print(build(db,args.session))
     if args.export:

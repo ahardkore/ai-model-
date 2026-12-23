@@ -1,5 +1,6 @@
 {
   "models": {},
+  "internet": {"enabled": false},
   "profiles": {
     "Default": "",
     "Evidence reader": "",

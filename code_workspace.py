@@ -33,7 +33,7 @@ def check_syntax(name, text):
         return 'Not checked (only Python and JSON syntax are checked).'
     try:
         if suffix == '.py':
-            ast.parse(text, filename=name)
+            compile(text, name, 'exec', dont_inherit=True)
         else:
             json.loads(text)
         return ('Python' if suffix == '.py' else 'JSON') + ' syntax OK; behavior was not tested.'
@@ -139,6 +139,7 @@ class CodeWorkspace:
     def list_files(self, limit=200):
         """List visible regular files without following links, bounded for large trees."""
         found, directories, scanned = [], 0, 0
+        errors = []
         pending = [(os.dup(self.root_fd), '')]
         try:
             while pending and len(found) < limit and directories < 200 and scanned <= 4000:
@@ -163,11 +164,13 @@ class CodeWorkspace:
                                 elif stat.S_ISDIR(info.st_mode) and len(pending) < 200:
                                     child = os.open(entry.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
                                     pending.append((child, name + '/'))
-                            except (OSError, ValueError):
+                            except OSError:
+                                errors.append(name)
+                            except ValueError:
                                 continue
                 finally:
                     os.close(fd)
-            return {'files': sorted(found), 'limited': bool(pending) or len(found) >= limit or directories >= 200 or scanned > 4000}
+            return {'files': sorted(found), 'errors': errors, 'limited': bool(errors) or bool(pending) or len(found) >= limit or directories >= 200 or scanned > 4000}
         finally:
             for fd, _ in pending:
                 os.close(fd)
@@ -314,6 +317,7 @@ class CodeWorkspace:
                 raise ValueError('The file changed since review. Make a new proposal before applying.')
             os.replace(temp, parts[-1], src_dir_fd=directory, dst_dir_fd=directory)
             temp = None
+            os.fsync(directory)
             del self.pending[token]
             return name
         finally:

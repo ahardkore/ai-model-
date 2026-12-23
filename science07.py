@@ -30,7 +30,11 @@ def quantity(text,default=None):
     m=re.fullmatch(r'\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*?)\s*',text)
     if not m or not math.isfinite(float(m[1])) or not (m[2] or default):
         raise ValueError('Expected a number and unit, e.g. 2.5 kg')
-    return registry().Quantity(float(m[1]),unit(m[2] or default))
+    magnitude = float(m[1])
+    # A nonzero lexical input must not silently become an exact zero.
+    if magnitude == 0 and any(c in '123456789' for c in re.split('[eE]',m[1])[0]):
+        raise ValueError('Nonzero quantity underflowed floating-point range; rescale the units.')
+    return registry().Quantity(magnitude,unit(m[2] or default))
 
 
 # Conversion-only shorthand. Do not redefine electrical C and F in formulas.
@@ -62,7 +66,8 @@ def convert(text):
     m=re.fullmatch(r'([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.+)',a)
     if not m:raise ValueError('Expected a number and unit')
     src,dst=conversion_unit(m[2],b),conversion_unit(b,m[2])
-    value=quantity(m[1]+' '+src).to(unit(dst)).magnitude
+    from numeric_range import converted
+    value=converted(quantity(m[1]+' '+src), unit(dst))
     # Angular velocity uses radians, frequency counts full cycles.
     angular={'rpm','deg/s','rad/s','degree/s','radian/s','revolution/minute'}
     if src in angular and dst.endswith(('Hz','hertz')):value/=math.tau
@@ -152,9 +157,10 @@ def formula(name,arg):
             match = re.fullmatch(r'\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*([a-zA-Zµμ]*)\s*', part)
             if not match or not re.fullmatch(r'(?:[munµμkMGT]?Hz|(?:milli|micro|nano|kilo|mega|giga|tera)?hertz)?', match[1]):
                 raise ValueError('Use frequency in Hz (cycles per second), not angular frequency')
-        if key=='change' and re.search('deg[CF]|°[CF]',part):
-            raise ValueError('Use a temperature difference in K, not an absolute temperature')
-        value=quantity(part,symbol).to(unit(symbol))
+        raw=quantity(part,symbol)
+        if key=='change' and registry().Quantity(0,raw.units).to_base_units().magnitude != 0:
+            raise ValueError('Use a temperature difference in K or delta units, not an absolute temperature')
+        value=raw.to(unit(symbol))
         if key in ('mass','radius','time','volume','area','thickness','temperature','separation','actual','resistance') and value.magnitude<0:
             raise ValueError(f'{key} must not be negative')
         values.append(value)
@@ -223,6 +229,15 @@ def balance(arg):
 def calculate(text):
     name,_,arg=text.strip().partition(' ')
     name=name.lower()
+    if name in ('mechanical','chemistry','biology','programming'):
+        from subject_tools import calculate as subject_calculate
+        return subject_calculate(name,arg)
+    if name=='electronics':
+        from electronics_tools import calculate as electronics
+        return electronics(arg)
+    if name in ('uncertainty','sample','checkunit','fit','weighted'):
+        from stem_measurements import calculate as measurements
+        return measurements(name+' '+arg)
     if name in FORMULAS:
         return formula(name,arg.strip())
     if name in ('series','parallel'):
@@ -245,4 +260,4 @@ def calculate(text):
         return f'{e.name} ({e.symbol}) · atomic number {e.number} · atomic mass {e.mass} u'
     if name=='dimensions':
         return str(unit(arg).dimensionality)
-    return 'Use /science NAME for argument order. '+', '.join([*FORMULAS,'series','parallel','mass','moles','balance','element','bio','dimensions'])
+    return 'Use /science NAME for argument order. '+', '.join([*FORMULAS,'series','parallel','mass','moles','balance','element','bio','dimensions','uncertainty','sample','checkunit','fit','weighted','electronics','mechanical','chemistry','biology','programming'])

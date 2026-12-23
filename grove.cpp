@@ -138,6 +138,10 @@ int main(int argc,char** argv) try {
     const char* rolling_mode=getenv("GROVE_ROLLING");
     const bool rolling=rope && rolling_mode && string(rolling_mode)=="1";
     size_t dim=d/heads, kd=kv*dim;
+    // Reject multiplication overflow before any allocation or file slicing.
+    const size_t maximum=SIZE_MAX/sizeof(float);
+    if(context>maximum/d || context>maximum/kd || vocab>maximum/d ||
+       layers>r.remaining) throw runtime_error("Model allocation dimensions overflow or exceed file contents");
     unordered_map<string,size_t> index;
     vector<string> tokens;
     for(size_t i=0;i<vocab;i++){
@@ -182,7 +186,8 @@ int main(int argc,char** argv) try {
         for(size_t cols:{d,kd,kd,2*d}) l.m.emplace_back(r,d,cols,compact);
         l.m.emplace_back(r,2*d,d,compact);
         if(modern) l.m.emplace_back(r,d,2*d,compact);
-        l.k.resize(context*kd); l.v.resize(context*kd);
+        // Allocate K/V lazily from the live token count, not a file-supplied
+        // maximum context (RoPE models need not store positional weights).
     }
     Matrix output(r,d,vocab,compact);
     Vec x(d),q(d),h(d),f(2*d),up(2*d),logits(vocab);
@@ -209,6 +214,9 @@ int main(int argc,char** argv) try {
                     for(float& a:x){a-=mean;sq+=a*a;}
                     float inv=1.f/sqrt(sq/d+1e-5f);
                     for(float& a:x) a*=inv;
+                }
+                if(l.k.size()<live*kd){
+                    l.k.resize(live*kd); l.v.resize(live*kd);
                 }
                 float* key=l.k.data()+slot*kd;
                 l.m[1].apply(x,key); l.m[2].apply(x,l.v.data()+slot*kd);
@@ -265,6 +273,7 @@ int main(int argc,char** argv) try {
         send(bytes?(chat?"\0chat"s:"\0byte"s):alphabet);
         uint32_t size;
         while(cin.read(reinterpret_cast<char*>(&size),4)){
+            if(size > 16u*1024u*1024u) throw runtime_error("Native worker request exceeds frame limit");
             string prompt(size,' ');
             if(!cin.read(prompt.data(),size)) break;
             try {

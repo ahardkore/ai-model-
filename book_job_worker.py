@@ -10,7 +10,7 @@ from cpu_policy import configure_cpu_threads, lower_background_priority
 def main():
     configure_cpu_threads()
     lower_background_priority()
-    database, session, upload, name, preview, result = sys.argv[1:]
+    database, session, upload, name, preview, generation, result = sys.argv[1:]
     preview = preview == '1'
     # Apply limits before importing the PDF parser or handling untrusted input.
     memory = (512 if preview else 768) * 1024 * 1024
@@ -20,7 +20,7 @@ def main():
     os.environ['GROVE_PDF_PAGE_LIMIT'] = '500' if preview else '2000'
     try:
         from books import learn
-        message = learn(database, session, Path(upload), name, 5000000 if preview else None)
+        message = learn(database, session, Path(upload), name, 5000000 if preview else None, expected_generation=int(generation))
         response = {'message': message}
     except Exception as error:
         response = {'error': str(error) or type(error).__name__}

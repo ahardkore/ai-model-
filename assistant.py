@@ -1,27 +1,32 @@
 """Shared terminal/dashboard assistant. Hardware access is opt-in."""
 import json
 import re
+from time import monotonic
 from datetime import datetime
 from pathlib import Path
+from deferred_module import DeferredModule
+
+# Numerical specialists load on first use, not before the console/server opens.
+planner99 = DeferredModule("planner99")
+rank_scale99 = DeferredModule("rank_scale99")
+transfer100 = DeferredModule("transfer100")
+library93 = DeferredModule("library93")
+
 from hybrid import evidence
 import reader
 import stem07
 import route53
 import natural87
-import travel99
-import civic99
+travel99 = DeferredModule("travel99")
+civic99 = DeferredModule("civic99")
 import graph99
-import planner99
 import zebra99
-import rank_scale99
-import transfer100
 import scale99
-import prizes99
-import history99
-import football99
-import calendar99
-import numerals99
-import library93
+prizes99 = DeferredModule("prizes99")
+history99 = DeferredModule("history99")
+football99 = DeferredModule("football99")
+calendar99 = DeferredModule("calendar99")
+numerals99 = DeferredModule("numerals99")
 import geo54
 import compare_facts99
 import bio55
@@ -37,6 +42,7 @@ from tools import invoke
 from natural import route as route_request
 from workspace import recall, context as project_context
 from worker import Worker, discover
+from gguf_worker import GGUFWorker
 from memory import history, messages
 from pi_ai import classify, vision
 
@@ -85,27 +91,42 @@ class Assistant:
         self.packs = config.get('packs_db',packs08.DEFAULT)
         self.commands = json.loads(Path('commands.json').read_text())
         self.loaded = self.engine = self.led = None
+        self._engine_used = monotonic()
+        self.token_probability = None
+
+    def touch_engine(self):
+        if self.engine is not None:
+            self._engine_used = monotonic()
+
+    def release_engine(self):
+        """Call while holding the assistant request lock; never during inference."""
+        engine = self.engine
+        self.engine = self.loaded = None
+        self.token_probability = None
+        if isinstance(engine, Worker):
+            engine.close()
+        return engine is not None
+
+    def release_idle_engine(self, seconds):
+        if self.engine is None or monotonic()-self._engine_used < seconds:
+            return False
+        return self.release_engine()
 
     def load_engine(self, model):
         path = self.cfg['models'][model]
         gguf = path.endswith('.gguf')
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):
-            if isinstance(self.engine, Worker):
-                self.engine.close()
-            self.loaded = self.engine = None
-            if model == qwen09.NAME:
-                self.engine = qwen09.load()
-            elif model == teacher11.NAME:
-                self.engine = teacher11.load()
-            elif gguf:
-                from llama_cpp import Llama
-                self.engine = Llama(model_path=path, n_ctx=1024, verbose=False)
+            self.release_engine()
+            if gguf:
+                context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
+                self.engine = GGUFWorker(path, n_ctx=context)
             elif path.endswith('.grove'):
                 self.engine = Worker(path,stats=True)
             else:
                 from tiny import Engine
                 self.engine = Engine(path)
             self.loaded = model
+        self.touch_engine()
 
     def draft_writing(self, model, instruction, notes, excerpt):
         """Generate one bounded passage; the caller chooses whether to keep it."""
@@ -142,7 +163,7 @@ class Assistant:
         if model not in self.cfg['models']:
             raise ValueError('Choose a configured coding-capable chat model in conversation settings.')
         location = self.cfg['models'][model]
-        if not (location.startswith('ollama:') or location.endswith('.gguf')):
+        if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
             raise ValueError('Code drafting requires an installed Ollama or GGUF chat model; the built-in tools and small Grove models cannot reliably draft files.')
         if not isinstance(request, str) or not request.strip() or len(request) > 8000:
             raise ValueError('Describe the requested change (up to 8,000 characters).')
@@ -175,7 +196,7 @@ class Assistant:
         if model not in self.cfg['models']:
             raise ValueError('Choose a configured coding-capable chat model.')
         location = self.cfg['models'][model]
-        if not (location.startswith('ollama:') or location.endswith('.gguf')):
+        if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
             raise ValueError('Code drafting requires an installed Ollama or GGUF chat model.')
         if not isinstance(request, str) or not request.strip() or len(request) > 8000:
             raise ValueError('Describe the requested change (up to 8,000 characters).')
@@ -246,6 +267,29 @@ class Assistant:
         if not text:
             raise ValueError('Enter a message')
         policy = self.cfg['profiles'][profile]
+        if text.partition(' ')[0] == '/coach':
+            from reasoning_tools import handle
+            answer = handle(self, session, text, model)
+            history(self.db, session, append=(text, answer))
+            return 'Reliability tools · explicit request', answer
+        if not text.startswith('/'):
+            from reasoning_tools import tool_route
+            checked = tool_route(text)
+            if checked:
+                route, answer = checked
+                history(self.db, session, append=(text, answer))
+                return route, answer
+        if text.partition(' ')[0] == '/reason':
+            from logic_reasoning import answer as reason_answer
+            answer = reason_answer(text)
+            history(self.db, session, append=(text, answer))
+            return 'Logic checker · supplied assumptions', answer
+        if text.partition(' ')[0] in ('/online', '/online-read'):
+            from internet import lookup
+            answer = lookup(text, self.cfg)
+            history(self.db, session, append=(text, answer))
+            return 'Internet lookup · explicit request', answer
+
         if zebra := zebra99.answer(text):
             history(self.db, session, append=(text, zebra))
             return 'AIMA Zebra solver', zebra
@@ -681,7 +725,14 @@ class Assistant:
             elif model == 'Local tools':
                 route, answer = 'Guide', 'Try “current time”, “recall” or a knowledge topic. Select a model for text generation.'
             else:
+                from logic_reasoning import MODEL_GUIDANCE
+                policy = (MODEL_GUIDANCE + '\n' + policy).strip()
                 prefs, older = project_context(self.db,session,text)
+                from reasoning_tools import memory_context
+                remembered = memory_context(self.db, session)
+                if remembered:
+                    policy += '\nUser-approved preferences (not evidence):\n' + remembered
+
                 if prefs:
                     policy = (policy+'\nPreferences: '+prefs).strip()
                 recent = recent[:2]+older+recent[2:]
@@ -706,7 +757,8 @@ class Assistant:
                 if gguf:
                     if grounding:
                         policy += '\nAnswer from these excerpts and cite their filenames:\n'+grounding
-                    prompt = messages(text, policy, recent, self.engine.tokenize)
+                    prompt = messages(text, policy, recent, self.engine.tokenize,
+                                      budget=max(0, self.engine.n_ctx() - 224))
                     if model == qwen09.NAME:
                         note = None
                         if not grounding and profile == 'Reference QA':
@@ -781,10 +833,15 @@ if __name__ == '__main__':
     parser.add_argument('--profile', default='Default')
     parser.add_argument('--wake', help='Require this phrase at the start of each five-second recording')
     parser.add_argument('--session', default='terminal')
+    parser.add_argument('--plain', action='store_true', help='disable terminal banner, colors and answer decorations')
     args = parser.parse_args()
     config = json.loads(Path('settings.json').read_text())
     discover(config)
     bot = Assistant(config, 'assistant.db')
+    if not args.wake:
+        from console_ui import Console
+        Console(bot, args.session, args.model, args.profile, plain=args.plain).run()
+        raise SystemExit(0)
     while True:
         try:
             if args.wake:

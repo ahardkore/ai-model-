@@ -4,7 +4,7 @@ import hashlib
 import json
 import math
 import re
-import sqlite3
+import database
 
 STOP=set('a an the is are was were did does do of for to in on at by what which who where when why how much many long tell me about according passage'.split())
 SYN={'located':'location','based':'location','built':'build','constructed':'build','created':'build',
@@ -111,7 +111,7 @@ def study(path,session,body,source=None):
     for s in sentences(body):
         for qs,answer in extract(s):
             cards.append([list(dict.fromkeys(qs)),answer,s])
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(database.connect(path)) as db,db:
         init(db)
         added=db.execute('INSERT OR IGNORE INTO readings VALUES (?,?,?,?,?)',
                          (session,digest,source,body,json.dumps(cards))).rowcount
@@ -123,7 +123,7 @@ def study(path,session,body,source=None):
 
 
 def examples(path,session):
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(database.connect(path)) as db,db:
         init(db)
         for source,_,cards in load(db,session):
             for qs,answer,sentence in cards:
@@ -132,7 +132,7 @@ def examples(path,session):
 
 
 def answer(path,session,q,explicit=False):
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(database.connect(path)) as db,db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='readers'").fetchone():
             return None
         row=db.execute('SELECT weights FROM readers WHERE session=?',(session,)).fetchone()
@@ -182,11 +182,11 @@ def command(path,session,text):
     if cmd=='/ask':
         return answer(path,session,payload,True) or 'No matching evidence in this session.'
     if cmd=='/readings':
-        with closing(sqlite3.connect(path)) as db,db:
+        with closing(database.connect(path)) as db,db:
             init(db)
             return '\n'.join(f'[{name}] {len(cards)} facts · {body[:100]}' for name,body,cards in load(db,session)) or 'No readings yet.'
     if cmd=='/unlearn':
-        with closing(sqlite3.connect(path)) as db,db:
+        with closing(database.connect(path)) as db,db:
             init(db)
             for table in ('readings','readers'):
                 db.execute(f'DELETE FROM {table} WHERE session=?',(session,))

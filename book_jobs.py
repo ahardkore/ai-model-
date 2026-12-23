@@ -1,6 +1,6 @@
 """Persistent, bounded dashboard subprocess jobs."""
 from contextlib import contextmanager
-import fcntl
+import file_locks as fcntl
 import json
 import os
 from pathlib import Path
@@ -62,11 +62,25 @@ class BookJobs:
         except FileNotFoundError:
             return False
 
-    def start(self, database, session, folder, name, preview):
+    def busy(self):
+        """Read active job locks across sessions without exposing their contents."""
+        with self._guard():
+            jobs=[path for path in self.root.iterdir() if path.is_dir() and TOKEN.fullmatch(path.name)]
+            return any(self._running(job) for job in jobs)
+
+    def start(self, database, session, folder, name, preview, expected_generation=None):
+        from session_state import current
+        generation = current(database, session) if expected_generation is None else expected_generation
         def command(job):
             return [sys.executable, str(BOOK_WORKER), str(Path(database).resolve()), session,
-                    str(job / 'upload'), name, '1' if preview else '0', str(job / 'worker-result.json')]
+                    str(job / 'upload'), name, '1' if preview else '0', str(generation), str(job / 'worker-result.json')]
         return self._start(session, folder, command, 'Import', upload=True)
+
+    def start_preparation(self, session, folder, name, options):
+        def command(job):
+            return [sys.executable, str(HERE / 'training_data_worker.py'),
+                    str(job / 'upload'), name, json.dumps(options), str(job / 'worker-result.json')]
+        return self._start(session, folder, command, 'Training preparation', upload=True)
 
     def start_evaluation(self, session, folder, model, suite):
         def command(job):
@@ -144,7 +158,8 @@ class BookJobs:
                 metadata = json.loads((job / 'metadata.json').read_text(encoding='utf8'))
             except (OSError, ValueError):
                 raise ValueError('Unknown job') from None
-            if metadata['session'] != session:
+            if (not isinstance(metadata, dict) or not isinstance(metadata.get('label'), str)
+                    or metadata.get('session') != session):
                 raise ValueError('Unknown job')
             if not self._running(job) and ((job / 'staging').exists() or (job / 'publication.json').exists()):
                 try:
@@ -154,7 +169,10 @@ class BookJobs:
             result = job / 'result.json'
             if result.exists():
                 try:
-                    return dict(state='done', **json.loads(result.read_text(encoding='utf8')))
+                    payload = json.loads(result.read_text(encoding='utf8'))
+                    if not isinstance(payload, dict):
+                        raise ValueError('Invalid job result')
+                    return dict(payload, state='done')
                 except (OSError, ValueError):
                     return dict(state='done', error='Invalid job result')
             if self._running(job):

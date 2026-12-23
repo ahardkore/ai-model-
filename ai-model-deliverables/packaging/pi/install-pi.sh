@@ -142,7 +142,7 @@ else
 fi
 
 # Link user data into the version so an update changes code only.
-for name in settings.json assistant.db packs.db models training.log conversations.jsonl settings_changes.log data; do
+for name in settings.json assistant.db packs.db models training.log conversations.jsonl settings_changes.log data grove-data; do
   if [ -e "$target/$name" ] && [ ! -L "$target/$name" ]; then
     mv "$target/$name" "$target/.bundled-$name" 2>/dev/null || true
   fi

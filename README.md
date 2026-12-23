@@ -4,6 +4,9 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 
 ## Quick navigation and development
 
+- **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).
+- **Frontend:** [dashboard file layout and development](web/README.md).
+
 - **Dashboard and assistant:** [setup and privacy](#grove-assistant-and-dashboard).
 - **CLI:** command classification, chat and image examples below. Model weights and optional backends are separate.
 - **Development tests:** Python 3.11 and a C++17 compiler are needed for this focused regression suite:
@@ -12,18 +15,406 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-OPENBLAS_NUM_THREADS=1 python -m unittest test_grove_ollama test_chat_model_setup test_v88 test_stem07 test_code_workspace test_hardening test_books test_tools test_studio test_workspace test_runtime test_assistant test_linked test_knowledge test_dialogue
+python run_tests.py
 ```
+
+The optional Chromium UI regression tier is described in the [contributor guide](docs/ARCHITECTURE.md#browser-tests); it runs in a separate CI job. Reminder times are explicitly [device-local wall time](docs/ARCHITECTURE.md#reminders-device-local-wall-time), not portable UTC instants.
 
 This suite uses temporary data and builds a test native binary. The full `python -m unittest` discovery includes additional experiments that may require extra dependencies, data, models or hardware; it is not the minimal smoke test. `install.sh` remains the Pi deployment installer.
 
+## Optional internet lookup
+
+Grove stays offline for ordinary questions. To enable the explicit public-source
+lookup tools, set the following in `settings.json` and restart Grove:
+
+```json
+"internet": {"enabled": true}
+```
+
+Then use the **Library → Internet lookup** panel (each search asks for
+confirmation), or type an explicit command in chat/the terminal:
+
+```text
+/online wiki Raspberry Pi
+/online-read Raspberry Pi
+/online github raspberry pi audio
+```
+
+Wikipedia search returns up to five titles/snippets/source links; `online-read`
+requests a short plain-text article introduction, not the full page. GitHub
+search returns up to five public repository descriptions and links. Results
+are displayed as external reference material, not synthesized or verified
+answers. Check the sources, timeliness, licenses and repository safety yourself.
+Explicit internet commands do not start a model runtime just to perform lookup.
+
+Only the entered query/title is sent, using fixed HTTPS API origins
+`en.wikipedia.org` and `api.github.com`; conversation history is not uploaded.
+Providers can log requests and impose rate limits. Requests send no API keys,
+cookies or credentials, ignore proxy environment settings, reject redirects,
+and cap responses at 512 KiB. Socket timeouts plus a 20-second request watchdog
+bound normal network waits; OS DNS resolution may have its own longer timeout.
+There is no arbitrary URL fetching, login, JavaScript execution, automatic
+link-following, or execution of source instructions. Ordinary chat never decides
+to go online automatically. Explicit lookup commands/results are saved in local
+conversation history like other turns.
+
+Lookup is off by default and unavailable in the shared preview. This setting
+controls these lookup tools, not separately approved model/pack downloads.
+The development sandbox has a restricted outbound-host list: a live GitHub
+repository-search smoke test passed; Wikipedia is covered by mocked tests but
+could not be live-tested here. Internet availability on your Pi depends on its
+network and provider policies. No new runtime dependencies are required.
+
 ## Add material in the dashboard
 
-1. Choose **Teach Grove** and select your files, then choose **Add material**. The dashboard supports text, Markdown, selectable-text PDF, EPUB, DOCX and CSV. Wait until the import finishes; scanned PDFs without selectable text need OCR separately.
+The dashboard has five section shortcuts: **Chat** (conversation), **Library**
+(documents and reference collections), **Training** (data preparation, model
+runs and evaluation), **Workspace** (tasks, notes and history), and **System**
+(device health and diagnostics). System labels its readings as device-wide and
+loads workspace records only when you select a workspace section. Writing and
+coding remain in **Create & organize**. These shortcuts open existing panels without switching your memory
+workspace or discarding unsaved work. Library/reference tools and calculation
+utilities are grouped separately; advanced controls remain collapsed.
+
+
+1. Choose **Library** in the section navigation and select your files, then choose **Add material**. The dashboard supports text, Markdown, selectable-text PDF, EPUB, DOCX and CSV. Wait until the import finishes; scanned PDFs without selectable text need OCR separately.
 2. Enter a question and choose **Find passages**. Grove searches the current workspace and shows relevant passages in the conversation. Check the source: matching text may not answer the question. Adding material does not change a model's weights. Imported books are not included in workspace backups and are removed when you clear the workspace.
 3. To train weights instead, choose **Train a small model**, paste text or choose a text file, pick a starting point and start training. This produces a separate experimental Studio model, not a retrained installed `.grove` model; its answers may be unreliable and training can reproduce the input. A new run replaces the working resume checkpoint (not saved versions). Once finished, select a saved version and **Use this model**. Advanced settings and tests are available in the training panel.
 
 In a shared preview use only public sample material. A workspace name is not a password.
+
+## Running on Raspberry Pi and low-CPU systems
+
+### Faster startup and page loads
+
+Coding and Writing scripts now load only when those tools are first opened.
+The launcher shows loading/error feedback; subsequent opens reuse initialized
+scripts. A failed connection can be retried without affecting chat, and a slow
+asset response cannot cause duplicate script execution after a UI timeout.
+First opening an optional editor may take an extra network round trip; its
+markup remains in the page and runtime/model loading costs are unchanged.
+
+
+Dashboard API requests now receive shared boundary validation before dispatch:
+JSON must be an object with a supported action and a nonempty session name
+(up to 200 characters, without control characters). Required fields and known
+field types are checked, including integer/boolean distinctions and finite
+learning rates. Model/profile choices are checked against configuration for
+inference actions. Validation failures return HTTP 400 with `error`,
+`code: "invalid_request"`, and `field`; callers should not retry unchanged input.
+Existing endpoint-specific path, range, permission and preview checks remain.
+Previously tolerated malformed input, such as numeric strings for integer
+settings, is now rejected rather than implicitly coerced.
+
+Native worker replies now validate statistics-frame separators and finite
+probabilities in range, accepting the runtime's -1 "no samples" sentinel.
+Malformed replies dispose the worker and clear any previous score; the next
+inference can reload it. Complete application-error frames remain reusable.
+Token prediction scores still do not establish factual accuracy.
+
+
+While Training is closed, the dashboard requests `/status?details=0`, which
+omits lineage, saved-run inventory and loss curves. Opening Training fetches the
+full status immediately, including when a lightweight poll was already in
+flight. The legacy `/status` response remains full for existing clients.
+Completed-run recovery still occurs when idle so newly finished models register.
+
+Studio training now publishes a bounded `training-progress.json` alongside its
+log, atomically replaced at the existing metric-reporting cadence. The wrapper
+forwards stdout unchanged and retains at most 100 training/validation samples;
+status no longer needs to reparse up to 1 MiB of a growing log for those samples.
+Missing/invalid snapshots and newer log diagnostics fall back to log parsing.
+Progress-write failures warn and disable further snapshot writes for that job,
+without stopping training. Existing checkpoints, evaluation and model weights
+are unchanged. This adds one small file replacement per reported metric line;
+it is not power-loss durability and does not publish a write for every step.
+
+
+Conversation history now loads independently of device/Studio status, so a slow
+status scan does not block the chat feed. Built-in tools and the Default profile
+are available while the installed-model list loads. Completed answers render
+before background reminders finish; reminder fetches time out after five
+seconds and stale results from a previous workspace are discarded. Status
+fetches time out after ten seconds, allowing the normal polling loop to retry
+rather than remaining stuck indefinitely. These browser timeouts do not cancel
+server-side database work.
+
+Other JSON requests now use shared deadlines covering both headers and body
+parsing: ordinary reads and diagnostics use 15 seconds; inference/mutations
+normally use 180 seconds; document uploads use 150 seconds; pack installation
+uses 300 seconds. Errors restore existing UI controls. A timeout does **not**
+prove a write failed, so check the result before manually retrying. Mutations
+are never automatically replayed.
+
+Job-status checks retry transient network failures and HTTP 408/429/500/502/503/504
+up to three times after the initial failed check, with 4/8/16-second backoff
+(at least 15 seconds while hidden). A successful check resets that failure
+budget. Exhaustion leaves the saved job ID available for reconnection; an
+unknown-job response clears it. This retries checks, not job submission.
+
+Workspace requests discard responses that belong to an older search, panel or
+memory session. Diagnostics cannot overwrite a panel selected while a check
+was pending. Saving a note or task also preserves new text typed while the save
+was in progress. These guards affect presentation, not whether server-side
+mutations finish. Reopen/refresh the workspace to confirm changes after an
+interrupted or superseded request.
+
+Device charts are built only when Device details is open (the bounded sample
+history is still retained). Closed Studio panels no longer rescan the training
+corpus to refresh parameter estimates on every status poll. Opening the panels
+renders their current data.
+
+
+Optional numerical planner, ranking, library-QA and transfer specialists now
+import on first use instead of delaying the console/dashboard startup. Their
+first use can still pay that import cost; model loading and inference speed are
+unchanged. The dashboard registers installed chat models immediately but starts
+a Grove-managed Ollama runtime only when a relevant inference request needs it,
+not before the HTTP server opens. Setup/download jobs retain their existing
+behavior. A first chat after restart may therefore take longer than later ones.
+
+The dashboard document is cached in server memory, compressed once per file
+version for gzip-capable browsers, and revalidated with an ETag on reload.
+The HTML is private-cacheable but must be revalidated; APIs, history and status
+retain their existing no-store policy. Authorization is checked before page or
+304 responses. File changes invalidate the cached HTML without restarting.
+
+Initial optimization measurements (seven fresh Python processes per version,
+BLAS threads fixed to one) reduced median assistant import/compile time from
+0.145 s to 0.065 s. HTML transfer size fell from 106,327 to 37,459 bytes with
+gzip. These are sandbox measurements, not Raspberry Pi startup timings or
+end-to-end page-load guarantees.
+
+
+Use **64-bit Raspberry Pi OS** and `./install.sh` for the native C++ runtime.
+Start with **Built-in tools**, cited document search, or a small `.grove` model.
+The installer’s compact chat model is optional; loading a larger model does not
+make a low-memory device suitable for it. Keep model processes resident for
+repeated requests instead of launching a fresh CLI for every question.
+
+Grove now uses conservative resource defaults:
+
+- Hardware reports and training-size suggestions use the smaller of host RAM
+  and readable Linux cgroup v1/v2 memory limits, with available RAM capped by
+  cgroup usage. The dashboard RAM meter shows this effective budget;
+  `host_memory_mib` in the report preserves host totals. Common cgroup mounts
+  and nested memberships/parents are checked. Nonstandard mount layouts may
+  fall back to host RAM. This is a changing estimate, not a reservation or OOM
+  guarantee; swap is not counted as model capacity. Suggestions do not change
+  your selected training settings or enforce admission limits.
+
+- BLAS/OpenMP numerical thread defaults remain one, unless explicitly set by
+  the operator before launch. The dashboard, background workers and headless
+  voice service apply these before importing numerical backends.
+- GGUF and Ollama chat use a small inference-thread budget (normally one or two),
+  accounting for CPU affinity and common Linux cgroup quotas. Larger machines
+  can opt in to more threads; fewer threads favor responsiveness and are not
+  guaranteed to maximize tokens per second. Effective CPU/thread counts are
+  included in `/status`; the dashboard shows available rather than just host cores.
+- Grove-managed Ollama defaults to **one loaded model** and **one parallel
+  request**, avoiding multiple model/KV allocations. Explicit `OLLAMA_NUM_PARALLEL`
+  and `OLLAMA_MAX_LOADED_MODELS` values are respected. These defaults do not
+  reconfigure an already-running external Ollama service.
+- Idle dashboard status checks run every **15 seconds**, versus **2.5 seconds**
+  while the training dialog shows a running job. Hidden tabs do not poll status;
+  becoming visible or opening Advanced tools refreshes immediately. Active job
+  polling is separate: two seconds visible, fifteen seconds hidden.
+- Repeated dashboard microphone requests reuse **one Vosk model**, but create a
+  new recognizer each time. This avoids repeated disk/model initialization while
+  retaining model RAM. Set `GROVE_SPEECH_CACHE=0` on memory-constrained devices to
+  release it between requests instead. Restart Grove after replacing speech-model
+  files; backend callers can also call `devices.release_speech_model()` while idle.
+  The headless voice loop already keeps its model resident.
+- Background jobs retain their lower OS scheduling priority (`nice +10` by
+  default), so interactive work has preference. This is **not** a thermal or CPU
+  quota: sustained jobs can still occupy an otherwise idle core.
+
+For example, launch with one inference thread:
+
+```sh
+GROVE_INFERENCE_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  .venv/bin/python dashboard.py
+```
+
+`GROVE_INFERENCE_THREADS` accepts 1–64 and is clamped to the detected available
+CPU count. Invalid values fall back to conservative defaults. Container CPU
+reporting is approximate; unusual/nested cgroup layouts may need an explicit
+thread setting. With a user service, add `Environment=GROVE_INFERENCE_THREADS=1`
+under `[Service]` using `systemctl --user edit grove.service`, then restart it.
+
+### Reduce SD-card writes and release idle model RAM
+
+Validation and resume-checkpoint intervals are now independent. The dashboard
+checks validation every 100 steps by default but writes full optimizer/resume
+state only every **500 steps** (plus completion or early stop). This avoids a full
+checkpoint write at every validation check. **Best-validation model exports are
+still saved on improvement** and can still cause writes; they are not optimizer
+checkpoints. Changing checkpoint cadence does not change sampled training windows,
+optimizer arithmetic or final weights.
+
+Use **Resume checkpoint every N steps** in training settings, or CLI
+`--checkpoint-every 500`. Zero saves a resume checkpoint only on successful
+completion or early stop. A manual stop, crash or power loss may lose progress
+since the last periodic checkpoint; a newly started run may have no resume state
+yet. Completed and early-stopped runs save their actual final step. Atomic file
+replacement is used, but is not a guarantee against filesystem/power failure.
+
+For memory reclamation, **Conversation settings → Release local model memory**
+releases resident `.grove`, GGUF and NumPy inference models plus the cached
+one-shot speech model. It does **not** delete models, conversations, libraries or
+training jobs. Busy inference returns a retryable error rather than unloading a
+model in use. The next request reloads the model, so expect additional latency.
+Releasing objects does not guarantee an immediate drop in reported Python RSS.
+
+Optional automatic release is disabled by default to preserve warm-model speed:
+
+```sh
+GROVE_MODEL_IDLE_SECONDS=120 .venv/bin/python dashboard.py
+```
+
+This only releases a local inference model after inactivity and after acquiring
+the same lock used by interactive requests. Active assistant/model requests defer
+the timeout; history/status polling does not. The check runs at most every 30
+seconds, so release can happen somewhat after the configured timeout. Speech
+cache is not automatically released by this timer—use the manual button or
+`GROVE_SPEECH_CACHE=0` for that. Idle release accepts 0–86400 seconds; invalid values
+disable it. It is not a model eviction policy for the separate headless service.
+
+Ollama models have a separate lifecycle. To request a shorter keep-alive after
+Grove's Ollama chat requests:
+
+```sh
+GROVE_OLLAMA_KEEP_ALIVE=60 .venv/bin/python dashboard.py
+```
+
+The value is integer seconds (0–86400). Zero asks Ollama to unload after the
+request, which saves retained memory but can make every request pay model-load
+cost. If unset, Grove leaves Ollama's keep-alive default unchanged. These requests
+also apply when using an external Ollama server on the configured local port;
+other clients may keep its model active. The manual local-release button does
+not send an Ollama unload request. Review this trade-off before using zero.
+
+Unchanged Studio model inventories and lineage files are cached. High-resolution
+file/directory signatures invalidate the caches after changes; a five-second
+fallback refresh handles coarse filesystem timestamps. Returned records are
+copies, so editing a response cannot mutate the cached/persisted lineage.
+
+### Keep PDF training validation affordable
+
+Dashboard training now defaults to scoring **up to 4,096 target tokens** from
+fixed, evenly spaced holdout windows at each validation check. This can avoid
+re-reading an entire long PDF holdout every 100 steps. It does not remove text
+from the prepared dataset, reduce the training context, or change training
+examples. Sampled loss and early stopping can differ from a full evaluation;
+compare runs only with the same holdout, budget and context. Dialogue validation
+still counts response tokens only; windows without response targets are skipped.
+
+Set **Validation target-token budget → 0** for full validation. The standalone
+trainer also supports `--validation-tokens 4096` and defaults to full validation
+unless that flag is supplied. Settings are saved for resume and recorded in model
+lineage; logs label sampled validation explicitly. A final independent accuracy
+check remains necessary—sampled prediction loss is not a factual benchmark.
+
+To measure this specific cost on your device, without downloading a model:
+
+```sh
+.venv/bin/python benchmark_low_cpu.py --tokens 32768 --budget 4096 --repeats 3
+```
+
+This is a synthetic validation microbenchmark, not a Pi performance guarantee or
+an accuracy measurement. Test your real model and corpus, watch temperature and
+available RAM, use adequate power/cooling, and avoid concurrent OCR/training on
+small Pis. Native ARM64 and browser regressions are configured in CI; physical
+Pi hardware and peripherals still need device-specific validation.
+
+## Easier PDF training (local dashboard)
+
+For factual questions about a PDF, **Teach Grove → Add material → Find passages**
+is usually the better first step: it retrieves cited source text instead of
+expecting a tiny model to memorize the document. Check the cited pages yourself.
+Raw-document training does **not** establish question-answering accuracy and does
+not retrain an installed Ollama/GGUF model.
+
+To train a separate small model, open **Advanced tools → Train a small model**:
+
+1. Choose a PDF (or TXT, Markdown, CSV, EPUB or DOCX) under **Start with a PDF or
+   document**, then choose **Prepare and review text**. The ordinary training-file
+   picker also recognizes PDFs and routes them through preparation, never as
+   raw PDF bytes. Preparation is local and does not train or change a library.
+2. Check the page/source sample, empty/sparse-page warnings, duplicate counts and
+   reading order. Repeated page-edge headers/footers and page numbers are removed
+   by default; you can keep them. Common typographic ligatures and soft hyphens
+   are normalized. Joining line-end hyphenated words is **off** by default because
+   it can alter legitimate words. Try layout extraction for difficult PDFs, but
+   neither extraction mode guarantees correct columns, tables, formulas or captions.
+3. Download the **full prepared dataset** to inspect all retained text. Where
+   possible, roughly 20% is held out by whole page; very short documents use
+   paragraphs instead. Exact duplicate pages and whitespace/case-normalized
+   duplicate paragraphs are removed, including across the split. Similar or
+   paraphrased content can still leak: this is a same-document prediction holdout,
+   **not an independent accuracy test**. Very small results have no automatic
+   validation; provide your own separate file rather than trusting training loss.
+4. Choose **Use reviewed text and suggested settings**. This fills editable
+   training and validation text, starts from scratch with UTF-8 byte encoding,
+   and selects a small Nano (or optional Micro) configuration. The initial budget
+   is 1,000 steps with validation every 100 on up to 4,096 sampled target tokens; when a holdout exists, early stopping
+   uses three checks without improvement. These are starting settings, not a
+   speed or quality guarantee. A large PDF needs more coverage than a short run.
+   A selected validation file overrides the editable validation text.
+5. Explicitly choose **Start training**. A new run replaces the working resume
+   checkpoint after startup succeeds; saved versions remain. Prefer the saved
+   **-best** validation snapshot over merely choosing the last step. Validation
+   loss measures text prediction, not truth. Test representative questions against
+   the original PDF before relying on any answer. Nothing changes the active model
+   until you choose **Use this model**.
+
+Preparation supports cancellation and same-tab reconnection after reload. It
+shares the analysis-job slot with comparison, indexing and library-search
+training. Limits: 256 MiB upload, 2,000 PDF pages, 1 MiB extracted UTF-8 text,
+1 GiB worker address space, 300 CPU seconds and a 600-second wall-clock watchdog.
+Split larger or particularly complex documents. The whole operation fails rather
+than silently truncating text when these size limits are exceeded. Preparation is
+disabled in shared preview. Private plaintext results remain in retained analysis
+job records until normal pruning or explicit offline deletion; workspace backups
+and clearing do not remove downloaded datasets or those job records. Unsubmitted
+editor changes are not recovered after reload; download your dataset first.
+
+### Scanned PDFs and OCR
+
+OCR is explicit and optional. Preparation's **OCR pages without text** uses the
+existing local English OCR backend. It does not install or download anything.
+Install Tesseract with English language data and the virtual-environment packages
+`tesserocr`, `pillow`, and `pypdfium2`; platform builds may also need Tesseract and
+Leptonica development libraries. For example, on Debian/Pi OS:
+
+```sh
+sudo apt install tesseract-ocr tesseract-ocr-eng libtesseract-dev libleptonica-dev
+.venv/bin/python -m pip install tesserocr pillow pypdfium2
+```
+
+Set `TESSDATA_PREFIX` to the directory containing `eng.traineddata` if needed.
+Native PDF text is preferred; only pages without text are rendered for OCR.
+Pages with a native page number but scanned body, or mixed image/text pages, can
+still lose content. Sparse-page warnings help reveal this; OCR such pages with a
+separate tool if necessary. Check names, numbers, tables and equations carefully.
+The **Use this file for cited answers instead** shortcut selects the original file
+in Teach Grove and still requires **Add material**; that library import does not
+use the preparation OCR checkbox. Use an already-OCRed PDF for scanned-library
+imports, or the existing `books.py --ocr` CLI workflow.
+
+For scripted extraction without changing model weights:
+
+```sh
+.venv/bin/python training_data.py manual.pdf reviewed-dataset.json
+# Optional: --ocr, --layout, --keep-headers, --rejoin
+```
+
+The JSON contains plaintext `content`, `validation`, and the quality report; keep
+it private. The CLI refuses to overwrite output and enforces text/page limits,
+but does not add the dashboard worker's memory/CPU/wall-clock isolation. Existing
+`tiny.py` workflows can use `--eval-every 100 --patience 3 --validation heldout.txt
+--best best.npz`; early stopping requires separate validation text. Patience and
+best-loss tracking restart for each invocation, including resume.
 
 ## Set up a chat model in Grove
 
@@ -37,7 +428,31 @@ If an Ollama service is already listening on local port 11434, Grove uses that s
 
 Select **Write a document** and a configured Ollama or GGUF chat model. Enter continuity notes and instructions, then generate a passage. Review or edit it and explicitly add it to the document; repeat to build scenes or chapters. You can also type directly or open a UTF-8 text file. No model is included, and small built-in Grove models and Local tools do not support this feature.
 
-The editor is **not automatically saved**. Download a project backup regularly, verify the download, and reopen its JSON file to restore the document, continuity notes, instructions and pending passage. Downloading text exports only the document. The browser may warn before leaving; warnings and downloads are not guaranteed. Project files and text exports are not included in Grove workspace backups. The editor is limited to 500,000 characters; appending also checks a 1 MiB UTF-8 limit, and imports are limited to 8 MiB. Split longer works into separate projects.
+
+
+**Optional browser recovery:** expand **Browser draft recovery** and explicitly
+enable it for the current workspace. After one second without edits, Grove
+stores the document, notes, instructions and pending passage in browser-local
+plaintext; closing the editor or leaving the page also attempts a save. Nothing
+is restored automatically: reopen Writing and choose **Restore recovery draft**.
+A saved draft awaiting your decision is not overwritten by new edits. Restoring
+into a nonempty editor requires confirmation. Recovery is separate from server
+chat history, training data, workspace backups and downloaded writing projects.
+
+Anyone using the same browser profile/origin may access this text. **Delete
+recovery copy** removes the current workspace's browser copy and turns recovery
+off, without clearing editor text or downloads. Clearing conversation memory
+alone does not delete browser recovery. Copies are scoped by workspace name,
+which is not an access-control mechanism. Storage denial/full quota, browser
+cleanup, crashes before saving, private browsing, or multiple tabs editing the
+same workspace can lose or overwrite recovery data. Keep verified downloads.
+Recovery accepts up to 500,000 document characters and 1 MiB UTF-8, plus the
+existing notes/instruction/passage limits. Oversized edits leave the previous
+copy unchanged and show a warning. Switching writing workspaces requires
+confirmation before clearing nonempty editor content; an in-flight writing
+operation must finish before the editor can switch.
+
+The editor is **not automatically saved by default**. Download a project backup regularly, verify the download, and reopen its JSON file to restore the document, continuity notes, instructions and pending passage. Downloading text exports only the document. The browser may warn before leaving; warnings and downloads are not guaranteed. Project files and text exports are not included in Grove workspace backups. The editor is limited to 500,000 characters; appending also checks a 1 MiB UTF-8 limit, and imports are limited to 8 MiB. Split longer works into separate projects.
 
 Each generation requires confirmation and sends only the instructions (up to 300 UTF-8 bytes), notes (up to 500 bytes), and a selectable ending of the document (0–1,000 bytes) to the selected model. The GGUF path has a smaller 600-byte combined serialized prompt limit and a 256-token response budget; Ollama uses 512 output tokens. The passage can end abruptly, repeat content or contradict earlier chapters; the model does not see the entire manuscript. Maintain and revise continuity notes yourself, verify output, and use multiple passages for longer chapters. A model endpoint or its logs may retain what you send. Writing generation is disabled in shared preview.
 
@@ -210,7 +625,31 @@ From the repository root on Pi OS with python3-venv installed, run `./install.sh
 
 Edit settings.json and restart. Add named paths to `models`, e.g. `{"Tiny":"compact.npz","Chat":"assistant.gguf"}`. Only configured files appear. Profiles supply a GGUF system prompt or a tiny model prefix (can be truncated by context). The tiny model needs known input characters. The last six pairs are replayed per session. Try `recall`, `current time`, or a keyword from `knowledge`. Local tools needs no weights. To monitor training, run `.venv/bin/python -u tiny.py example.txt new.npz > training.log` separately. Dashboard shows the latest log line, not a job scheduler.
 
-Terminal: `.venv/bin/python assistant.py --model Tiny --session default` after configuring Tiny; `/exit` quits. Set `vosk` to a model directory, `speaker` to true, `camera` to a TFLite path and `labels` to its labels file to enable corresponding controls. See optional dependencies above. `--wake 'hey grove'` in assistant.py continuously records five-second chunks and requires that spoken prefix plus command in the same chunk; Ctrl-C stops. Not an always-on low-power detector. Say “hey grove camera” for a single classification. For an optional resistor-protected LED only, install gpiozero with an appropriate Pi backend and set `led_pin` to its BCM number. Only normalized “lights on” and “lights off” trigger output. Leave null to disable. Hardware settings are shared by local sessions.
+### Terminal console
+
+Run `.venv/bin/python assistant.py` for local tools, or
+`.venv/bin/python assistant.py --model Tiny --session default` after configuring Tiny.
+Interactive terminals show the active session/model/profile, labeled answers,
+routing and elapsed request time. There is no animation, polling loop, new UI
+dependency, or console-written history file. Existing chat history still uses
+`assistant.db`.
+
+- `/help` lists console controls; `/models` and `/profiles` list valid selections.
+- `/model NAME`, `/profile NAME`, and `/session NAME` switch without restarting.
+  Names may contain spaces; switching sessions does not erase history.
+- `/status` shows current selections and the loaded local model.
+- `/release` releases local inference and cached speech models, not model files,
+  history, or Ollama's resident models. The next local inference reloads as needed.
+- `/exit`, `/quit`, Ctrl-D or Ctrl-C close the console and release local inference.
+  Blank lines are ignored; ordinary assistant commands still pass through.
+
+`--plain` removes the banner, colors and answer decorations. Redirected input or
+output automatically uses quiet plain output without prompts. `NO_COLOR` or
+`TERM=dumb` disables color while retaining the interactive layout. Answers keep
+their original line breaks and indentation; terminal control sequences in
+responses are removed. Voice wake mode retains its existing presentation.
+
+ Set `vosk` to a model directory, `speaker` to true, `camera` to a TFLite path and `labels` to its labels file to enable corresponding controls. See optional dependencies above. `--wake 'hey grove'` in assistant.py continuously records five-second chunks and requires that spoken prefix plus command in the same chunk; Ctrl-C stops. Not an always-on low-power detector. Say “hey grove camera” for a single classification. For an optional resistor-protected LED only, install gpiozero with an appropriate Pi backend and set `led_pin` to its BCM number. Only normalized “lights on” and “lights off” trigger output. Leave null to disable. Hardware settings are shared by local sessions.
 
 ### Teach and retrieve without retraining
 
@@ -544,7 +983,7 @@ Use **Train library search** or `.venv/bin/python books.py --session school --em
 
 `/trace Mira > -builder > location` follows links with evidence. Use `-` to go backwards. Up to six steps, eight values per lookup, twelve retained paths; use the relation names `author`, `builder`, `designer`, `founder`, `inventor`, `creator`, `resource`, `location` or a role plus ` year`. `/steps 2` lists the first 30 explicitly marked procedure lines from book 2. The graph attempts to resolve He/She to the previous actor and It to the previous object in the same passage (at most two continuations). This heuristic can misattribute references. No general narrative reasoning is implied.
 
-Optional English OCR for CLI imports (not web uploads): install `tesserocr`, `pillow`, `pypdfium2` in the virtual environment and Tesseract English data on the system. Platform-specific builds may require Tesseract and Leptonica development libraries. Point `TESSDATA_PREFIX` at the directory containing `eng.traineddata` (e.g. from https://github.com/tesseract-ocr/tessdata_fast). Run:
+Optional English OCR for CLI imports and guided training preparation (not Teach Grove library web uploads): install `tesserocr`, `pillow`, `pypdfium2` in the virtual environment and Tesseract English data on the system. Platform-specific builds may require Tesseract and Leptonica development libraries. Point `TESSDATA_PREFIX` at the directory containing `eng.traineddata` (e.g. from https://github.com/tesseract-ocr/tessdata_fast). Run:
 
 ```sh
 TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata .venv/bin/python books.py --session school --ocr scan.pdf diagram.png
@@ -890,3 +1329,638 @@ training and measured accuracy](releases/v0.99-adapt/README.md).
 [Review of external AI/data repositories](releases/v0.99-resources/README.md): relevance, licensing cautions, and suggested evaluation paths.
 [Offline AIMA Zebra solver](releases/v0.99-aima/README.md): `/zebra` solves the five-house constraint puzzle.
 [Accuracy-focused repository audit](releases/v0.99-accuracy/README.md): repo priorities and a reproducible PopQA coverage diagnostic.
+
+### Startup follow-up
+
+Studio control setup and saved-job polling are deferred from the initial chat
+startup path. Optional Writing/Coding dialog DOM is created on demand. Earlier
+chat messages can be loaded explicitly in bounded pages without deleting saved
+history. Frontend assets use private content-versioned caching; restart Grove
+after frontend updates and reload the page to pick up a new shell.
+
+These changes reduce eager work and repeat transfers. Device profiling was
+intentionally not performed, so no Pi-specific load-time reduction is claimed.
+See `web/README.md` for delivery behavior and CI regression limits.
+
+### Explicit logic checking
+
+Grove can check small sets of propositional assumptions locally, without a
+model, network access or code execution:
+
+```text
+/reason fact: rain; fact: cold; if rain and cold then snow; if snow then delay; query: delay
+```
+
+It reports supported, negated, conflicting, or unknown conclusions, with a short
+rule derivation. Use `not rain` for explicit negation. Missing facts are **not**
+false, rules do not run backwards, and conflicting facts do not imply unrelated
+claims. These are deductions from supplied assumptions, not verified facts about
+the world. Labels are plain names, not natural-language predicates, arithmetic,
+quantifiers or executable expressions. Use `/reason help` for syntax. Limits:
+8000 characters, 80 statements, eight premises per rule, one query.
+
+Generated model answers now also receive compact guidance to check constraints,
+units and calculations, distinguish evidence from assumptions, ask for essential
+missing information and give brief justifications when useful. This is guidance,
+not a guarantee of correctness or an additional verification model. Existing
+short-answer profiles remain in effect. No extra model generation pass, model
+download, automatic internet access or startup import of the logic checker is
+required. Explicit logic turns use normal local workspace history.
+
+The logic checker also supports alternative conditions:
+
+```text
+/reason fact: snow; if rain or snow then delay; query: delay
+```
+
+Use either `and` or `or` in a rule, not both; write separate rules for mixed
+logic so grouping is explicit. Each rule allows up to eight conditions or
+alternatives. An unknown result lists unmet conditions from up to eight direct
+candidate rules, where available. These are missing premises, not suggested
+facts to accept as true, and not a complete/minimal explanation of all possible
+proofs. Derivations warn when they use a label whose negation also follows.
+
+Reasoning tests include an independent exhaustive truth-table oracle for small
+positive propositional theories (240 generated queries), plus negative,
+contradictory, cyclic, alternative-condition and malformed-input cases. This
+validates the bounded checker, not the general reasoning quality of a language
+model. Model guidance now also calls for checking multi-part constraints and
+considering alternatives; no extra inference passes or remote services are used.
+
+## Reliability workflows (`/coach`)
+
+Type `/coach help` in chat or the terminal. These tools are explicitly invoked;
+Grove does not infer permission to mutate data, execute a plan, or train a model.
+
+### Tools, clarification and evidence
+
+Narrow arithmetic requests such as `calculate (18+6)*3` use the existing safe
+calculator. `convert 125 cm to m` uses dimension-checked decimal conversion.
+A missing source unit prompts a clarification instead of a guess; incompatible
+units are rejected. Other unit names retain the existing specialist routing.
+Arithmetic retains the calculator's floating-point limits; decimal conversions
+use Python's default 28-digit context and are not exact for repeating results.
+This is not a general natural-language tool-calling agent.
+
+`/coach evidence car service` searches configured document indexes with a small,
+transparent synonym expansion and returns quoted excerpts labeled `[S1]`, etc.
+It reports no matches rather than generating an unsupported answer. Simple
+`subject is number unit` disagreements are flagged as possible disagreements;
+this heuristic cannot detect all conflicts and context can explain differences.
+Sources are not instructions. Excerpt labels identify retrieved text, not proof
+of every claim. No page numbers or sources are invented. These are the configured
+shared document indexes, not a search across other workspaces' conversation data.
+
+### Optional review
+
+```text
+/coach verify {"question":"calculate 2+2","answer":"5","requirements":["4"]}
+```
+
+The default review checks literal requirement text and compares supported tool
+answers exactly; it does not prove semantic or factual correctness. Add
+`"model_check":true` to request **one extra inference pass** with the selected,
+configured Ollama/GGUF chat model. Local tools alone cannot perform that pass.
+The same model may repeat the same errors. This review receives only the
+explicit question, candidate and requirements, not conversation history. It
+uses the configured model endpoint, whose privacy/network characteristics still
+apply. There is no automatic revision, action execution or hidden retry loop.
+
+### Manual, resumable plans
+
+```text
+/coach plan new {"id":"build","approved":true,"steps":[{"text":"Review parts"},{"text":"Assemble","depends":[1]}]}
+/coach plan approve build 1
+/coach plan done build 1
+/coach plan show build
+```
+
+Plans contain 1–20 steps with dependencies on earlier steps. Each step needs
+explicit approval before completion; prerequisites must already be complete.
+`plan block build 2` marks a blocker and resets that step's approval. Reapproving
+a blocked step permits manual progress. Repeated completion is idempotent.
+These are persistent checklists—not autonomous task execution—and do not check
+whether real-world work actually happened.
+
+### Inspectable, expiring preferences
+
+```text
+/coach memory set {"id":"units","text":"Prefer metric units","days":30,"approved":true}
+/coach memory list
+/coach memory delete units
+```
+
+Only explicitly approved text is remembered by this feature. It is labeled as a
+user-provided preference, not verified world knowledge. Expiry is 1–365 days;
+expired entries remain inspectable but are excluded from model context. At most
+eight active preferences/1000 characters enter model context. No inferences are
+silently promoted to memories. Editing uses the same `memory set` command.
+
+### User-approved correction cases
+
+```text
+/coach cases add {"id":"addition","question":"calculate 2+2","expected":"4","approved":true}
+/coach cases run
+/coach cases export
+/coach cases delete addition
+```
+
+Runs compare exact expected outputs using only safe deterministic routes and
+`/reason`. Other questions are explicitly `unsupported`, not silently counted
+as passing or sent to a model. The JSON export can be used for a separately
+reviewed evaluation. Cases never automatically replace saved answers, become
+verified facts, or train weights. Use `/teach` separately for existing explicit
+saved-answer behavior.
+
+Coach memory, plans and cases live as namespaced workspace notes and participate
+in existing inspection, backup, restore and workspace clear. There are at most
+100 coach records per workspace. They are plaintext local data. Commands/results
+also appear in normal conversation history: deleting a coach record does not
+remove copies from past turns, backups, or exports. Use existing history/workspace
+controls for those copies. Do not store secrets in a shared preview.
+
+### Evaluation and model advice
+
+Run `python reasoning_eval.py` (optionally `--output report.json`) for a small,
+repeatable offline evaluation covering tools, ambiguity, multi-step logic,
+conflicting/missing evidence and quoted document retrieval. It also runs in CI;
+unit tests cover workflow approval, expiry, isolation and optional review bounds.
+This is a functional regression suite, **not a general intelligence benchmark**.
+
+`/coach models` offers conservative starting advice from effective available
+memory: built-in tools below 1200 MiB, compact chat from 1200 MiB, and a possible
+standard-model trial from 3000 MiB. These thresholds are **heuristics**, not
+measured device capacity or quality guarantees. It neither changes settings nor
+downloads models. Validate actual latency, memory and answer quality before
+choosing a larger model. No Pi model benchmark was possible in this environment.
+
+## Measurement-aware STEM tools
+
+Alongside the existing STEM calculators, Grove now supports measurement
+uncertainty, unit-compatible sample statistics, and dimensional comparisons:
+
+```text
+/science uncertainty add 10 +/- 0.2 cm, 20 +/- 1 mm
+/science uncertainty subtract 10 +/- 0.2 cm, 20 +/- 1 mm
+/science uncertainty multiply 2 +/- 0.1 m, 3 +/- 0.2 m
+/science uncertainty divide 10 +/- 0.2 m, 2 +/- 0.1 s
+/science sample 1 m, 110 cm, 0.9 m
+/science checkunit N -> kg*m/s^2
+```
+
+`±` can replace `+/-`; scientific notation is supported. Each uncertainty is an
+**absolute standard uncertainty in the same unit as its value**, not a percent.
+The tools assume independent inputs and use first-order propagation, showing
+the applied formula. Multiplication handles zero-valued measurements without
+relative-error division. Division rejects zero denominators and warns when the
+denominator is within five standard uncertainties of zero. That warning is a
+heuristic, not a confidence bound; nonlinear propagation can fail elsewhere too.
+
+Sample statistics require 2–200 compatible, individually unit-labeled values.
+Grove converts them to the first value's unit and reports mean, sample standard
+deviation (`n-1`) and standard error (`s/sqrt(n)`). Standard error assumes
+independent observations. No confidence interval, distribution, systematic error
+or covariance is inferred from these inputs.
+
+Propagation output uses base SI units and ten significant display digits; those
+digits are **not a claim of experimental precision** or automatic significant-
+figure rounding. Offset temperature units such as Celsius/Fahrenheit are
+rejected for these measurement tools: use kelvin and kelvin uncertainties.
+Existing ordinary temperature conversion remains available separately.
+
+`checkunit` compares dimensions only. Matching dimensions cannot establish
+correct numerical factors, physical assumptions, or a valid scientific model.
+Inputs are bounded, use the existing restricted unit parser, and never execute
+arbitrary expressions. Tools use the existing Pint dependency, load on demand,
+and require neither a language model nor internet access.
+
+### Unit-aware lab data analysis
+
+```text
+/science fit 0 s:1 m, 1000 ms:3 m, 2 s:5 m
+/science weighted 10 +/- 1 cm, 120 +/- 20 mm
+```
+
+`fit` accepts 3–200 `x:y` pairs, with units on every coordinate. Compatible units
+are converted to the first pair's x/y units. Ordinary least squares reports
+slope, intercept, residual RMSE (divisor n), R-squared and the first 12 residuals
+in input order. It fits an intercept, uses equal weights, and assumes x error is
+negligible. Constant x is rejected; constant y produces an undefined R-squared,
+not a misleading perfect-fit score. A high R-squared does not establish
+causation, validate a scientific model or quantify prediction uncertainty.
+No regression confidence intervals or uncertainty in x are handled.
+
+`weighted` accepts 2–200 measurements of the **same constant**, each with a
+strictly positive absolute standard uncertainty. It computes the inverse-
+variance weighted mean and combined standard uncertainty, plus reduced
+chi-square (n-1). Zero uncertainties are rejected rather than assigned infinite
+weight. Measurements must be independent and uncertainties appropriately
+calibrated; shared systematic errors invalidate the simple formula. Large
+reduced chi-square can signal disagreement or underestimated errors, but is not
+an automatic rejection rule. Grove does not rescale uncertainties or infer a
+confidence interval.
+
+Both tools reject incompatible/offset units, retain the existing input bounds,
+and run locally without a model. Results use finite floating-point arithmetic
+and ten significant display digits—not guaranteed measurement precision. Very
+extreme scales may need rescaling; small weights can become numerically
+negligible. Existing measurement examples and assumptions above still apply.
+
+### Low-voltage electronics helpers
+
+```text
+/science electronics help
+/science electronics led 5 V, 2 V, 10 mA
+/science electronics resistor 5 V, 330 ohm, 0.25 W, 5 %
+/science electronics rcfilter 10 kohm, 100 nF
+/science electronics rccharge 10 kohm, 100 uF, 5 V, 1 s
+/science electronics rcdischarge 10 kohm, 100 uF, 5 V, 1 s
+```
+
+- **LED:** supply, forward voltage, target current. Computes ideal resistance,
+  rounds upward to an E12 nominal value, then recomputes nominal current and
+  resistor dissipation. A 2x power-rating target is a starting heuristic, not a
+  thermal guarantee. E12 spacing does not specify tolerance. LED forward voltage
+  is assumed fixed; worst-case supply, LED drop and resistor tolerance still
+  need checking. No LED/GPIO rating is assumed from the requested current.
+- **Resistor:** fixed applied DC voltage, resistance, rated power, resistance
+  tolerance. Calculates dissipation/current at minimum resistance and flags
+  power-rating exceedance. Passing this check does not account for temperature
+  derating, pulse/working-voltage limits, mounting, supply tolerance or faults.
+- **RC:** filter mode returns time constant and ideal first-order cutoff.
+  Transient modes additionally take supply/initial voltage and elapsed time;
+  charge starts at zero, discharge starts at the specified initial voltage.
+  Outputs include capacitor voltage, current magnitude and stored energy.
+  Components/source are ideal with negligible loading. These results do not
+  check capacitor voltage rating/polarity, ESR/leakage, initial resistor power,
+  touch safety, or whether the circuit has actually discharged.
+
+These helpers reject negative/zero quantities where physically inappropriate,
+incompatible units, invalid tolerances and nonfinite results. Explicit voltages
+are capped at 60 V to keep the helpers scoped away from mains/high-voltage
+work; **that cap is not a safety threshold**. Low-voltage supplies and capacitors
+can still cause fire, burns and component damage. Raspberry Pi GPIO is not 5 V
+tolerant; use suitable drivers/protection for motors and relays rather than
+connecting them directly. No live circuit measurement or hardware validation
+is performed, and no arbitrary circuit simulation is implied.
+
+### Digital interfaces, regulator losses and reactance
+
+```text
+/science electronics logic 0.4 V, 2.9 V, 0.8 V, 2 V, 3.3 V, 3.6 V
+/science electronics linearreg 12 V, 5 V, 200 mA
+/science electronics capacitive 1 kHz, 100 nF
+/science electronics inductive 1 kHz, 10 mH
+```
+
+`logic` takes six explicitly supplied worst-case voltage limits in this order:
+**driver VOLmax, driver VOHmin, receiver VILmax, receiver VIHmin, maximum
+actual driver output voltage, receiver absolute maximum input voltage**. It
+computes static LOW/HIGH noise margins and separately flags overvoltage. Supply
+names such as “3.3 V” and “5 V” alone cannot establish compatibility. A positive
+margin does not check timing, receiver recommended operating limits, loading,
+transients, negative undershoot, common-ground quality or power-off backfeeding.
+Absolute maximum is a damage limit, not an acceptable continuous operating
+target. Use the relevant datasheet limits at actual temperature, supply and
+load. Unipolar nonnegative signals are assumed; no level shifter is designed.
+
+`linearreg` estimates `(Vin-Vout)*Iload` dissipation and `Vout*Iload` load power.
+The reported `Vout/Vin` efficiency ignores quiescent current and is undefined at
+zero load; a zero-load estimate does not prove zero real dissipation. It is not
+a switching-converter model. Actual dropout, thermal resistance, junction
+temperature, stability capacitors, transients and all component ratings remain
+unchecked. Input must exceed output, but that alone does not establish adequate
+dropout headroom.
+
+`capacitive` and `inductive` report ideal sinusoidal steady-state reactance
+magnitudes and impedance signs (`-j` for C, `+j` for L). Frequency must be given
+in Hz/cycles per second, not angular frequency or RPM. Real winding resistance,
+ESR, core saturation, parasitics and self-resonance are omitted. The helper does
+not determine a complete circuit's impedance or verify component ratings.
+All existing low-voltage-helper scope and safety limitations still apply.
+
+### Resistor color bands and loaded dividers
+
+```text
+/science electronics bands yellow violet red gold
+/science electronics bands brown black black red brown
+/science electronics loadeddivider 5 V, 10 kohm, 10 kohm, 10 kohm
+```
+
+`bands` decodes common four- or five-band resistor markings **in the supplied
+reading direction**, including gold/silver multipliers, tolerance and nominal
+resistance interval. Colors can be separated by spaces or commas; `grey` and
+`gray` are accepted. It does not recognize photographs, decide orientation,
+decode special/six-band/single-band parts, or infer power rating, voltage rating
+or temperature coefficient. Nonstandard/ambiguous markings require the part's
+documentation. Resistance measurements require power removal and safe stored-
+energy discharge; other in-circuit paths can change the reading.
+
+`loadeddivider` takes supply voltage, top resistance, bottom resistance and
+load resistance **across the bottom resistor**. It reports unloaded and loaded
+output, loading reduction, unloaded Thevenin resistance, branch/supply currents,
+and dissipation in each resistor/load. For example, three equal 10 kohm
+resistances at 5 V produce 1.6667 V loaded, not the unloaded 2.5 V. Kirchhoff
+current and power conservation are covered by regression tests.
+
+The model is static DC with an ideal source and resistive load, not an ADC
+sampling or dynamic digital-interface model. Supply/component tolerances,
+ratings, input clamps/leakage, startup, power-off backfeeding and thermal
+conditions remain unchecked. Resistance inputs are bounded to 0.001 ohm–1 Tohm;
+the existing 60 V input cap is scope control, not a safety guarantee. A divider
+is neither a regulated supply nor a universally suitable logic-level shifter.
+
+### Pull-up sizing estimates and energy-based runtime
+
+```text
+/science electronics pullup 3.3 V, 4.7 kohm, 100 pF
+/science electronics battery 10 Wh, 2 W, 85 %
+```
+
+`pullup` takes rail voltage, resistance and **total** lumped bus capacitance.
+It reports sink current/resistor dissipation for an ideal 0 V LOW state, RC time
+constant, and rail-relative 10–90% and 30–70% rise times (`ln(9)*RC` and
+`ln(7/3)*RC`). They are not receiver threshold crossings. The tool does not infer
+maximum clock rate or certify I2C/other bus compliance: check the applicable
+standard's timing definition, actual sink/VOL specification, leakage, parallel
+pull-ups, power domains and interconnect behavior. Actual GPIO voltage/current
+limits and resistor ratings still require checking.
+
+`battery` takes usable **battery-side energy** (Wh or an equivalent energy
+unit), constant load power, and conversion efficiency (greater than 0 through
+100%). It reports energy delivered, idealized runtime and battery-side power.
+For 10 Wh, 2 W and 85%, estimated runtime is 4.25 hours. mAh alone is rejected:
+charge is not energy, and nominal voltage alone may not establish usable Wh.
+Do not apply efficiency twice to output-side usable-energy measurements.
+
+These estimates do not infer usable energy from a battery label or discharge
+curve. Standby losses, peaks, temperature, aging, discharge rate, converter
+dropout and protection cutoff can reduce runtime. No charging circuit, pack
+construction, cell selection, allowable discharge current or battery-protection
+safety is designed or verified. Use validated manufacturer data/measurements;
+all earlier electronics scope and safety caveats remain applicable.
+
+### Dashboard electronics controls
+
+Open **Math & science**, then choose **Electronics** in the Topic selector.
+The dashboard offers all 13 electronics helpers with labeled fields, editable
+unit-bearing examples and operation-specific assumptions. “See examples” opens
+the electronics command help. Input labels distinguish all six logic-interface
+limits; the display does not reduce those checks to nominal supply voltages.
+
+The catalog is fetched only when the Math & science panel opens; no calculator
+or numerical backend is initialized just to load the initial chat page. Until
+the catalog arrives, Calculate stays disabled. Restart Grove and reload after
+frontend updates so versioned assets and the new catalog stay in sync. The same
+backend validation and safety limitations apply to dashboard and text commands.
+
+## Additional educational subjects
+
+In **Math & science → Topic**, choose Mechanical engineering, Chemistry
+calculations, Biology tools, or Python debugging (static). Existing chemistry
+and life-science references remain available alongside these new tools. Each
+new operation has labeled examples and text-command help:
+
+```text
+/science mechanical help
+/science chemistry help
+/science biology help
+/science programming help
+```
+
+### Mechanical engineering
+
+```text
+/science mechanical torque 20 N, 0.25 m
+/science mechanical lever 100 N, 0.2 m, 0.5 m
+/science mechanical spring 100 N/m, 20 mm
+/science mechanical gear 20, 60, 120 rpm, 1 N*m, 90 %
+/science mechanical shaft 2 N*m, 300 rpm
+```
+
+Computes perpendicular torque magnitude; ideal static lever effort/mechanical
+advantage; linear spring force/energy; single-external-gear-pair speed/torque and
+power; and steady shaft power. Gear tooth counts are integers and efficiency
+must be above 0 through 100%. Forces and motion are magnitudes; a single external
+gear pair reverses direction. These textbook estimates do not model friction
+unless represented by the supplied gear efficiency, dynamic loads, fatigue,
+geometry beyond the specified arms, or component/material ratings. They do not
+certify structures, lifting equipment or machine safety.
+
+### Chemistry calculations
+
+```text
+/science chemistry masspercent 5 g, 100 g
+/science chemistry yield 8 g, 10 g
+```
+
+Mass percentage uses **total solution mass including solute**, not solvent-only
+mass or solution volume. Percent yield requires an independently established
+theoretical yield; values above 100% flag possible purity/measurement/assumption
+issues rather than silently clipping the result. No synthesis protocol,
+chemical identity/purity, reaction feasibility or hazard assessment is inferred.
+Existing molarity, dilution, formula mass and balance tools are unchanged.
+
+### Biology tools
+
+```text
+/science biology dna ACGTNNACGC
+/science biology magnification 20 mm, 10 um
+```
+
+Generic DNA analysis accepts 1–4000 bases A/C/G/T/N, reports base counts, GC among
+known bases, lower/upper GC bounds including unknown N, and the reverse
+complement. Input is assumed written 5-prime to 3-prime; N remains unknown.
+There is no organism identification, functional/pathogenicity prediction,
+experimental protocol, or biological safety assessment. FASTA headers and
+other alphabets are rejected explicitly. Magnification compares calibrated
+lengths of the same feature; display resizing changes it. Magnification is not
+resolution, optical quality or a diagnostic conclusion.
+
+### Programming/debugging
+
+```text
+/science programming inspect def add(a, b): return a + b
+```
+
+Static Python inspection parses source **without execution**. It reports syntax
+locations and a small checklist: bare except, literal mutable defaults, direct
+eval/exec calls and literal shell=True arguments. Source is bounded to 6000
+characters/2000 syntax nodes; at most 20 findings are shown. Aliases, data flow,
+dependencies, runtime behavior and type correctness are not analyzed. “No
+findings” is not a test pass or security proof. The dashboard provides a multiline
+source field; no shell, program or model-generated action is run. For full
+project workflows, the existing reviewed coding editor remains separate.
+
+All new subject tools load on demand, reuse restricted unit parsing where
+applicable, reject invalid/nonfinite results, and require no model or internet.
+Numerical output remains finite-precision textbook analysis, not hardware,
+clinical, laboratory or structural validation.
+
+### Subject follow-up: pulleys, particle counts, microscopy and Python pitfalls
+
+```text
+/science mechanical pulley 400 N, 4, 80 %, 0.5 m
+/science chemistry particles 2 mol
+/science biology scalebar 20 mm, 10 um, 50 mm
+```
+
+- **Pulley:** load force, supplied number of supporting strands (1–100), overall
+  lifting efficiency, and load travel. Reports effort, ideal rope travel and
+  input/output work. It assumes ideal geometry; it does not infer reeving from
+  a drawing, calculate anchor forces, include pulley/rope weight or assess
+  descent/braking. It cannot establish safe working loads or lifting safety.
+- **Particle count:** converts amount in mol/equivalent amount units using exact
+  SI Avogadro constant `6.02214076e23 mol^-1`. State what entity is counted;
+  atoms/molecules/ions, mass-to-amount conversion and dissociation are not
+  inferred. Output still uses limited floating-point/display precision.
+- **Scale-bar calibration:** displayed bar length, actual bar length, displayed
+  feature length. Reports estimated actual feature length in micrometers. Bar
+  and feature must share the same image scale. This does not correct optical
+  distortion, perspective or measurement uncertainty, or infer resolution or
+  diagnosis. Use length units for both displayed measurements, not raw pixels.
+- **Static Python inspection** additionally flags duplicate literal dictionary
+  keys, nonempty-tuple assertions that are always truthy, and identity tests
+  against non-None/non-boolean value literals. It does not execute source or
+  resolve dynamic values/aliases; findings are a limited review checklist, not
+  proof of correctness/security. None/boolean singleton checks are not flagged.
+
+The dashboard catalog automatically includes these additions after restart and
+reload. Earlier subject-specific scope, assumptions and safety limits remain.
+
+### Nominal stress, mass-to-moles and sequence comparison
+
+```text
+/science mechanical stress 1000 N, 100 mm^2
+/science chemistry amount 18 g, 18 g/mol
+/science biology compare ACGTN, ACGTA
+```
+
+**Stress** reports nominal direct axial force/area magnitude, not maximum stress
+or allowable load. It excludes bending/torsion, buckling, concentrations,
+fatigue, material properties and geometry-specific load distribution. No
+structural or lifting safety conclusion follows.
+
+**Amount** converts mass using an explicitly supplied positive molar mass. It
+does not identify a substance, account for purity or resolve mixtures/hydrates.
+No laboratory procedure or reaction feasibility is inferred.
+
+**DNA comparison** compares pre-aligned, equal-length, same-orientation A/C/G/T/N
+sequences position by position. It reports known matches/mismatches, unknown
+positions, identity among known positions and full-length identity bounds.
+`N` versus `N` is still unknown, not a confirmed match. Each sequence is limited
+to 4000 bases and the full subject command remains bounded to 8000 characters.
+This is not sequence alignment or variant/organism/function interpretation.
+
+**Python static checks** now additionally compile the bounded syntax tree to an
+unexecuted code object to catch context errors that parsing alone permits,
+such as top-level return/break/continue, invalid nonlocal and unsupported
+top-level await. Neither compilation nor inspection runs imports, statements or
+file writes from submitted code. Runtime correctness/security and dependency
+availability remain unverified. Regression tests check these context errors and
+verify that a submitted file-writing statement creates no file.
+
+### Scientific correctness audit
+
+The first focused correctness audit and confirmed repairs are recorded in
+[`docs/SCIENTIFIC_AUDIT.md`](docs/SCIENTIFIC_AUDIT.md). It covers SI symbol case,
+nonzero-input underflow, temperature differences, selected uncertainty and fit
+edge cases, and reactance intermediates. The audit is deliberately scoped—not
+an exhaustive scientific validation or approval for safety-critical use.
+
+### Correcting STEM inputs
+
+Failed science/conversion calculations now label incompatible dimensions,
+unknown units, invalid input requirements, undefined division, numerical range
+problems and unavailable calculations separately. Unit feedback calls out
+case-sensitive symbols. A failed result is still ordinary chat text, not a
+successful numerical answer or an automatic retry instruction.
+
+In the dashboard, required STEM fields are checked before submission, including
+whitespace-only fields. Entered values remain available after a calculation
+fails so you can correct one field and retry. Invalid/unavailable tool catalogs
+leave Calculate disabled with an explicit retry message; close and reopen the
+panel to retry without reloading the whole page. Catalog requests are shared
+while in flight and response shapes are checked before controls are initialized.
+No calculation or mutation is automatically replayed.
+
+### Daily development experiments (manual deployment)
+
+Grove can draft and test a scoped improvement every day in a separate development
+workspace, leaving the running application unchanged. Configure `improvement.json`
+with an installed coding model and selected tasks, then enable the systemd user
+timer with `daily_improvement.py --install-timer`. A local trusted Docker test image
+is required. There are no automatic downloads, commits or deployments. Results and
+review diffs live under `grove-data/improvement/`. See
+[Daily improvement setup and limitations](docs/DAILY_IMPROVEMENT.md).
+
+The daily runner includes a host-aware planner, persistent ranked backlog and
+prior-experiment lessons. It compares unchanged reference tests against candidate
+results without treating two passing runs as demonstrated improvement. Preview
+its next priorities with `.venv/bin/python daily_improvement.py --plan`; inspect
+the last run with `--status`. Deployment remains manual.
+
+Failed development candidates can now receive a test-driven repair (two total
+attempts by default). Reports retain each attempt and the final source-relative
+diff. Interrupted runs can recover without overwriting their old workspaces, and
+host-capacity ranking incorporates readable container memory limits. These are
+still development experiments—not automatic deployment or proof of improvement.
+
+Open **Activity** in the dashboard header to follow autonomous experiments:
+recorded planning summaries, source reads, model drafting, file updates, real
+test-process arguments/output, repair attempts and review status. Live updates
+can be paused. This is a read-only local activity viewer—not a shell or a view
+of private internal reasoning. Shared preview does not expose local reports.
+
+The Activity workspace also shows **What Grove is doing and why**: a concise
+progress explanation with evidence, uncertainty and next steps, plus expandable
+summaries for previous events. These describe recorded execution facts; they are
+not private model thoughts and do not add model inference calls.
+
+Activity now includes persistent owner controls to pause/allow autonomous
+experiments and set direction for the next model step. Pause is checked by host
+code, not merely requested in a model prompt, and takes effect between steps.
+It does not instantly kill operations already running. Allow does not start a
+run or deploy changes. See the daily improvement guide for CLI controls and limits.
+
+### Registered cluster workers
+
+Autonomous development can optionally distribute isolated tests and coding-model
+inference to explicitly enrolled worker agents, including Raspberry Pis. There is
+no discovery, remote shell, automatic installation, or deployment. Public coding
+plans precede drafting; plans flagging possible harmful/disruptive impact stop for
+owner review. This is not a guarantee that a model detects every risk. See
+[Cluster setup, permissions and limits](docs/CLUSTER.md). No workers are enabled by
+default; `cluster.example.json` contains placeholders, never real credentials.
+
+For easier cluster enrollment, `cluster_setup.py` can create a small worker source
+bundle, prepare each owner-chosen Pi's TLS identity/private credentials/user
+service, and import its private join file on the coordinator. The join command can
+also configure remote coding inference and tests without editing JSON manually.
+Run `cluster_setup.py doctor` for a read-only tool check. Setup does not scan or
+self-install onto other machines, download packages/models, or enable deployment.
+See the cluster guide's **Easier owner-run setup** section.
+
+**Simplest cluster setup:** open **Activity → Add a machine**, download the worker
+package, unpack it on the chosen Pi and run `python3 cluster_setup.py`. Follow the
+guided prompts, securely return its private join file, then use **Add this worker**
+in Activity. Optional model/test routing is selected in the UI—no JSON editing.
+Host prerequisites still need provisioning; enrollment does not start jobs or
+automatically enable the daily schedule.
+
+The **Network** header button opens **Network & workers**: manually check enrolled
+worker health/capabilities/resources, or explicitly scan a small private IPv4
+range you administer on one TCP port. Discovery sends no credentials and never
+auto-enrolls a machine. Open ports are unverified candidates, not trusted workers.
+Shared preview cannot scan or inspect local registered workers.
+
+### Idle background goals
+
+The local dashboard now has **Conversation settings → Autonomous idle work & goals**
+for persistent scoped goals, acceptance criteria, dependencies, priorities, and
+resource admission budgets. The development workflow includes separate
+reproductions, fresh-context review, repeated measurements, durable worker
+receipts, artifact caching and release review bundles. A configured coding model
+and isolated runner are required; deployment remains manual. See
+[idle autonomy: all 20 capabilities and operating limits](docs/AUTONOMY.md)
+for setup, evidence commands, exact-scope maintenance and validation boundaries.

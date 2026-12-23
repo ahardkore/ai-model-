@@ -15,7 +15,12 @@ HELP='''/math 3/4 + 1/6 · 15% of 80 · ratio 12,18 · decimal sqrt(2)
 /science for formulas · /science force 3 kg, 2 m/s^2 · /convert 72 km/h to m/s
 /science molarity 0.5 mol, 2 L · /science solute 0.2 mol/L, 500 mL
 /science solution_volume 0.1 mol, 0.2 mol/L · /science dilution 1 mol/L, 0.1 mol/L, 250 mL
-/science wave_speed 440 Hz, 0.78 m · /science wave_length 343 m/s, 440 Hz · /science photon_energy 5e14 Hz'''
+/science wave_speed 440 Hz, 0.78 m · /science wave_length 343 m/s, 440 Hz · /science photon_energy 5e14 Hz
+/science uncertainty multiply 2 +/- 0.1 m, 3 +/- 0.2 m
+/science sample 1.1 m, 110 cm, 0.9 m · /science checkunit N -> kg*m/s^2
+/science fit 0 s:1 m, 1 s:3 m, 2 s:5 m · /science weighted 10 +/- 1 cm, 12 +/- 2 cm
+/science electronics help · LED sizing, resistor ratings, RC transients and filters
+/science mechanical help · /science chemistry help · /science biology help · /science programming help'''
 
 
 # Only explicit, fully labelled quantities route to these deterministic tools.
@@ -155,4 +160,30 @@ def dispatch(request):
     except ImportError:
         return 'Install the STEM dependencies with sh install.sh.'
     except Exception as error:
-        return 'Check the formula, units and inputs: '+str(error)[:200]
+        return science_error(error)
+
+
+def science_error(error):
+    """Actionable text categories without changing the chat response protocol."""
+    prefix = 'Check the formula, units and inputs: '
+    try:
+        from pint.errors import DimensionalityError, UndefinedUnitError, OffsetUnitCalculusError
+    except ImportError:
+        return 'STEM dependencies unavailable. Install them with sh install.sh.'
+    if isinstance(error, DimensionalityError):
+        category, guidance = 'incompatible units', 'Use quantities with the required dimensions; check each field label.'
+    elif isinstance(error, UndefinedUnitError):
+        category, guidance = 'unknown unit', 'Check spelling and symbol case, e.g. mA, kohm, uF. SI symbols are case-sensitive.'
+    elif isinstance(error, OffsetUnitCalculusError):
+        category, guidance = 'temperature-unit ambiguity', 'Distinguish absolute temperatures from temperature differences; use K or explicit delta units as required.'
+    elif isinstance(error, ZeroDivisionError):
+        category, guidance = 'undefined division', 'Check for a zero denominator; the requested result is not defined for these inputs.'
+    elif isinstance(error, (OverflowError, FloatingPointError)) or (
+            isinstance(error,ValueError) and any(word in str(error).casefold() for word in ('underflow','overflow','no finite','non-finite','nonfinite','rescale'))):
+        category, guidance = 'numerical range', 'Check input scale and use more suitable units. This result is not established as zero or infinity.'
+    elif isinstance(error, ValueError):
+        category, guidance = 'invalid input', 'Correct the stated input requirement and try again.'
+    else:
+        return prefix+'[calculation unavailable] This calculation could not be completed. Try the documented example; no valid result was established.'
+    detail = ' '.join(str(error).split())[:200]
+    return prefix+f'[{category}] '+guidance+(' Details: '+detail if detail else '')

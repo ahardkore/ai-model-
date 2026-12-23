@@ -26,3 +26,13 @@ class ReleasePackaging(unittest.TestCase):
     def test_builder_rejects_non_release_versions(self):
         with TemporaryDirectory() as folder:
             with self.assertRaises(SystemExit):BUILDER.build(ROOT,'../bad',folder)
+
+    def test_status_reports_unavailable_load_without_posix_api(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import dashboard
+        with patch.object(dashboard,'bot',SimpleNamespace(engine=None,loaded=False),create=True), \
+             patch.object(dashboard,'timings',[],create=True), \
+             patch.object(dashboard,'report',return_value={}), \
+             patch.object(dashboard.os,'getloadavg',side_effect=AttributeError('Not on Windows'),create=True):
+            self.assertIsNone(dashboard.status()['load'])

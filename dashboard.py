@@ -53,7 +53,10 @@ def status():
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
     data.update(resident=bot.loaded, worker_mib=rss(worker) if worker else None,
                 server_mib=rss(os.getpid()), requests=list(timings))
-    data['load'] = round(os.getloadavg()[0], 2)
+    try:
+        data['load'] = round(os.getloadavg()[0], 2)
+    except (OSError, AttributeError):
+        data['load'] = None  # Not supplied by Windows; never invent a reading.
     try:
         data['temperature'] = round(float(Path('/sys/class/thermal/thermal_zone0/temp').read_text())/1000,1)
     except (OSError, ValueError):

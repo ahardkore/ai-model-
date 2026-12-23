@@ -49,10 +49,11 @@ def validate_job(job, models):
     else:
         if job.get('model') not in models:
             raise ValueError('Model is not enabled by this worker owner')
-        if any(not isinstance(job.get(key),str) for key in ('question','policy')):
-            raise ValueError('Inference needs question and policy text')
-        if len((job['question']+job['policy']).encode())>32000:
-            raise ValueError('Inference input exceeds 32 KiB')
+        from cluster_history import native_policy, validate
+        recent=job.get('recent')
+        validate(job.get('question'),native_policy(job.get('policy'),recent),recent)
+        if 'max_tokens' in job and (type(job['max_tokens']) is not int or not 1<=job['max_tokens']<=4096):
+            raise ValueError('Output budget must be between 1 and 4096 tokens')
     return job
 
 
@@ -75,7 +76,7 @@ class Worker:
         from worker_preflight import local
         preflight=local(self.root,self.models,self.certificate)
         return dict(protocol=1, host=host_profile(self.root), preflight=preflight, models=list(self.models),
-                    tests=ready and preflight['image_ready'], busy=self.slot.locked(),
+                    chat_history=True, tests=ready and preflight['image_ready'], busy=self.slot.locked(),
                     paused=read_control(self.root)['paused'],
                     jobs=['tests','inference'], durable_jobs=True, queue=self.queue.health(), administration=False)
 
@@ -92,7 +93,9 @@ class Worker:
                     call=complete
                 else:
                     call=self.inference
-                answer=call(job['model'],job['question'],job['policy'],[],4096,max_tokens=2048)
+                from cluster_history import native_policy
+                recent=job.get('recent',[])
+                answer=call(job['model'],job['question'],native_policy(job['policy'],recent),recent,4096,max_tokens=job.get('max_tokens',2048))
                 return dict(content=answer)
             with TemporaryDirectory(prefix='job-',dir=self.root) as folder:
                 root=Path(folder)

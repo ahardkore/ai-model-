@@ -39,6 +39,53 @@ class WorkerProtocol(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'No registered worker'):
             self.cluster.complete('not-installed','question','policy')
 
+    def test_assistant_cluster_route_and_explicit_budget_reach_worker(self):
+        from assistant import Assistant
+        bot=Assistant({'models':{'Remote':'cluster:local-model'},'profiles':{},
+                       'cluster_inventory':str(self.inventory),'cluster_state':str(self.root/'assistant-cluster')},self.root/'assistant.db')
+        with patch.object(bot,'load_engine',side_effect=AssertionError('cluster must not load a local file')):
+            self.assertEqual(bot._code_completion('Remote','cluster:local-model','policy','prompt',max_tokens=4096),'synthetic answer')
+        self.assertEqual(self.inference.call_args.args,('local-model','prompt','policy',[],4096))
+        self.assertEqual(self.inference.call_args.kwargs,{'max_tokens':4096})
+
+    def test_general_chat_history_reaches_worker_and_legacy_fallback_is_stripped(self):
+        from assistant import Assistant
+        from cluster_history import fallback
+        bot=Assistant({'models':{'Remote':'cluster:local-model'},'profiles':{},
+                       'cluster_inventory':str(self.inventory),'cluster_state':str(self.root/'assistant-cluster')},self.root/'assistant.db')
+        with patch.object(bot,'load_engine',side_effect=AssertionError('cluster must not load a local file')):
+            self.assertEqual(bot.ask('hello','owner','Remote','Default'),('Remote','synthetic answer'))
+            self.assertEqual(bot.ask('hello','owner','Remote','Default'),('Remote','synthetic answer'))
+        self.assertEqual(self.inference.call_args.args[3],[['hello','synthetic answer']])
+        self.assertNotIn('[Previous conversation',self.inference.call_args.args[2])
+        self.assertEqual(self.inference.call_args.kwargs,{'max_tokens':2048})
+        self.assertIn('hello',fallback('policy',[('hello','synthetic answer')]))
+
+    def test_cluster_history_native_and_legacy_payloads(self):
+        from cluster_history import MARKER
+        with patch.object(self.cluster,'submit',return_value={'result':{'content':'ok'}}) as submit:
+            self.worker.capabilities=lambda:dict(protocol=1,durable_jobs=True,tests=True,models=['local-model'],busy=False,paused=False,host={},chat_history=True)
+            self.assertEqual(self.cluster.complete('local-model','q','policy',recent=[('old','answer')]),'ok')
+            job=submit.call_args.args[1]
+            self.assertEqual(job['policy'],'policy');self.assertEqual(job['recent'],[('old','answer')])
+            self.worker.capabilities=lambda:dict(protocol=1,durable_jobs=True,tests=True,models=['local-model'],busy=False,paused=False,host={})
+            self.assertEqual(self.cluster.complete('local-model','q','policy',recent=[('old','answer')]),'ok')
+            job=submit.call_args.args[1]
+            self.assertIn(MARKER,job['policy']);self.assertIn('old',job['policy']);self.assertEqual(job['recent'],[('old','answer')])
+
+    def test_cluster_budget_defaults_and_invalid_values(self):
+        self.assertEqual(self.cluster.complete('local-model','q','p'),'synthetic answer')
+        self.assertEqual(self.inference.call_args.kwargs,{'max_tokens':2048})
+        for budget in (0,-1,4097,True,'2048'):
+            with self.subTest(budget=budget),self.assertRaisesRegex(ValueError,'budget'):
+                self.cluster.complete('local-model','q','p',max_tokens=budget)
+        for recent in ('bad',[('q',)],[('q','a')]*9):
+            with self.subTest(recent=recent),self.assertRaisesRegex(ValueError,'history'):
+                self.cluster.complete('local-model','q','p',recent=recent)
+        with self.assertRaisesRegex(ValueError,'32 KiB'):
+            self.cluster.complete('local-model','q','p',recent=[('x'*32000,'a')])
+        self.assertEqual(self.inference.call_count,1)
+
     def test_tests_use_selected_copy_and_return_worker_evidence(self):
         source=self.root/'source';source.mkdir();(source/'test_demo.py').write_text('synthetic content')
         workspace=CodeWorkspace(str(source))
@@ -236,6 +283,29 @@ class Registration(unittest.TestCase):
     def test_snapshot_validation_and_path_conflicts(self):
         for files in ({'../outside.py':'x'},{'a':'x','a/b':'y'},{'a.py':None}):
             with self.assertRaises(ValueError):validate_job(dict(kind='tests',files=files),[])
+
+    def test_worker_rejects_invalid_inference_budgets(self):
+        for budget in (0,-1,4097,True,'2048',None):
+            with self.subTest(budget=budget),self.assertRaisesRegex(ValueError,'budget'):
+                validate_job(dict(kind='inference',model='known',question='q',policy='',max_tokens=budget),['known'])
+        for budget in (1,2048,4096):
+            self.assertEqual(validate_job(dict(kind='inference',model='known',question='q',policy='',max_tokens=budget),['known'])['max_tokens'],budget)
+
+    def test_worker_advertises_native_chat_history(self):
+        with TemporaryDirectory() as folder,patch('code_runner.available',return_value=(False,'')), \
+             patch('improvement_planner.host_profile',return_value={}), \
+             patch('worker_preflight.local',return_value={'image_ready':False}):
+            worker=Worker(folder,['known'])
+            try:self.assertIs(worker.capabilities()['chat_history'],True)
+            finally:worker.queue.close()
+
+    def test_worker_rejects_invalid_chat_history_and_counts_it_toward_limit(self):
+        for recent in ('bad',{},[('q',)],[(1,'a')],[('q','a')]*9):
+            with self.subTest(recent=recent),self.assertRaisesRegex(ValueError,'history'):
+                validate_job(dict(kind='inference',model='known',question='q',policy='',recent=recent),['known'])
+        with self.assertRaisesRegex(ValueError,'32 KiB'):
+            validate_job(dict(kind='inference',model='known',question='q',policy='',recent=[('x'*32000,'a')]),['known'])
+        self.assertEqual(validate_job(dict(kind='inference',model='known',question='q',policy='',recent=[('q','a')]),['known'])['recent'],[('q','a')])
 
     def test_unknown_model_or_inference_size_is_rejected(self):
         with self.assertRaises(ValueError):

@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 
 DATA_ITEMS = ['settings.json', 'assistant.db', 'packs.db', 'models', 'training.log',
-              'conversations.jsonl', 'settings_changes.log', 'data']
+              'conversations.jsonl', 'settings_changes.log', 'cluster.json', 'data']
 SEMVER = re.compile(r'^(\d+)\.(\d+)\.(\d+)$')
 MAX_BYTES = 400 * 1024 * 1024
 
@@ -185,10 +185,19 @@ class Updater:
         if (self.current / '.venv').exists() and not (folder / '.venv').exists():
             raise UpdateError('this installation uses per-version runtimes; install the new release with install-pi.sh so its dependencies/browser are prepared before activation')
         self.data.mkdir(parents=True, exist_ok=True)
+        inventory = self.data / 'cluster.json'
+        legacy = self.current / 'cluster.json'
+        if not inventory.exists() and not inventory.is_symlink() and legacy.is_file() and not legacy.is_symlink():
+            shutil.copy2(legacy, inventory)
         for name in DATA_ITEMS:
             link = folder / name
             if link.exists() and not link.is_symlink():
-                # The release shipped a real copy of a user-data name; keep it out of the way.
+                # The release ships a sample corpus; an inventory, if present, is owner data.
+                if name in ('conversations.jsonl', 'cluster.json') and not (self.data / name).exists() and not (self.data / name).is_symlink():
+                    if name == 'cluster.json':
+                        shutil.copy2(link, self.data / name)
+                    else:
+                        shutil.copyfile(link, self.data / name)
                 shutil.move(str(link), str(folder.parent / f'.{version}.{name}.bundled'))
             if link.is_symlink():
                 link.unlink()

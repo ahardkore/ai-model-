@@ -28,7 +28,8 @@ UninstallDisplayName=Grove {#AppVersion}
 Source: "install_transaction.py"; Flags: dontcopy
 Source: "install_transaction.py"; DestDir: "{app}\installer-support"; Flags: ignoreversion
 ; The app code and the embeddable Python. Reinstalling replaces these.
-Source: "{#Staging}\app\*"; DestDir: "{app}\app"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#Staging}\app\*"; DestDir: "{app}\app"; Excludes: "cluster.json,conversations.jsonl"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#Staging}\app\conversations.jsonl"; DestDir: "{app}\app"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "{#Staging}\python\*"; DestDir: "{app}\python"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Staging}\browsers\*"; DestDir: "{app}\browsers"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Staging}\Grove.cmd"; DestDir: "{app}"; Flags: ignoreversion

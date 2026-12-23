@@ -4,7 +4,7 @@
   "web_library": "grove-data",
   "updates": {"manifest_url": ""},
   "models": {},
-  "profiles": {},
+  "profiles": {"Default": ""},
   "knowledge": {},
   "vosk": ""
 }

@@ -52,6 +52,41 @@ class NextRepairs(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ollama88.complete('test', 'q', '', [], max_tokens=budget)
 
+    def test_database_works_without_windows_posix_permission_apis(self):
+        class PortableOS:
+            def __init__(self,hidden):self.hidden=hidden
+            def __getattr__(self,name):
+                if name in self.hidden:raise AttributeError(name)
+                return getattr(os,name)
+        for index,hidden in enumerate((('fchmod',),('O_NOFOLLOW',),('fchmod','O_NOFOLLOW'))):
+            with self.subTest(hidden=hidden):
+                path=self.root/('db-'+str(index))
+                with patch.object(database,'os',PortableOS(hidden)):
+                    with closing(database.connect(path)) as db, db:
+                        db.execute('INSERT INTO turns(session,question,answer) VALUES (?,?,?)',('owner','q','a'))
+                        self.assertEqual(db.execute('SELECT answer FROM turns').fetchone()[0],'a')
+                        self.assertTrue(Path(str(path)+'-wal').exists())
+                if os.name!='nt':
+                    self.assertEqual(path.stat().st_mode & 0o777,0o600)
+
+    @unittest.skipIf(os.name=='nt','POSIX symlink fixture')
+    def test_database_preserves_primary_owner_links_and_refuses_sidecar_links(self):
+        target=self.root/'owner.db';link=self.root/'assistant.db'
+        link.symlink_to(target)
+        with closing(database.connect(link)) as db:
+            db.execute('CREATE TABLE owner(value TEXT)')
+        self.assertTrue(link.is_symlink() and target.is_file())
+        outside=self.root/'outside';outside.write_text('private')
+        sidecar=self.root/'sidecar-wal';sidecar.symlink_to(outside)
+        for nofollow in (True,False):
+            class PortableOS:
+                def __getattr__(self,name):
+                    if name=='O_NOFOLLOW' and not nofollow:raise AttributeError(name)
+                    return getattr(os,name)
+            with self.subTest(nofollow=nofollow),patch.object(database,'os',PortableOS()):
+                with self.assertRaises(OSError):database._private_open(sidecar,os.O_RDONLY,nofollow=True)
+        self.assertEqual(outside.read_text(),'private')
+
     def test_ollama_total_deadline_interrupts_trickle_with_detached_socket(self):
         class Trickle(BaseHTTPRequestHandler):
             def do_POST(self):

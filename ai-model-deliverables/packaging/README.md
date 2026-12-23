@@ -1,10 +1,10 @@
-# Current installer builds (1.0.4)
+# Current installer builds (workflow default: 1.0.5)
 
-Run the `build-installers` GitHub Actions workflow on the merged source, with version `1.0.4`. It builds payloads directly from that checkout (not a stale committed archive), compiles the Windows executable on `windows-latest`, and installs/tests the Pi package on `ubuntu-24.04-arm`. Tested outputs and checksums are attached as workflow artifacts for 30 days. Build artifacts are not stored in Git.
+Run the `build-installers` GitHub Actions workflow on the merged source; its default version is `1.0.5`. Choose a new semantic version when publishing a new build. It builds payloads directly from that checkout (not a stale committed archive), compiles the Windows executable on `windows-latest`, and installs/tests the Pi package on `ubuntu-24.04-arm`. Tested outputs and checksums are attached as workflow artifacts for 30 days. Build artifacts are not stored in Git.
 
-The package includes split `web/` assets, current autonomy/worker/admin entry points, the default improvement policy, docs, the country atlas and runtime import closure. It excludes owner settings, inventory credentials, databases and model weights. `file_locks.py` supplies actual cross-process exclusion on both platforms; the smoke test checks contention from a second process.
+The package includes split `web/` assets, explicit durable/worker/admin entry points, the default improvement policy, docs, geography data (`countries.json` and the atlas), evaluation and training samples, and static plus literal deferred runtime imports. It excludes owner settings, inventory credentials, databases and model weights. `file_locks.py` supplies actual cross-process exclusion on both platforms; the smoke test checks contention from a second process.
 
-The Windows smoke test silently installs into a temporary directory, then checks startup, dashboard assets, settings/activity APIs and geography data. POSIX descriptor-inherited background supervisors, resource-limit workers, Linux managed Ollama, voice playback and automatic updates are **not Windows-supported**; packaging does not port those features. Calls requiring POSIX facilities may be refused/fail rather than running without their protections. The Windows native engine is not built; the Python engine is used.
+The workflow silently installs Windows into a temporary directory; the smoke test then checks startup, dashboard assets, settings/activity APIs, chat/history, geography and required runtime data. Linux/Pi also completes isolated indexing and embedding jobs and verifies that the evaluation worker runs without requiring a model. POSIX descriptor-inherited background supervisors, resource-limit workers, Linux managed Ollama, voice playback and automatic updates are **not Windows-supported**; packaging does not port those features. Calls requiring POSIX facilities may be refused/fail rather than running without their protections. The Windows native engine is not built; the Python engine is used.
 
 The Pi installer retains `grove-data` across version upgrades, including owner goals and approvals. It installs Chromium system libraries through Playwright/apt (root or sudo required), but does not start services or activate deployment. Linux ARM64 CI is not a physical Raspberry Pi, real model, Docker workload or peripheral test. Installers need internet to fetch Python dependencies (Windows also fetches the embedded Python runtime).
 
@@ -25,11 +25,11 @@ Status is marked for each part. "Tested here" means run in this Linux sandbox. N
 
 ## Release contents
 
-The archive holds the code the app imports, found by following imports from `dashboard.py`, `voice_service.py` and `grove_update.py`. It includes the `bench/` modules the dashboard loads at run time, the static pages (`chat.html`, `dashboard.html`, `commands.json`), `packs/` and `releases/v0.11/`. Two of those were found by testing: `packs08` reads `packs/catalog.json` at import, and `teacher11` (imported by `assistant.py`) reads `releases/v0.11/coder.json` at import.
+The archive follows static and literal `DeferredModule` imports from `dashboard.py`, `voice_service.py`, `grove_update.py` and explicit CLI/worker entry points. It includes the `bench/` modules used at runtime, `dashboard.html`, `commands.json`, split `web/` assets, `docs/`, `packs/`, `releases/v0.11/` and `releases/v0.32/`. Required root data includes `countries.json`, `evaluation.jsonl`, `example.txt` and `conversations.jsonl`. The durable index, analysis, evaluation and chat-model workers are explicit entry points because `book_jobs.py` launches them by filename. `packs08` reads `packs/catalog.json`; `teacher11` reads `releases/v0.11/coder.json`; `geo32` reads `releases/v0.32/atlas.json`.
 
-It does not include models, the book library, voice models, experiments, `settings.json` or any database. Those are user data.
+It does not include models, the owner's book library, voice models, experiments, `settings.json`, `cluster.json` or databases. It includes the credential-free `cluster.example.json` template. The tracked `conversations.jsonl` is a sample; Pi seeds it only when owner data is absent, and Windows installs it only if missing, preserving owner overrides. Pi links the owner inventory to `data/cluster.json` and migrates a real inventory from an older active release without overwriting existing owner data; Windows leaves owner inventory in `app/` untouched.
 
-A release-folder run was checked: `dashboard.py` starts and serves `chat.html` (HTTP 200) from the extracted release.
+The dashboard serves `dashboard.html` at `/` (HTTP 200); there is no separate `chat.html`. `smoke_release.py` checks that page and its assets, real chat/history requests and, on Linux, isolated durable jobs. Run it against an installed/extracted app with an owner settings file: `python ai-model-deliverables/packaging/smoke_release.py --app /path/to/app --python /path/to/python`.
 
 ## Updates
 
@@ -76,8 +76,8 @@ This downloads the official embeddable Python 3.11, the shared `requirements.txt
 3. **Windows updates.** Need a Windows link method (junctions and file links) before they are allowed.
 4. **Chat hookup for updates.** Updates work from the command line. The natural-language "check for updates" / "install the update" path is not wired into the chat yet.
 5. **Release hosting.** No update source is set. Choose where releases are published, then put that URL in `updates.manifest_url`.
-6. **Product boundary.** The app pulls in about 180 modules, several of them experiments. The release includes all imported code. Narrowing it to a product list needs your decision.
-7. **Source location.** The app source lives in `/tmp/ai-model-/`, outside the saved workspace. Only the copies in `ai-model-deliverables/` persist. Builds should run from a folder under the workspace.
+6. **Product boundary.** The release follows runtime imports and explicit entry points; it is not a separately curated product module list.
+7. **Source location.** Run the builder from the repository checkout, not from an extracted or historical release. The workflow passes `--source .`; local builds can use the checkout path explicitly.
 
 
 ## Automatic research runtime setup

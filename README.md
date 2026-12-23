@@ -1932,6 +1932,9 @@ plans precede drafting; plans flagging possible harmful/disruptive impact stop f
 owner review. This is not a guarantee that a model detects every risk. See
 [Cluster setup, permissions and limits](docs/CLUSTER.md). No workers are enabled by
 default; `cluster.example.json` contains placeholders, never real credentials.
+General chat can also select a configured `cluster:installed-worker-tag` model;
+its current message, bounded recent history and any grounding are sent only to a
+registered worker advertising that tag. There is no local model fallback.
 
 For easier cluster enrollment, `cluster_setup.py` can create a small worker source
 bundle, prepare each owner-chosen Pi's TLS identity/private credentials/user

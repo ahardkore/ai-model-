@@ -6,7 +6,7 @@ The package includes split `web/` assets, current autonomy/worker/admin entry po
 
 The Windows smoke test silently installs into a temporary directory, then checks startup, dashboard assets, settings/activity APIs and geography data. POSIX descriptor-inherited background supervisors, resource-limit workers, Linux managed Ollama, voice playback and automatic updates are **not Windows-supported**; packaging does not port those features. Calls requiring POSIX facilities may be refused/fail rather than running without their protections. The Windows native engine is not built; the Python engine is used.
 
-The Pi installer retains `grove-data` across version upgrades, including owner goals and approvals. It does not install system packages, start services or activate deployment. Linux ARM64 CI is not a physical Raspberry Pi, real model, Docker workload or peripheral test. Installers need internet to fetch Python dependencies (Windows also fetches the embedded Python runtime).
+The Pi installer retains `grove-data` across version upgrades, including owner goals and approvals. It installs Chromium system libraries through Playwright/apt (root or sudo required), but does not start services or activate deployment. Linux ARM64 CI is not a physical Raspberry Pi, real model, Docker workload or peripheral test. Installers need internet to fetch Python dependencies (Windows also fetches the embedded Python runtime).
 
 Historical implementation notes follow; historical test counts and machine paths below are not current build results.
 
@@ -57,7 +57,7 @@ sh install-pi.sh --archive grove-1.0.0.tar.gz --voice        # asks for "yes" fi
 systemctl --user enable --now grove.service
 ```
 
-The script never runs apt and never starts services by itself. It writes the user units `~/.config/systemd/user/grove.service` (and `grove-voice.service` with `--voice`), backing up an existing unit first. To start Grove at boot without you logged in, run `loginctl enable-linger <user>` yourself. The script does not run this.
+The script automatically runs Playwright’s Chromium setup, including apt system libraries, and verifies OCR/browser readiness before switching the active version. Run as the intended Grove user with sudo available for library installation, so the browser cache and user units belong to that user. It never starts services by itself. It writes the user units `~/.config/systemd/user/grove.service` (and `grove-voice.service` with `--voice`), backing up an existing unit first. To start Grove at boot without you logged in, run `loginctl enable-linger <user>` yourself. The script does not run this.
 
 ## Windows
 
@@ -67,7 +67,7 @@ On a Windows build machine with Inno Setup 6:
 powershell -ExecutionPolicy Bypass -File windows\build-windows.ps1 -Archive grove-1.0.0.tar.gz -Version 1.0.0
 ```
 
-This downloads the official embeddable Python 3.11 and the pinned packages, then writes `dist\GroveSetup-1.0.0.exe`. The installer is per-user (no administrator rights). The owner's `settings.json` is installed only if missing and is never removed by uninstall.
+This downloads the official embeddable Python 3.11, the shared `requirements.txt` (including OCR models), and Chromium, verifies OCR/browser startup, then writes `dist\GroveSetup-1.0.0.exe`. The installer is per-user (no administrator rights). The owner's `settings.json` is installed only if missing and is never removed by uninstall.
 
 ## Known gaps (need a decision or more work)
 
@@ -78,3 +78,65 @@ This downloads the official embeddable Python 3.11 and the pinned packages, then
 5. **Release hosting.** No update source is set. Choose where releases are published, then put that URL in `updates.manifest_url`.
 6. **Product boundary.** The app pulls in about 180 modules, several of them experiments. The release includes all imported code. Narrowing it to a product list needs your decision.
 7. **Source location.** The app source lives in `/tmp/ai-model-/`, outside the saved workspace. Only the copies in `ai-model-deliverables/` persist. Builds should run from a folder under the workspace.
+
+
+## Automatic research runtime setup
+
+Windows builds now include Chromium in the installer’s `browsers/` directory.
+The launcher selects that installed directory, so no first-use browser download,
+Node/npm installation or search key is needed. The builder downloads the browser
+and checks OCR models/browser launch before compiling the EXE. The Pi installer
+installs all shared runtime requirements, Chromium and system libraries before
+activating the release. Both paths fail explicitly if setup/readiness fails.
+Existing owner settings and the `internet.enabled` choice are preserved; the
+default search adapter needs no account. Browser provisioning is not deployment
+of any generated application. This increases installer size/downloads and Pi
+system dependencies. Builds still require Windows/ARM64 CI validation; the current
+sandbox has not produced or published updated platform installers.
+
+## Installer recovery, preflight and logs (1.0.5 source)
+
+- Pi dependencies and Chromium now live in each release's `.venv` and `.browsers`
+  directories. The active symlink switches only after setup/readiness and service
+  file preparation succeed. Failed setup leaves the old runtime intact; failed
+  service preparation restores prior units. Same-version overwrites are refused.
+  Start the installed interpreter as `~/grove/current/.venv/bin/python`, not the
+  legacy shared `~/grove/.venv/bin/python`. Old runtimes are retained. To roll back,
+  stop Grove, atomically repoint `current` to the previous version, and restart.
+  System apt library changes are shared OS changes and are **not** rolled back.
+- Pi checks Python/architecture, apt/sudo authorization, writable install parent,
+  4 GiB free space, safe archive members and download-host DNS. Dry run prints the
+  plan without downloading/installing/checking sudo. Run `sudo -v` first if the
+  user has no cached sudo authorization. Logs: `HOME/install-logs/install-*.log`.
+- Windows builds check x64 Windows, version, tools, disk space and download-host
+  DNS before replacing staging. Build logs: `windows/dist/build-*.log`. Installed
+  upgrades snapshot `app`, `python`, `browsers` and `Grove.cmd` under `.rollback/`.
+  A failed readiness check attempts runtime restoration; a failed restore keeps
+  the complete snapshot. Keep Grove stopped during install/restore: this is not a
+  live database snapshot. Installer metadata/registry and abrupt power loss are
+  not transactional. Install logs: `%LOCALAPPDATA%\Grove\install-logs` (plus Inno's
+  `/LOG=...` for setup-engine failures). Backup requires its size plus 4 GiB free.
+- Existing owner data is included in the Windows snapshot. Do not run an old
+  snapshot over newer owner data without a separate current backup. For recovery,
+  run the snapshot's Python with `installer-support/install_transaction.py restore
+  INSTALL_ROOT SNAPSHOT_PATH`. Snapshots are deliberately retained for inspection;
+  remove old ones yourself only after verifying the install.
+- DNS preflight is not a successful-download guarantee; pip/Playwright still check
+  actual TLS/downloads. The CI jobs build/install, test real scanned-PDF OCR and
+  browser JavaScript, exercise a Windows reinstall/owner-data sentinel, and reject
+  an active Pi version overwrite. Windows CI is not proof of every non-admin
+  machine configuration; Linux ARM64 CI is not a physical Pi hardware test.
+
+
+First platform pass: Windows built, installed, exercised scanned-PDF OCR/browser
+JavaScript, and passed a reinstall/owner-data test. Ubuntu ARM64 initially refused
+Chromium's user-namespace sandbox. The installer failed before activation. The CI
+runner now permits those namespaces on its ephemeral VM only; production setup
+does not weaken sandboxing. AppArmor-restricted hosts receive an early preflight
+error requiring administrator browser-profile/namespace configuration.
+
+For isolated-runtime installs, use `install-pi.sh` for future upgrades as well.
+The older code-only updater now refuses to activate a release with no prepared
+runtime rather than breaking the service's interpreter path. It can still
+check available versions; install/rollback to unprepared versions requires the
+installer/manual runtime preparation. Logs are uploaded even on CI failure.

@@ -1,6 +1,8 @@
 """Transport-level dashboard validation; domain/path checks remain in their owners."""
 import math
 from dashboard_coding import CODING_ACTIONS
+from dashboard_applications import APPLICATION_ACTIONS
+from dashboard_research import RESEARCH_ACTIONS
 
 
 class RequestValidationError(ValueError):
@@ -9,7 +11,7 @@ class RequestValidationError(ValueError):
         super().__init__(message)
 
 
-ACTIONS = CODING_ACTIONS | frozenset({
+ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | frozenset({
     'ask', 'listen', 'history', 'historyPage', 'clear', 'releaseModel', 'writePassage',
     'setupChatModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
@@ -19,8 +21,18 @@ ACTIONS = CODING_ACTIONS | frozenset({
     'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings',
     'feedback', 'train', 'stop', 'resume', 'profile',
 })
-MODEL_ACTIONS = frozenset({'ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'})
+MODEL_ACTIONS = frozenset({'researchTask','appResearchBuild','researchAssess','appReview','appPlan','appChange','appGenerate','appRepair','ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'})
 _REQUIRED = {
+    'researchSearch': ('query',), 'researchBrowser': ('url',), 'researchTask': ('question','model'),
+    'appResearchBuild': ('application','revision','question','model'),
+    'researchCollect': ('question','sources'), 'researchRead': ('research',), 'researchAssess': ('research','model'),
+    'appAttachResearch': ('application','research_ids'),
+    'appReview': ('application','model'), 'appQuality': ('application',),
+    'appPlan': ('model','kind','description'), 'appChange': ('model','application','revision','instruction','paths'),
+    'appCreate': ('kind','description'), 'appGenerate': ('application','model'),
+    'appRepair': ('application','model'), 'appRestore': ('application','revision','current_revision'), 'appSave': ('application','revision','files'),
+    **{action:('application',) for action in ('appOpen','appScaffold','appTest','appExport','appHistory')},
+    'appInspect': ('application','path'),
     'directAutonomy': ('instruction',),
     'ask': ('text', 'model', 'profile'), 'listen': ('model', 'profile'),
     'writePassage': ('model', 'instruction', 'notes', 'excerpt'),
@@ -38,13 +50,13 @@ _REQUIRED = {
     'compare': ('names', 'reference'), 'train': ('steps', 'width', 'heads', 'layers', 'context', 'merges'),
     'resume': ('steps',),
 }
-_STRINGS = frozenset({'text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
+_STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
     'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job'})
 _INTS = frozenset({'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id'})
-_BOOLS = frozenset({'speak', 'modern', 'rope', 'semantic', 'strings', 'source'})
+_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source'})
 
 
 def validate_session(session):
@@ -78,10 +90,10 @@ def validate_request(req, config=None):
             raise RequestValidationError(field, f'{field} must be true or false.')
         if field == 'rate' and (type(value) not in (int, float) or not math.isfinite(value)):
             raise RequestValidationError(field, 'rate must be a finite number.')
-        if field in ('paths', 'references', 'names', 'proposals'):
+        if field in ('paths', 'references', 'names', 'proposals','research_ids'):
             if not isinstance(value, list) or len(value) > 128 or not all(isinstance(item, str) for item in value):
                 raise RequestValidationError(field, f'{field} must be a list of names (at most 128).')
-        if field in ('data', 'report') and not isinstance(value, dict):
+        if field in ('data', 'report','files','plan') and not isinstance(value, dict):
             raise RequestValidationError(field, f'{field} must be an object.')
     if action == 'ask' and not req['text'].strip():
         raise RequestValidationError('text', 'Enter a message.')

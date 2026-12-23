@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         description: Installer version (MAJOR.MINOR.PATCH)
-        default: '1.0.4'
+        default: '1.0.5'
         required: true
         type: string
 permissions:
@@ -20,7 +20,7 @@ jobs:
           - os: ubuntu-24.04-arm
             platform: pi
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,11 +46,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
           $exe = "ai-model-deliverables/packaging/windows/dist/GroveSetup-$version.exe"
           $target = Join-Path $env:RUNNER_TEMP 'grove-install-test'
-          $installer = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"") -Wait -PassThru
+          $installer = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"", "/LOG=`"$PWD/installer-build/windows-install.log`"") -Wait -PassThru
           if ($installer.ExitCode -ne 0) { throw "Installer exit $($installer.ExitCode)" }
           python ai-model-deliverables/packaging/smoke_release.py --app "$target/app" --python "$target/python/python.exe" 2>&1 | Tee-Object installer-build/windows-runtime-smoke.log
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows smoke test failed' }
+          & "$target/python/python.exe" "$PWD/ai-model-deliverables/packaging/research_smoke.py"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed Windows research smoke test failed' }
+          # Upgrade the actual installed tree, retaining an owner-data sentinel.
+          Set-Content "$target/app/owner-upgrade-sentinel.txt" 'preserve me'
+          $upgrade = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"", "/LOG=`"$PWD/installer-build/windows-upgrade.log`"") -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "Upgrade exit $($upgrade.ExitCode)" }
+          if ((Get-Content "$target/app/owner-upgrade-sentinel.txt") -ne 'preserve me') { throw 'Owner data changed during upgrade' }
+          if (-not (Get-ChildItem "$target/.rollback/*/complete.json")) { throw 'Upgrade did not retain a rollback snapshot' }
+          python ai-model-deliverables/packaging/smoke_release.py --app "$target/app" --python "$target/python/python.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Upgraded Windows smoke test failed' }
           Copy-Item $exe installer-build/
+          Copy-Item ai-model-deliverables/packaging/windows/dist/*.log installer-build/ -ErrorAction SilentlyContinue
+          Copy-Item "$env:LOCALAPPDATA/Grove/install-logs/*.log" installer-build/ -ErrorAction SilentlyContinue
           $name = "GroveSetup-$version.exe"
           $hash = (Get-FileHash "installer-build/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path "installer-build/$name.sha256" -Value "$hash  $name" -Encoding ascii
@@ -58,6 +70,7 @@ jobs:
             Stop-Transcript
             $detail = ($_ | Out-String) + (Get-Content installer-build/windows-smoke.log -Tail 12 | Out-String)
             if (Test-Path installer-build/windows-runtime-smoke.log) { $detail += (Get-Content installer-build/windows-runtime-smoke.log -Tail 65 | Out-String) }
+            if ($detail.Length -gt 2800) { $detail = $detail.Substring($detail.Length - 2800) }
             $detail = $detail.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
             Write-Output "::error::$detail"
             exit 1
@@ -71,13 +84,40 @@ jobs:
           exec > >(tee installer-build/pi-smoke.log) 2>&1
           trap 'python ai-model-deliverables/packaging/report_failure.py installer-build/pi-smoke.log' ERR
           version='${{ inputs.version }}'
+          # Ephemeral Ubuntu CI runner policy blocks Chromium's userns sandbox.
+          # Permit namespaces on this test VM only; Grove retains chromium_sandbox=True.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sh -n ai-model-deliverables/packaging/pi/install-pi.sh
           sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --dry-run
           sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --home "$RUNNER_TEMP/grove-test" --yes --no-systemd
-          python ai-model-deliverables/packaging/smoke_release.py --app "$RUNNER_TEMP/grove-test/current" --python "$RUNNER_TEMP/grove-test/.venv/bin/python"
+          python ai-model-deliverables/packaging/smoke_release.py --app "$RUNNER_TEMP/grove-test/current" --python "$RUNNER_TEMP/grove-test/current/.venv/bin/python"
+          app="$RUNNER_TEMP/grove-test/current"
+          PYTHONPATH="$app" "$app/.venv/bin/python" "$PWD/ai-model-deliverables/packaging/research_smoke.py"
+          # Same-version retries must leave the active runtime untouched.
+          previous=$(readlink "$RUNNER_TEMP/grove-test/current")
+          if sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --home "$RUNNER_TEMP/grove-test" --yes --no-systemd; then
+            echo 'same-version overwrite unexpectedly succeeded'; exit 1
+          fi
+          test "$(readlink "$RUNNER_TEMP/grove-test/current")" = "$previous"
+          cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/
           cp ai-model-deliverables/packaging/pi/install-pi.sh installer-build/
           (cd installer-build && sha256sum "grove-$version.tar.gz" > "grove-$version.tar.gz.sha256")
+      - name: Collect Windows diagnostic logs
+        if: always() && matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer-build | Out-Null
+          Copy-Item ai-model-deliverables/packaging/windows/dist/*.log installer-build/ -ErrorAction SilentlyContinue
+          Copy-Item "$env:LOCALAPPDATA/Grove/install-logs/*.log" installer-build/ -ErrorAction SilentlyContinue
+          exit 0
+      - name: Collect Pi diagnostic logs
+        if: always() && matrix.platform == 'pi'
+        shell: bash
+        run: |
+          mkdir -p installer-build
+          cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/ 2>/dev/null || true
       - name: Preserve tested installers
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: grove-${{ inputs.version }}-${{ matrix.platform }}

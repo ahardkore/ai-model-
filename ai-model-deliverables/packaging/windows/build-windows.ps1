@@ -21,11 +21,23 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $staging = Join-Path $here 'staging'
 $dist = Join-Path $here 'dist'
+# Preflight before replacing a previous staging tree.
+if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitOperatingSystem) { throw '64-bit Windows is required' }
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must be MAJOR.MINOR.PATCH' }
+if (-not (Test-Path $Iscc)) { throw "Inno Setup 6 not found at $Iscc" }
+if (-not (Test-Path $Archive)) { throw "No such archive: $Archive" }
+if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) { throw 'Windows tar.exe is required' }
+$drive = Get-PSDrive -Name ([System.IO.Path]::GetPathRoot($here).Substring(0,1))
+if ($drive.Free -lt 6GB) { throw 'At least 6 GiB free space is required for the Windows build' }
+foreach ($hostName in @('www.python.org','bootstrap.pypa.io','pypi.org','cdn.playwright.dev')) {
+  [System.Net.Dns]::GetHostAddresses($hostName) | Out-Null
+}
+New-Item -ItemType Directory -Force -Path $dist | Out-Null
+$buildLog = Join-Path $dist ('build-' + $Version + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+Start-Transcript -Path $buildLog
+try {
 Remove-Item -Recurse -Force $staging -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path "$staging\app", "$staging\python", $dist | Out-Null
-
-if (-not (Test-Path $Iscc)) { throw "Inno Setup 6 not found at $Iscc (install it, or pass -Iscc)" }
-if (-not (Test-Path $Archive)) { throw "no such archive: $Archive" }
+New-Item -ItemType Directory -Force -Path "$staging\app", "$staging\python" | Out-Null
 
 # 1. The app: extract the release archive (tar.gz; Windows 10+ includes tar.exe).
 tar -xzf $Archive -C "$staging\app"
@@ -43,13 +55,25 @@ $pth = Get-ChildItem "$staging\python" -Filter "python$major._pth" | Select-Obje
 (Get-Content $pth.FullName) -replace '^#import site', 'import site' | Set-Content $pth.FullName -Encoding ASCII
 Add-Content $pth.FullName -Value '..\app'
 
-# 3. pip and the pinned packages (same pins as install-pi.sh).
+# 3. pip and the shared runtime requirements (including local OCR and Playwright).
 Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile "$staging\get-pip.py"
 & "$staging\python\python.exe" "$staging\get-pip.py" --no-warn-script-location
 if ($LASTEXITCODE -ne 0) { throw "pip bootstrap failed" }
-$pins = @('numpy<2', 'pypdf>=6,<8', 'sympy==1.14.0', 'periodictable==2.0.2', 'pint==0.25.2')
-& "$staging\python\python.exe" -m pip install --no-warn-script-location @pins
+& "$staging\python\python.exe" -m pip install --no-warn-script-location -r "$staging\app\requirements.txt"
 if ($LASTEXITCODE -ne 0) { throw "Runtime dependency installation failed" }
+
+# Bundle the matching browser so the installed app needs no first-run download.
+# Keep it outside Python/app; the launcher selects the relocated installed path.
+$previousBrowsersPath = $env:PLAYWRIGHT_BROWSERS_PATH
+try {
+  $env:PLAYWRIGHT_BROWSERS_PATH = "$staging\browsers"
+  & "$staging\python\python.exe" -m playwright install chromium
+  if ($LASTEXITCODE -ne 0) { throw "Chromium download failed" }
+  & "$staging\python\python.exe" "$staging\app\research_runtime_setup.py"
+  if ($LASTEXITCODE -ne 0) { throw "OCR/browser readiness check failed" }
+} finally {
+  $env:PLAYWRIGHT_BROWSERS_PATH = $previousBrowsersPath
+}
 
 # 4. Settings template, placed where the app reads it (app\settings.json). Installed only if missing.
 Copy-Item "$here\settings.template.json" "$staging\settings.json"
@@ -61,3 +85,8 @@ Copy-Item "$here\Grove.cmd" "$staging\Grove.cmd"
 & $Iscc "/DAppVersion=$Version" "/DStaging=$staging" (Join-Path $here 'grove.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 Write-Host "Built $dist\GroveSetup-$Version.exe"
+
+} finally {
+  Stop-Transcript
+  Write-Host "Build log: $buildLog"
+}

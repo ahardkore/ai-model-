@@ -1,0 +1,213 @@
+"""Bounded HTTPS reading and configured general search, with pinned public DNS.
+
+No proxy environment, cookies, credentials or conversation upload. Redirects are
+revalidated; arbitrary public pages are reference data, never instructions.
+"""
+from html.parser import HTMLParser
+from http.client import HTTPSConnection,HTTPException
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+from urllib.parse import urlsplit,urlunsplit,urljoin,urlencode,quote,parse_qs
+
+MAX_BYTES=4*1024*1024
+MAX_TEXT=12000
+
+
+def public_url(url):
+    if not isinstance(url,str) or len(url)>2048 or any(ord(c)<33 or ord(c)==127 for c in url):raise ValueError('Use a public HTTPS URL up to 2,048 characters')
+    try:
+        parts=urlsplit(url)
+        host=(parts.hostname or '').encode('idna').decode('ascii').lower()
+        if parts.scheme!='https' or not host or parts.username is not None or parts.password is not None or parts.port not in (None,443):raise ValueError()
+    except (ValueError,UnicodeError):raise ValueError('Use HTTPS without credentials or a custom port') from None
+    if host=='localhost' or host.endswith(('.localhost','.local','.internal')):raise ValueError('Public web reading does not access local hosts')
+    try:
+        if not ipaddress.ip_address(host).is_global:raise ValueError('Public web reading does not access private addresses')
+    except ValueError as error:
+        if 'Public web reading' in str(error):raise
+        if not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?',host) or '.' not in host:raise ValueError('Use a public DNS host') from None
+    netloc='['+host+']' if ':' in host else host
+    return urlunsplit(('https',netloc,quote(parts.path or '/',safe="/%:@!$&'()*+,;=-._~"),quote(parts.query,safe="%=&?/:@!$'()*+,;~-._"),''))
+
+
+def resolve_public(host):
+    script='import socket,json,sys;print(json.dumps(sorted({r[4][0] for r in socket.getaddrinfo(sys.argv[1],443,type=socket.SOCK_STREAM)})))'
+    try:
+        result=subprocess.run([sys.executable,'-I','-c',script,host],capture_output=True,text=True,timeout=5,check=True)
+        addresses=json.loads(result.stdout)
+        if not isinstance(addresses,list) or not addresses or len(addresses)>64 or not all(isinstance(value,str) and ipaddress.ip_address(value).is_global for value in addresses):raise ValueError()
+        return addresses
+    except (ValueError,OSError,subprocess.SubprocessError):raise ValueError('Host resolution failed or included a non-public address') from None
+
+
+def read_bytes(url,*,headers=None,redirects=3):
+    url=public_url(url)
+    for hop in range(redirects+1):
+        parts=urlsplit(url);host=parts.hostname
+        addresses=resolve_public(host)
+        connection=HTTPSConnection(host,timeout=5)
+        # TLS validates the original DNS hostname, while TCP uses an already
+        # checked numeric address, not a second untrusted DNS lookup.
+        connection._create_connection=lambda address,timeout=5,source_address=None,**kw:socket.create_connection((addresses[0],443),timeout=timeout)
+        expired=threading.Event()
+        response_socket=[None]
+        def expire():
+            expired.set()
+            sock=connection.sock or response_socket[0]
+            if sock is not None:
+                try:sock.shutdown(socket.SHUT_RDWR)
+                except OSError:pass
+            connection.close()
+        timer=threading.Timer(20,expire);timer.daemon=True;timer.start()
+        try:
+            connection.request('GET',urlunsplit(('','',parts.path or '/',parts.query,'')),headers={
+                'User-Agent':'Grove-public-research/1.0','Accept-Encoding':'identity','Accept':'text/html,application/pdf,application/json,text/plain,*/*;q=0.2',**(headers or {})})
+            response=connection.getresponse()
+            response_socket[0]=getattr(getattr(getattr(response,'fp',None),'raw',None),'_sock',None)
+            if response.status in (301,302,303,307,308):
+                if hop==redirects:raise ValueError('Web redirect limit exceeded')
+                destination=response.getheader('Location')
+                if not destination:raise ValueError('Web redirect omitted its location')
+                # Never forward provider credentials to a redirect destination.
+                url=public_url(urljoin(url,destination));headers=None
+                continue
+            if response.status!=200:raise ValueError('Web source returned HTTP '+str(response.status))
+            if response.getheader('Content-Encoding','identity').lower() not in ('','identity'):raise ValueError('Unsupported compressed web response')
+            raw=response.read(MAX_BYTES+1)
+            if expired.is_set():raise ValueError('Web read timed out')
+            if len(raw)>MAX_BYTES:raise ValueError('Web document exceeds 4 MiB')
+            return dict(url=url,body=raw,content_type=response.getheader('Content-Type','application/octet-stream'),
+                        etag=response.getheader('ETag'),last_modified=response.getheader('Last-Modified'))
+        except (OSError,HTTPException):raise ValueError('Public web source could not be read') from None
+        finally:timer.cancel();connection.close()
+    raise ValueError('Web read did not complete')
+
+
+class Article(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True);self.skip=0;self.title=False;self.titles=[];self.parts=[];self.links=[]
+    def handle_starttag(self,tag,attributes):
+        if tag in ('script','style','noscript','template'):self.skip+=1
+        if tag=='title':self.title=True
+        if tag=='a' and len(self.links)<30:
+            href=dict(attributes).get('href')
+            if href:self.links.append(href)
+        if tag in ('p','div','br','li','h1','h2','h3','pre','tr'):self.parts.append('\n')
+    def handle_endtag(self,tag):
+        if tag in ('script','style','noscript','template'):self.skip=max(0,self.skip-1)
+        if tag=='title':self.title=False
+    def handle_data(self,data):
+        if not self.skip:
+            self.parts.append(data)
+            if self.title:self.titles.append(data)
+
+
+def read_page(url):
+    result=read_bytes(url)
+    mime=result['content_type'].split(';')[0].strip().lower()
+    raw=result.pop('body')
+    if mime in ('application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document'):
+        from web_documents import extract
+        parsed=extract(raw,'pdf' if mime=='application/pdf' else 'docx')
+        text=parsed['text'];links=[];title=urlsplit(result['url']).path.rsplit('/',1)[-1] or 'Document'
+        document=parsed
+    elif mime in ('text/html','application/xhtml+xml') or mime.startswith('text/') or mime in ('application/json','application/xml'):
+        charset=re.search(r'charset=([A-Za-z0-9_-]+)',result['content_type'],re.I)
+        try:text=raw.decode(charset.group(1) if charset else 'utf8',errors='replace')
+        except LookupError:raise ValueError('Unsupported web document character encoding') from None
+        if '\x00' in text:raise ValueError('Web document appears binary')
+        title=result['url'];links=[];document=None
+        if mime in ('text/html','application/xhtml+xml'):
+            parser=Article();parser.feed(text)
+            text=re.sub(r'\n{3,}','\n\n',''.join(parser.parts)).strip();title=' '.join(parser.titles)[:300] or title
+            for href in parser.links:
+                try:target=public_url(urljoin(result['url'],href))
+                except ValueError:continue
+                if target not in links:links.append(target)
+    else:raise ValueError('Unsupported document type; use HTML, text, PDF or DOCX')
+    return dict(kind='web',title=title,url=result['url'],version=hashlib.sha256(raw).hexdigest(),
+                text=text[:MAX_TEXT],truncated=len(text)>MAX_TEXT or bool(document and document['limited']),
+                source_role='public web document; authority and freshness require assessment',links=links,
+                document=document,etag=result['etag'],last_modified=result['last_modified'])
+
+
+class SearchResults(HTMLParser):
+    """Parse the keyless engine's result anchors, never execute returned markup."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows=[];self.current=None;self.in_title=False;self.in_snippet=False
+    def handle_starttag(self,tag,attrs):
+        attrs=dict(attrs);classes=attrs.get('class','').split()
+        if tag=='a' and 'result__a' in classes:
+            href=urljoin('https://html.duckduckgo.com',attrs.get('href',''))
+            parts=urlsplit(href)
+            if parts.hostname in ('duckduckgo.com','html.duckduckgo.com'):
+                href=parse_qs(parts.query).get('uddg',[''])[0]
+            try:href=public_url(href)
+            except ValueError:self.current=None;return
+            self.current=dict(title='',url=href,snippet='');self.rows.append(self.current);self.in_title=True
+        if 'result__snippet' in classes:self.in_snippet=True
+    def handle_endtag(self,tag):
+        if tag=='a':self.in_title=False;self.in_snippet=False
+        if tag=='div':self.in_snippet=False
+    def handle_data(self,data):
+        if self.current is not None:
+            if self.in_title:self.current['title']=(self.current['title']+data)[:300]
+            elif self.in_snippet:self.current['snippet']=(self.current['snippet']+data)[:1000]
+
+
+def builtin_search(query):
+    result=read_bytes('https://html.duckduckgo.com/html/?'+urlencode(dict(q=query)),redirects=2)
+    parser=SearchResults();parser.feed(result['body'].decode('utf8',errors='replace'))
+    rows=[];seen=set()
+    for row in parser.rows:
+        if row['url'] not in seen:
+            seen.add(row['url']);rows.append(row)
+        if len(rows)==5:break
+    if not rows:
+        raise ValueError('Built-in search returned no readable results (no matches, rate limit or challenge). Try another query or configure Brave/SearXNG.')
+    return dict(query=query,provider='duckduckgo',results=rows,status='search_results_not_verified',
+                limitation='Keyless public search may be rate limited or unavailable. Snippets are discovery aids, not verification.')
+
+
+def search(query,config):
+    from internet_research import enabled
+    enabled(config)
+    if not isinstance(query,str) or not query.strip() or len(query)>400:raise ValueError('Enter a search query up to 400 characters')
+    options=config['internet'].get('search',{})
+    if not isinstance(options,dict):raise ValueError('Configure an internet.search provider')
+    provider=options.get('provider') or 'duckduckgo'
+    if provider in ('builtin','duckduckgo'):return builtin_search(query)
+    headers={}
+    if provider=='brave':
+        key=os.environ.get(options.get('key_env','GROVE_BRAVE_SEARCH_KEY'),'')
+        if not key:raise ValueError('Brave search API key is not configured in the host environment')
+        url='https://api.search.brave.com/res/v1/web/search?'+urlencode(dict(q=query,count=5))
+        headers={'X-Subscription-Token':key}
+    elif provider=='searxng':
+        endpoint=public_url(options.get('url',''))
+        url=endpoint+('&' if '?' in endpoint else '?')+urlencode(dict(q=query,format='json'))
+    else:raise ValueError('Use builtin, duckduckgo, brave or searxng as internet.search.provider')
+    result=read_bytes(url,headers=headers,redirects=0)
+    try:data=json.loads(result['body'])
+    except ValueError:raise ValueError('Search provider did not return JSON results') from None
+    if not isinstance(data,dict):raise ValueError('Search provider returned invalid JSON shape')
+    web=data.get('web',{})
+    rows=web.get('results',[]) if provider=='brave' and isinstance(web,dict) else data.get('results',[]) if provider=='searxng' else []
+    if not isinstance(rows,list):raise ValueError('Search provider returned invalid results')
+    results=[]
+    for row in rows[:20]:
+        if not isinstance(row,dict):continue
+        try:target=public_url(row.get('url'))
+        except ValueError:continue
+        results.append(dict(title=str(row.get('title',''))[:300],url=target,snippet=str(row.get('description',row.get('content','')))[:1000]))
+        if len(results)==5:break
+    return dict(query=query,provider=provider,results=results,status='search_results_not_verified',
+                limitation='Search snippets are discovery aids, not independent verification; open the underlying sources.')

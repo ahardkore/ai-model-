@@ -60,3 +60,11 @@ const startupRecoveryReady = new Promise((resolve) => {
 refresh().finally(scheduleStatus);
 run("history");
 resumeJobs(startupRecoveryReady);
+
+$("researchPanel").addEventListener("toggle",async()=>{
+  if (!$("researchPanel").open) return;
+  try {
+    await loadEditorAsset("research");
+    $("researchControls").disabled=false;
+  } catch(error) { $("researchStatus").textContent=error.message+" Close and reopen this section to retry."; }
+});

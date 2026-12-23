@@ -35,6 +35,8 @@ from worker import discover
 from book_jobs import BookJobs
 from dashboard_assets import dashboard_page, dashboard_assets
 from dashboard_coding import CODING_ACTIONS, handle_coding
+from dashboard_applications import APPLICATION_ACTIONS
+from dashboard_research import RESEARCH_ACTIONS
 from request_validation import RequestValidationError, validate_request, validate_session
 
 
@@ -348,7 +350,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.dispatch(req)
                 finally:
                     try:
-                        if action in ('ask','listen','writePassage','codeDraft','codeDraftBatch','codeImprove','codeExplain'):
+                        if action in ('ask','listen','writePassage','codeDraft','codeDraftBatch','codeImprove','codeExplain','appGenerate','appRepair','appPlan','appChange','appReview','researchAssess','researchTask','appResearchBuild'):
                             touch = getattr(bot, 'touch_engine', None)
                             if touch:
                                 touch()
@@ -410,7 +412,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(dict(message='Local inference and cached speech models released. Ollama models use their own keep-alive policy. No model files or conversations were deleted.'))
         # A finished setup can outlive its initiating tab. Restart Grove's
         # runtime on demand if the setup worker or prior dashboard stopped it.
-        local_lookup = action == 'ask' and isinstance(req.get('text'), str) and req['text'].strip().partition(' ')[0] in ('/online', '/online-read', '/reason', '/coach')
+        local_lookup = action == 'ask' and isinstance(req.get('text'), str) and req['text'].strip().partition(' ')[0] in ('/online', '/online-read', '/reason', '/coach', '/research')
+        if local_lookup and req['text'].strip().startswith('/research '):
+            try:
+                local_lookup = json.loads(req['text'].strip().partition(' ')[2]).get('action') not in ('assess','task')
+            except (ValueError,AttributeError):
+                pass
         if local_lookup and req['text'].strip().startswith('/coach verify '):
             try:
                 local_lookup = not json.loads(req['text'].strip()[14:]).get('model_check', False)
@@ -419,7 +426,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == 'ask' and not local_lookup:
             from reasoning_tools import tool_route
             local_lookup = tool_route(req['text']) is not None
-        if not args.preview and not local_lookup and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
+        if not args.preview and not local_lookup and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain', 'appGenerate', 'appRepair', 'appPlan', 'appChange', 'appReview', 'researchAssess', 'researchTask', 'appResearchBuild'):
             import chat_model_setup
             model = req.get('model')
             if isinstance(model, str) and any(model == name and cfg['models'].get(name) == 'ollama:' + tag
@@ -450,6 +457,12 @@ class Handler(BaseHTTPRequestHandler):
             if args.preview:
                 raise ValueError('Long-form writing is disabled in shared preview.')
             return self.reply(dict(passage=bot.draft_writing(req.get('model'), req.get('instruction'), req.get('notes'), req.get('excerpt'))))
+        if action in RESEARCH_ACTIONS:
+            from dashboard_research import handle
+            return self.reply(handle(req,root=studio.root,bot=bot,preview=args.preview))
+        if action in APPLICATION_ACTIONS:
+            from dashboard_applications import handle
+            return self.reply(handle(req,root=studio.root,bot=bot,preview=args.preview))
         if action in CODING_ACTIONS:
             return self.reply(handle_coding(req, code_workspace=code_workspace, bot=bot, preview=args.preview))
         if action in ('analysisJob','cancelAnalysisJob'):

@@ -180,6 +180,10 @@ class Updater:
     # --- activate and roll back -------------------------------------------
     def _activate(self, version):
         folder = self.versions / version
+        # The code-only updater cannot provision isolated installer runtimes.
+        # Never activate code that would strand the current/.venv service path.
+        if (self.current / '.venv').exists() and not (folder / '.venv').exists():
+            raise UpdateError('this installation uses per-version runtimes; install the new release with install-pi.sh so its dependencies/browser are prepared before activation')
         self.data.mkdir(parents=True, exist_ok=True)
         for name in DATA_ITEMS:
             link = folder / name

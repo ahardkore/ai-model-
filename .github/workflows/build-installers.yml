@@ -102,6 +102,20 @@ jobs:
           cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/
           cp ai-model-deliverables/packaging/pi/install-pi.sh installer-build/
           (cd installer-build && sha256sum "grove-$version.tar.gz" > "grove-$version.tar.gz.sha256")
+      - name: Collect Windows diagnostic logs
+        if: always() && matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer-build | Out-Null
+          Copy-Item ai-model-deliverables/packaging/windows/dist/*.log installer-build/ -ErrorAction SilentlyContinue
+          Copy-Item "$env:LOCALAPPDATA/Grove/install-logs/*.log" installer-build/ -ErrorAction SilentlyContinue
+          exit 0
+      - name: Collect Pi diagnostic logs
+        if: always() && matrix.platform == 'pi'
+        shell: bash
+        run: |
+          mkdir -p installer-build
+          cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/ 2>/dev/null || true
       - name: Preserve tested installers
         if: always()
         uses: actions/upload-artifact@v4

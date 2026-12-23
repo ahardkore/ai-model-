@@ -38,6 +38,20 @@ class Recovery(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):transaction.restore(root,root/'missing')
             self.assertEqual((root/'app/owner.db').read_text(),'safe')
 
+    @unittest.skipIf(os.name=='nt','POSIX symlink updater fixture')
+    def test_code_only_updater_cannot_activate_an_unprepared_isolated_runtime(self):
+        source=ROOT/'ai-model-deliverables/experiments-ai-model-patch/bench/grove_update.py'
+        spec=importlib.util.spec_from_file_location('installer_updater_fixture',source)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            old=root/'versions/1.0.0';new=root/'versions/1.0.1'
+            (old/'.venv').mkdir(parents=True);new.mkdir()
+            (old/'VERSION').write_text('1.0.0');(root/'current').symlink_to('versions/1.0.0')
+            with self.assertRaisesRegex(module.UpdateError,'per-version runtimes'):
+                module.Updater(root,'')._activate('1.0.1')
+            self.assertEqual(os.readlink(root/'current'),'versions/1.0.0')
+
     @unittest.skipIf(os.name=='nt','POSIX installer fixture')
     def test_pi_failure_preserves_active_runtime_and_success_switches_atomically(self):
         with TemporaryDirectory() as folder:

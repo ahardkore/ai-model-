@@ -134,3 +134,9 @@ Chromium's user-namespace sandbox. The installer failed before activation. The C
 runner now permits those namespaces on its ephemeral VM only; production setup
 does not weaken sandboxing. AppArmor-restricted hosts receive an early preflight
 error requiring administrator browser-profile/namespace configuration.
+
+For isolated-runtime installs, use `install-pi.sh` for future upgrades as well.
+The older code-only updater now refuses to activate a release with no prepared
+runtime rather than breaking the service's interpreter path. It can still
+check available versions; install/rollback to unprepared versions requires the
+installer/manual runtime preparation. Logs are uploaded even on CI failure.

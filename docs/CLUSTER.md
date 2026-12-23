@@ -65,8 +65,9 @@ listener. Worker request concurrency is bounded and only one job executes at a
 time. Test jobs reuse the existing no-network, read-only, resource-limited Docker
 runner with the worker owner's selected image. Remote callers cannot choose that
 image or request an arbitrary test command. Inference uses the existing local
-Ollama adapter, a fixed 4096-token context and at most 2048 output tokens. Select
-models appropriate to the Pi's memory; this is not an automatic model-fit proof.
+Ollama adapter and a fixed 4096-token context. Output defaults to 2048 tokens;
+explicit requests may select 1–4096 tokens, subject to the model and context.
+Select models appropriate to the Pi's memory; this is not an automatic model-fit proof.
 
 Use a firewall/private trusted network in addition to verified TLS. The coordinator
 uses normal certificate validation, optionally with a configured private CA. There
@@ -81,7 +82,20 @@ of 16 workers is supported. Example token mapping: the worker receives its secre
 as `GROVE_WORKER_TOKEN`; the coordinator receives the same secret as
 `GROVE_WORKER_TOKEN_PI1`. The actual secrets never belong in inventory JSON.
 
-Add a `cluster` section to `improvement.json`:
+General chat, application planning/generation/repair/review, and coding/research
+model paths can use `"Your model name": "cluster:installed-worker-tag"` in
+`settings.json`'s `models` map. Select that name in the conversation model list.
+These paths use the coordinator's `cluster.json` beside the app; optional
+`cluster_inventory` and `cluster_state` settings can override the inventory and
+dispatch ledger paths (relative paths resolve beside the app). The default ledger
+is in `grove-data/improvement`. Only registered workers advertising the selected
+tag are eligible; there is no local model fallback. General chat sends the current
+message, up to eight recent question/answer pairs, and any selected profile or
+retrieved grounding to that worker. Updated workers receive history as separate
+conversation turns; older workers receive it as explicitly untrusted context in
+the policy. The existing 32 KiB inference input limit includes that history.
+
+Add a `cluster` section to `improvement.json` for daily improvement:
 
 ```json
 {
@@ -128,11 +142,12 @@ the other. Deployment always remains manual.
 
 Activity records public coding plans, worker dispatch, worker IDs for test results,
 commands/output and review state. It never records bearer tokens or private model
-deliberation. Only selected source/test files and prompts are sent to workers;
-those machines and their administrators must be trusted with that content.
+deliberation. Selected source/test files and prompts are sent to workers; general
+chat also sends bounded recent conversation and any grounding supplied to the model.
+Those machines and their administrators must be trusted with that content.
 
-Known limits: no general chat-cluster routing, persistent remote job queue,
-mid-job cancellation, multi-Pi model sharding, automatic worker provisioning,
+Known limits: no persistent remote job queue, mid-job cancellation, multi-Pi
+model sharding, automatic worker provisioning,
 model training, automatic deployment, or administrative approval executor. The
 new protocol has local loopback tests with fake inference/test callbacks. Real
 Docker, TLS certificate deployment, ARM hardware, multi-host reliability and model

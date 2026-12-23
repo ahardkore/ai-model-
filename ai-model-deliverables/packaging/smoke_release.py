@@ -7,39 +7,174 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+
+RUNTIME_PROBE = '''
+import importlib, json, sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from assistant import Assistant
+from memory import history_page
+from reasoning import facts
+import geo32
+assert geo32.lookup('capital of Japan') == ['Tokyo']
+assert facts('capital of Japan') == 'Tokyo' and facts('iso alpha-2 code for Japan') == 'JP'
+for name in ('autonomy_settings','book_jobs','studio','daily_improvement','chat_model_worker','cluster_client','cluster_worker','cluster_history',
+             'planner99','rank_scale99','transfer100','library93','travel99','civic99','prizes99',
+             'history99','football99','calendar99','numerals99'):
+    module = importlib.import_module(name)
+    assert Path(module.__file__).resolve().parent == Path.cwd().resolve(), (name, module.__file__)
+for name in ('book_job_worker','training_data_worker','index_job_worker','analysis_job_worker','evaluation_job_worker','job_supervisor'):
+    assert Path(name+'.py').is_file(), name
+    if sys.platform.startswith('linux'):
+        module = importlib.import_module(name)
+        assert Path(module.__file__).resolve().parent == Path.cwd().resolve(), name
+assert json.loads(Path('countries.json').read_text(encoding='utf8'))['JP'][1] == 'Tokyo'
+assert json.loads(Path('evaluation.jsonl').read_text(encoding='utf8').splitlines()[0])['prompt']
+assert json.loads(Path('cluster.example.json').read_text(encoding='utf8'))['workers']
+assert Path('example.txt').read_text(encoding='utf8').strip()
+assert Path('conversations.jsonl').is_file()  # May be an owner override on an installed Pi.
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    bot = Assistant({'models':{},'profiles':{},'packs_db':str(root/'packs.db'),'index':False},root/'assistant.db')
+    for question, route, answer in (('hello','Guide',None),('capital of Japan','Geography','Tokyo'),
+                                    ('/calc 2 + 2','Calc','4'),('convert 42 to roman numerals','Numerals','XLII')):
+        actual_route, actual_answer = bot.ask(question,'smoke','Local tools','Default')
+        assert actual_route == route and actual_answer and (answer is None or answer in actual_answer), (question,actual_route,actual_answer)
+    assert len(history_page(bot.db,'smoke')['turns']) == 4
+    remote=Assistant({'models':{'Remote':'cluster:worker-tag'},'profiles':{},'packs_db':str(root/'remote-packs.db'),'index':False},root/'remote.db')
+    with patch('cluster_client.Cluster') as factory,patch.object(remote,'load_engine',side_effect=AssertionError('local file fallback')):
+        factory.return_value.complete.return_value='remote answer'
+        assert remote.ask('hello','smoke','Remote','Default') == ('Remote','remote answer')
+        assert remote.ask('hello','smoke','Remote','Default') == ('Remote','remote answer')
+        assert factory.return_value.complete.call_args.kwargs['recent'] == [('hello','remote answer')]
+'''
+
+
+JOB_PROBE = '''
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import time
+from book_jobs import BookJobs
+from books import init
+from knowledge import search
+
+def wait(manager, token):
+    deadline = time.monotonic()+30
+    while time.monotonic() < deadline:
+        result = manager.get(token,'smoke')
+        if result['state'] == 'done':
+            return result
+        time.sleep(.1)
+    raise RuntimeError('Packaged job timed out: '+token)
+
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    studio = root/'studio'; (studio/'documents').mkdir(parents=True)
+    upload = TemporaryDirectory()
+    Path(upload.name,'upload').write_text('Grove indexing smoke.',encoding='utf8')
+    manager = BookJobs(root=root/'index-jobs')
+    token = manager.start_index('smoke',upload,studio,studio/'index.db','smoke.txt',False)
+    result = wait(manager,token)
+    assert result == {'state':'done','message':'Document indexed · 1 passages'}, result
+    assert search(studio/'index.db','Grove')[0][0] == 'smoke.txt'
+    assert (studio/'documents/smoke.txt').read_text(encoding='utf8') == 'Grove indexing smoke.'
+
+    database = root/'library.db'
+    with closing(sqlite3.connect(database)) as db, db:
+        init(db)
+        db.execute('INSERT INTO book_text(session,book,seq,label,body) VALUES (?,?,?,?,?)',
+                   ('smoke',1,1,'','Grove indexing smoke for portable workers'))
+    manager = BookJobs(root=root/'analysis-jobs')
+    token = manager.start_embeddings('smoke',TemporaryDirectory(),database)
+    result = wait(manager,token)
+    assert result.get('state') == 'done' and 'terms' in result.get('message',''), result
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute('SELECT count(*) FROM book_words WHERE session=?',('smoke',)).fetchone()[0] > 0
+
+    suite = root/'empty.jsonl'; suite.touch()
+    manager = BookJobs(root=root/'evaluation-jobs')
+    token = manager.start_evaluation('smoke',TemporaryDirectory(),root/'unused.npz',suite)
+    result = wait(manager,token)
+    assert result == {'state':'done','error':'Evaluation suite is empty'}, result
+'''
+
+
+def request(path, payload=None):
+    data = json.dumps(payload).encode() if payload is not None else None
+    headers = {'X-Pi':'1','Content-Type':'application/json'} if data is not None else {}
+    try:
+        with urlopen(Request('http://127.0.0.1:8080'+path,data=data,headers=headers),timeout=5) as response:
+            return response.status,response.read()
+    except HTTPError as error:
+        raise RuntimeError(f'{path}: HTTP {error.code}: {error.read().decode("utf8","replace")}') from error
+
+
+def interpreter_path(python):
+    # Keep venv symlinks: resolving bin/python to the system executable drops
+    # the installed environment's site-packages, especially on Pi.
+    return str(Path(python).absolute())
 
 
 def check(app,python):
     app=Path(app).resolve()
-    python=str(Path(python).resolve())
-    env=dict(os.environ,PYTHONPATH='',OPENBLAS_NUM_THREADS='1',GROVE_IDLE_SECONDS='60')
+    python=interpreter_path(python)
+    env=dict(os.environ,PYTHONPATH='',PYTHONDONTWRITEBYTECODE='1',PYTHONOPTIMIZE='',OPENBLAS_NUM_THREADS='1',GROVE_IDLE_SECONDS='60')
     # Assert actual cross-process exclusion, including on the Windows runner.
     with tempfile.TemporaryDirectory() as folder:
         lock=Path(folder)/'smoke.lock'
         child="import file_locks as f;import sys;p=open(sys.argv[1],'a');f.flock(p,f.LOCK_EX|f.LOCK_NB)"
         parent="import file_locks as f,subprocess,sys;p=open(sys.argv[1],'a');f.flock(p,f.LOCK_EX);r=subprocess.run([sys.executable,'-X','utf8','-c',sys.argv[2],sys.argv[1]],capture_output=True);assert r.returncode!=0;assert b'BlockingIOError' in r.stderr"
-        subprocess.run([python,'-X','utf8','-c',parent,str(lock),child],cwd=app,env=env,check=True)
-    subprocess.run([python,'-X','utf8','-c',"import geo32;assert geo32.lookup('capital of Japan')==['Tokyo'];import autonomy_settings,book_jobs,studio,daily_improvement"],cwd=app,env=env,check=True)
+        subprocess.run([python,'-X','utf8','-B','-c',parent,str(lock),child],cwd=app,env=env,check=True)
+    subprocess.run([python,'-X','utf8','-B','-c',RUNTIME_PROBE],cwd=app,env=env,check=True)
+    if sys.platform.startswith('linux'):
+        subprocess.run([python,'-X','utf8','-B','-c',JOB_PROBE],cwd=app,env=env,check=True)
     with tempfile.TemporaryFile() as log:
         process=subprocess.Popen([python,'-X','utf8','-B','dashboard.py'],cwd=app,env=env,stdout=log,stderr=log)
         try:
             for attempt in range(60):
                 if process.poll() is not None:raise RuntimeError('Packaged dashboard exited before readiness')
                 try:
-                    with urlopen('http://127.0.0.1:8080/status',timeout=2) as response:
-                        assert isinstance(json.load(response),dict)
+                    status,body=request('/status')
+                    data=json.loads(body)
+                    assert status==200 and 'Local tools' in data['models'] and 'Default' in data['profiles'] and 'Evidence reader' in data['profiles'],data
                     break
-                except OSError:time.sleep(1)
+                except (URLError,TimeoutError,ConnectionError):time.sleep(1)
             else:raise RuntimeError('Packaged dashboard readiness timeout')
             for route in ('/','/assets/shared.js','/assets/applications.js','/assets/activity.js','/assets/autonomy_settings.js','/assets/dashboard.css'):
-                with urlopen('http://127.0.0.1:8080'+route,timeout=5) as response:
-                    assert response.status==200 and response.read(),route
+                status,body=request(route)
+                assert status==200 and body,route
+                if route=='/':assert b'id="model"' in body and b'id="profile"' in body,route
             for route in ('/activity','/autonomy/settings'):
-                with urlopen('http://127.0.0.1:8080'+route,timeout=5) as response:
-                    data=json.load(response)
-                    assert isinstance(data,dict) and 'error' not in data,(route,data)
-            print('Packaged dashboard, assets, settings, monitoring, geography and process locks passed.')
+                status,body=request(route)
+                data=json.loads(body)
+                assert status==200 and isinstance(data,dict) and 'error' not in data,(route,data)
+            session='installer-smoke-'+uuid4().hex
+            def api(action,**fields):
+                status,body=request('/api',dict(action=action,session=session,**fields))
+                data=json.loads(body)
+                assert status==200 and 'error' not in data,(action,status,data)
+                return data
+            try:
+                data=api('ask',text='capital of Japan',model='Local tools',profile='Default')
+                assert data['route']=='Geography' and len(data['turns'])==1 and data['turns'][0][0]=='capital of Japan' and 'Tokyo' in data['turns'][0][1],data
+                data=api('ask',text='/calc 2 + 2',model='Local tools',profile='Default')
+                assert data['route']=='Calc' and data['turns'][-1]==['/calc 2 + 2','4'],data
+                for action in ('history','historyPage'):
+                    data=api(action)
+                    assert len(data['turns'])==2 and data['turns'][1]==['/calc 2 + 2','4'] and data['has_more'] is False,(action,data)
+            finally:
+                data=api('clear')
+                assert data['turns']==[],data
+            if process.poll() is not None:raise RuntimeError('Packaged dashboard exited during smoke')
+            print('Packaged dashboard, assets, settings, monitoring, chat/history, geography, data and process locks passed.'+
+                  (' Linux durable jobs passed.' if sys.platform.startswith('linux') else ' Windows POSIX job execution was not attempted.'))
         except BaseException:
             log.seek(0)
             print(log.read().decode('utf8','replace'),file=sys.stderr)

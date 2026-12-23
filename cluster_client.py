@@ -255,10 +255,27 @@ class Cluster:
                 self.store.put('dispatch',identifier,record)
             raise
 
-    def complete(self,model,question,policy):
+    def complete(self,model,question,policy,max_tokens=None,recent=None):
+        from cluster_history import fallback, validate
+        validate(question,policy,recent)
+        job=dict(kind='inference',model=model,question=question,policy=policy)
+        if max_tokens is not None:
+            if type(max_tokens) is not int or not 1<=max_tokens<=4096:
+                raise ValueError('Output budget must be between 1 and 4096 tokens')
+            job['max_tokens']=max_tokens
+        if recent:job['recent']=list(recent)
         worker=self.choose('inference',model,requirements=self.requirements)
+        if recent:
+            heartbeat=self.store.get('heartbeat',worker['id']) or {}
+            caps=heartbeat.get('capabilities')
+            if isinstance(caps,dict) and caps.get('chat_history') is not True:
+                # Older workers ignore unknown fields; retain history as explicitly
+                # untrusted context without changing the native path on new workers.
+                job['policy']=fallback(policy,recent)
+                if len((question+job['policy']).encode('utf8'))>32000:
+                    raise ValueError('Inference input exceeds 32 KiB including legacy chat history')
         self.on_event('cluster','Dispatching inference to '+worker['id'],'Selected installed model: '+model)
-        data=self.submit(worker,dict(kind='inference',model=model,question=question,policy=policy))
+        data=self.submit(worker,job)
         result=data.get('result')
         if not isinstance(result,dict) or not isinstance(result.get('content'),str):
             raise ValueError('Invalid worker inference result')

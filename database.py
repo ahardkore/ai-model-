@@ -3,6 +3,7 @@
 WAL permits readers during imports; writes still serialize. Busy waits are
 bounded to two seconds and surfaced as retryable application errors.
 """
+import errno
 import sqlite3
 import os
 
@@ -89,15 +90,37 @@ def migrate(db):
         raise
 
 
+def _private_open(path, flags, *, nofollow=False):
+    path = os.fspath(path)
+    flag = (getattr(os, 'O_NOFOLLOW', 0) or 0) if nofollow else 0
+    def symlink():
+        return OSError(errno.ELOOP, 'Refusing a database sidecar symlink', path)
+    if nofollow and not flag and os.path.islink(path):
+        raise symlink()
+    fd = os.open(path, flags | flag, 0o600)
+    try:
+        if nofollow and not flag:
+            if os.path.islink(path) or (os.name != 'nt' and not os.path.samestat(os.fstat(fd), os.stat(path, follow_symlinks=False))):
+                raise symlink()
+        if hasattr(os, 'fchmod'):
+            os.fchmod(fd, 0o600)
+        elif os.name != 'nt':
+            # POSIX without fchmod: only chmod the same opened inode. The primary
+            # database may be an owner-managed symlink (the Pi installer links it).
+            if not os.path.samestat(os.fstat(fd), os.stat(path)):
+                raise OSError(errno.EAGAIN, 'Database path changed while opening', path)
+            os.chmod(path, 0o600)
+        # Windows does not implement POSIX file modes/ACLs via fchmod; creation
+        # uses 0600 and the owner directory's ACL governs access to all sidecars.
+    finally:
+        os.close(fd)
+
+
 def connect(path, *, timeout=2):
     # Create privately without changing the process-wide umask (other threads
     # may be creating unrelated files). SQLite sidecars inherit DB permissions.
     if str(path) != ':memory:':
-        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
-        try:
-            os.fchmod(fd, 0o600)
-        finally:
-            os.close(fd)
+        _private_open(path, os.O_CREAT | os.O_RDWR)
     db = sqlite3.connect(path, timeout=timeout, factory=Connection)
     try:
         db.execute('PRAGMA foreign_keys=ON')
@@ -105,13 +128,9 @@ def connect(path, *, timeout=2):
         if str(path) != ':memory:':
             for suffix in ('-wal', '-shm', '-journal'):
                 try:
-                    fd = os.open(str(path)+suffix, os.O_RDONLY | os.O_NOFOLLOW)
+                    _private_open(str(path)+suffix, os.O_RDONLY, nofollow=True)
                 except FileNotFoundError:
                     continue
-                try:
-                    os.fchmod(fd, 0o600)
-                finally:
-                    os.close(fd)
         return db
     except BaseException:
         db.close()

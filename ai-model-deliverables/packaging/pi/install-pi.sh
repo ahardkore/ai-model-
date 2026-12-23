@@ -208,14 +208,27 @@ else
   mv "$stage" "$target"
 fi
 
+# Keep an existing owner inventory when upgrading from a version that did not link it.
+if [ ! -e "$home/data/cluster.json" ] && [ ! -L "$home/data/cluster.json" ]; then
+  for existing in "$home/current/cluster.json" "$target/cluster.json"; do
+    if [ -f "$existing" ] && [ ! -L "$existing" ]; then
+      cp -p "$existing" "$home/data/cluster.json"
+      break
+    fi
+  done
+fi
 # Link user data into the version so an update changes code only.
-for name in settings.json assistant.db packs.db models training.log conversations.jsonl settings_changes.log data grove-data; do
+for name in settings.json assistant.db packs.db models training.log conversations.jsonl settings_changes.log cluster.json data grove-data; do
   if [ -e "$target/$name" ] && [ ! -L "$target/$name" ]; then
     mv "$target/$name" "$target/.bundled-$name" 2>/dev/null || true
   fi
   rm -f "$target/$name"
   ln -s "../../data/$name" "$target/$name"
 done
+# Seed the tracked chat corpus only when absent; never replace owner data.
+if [ ! -e "$home/data/conversations.jsonl" ] && [ ! -L "$home/data/conversations.jsonl" ] && [ -f "$target/.bundled-conversations.jsonl" ]; then
+  cp "$target/.bundled-conversations.jsonl" "$home/data/conversations.jsonl"
+fi
 # Settings are the owner's. Create them only when missing, with the paths this install uses.
 if [ ! -e "$home/data/settings.json" ]; then
   cat > "$home/data/settings.json" <<'JSON'
@@ -225,7 +238,7 @@ if [ ! -e "$home/data/settings.json" ]; then
   "web_library": "grove-data",
   "updates": {"manifest_url": ""},
   "models": {},
-  "profiles": {},
+  "profiles": {"Default": ""},
   "knowledge": {},
   "vosk": ""
 }

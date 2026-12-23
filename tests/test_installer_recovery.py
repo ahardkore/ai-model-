@@ -52,6 +52,45 @@ class Recovery(unittest.TestCase):
                 module.Updater(root,'')._activate('1.0.1')
             self.assertEqual(os.readlink(root/'current'),'versions/1.0.0')
 
+    @unittest.skipIf(os.name=='nt','POSIX symlink updater fixture')
+    def test_updater_seeds_bundled_chat_corpus_without_overwriting_owner(self):
+        source=ROOT/'ai-model-deliverables/experiments-ai-model-patch/bench/grove_update.py'
+        spec=importlib.util.spec_from_file_location('installer_corpus_fixture',source)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        with TemporaryDirectory() as folder:
+            root=Path(folder);updater=module.Updater(root)
+            first=updater.versions/'1.0.1';first.mkdir(parents=True)
+            (first/'conversations.jsonl').write_text('bundled')
+            updater._activate('1.0.1')
+            self.assertEqual((updater.data/'conversations.jsonl').read_text(),'bundled')
+            (updater.data/'conversations.jsonl').write_text('owner')
+            second=updater.versions/'1.0.2';second.mkdir()
+            (second/'conversations.jsonl').write_text('new bundled')
+            updater._activate('1.0.2')
+            self.assertEqual((updater.data/'conversations.jsonl').read_text(),'owner')
+            self.assertEqual((second/'conversations.jsonl').read_text(),'owner')
+
+    @unittest.skipIf(os.name=='nt','POSIX symlink updater fixture')
+    def test_updater_preserves_and_migrates_owner_inventory(self):
+        source=ROOT/'ai-model-deliverables/experiments-ai-model-patch/bench/grove_update.py'
+        spec=importlib.util.spec_from_file_location('installer_inventory_fixture',source)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        with TemporaryDirectory() as folder:
+            root=Path(folder);updater=module.Updater(root)
+            old=updater.versions/'1.0.0';old.mkdir(parents=True)
+            (old/'cluster.json').write_text('owner inventory')
+            updater.current.symlink_to(Path('versions')/'1.0.0')
+            first=updater.versions/'1.0.1';first.mkdir()
+            updater._activate('1.0.1')
+            self.assertEqual((updater.data/'cluster.json').read_text(),'owner inventory')
+            self.assertTrue((first/'cluster.json').is_symlink())
+            (updater.data/'cluster.json').write_text('updated owner inventory')
+            second=updater.versions/'1.0.2';second.mkdir()
+            (second/'cluster.json').write_text('not a replacement')
+            updater._activate('1.0.2')
+            self.assertEqual((second/'cluster.json').read_text(),'updated owner inventory')
+            self.assertTrue((second/'cluster.json').is_symlink())
+
     @unittest.skipIf(os.name=='nt','POSIX installer fixture')
     def test_pi_failure_preserves_active_runtime_and_success_switches_atomically(self):
         with TemporaryDirectory() as folder:

@@ -18,7 +18,7 @@ import tempfile
 import zipfile
 
 HERE=Path(__file__).resolve().parent
-WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','autonomy_control.py',
+WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','cluster_history.py','autonomy_control.py',
               'code_workspace.py','code_runner.py','improvement_planner.py',
               'cpu_policy.py','ollama88.py','worker_queue.py','autonomy_store.py',
               'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py')

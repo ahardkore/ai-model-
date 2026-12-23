@@ -559,22 +559,24 @@ def main():
         parser.error('Set improvement.json model to an installed coding-capable model name in settings.json')
     location = settings['models'][model]
     if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
-        parser.error('Daily improvement requires a coding-capable Ollama or GGUF chat model')
+        parser.error('Daily improvement requires a coding-capable Ollama, cluster or GGUF chat model')
     if args.install_timer:
         install_timer(config, state)
         print('Daily UTC timer enabled. Deployment remains manual.')
         return
     os.chdir(HERE)
     class DevelopmentAssistant(Assistant):
-        def _code_completion(self, selected, path, policy, prompt):
+        def _code_completion(self, selected, path, policy, prompt, max_tokens=None):
             from autonomy_control import checkpoint
             checkpoint(state)
             resources.reserve('model')
-            if path.startswith('cluster:'):
-                return cluster.complete(path[8:], prompt, policy)
+            if path.startswith('cluster:') and cluster is not None:
+                return cluster.complete(path[8:], prompt, policy, max_tokens=max_tokens)
             if path.startswith('ollama:'):
                 import grove_ollama
                 grove_ollama.ensure(HERE/'grove-data')  # Existing runtime only.
+            if max_tokens is not None:
+                return super()._code_completion(selected, path, policy, prompt, max_tokens=max_tokens)
             return super()._code_completion(selected, path, policy, prompt)
     bot = DevelopmentAssistant(settings, state/'assistant.db')
     from coding_strategy import PlanningDrafter

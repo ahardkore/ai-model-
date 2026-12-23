@@ -14,7 +14,7 @@ import socket
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 from pathlib import Path
-from assistant import Assistant, history
+from assistant import Assistant, ensure_default_profiles, history
 from hardware import report
 from workspace import project
 def check(*args, **kwargs):
@@ -570,6 +570,7 @@ if __name__ == '__main__':
     if args.preview and not preview_token:
         parser.error('--preview requires GROVE_PREVIEW_TOKEN; use a strong random password and HTTPS')
     cfg = json.loads(Path('settings.json').read_text())
+    ensure_default_profiles(cfg)
     if args.preview:
         cfg = dict(packs_db='preview-packs.db',index=False, models={'Tiny demo':'demo-preview.npz'} if Path('demo-preview.npz').exists() else {}, profiles={'Default':'','Brief':'','Evidence reader':'','Reference QA':cfg['profiles'].get('Reference QA','')}, knowledge={'raspberry pi':'A Raspberry Pi is a small single-board computer.', 'training':'Run tiny.py with --checkpoint state.npz to save progress.'})
         from qwen09 import register
@@ -587,7 +588,6 @@ if __name__ == '__main__':
                         cfg['models'][f'Grove {size} · {version}'] = str(path)
     else:
         discover(cfg)
-    cfg['profiles'].setdefault('Evidence reader', '')
     root = Path('preview-data' if args.preview else 'grove-data')
     cfg['studio_index'] = str(root/'documents.db')
     studio = Studio(root, cfg, args.preview)

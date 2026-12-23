@@ -47,6 +47,13 @@ from memory import history, messages
 from pi_ai import classify, vision
 
 
+def ensure_default_profiles(config):
+    profiles = config.setdefault('profiles', {})
+    profiles.setdefault('Default', '')
+    profiles.setdefault('Evidence reader', '')
+    return profiles
+
+
 def _reference_passage(text):
     """Optional offline passage QA; absence of its indexes/dependencies is non-fatal."""
     try:
@@ -88,6 +95,7 @@ def _moviefacts_answer(text):
 class Assistant:
     def __init__(self, config, db):
         self.cfg, self.db = config, db
+        ensure_default_profiles(config)
         self.packs = config.get('packs_db',packs08.DEFAULT)
         self.commands = json.loads(Path('commands.json').read_text())
         self.loaded = self.engine = self.led = None
@@ -114,6 +122,8 @@ class Assistant:
 
     def load_engine(self, model):
         path = self.cfg['models'][model]
+        if path.startswith('cluster:'):
+            raise ValueError('Cluster models use remote inference and do not load a local engine.')
         gguf = path.endswith('.gguf')
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):
             self.release_engine()
@@ -164,7 +174,7 @@ class Assistant:
             raise ValueError('Choose a configured coding-capable chat model in conversation settings.')
         location = self.cfg['models'][model]
         if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
-            raise ValueError('Code drafting requires an installed Ollama or GGUF chat model; the built-in tools and small Grove models cannot reliably draft files.')
+            raise ValueError('Code drafting requires an installed Ollama, cluster or GGUF chat model; the built-in tools and small Grove models cannot reliably draft files.')
         if not isinstance(request, str) or not request.strip() or len(request) > 8000:
             raise ValueError('Describe the requested change (up to 8,000 characters).')
         if existing is not None and len(existing.encode('utf-8')) > 12000:
@@ -180,10 +190,39 @@ class Assistant:
         fenced = re.fullmatch(r'\s*```[^\n`]*\n(.*?)\n```\s*', answer, re.S)
         return fenced.group(1) + '\n' if fenced else answer
 
+    def _cluster_completion(self, location, question, policy, *, max_tokens=None, recent=None):
+        from cluster_client import Cluster
+        tag = location[8:].strip()
+        if not tag or len(tag) > 200:
+            raise ValueError('Specify an installed worker model tag after cluster: (up to 200 characters).')
+        home = Path(__file__).resolve().parent
+        inventory = Path(self.cfg.get('cluster_inventory', home/'cluster.json'))
+        if not inventory.is_absolute():
+            inventory = home/inventory
+        database_path = Path(self.db)
+        parent = database_path.absolute().parent
+        if database_path.parent == Path('.') or parent == home:
+            parent = home/'grove-data'
+        state = Path(self.cfg.get('cluster_state', parent/'improvement'))
+        if not state.is_absolute():
+            state = home/state
+        try:
+            cluster = Cluster(inventory, state)
+        except FileNotFoundError:
+            raise ValueError('Register a worker in cluster.json before using a cluster model.') from None
+        options = {}
+        if max_tokens is not None:
+            options['max_tokens'] = max_tokens
+        if recent:
+            options['recent'] = recent
+        return cluster.complete(tag, question, policy, **options)
+
     def _code_completion(self, model, location, policy, prompt, max_tokens=768):
         if location.startswith('ollama:'):
             import ollama88
-            return ollama88.complete(location[7:], prompt, policy, [], self.cfg.get('ollama_context', 8192))
+            return ollama88.complete(location[7:], prompt, policy, [], self.cfg.get('ollama_context', 8192), max_tokens=max_tokens)
+        if location.startswith('cluster:'):
+            return self._cluster_completion(location, prompt, policy, max_tokens=max_tokens)
         self.load_engine(model)
         messages = [{'role': 'system', 'content': policy}, {'role': 'user', 'content': prompt}]
         if model == qwen09.NAME:
@@ -197,7 +236,7 @@ class Assistant:
             raise ValueError('Choose a configured coding-capable chat model.')
         location = self.cfg['models'][model]
         if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
-            raise ValueError('Code drafting requires an installed Ollama or GGUF chat model.')
+            raise ValueError('Code drafting requires an installed Ollama, cluster or GGUF chat model.')
         if not isinstance(request, str) or not request.strip() or len(request) > 8000:
             raise ValueError('Describe the requested change (up to 8,000 characters).')
         if sum(len((v or '').encode('utf-8')) for v in [*targets.values(), *references.values()]) > 16000:
@@ -231,10 +270,10 @@ class Assistant:
     def explain_code_inspection(self, model, report, question):
         """Explain only the explicitly shared report; no tools or file writes."""
         if model not in self.cfg['models']:
-            raise ValueError('Choose an installed Ollama or GGUF chat model in conversation settings.')
+            raise ValueError('Choose an installed Ollama, cluster or GGUF chat model in conversation settings.')
         location = self.cfg['models'][model]
-        if not (location.startswith('ollama:') or location.endswith('.gguf')):
-            raise ValueError('Explanations require an installed Ollama or GGUF chat model.')
+        if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
+            raise ValueError('Explanations require an installed Ollama, cluster or GGUF chat model.')
         if not isinstance(report, dict) or not isinstance(report.get('path'), str):
             raise ValueError('Inspect a file first.')
         if not isinstance(question, str) or len(question) > 1500:
@@ -746,11 +785,16 @@ class Assistant:
                     text = question
                 route = model
                 path = self.cfg['models'][model]
-                if path.startswith('ollama:'):
-                    import ollama88
+                if path.startswith(('ollama:', 'cluster:')):
                     if grounding:
                         policy += '\nAnswer from these excerpts and cite their filenames:\n'+grounding
-                    answer = ollama88.complete(path[7:], text, policy, recent, self.cfg.get('ollama_context', 8192))
+                    if path.startswith('ollama:'):
+                        import ollama88
+                        answer = ollama88.complete(path[7:], text, policy, recent, self.cfg.get('ollama_context', 8192))
+                    else:
+                        answer = self._cluster_completion(path, text, policy, recent=recent)
+                    if not isinstance(answer, str) or not answer.strip():
+                        raise ValueError('The model returned no answer.')
                     if grounding:
                         text = request
                         answer += '\n\nRetrieved evidence:\n'+grounding

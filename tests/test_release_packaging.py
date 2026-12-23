@@ -1,8 +1,16 @@
 """Installer payloads include the current UI, workers and required static data."""
+import hashlib
 import importlib.util
-from pathlib import Path
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+import sys
+import tarfile
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 SPEC=importlib.util.spec_from_file_location('release_builder',ROOT/'ai-model-deliverables/packaging/build_release.py')
@@ -15,13 +23,91 @@ class ReleasePackaging(unittest.TestCase):
         names={name for _,name in BUILDER.release_files(ROOT)}
         for required in ('research_runtime_setup.py','web_access.py','web_documents.py','web_document_worker.py','browser_access.py','browser_worker.py','research_tasks.py','internet_research.py','dashboard_research.py','web/research.js','application_cli.py','application_planning.py','project_dependencies.py','web/applications.js','dashboard.py','grove_update.py','web/activity.js','web/autonomy_settings.js',
                          'web/dashboard.css','improvement.json','geo32.py','releases/v0.32/atlas.json',
-                         'file_locks.py','autonomy_admin.py','cluster_worker.py','book_job_worker.py',
-                         'training_data_worker.py','studio_train.py','peripheral_process.py','worker_queue.py'):
+                         'file_locks.py','autonomy_admin.py','cluster_worker.py','cluster_history.py','book_job_worker.py',
+                         'training_data_worker.py','index_job_worker.py','analysis_job_worker.py','evaluation_job_worker.py','chat_model_worker.py',
+                         'studio_train.py','peripheral_process.py','worker_queue.py','countries.json','evaluation.jsonl','example.txt','conversations.jsonl',
+                         'planner99.py','rank_scale99.py','transfer100.py','library93.py','travel99.py','civic99.py','prizes99.py','history99.py','football99.py','calendar99.py','numerals99.py','cluster.example.json'):
             self.assertIn(required,names)
         self.assertNotIn('settings.json',names)
         self.assertNotIn('cluster.json',names)
         self.assertFalse(any(name.endswith(('.db','.sqlite3')) or name.startswith(('models/','grove-data/','installer-build/')) for name in names))
         self.assertEqual(len(names),len(BUILDER.release_files(ROOT)))
+
+    def test_literal_deferred_imports_are_recursively_included(self):
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            (root/'dashboard.py').write_text('from deferred_module import DeferredModule\nfirst=DeferredModule("lazy")\nvalue=DeferredModule(dynamic)\n')
+            (root/'lazy.py').write_text('import importlib\nsecond=importlib.import_module("nested")\n')
+            (root/'nested.py').write_text('import os\n')
+            (root/'unused.py').write_text('')
+            with patch.object(BUILDER,'ENTRY_POINTS',['dashboard']):
+                names={name for _,name in BUILDER.module_closure(root)}
+            self.assertEqual(names,{'dashboard.py','lazy.py','nested.py'})
+
+    def test_archive_manifest_and_isolated_runtime(self):
+        with TemporaryDirectory() as folder:
+            root=Path(folder);out=root/'out';app=root/'app';app.mkdir()
+            archive,manifest=BUILDER.build(ROOT,'9.9.9',out)
+            self.assertEqual(json.loads((out/'grove-9.9.9.manifest.json').read_text()),manifest)
+            self.assertEqual(manifest['sha256'],hashlib.sha256(archive.read_bytes()).hexdigest())
+            self.assertEqual(manifest['size'],archive.stat().st_size)
+            with tarfile.open(archive) as tar:
+                members=tar.getmembers();names={member.name for member in members}
+                self.assertEqual(manifest['files'],len(members))
+                self.assertEqual(len(names),len(members))
+                self.assertTrue(all(member.isfile() and not PurePosixPath(member.name).is_absolute() and '..' not in PurePosixPath(member.name).parts for member in members))
+                self.assertEqual(tar.extractfile('VERSION').read(),b'9.9.9\n')
+                for name in ('dashboard.html','numerals99.py','planner99.py','index_job_worker.py','analysis_job_worker.py','evaluation_job_worker.py','chat_model_worker.py','countries.json','evaluation.jsonl','example.txt','conversations.jsonl','cluster.example.json'):
+                    self.assertIn(name,names)
+                self.assertNotIn('settings.json',names)
+                self.assertNotIn('chat.html',names)
+                tar.extractall(app)
+            code='''from pathlib import Path
+from tempfile import TemporaryDirectory
+import assistant, geo32, numerals99, planner99, reasoning
+assert Path(assistant.__file__).resolve().parent == Path.cwd().resolve()
+assert geo32.lookup('capital of Japan') == ['Tokyo']
+assert reasoning.facts('iso alpha-2 code for Japan') == 'JP'
+assert numerals99.answer('convert 42 to roman numerals') == 'XLII'
+with TemporaryDirectory() as folder:
+    root=Path(folder)
+    bot=assistant.Assistant({'models':{},'profiles':{},'packs_db':str(root/'packs.db'),'index':False},root/'db')
+    assert bot.ask('hello','s','Local tools','Default')[0] == 'Guide'
+    assert 'Tokyo' in bot.ask('capital of Japan','s','Local tools','Default')[1]
+    assert bot.ask('/calc 2 + 2','s','Local tools','Default')[1] == '4'
+'''
+            result=subprocess.run([sys.executable,'-B','-c',code],cwd=app,env=dict(os.environ,PYTHONPATH='',PYTHONDONTWRITEBYTECODE='1',OPENBLAS_NUM_THREADS='1'),capture_output=True,text=True,timeout=30)
+            self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_installer_profiles_and_owner_corpus_are_preserved(self):
+        packaging=ROOT/'ai-model-deliverables/packaging'
+        windows=json.loads((packaging/'windows/settings.template.json').read_text())
+        pi=(packaging/'pi/install-pi.sh').read_text()
+        match=re.search(r'cat > "\$home/data/settings\.json" <<\'JSON\'\n(.*?)\nJSON',pi,re.S)
+        self.assertIsNotNone(match)
+        for config in (windows,json.loads(match.group(1))):
+            self.assertIn('Default',config['profiles'])
+        self.assertIn('[ ! -e "$home/data/conversations.jsonl" ] && [ ! -L "$home/data/conversations.jsonl" ]',pi)
+        inno=(packaging/'windows/grove.iss').read_text()
+        self.assertIn('Excludes: "cluster.json,conversations.jsonl"',inno)
+        self.assertIn('settings_changes.log cluster.json data grove-data',pi)
+        self.assertIn('cp -p "$existing" "$home/data/cluster.json"',pi)
+        self.assertIn('Source: "{#Staging}\\app\\conversations.jsonl"; DestDir: "{app}\\app"; Flags: onlyifdoesntexist uninsneveruninstall',inno)
+        from assistant import ensure_default_profiles
+        for config in ({}, {'profiles':{'Custom':'custom'}}, {'profiles':{'Default':'owner','Evidence reader':'owner reader'}}):
+            profiles=ensure_default_profiles(config)
+            self.assertIn('Default',profiles);self.assertIn('Evidence reader',profiles)
+            if 'Custom' in config.get('profiles',{}):self.assertEqual(profiles['Custom'],'custom')
+            if config.get('profiles',{}).get('Default')=='owner':self.assertEqual(profiles['Default'],'owner')
+
+    @unittest.skipIf(os.name=='nt','POSIX virtualenv symlink fixture')
+    def test_smoke_keeps_virtualenv_interpreter_symlink(self):
+        spec=importlib.util.spec_from_file_location('release_smoke',ROOT/'ai-model-deliverables/packaging/smoke_release.py')
+        smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(smoke)
+        with TemporaryDirectory() as folder:
+            link=Path(folder)/'python';link.symlink_to(sys.executable)
+            self.assertEqual(smoke.interpreter_path(link),str(link))
+            self.assertTrue(Path(smoke.interpreter_path(link)).is_symlink())
 
     def test_builder_rejects_non_release_versions(self):
         with TemporaryDirectory() as folder:

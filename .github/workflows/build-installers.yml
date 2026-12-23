@@ -37,6 +37,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          Start-Transcript -Path installer-build/windows-smoke.log
+          try {
           $version = '${{ inputs.version }}'
           $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -File | Select-Object -First 1
           if (-not $iscc) { throw 'Inno Setup compiler not found' }
@@ -46,17 +48,28 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP 'grove-install-test'
           $installer = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"") -Wait -PassThru
           if ($installer.ExitCode -ne 0) { throw "Installer exit $($installer.ExitCode)" }
-          python ai-model-deliverables/packaging/smoke_release.py --app "$target/app" --python "$target/python/python.exe"
+          python ai-model-deliverables/packaging/smoke_release.py --app "$target/app" --python "$target/python/python.exe" 2>&1 | Tee-Object installer-build/windows-runtime-smoke.log
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows smoke test failed' }
           Copy-Item $exe installer-build/
           $name = "GroveSetup-$version.exe"
           $hash = (Get-FileHash "installer-build/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path "installer-build/$name.sha256" -Value "$hash  $name" -Encoding ascii
+          } catch {
+            Stop-Transcript
+            $detail = ($_ | Out-String) + (Get-Content installer-build/windows-smoke.log -Tail 12 | Out-String)
+            if (Test-Path installer-build/windows-runtime-smoke.log) { $detail += (Get-Content installer-build/windows-runtime-smoke.log -Tail 65 | Out-String) }
+            $detail = $detail.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Output "::error::$detail"
+            exit 1
+          }
+          Stop-Transcript
       - name: Install and test on Linux ARM64
         if: matrix.platform == 'pi'
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          exec > >(tee installer-build/pi-smoke.log) 2>&1
+          trap 'python ai-model-deliverables/packaging/report_failure.py installer-build/pi-smoke.log' ERR
           version='${{ inputs.version }}'
           sh -n ai-model-deliverables/packaging/pi/install-pi.sh
           sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --dry-run

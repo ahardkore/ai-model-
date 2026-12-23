@@ -37,6 +37,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          Start-Transcript -Path installer-build/windows-smoke.log
+          try {
           $version = '${{ inputs.version }}'
           $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -File | Select-Object -First 1
           if (-not $iscc) { throw 'Inno Setup compiler not found' }
@@ -52,11 +54,21 @@ jobs:
           $name = "GroveSetup-$version.exe"
           $hash = (Get-FileHash "installer-build/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path "installer-build/$name.sha256" -Value "$hash  $name" -Encoding ascii
+          } catch {
+            Stop-Transcript
+            $detail = ($_ | Out-String) + (Get-Content installer-build/windows-smoke.log -Tail 45 | Out-String)
+            $detail = $detail.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Output "::error::$detail"
+            exit 1
+          }
+          Stop-Transcript
       - name: Install and test on Linux ARM64
         if: matrix.platform == 'pi'
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          exec > >(tee installer-build/pi-smoke.log) 2>&1
+          trap 'python -c "from pathlib import Path; s=Path("installer-build/pi-smoke.log").read_text()[-10000:]; print("::error::"+s.replace("%","%25").replace(chr(10),"%0A").replace(chr(13),"%0D"))"' ERR
           version='${{ inputs.version }}'
           sh -n ai-model-deliverables/packaging/pi/install-pi.sh
           sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --dry-run

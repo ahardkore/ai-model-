@@ -129,7 +129,7 @@ if [ "$approved" -eq 0 ]; then
 fi
 
 # ---- apply -------------------------------------------------------------------
-mkdir -p "$home/versions" "$home/data"
+mkdir -p "$home/versions" "$home/data" "$home/data/grove-data"
 if [ -d "$target" ]; then
   printf 'version %s is already in place; keeping it\n' "$version"
 else

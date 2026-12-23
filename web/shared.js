@@ -67,6 +67,7 @@ async function requestJSON(
 }
 const readActions = new Set([
   "history",
+  "historyPage",
   "due",
   "project",
   "codeInfo",
@@ -100,3 +101,12 @@ function downloadFile(name, content, type) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// Dialog CSS downloads without blocking the chat shell's first render.
+function enableDialogStyles() {
+  $("dialogStyles").media = "all";
+}
+document.addEventListener("click", enableDialogStyles, {
+  capture: true,
+  once: true,
+});

@@ -1,7 +1,7 @@
 """One local trainer, versioned exports, and a resumable working checkpoint."""
 import json
 import os
-import fcntl
+import file_locks as fcntl
 import re
 import subprocess
 import sys
@@ -83,7 +83,14 @@ class Studio:
             manifest = self.root / (name + '.job.json')
             if not manifest.exists():
                 continue
-            metadata = json.loads(manifest.read_text())
+            try:
+                metadata = json.loads(manifest.read_text())
+                if not isinstance(metadata, dict):
+                    raise ValueError('Expected a manifest object')
+            except (OSError, ValueError) as error:
+                # Preserve damaged manifests for inspection; recover other runs.
+                warnings.warn(f'Ignoring unreadable run manifest {manifest.name}: {error}')
+                continue
             pending = self.root / (name + '.partial')
             output = self.root / (name + '.npz')
             best = self.root / (name + '.best')

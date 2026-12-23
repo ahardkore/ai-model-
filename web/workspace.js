@@ -48,7 +48,10 @@ function projectView(d) {
       box = make("input");
     box.type = "checkbox";
     box.checked = !!done;
-    box.onchange = () => projectRequest("toggleTask", { id });
+    box.onchange = () => {
+      box.disabled = true;
+      projectRequest("toggleTask", { id, done: box.checked }).finally(() => { box.disabled = false; });
+    };
     const label = make("span", body);
     if (done) label.style.textDecoration = "line-through";
     line.append(box, label, make("small", due || "#" + id));
@@ -267,6 +270,7 @@ $("hub").addEventListener("close", () => {
   }
 });
 function openHub(id) {
+  enableDialogStyles();
   currentProject = null;
   // Do not show the previous workspace's records while fresh data is loading.
   for (const target of ["overview", "taskList", "entryList", "turnList"])

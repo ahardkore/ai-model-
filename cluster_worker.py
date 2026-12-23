@@ -1,0 +1,239 @@
+"""Explicitly enrolled Grove worker. Fixed isolated-test and local-inference jobs.
+
+No remote shell, package installation, model download, deployment or host-admin
+API. TLS is required except on loopback. Configure only on machines you own or
+administer. Container isolation does not guarantee host-kernel security.
+"""
+import argparse
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import ssl
+import socket
+from tempfile import TemporaryDirectory
+import threading
+
+from autonomy_control import checkpoint, read_control
+from code_workspace import CodeWorkspace, MAX_FILE, _parts
+
+MAX_BODY = 3*1024*1024
+
+
+def validate_job(job, models):
+    if not isinstance(job, dict) or job.get('kind') not in ('tests', 'inference'):
+        raise ValueError('Unsupported job: only isolated tests and configured model inference are available')
+    if job['kind'] == 'tests':
+        if 'image_id' in job:
+            import re
+            if not isinstance(job['image_id'],str) or not re.fullmatch('sha256:[a-f0-9]{64}',job['image_id']):
+                raise ValueError('Invalid expected test image identity')
+        files = job.get('files')
+        if not isinstance(files, dict) or not 1 <= len(files) <= 200:
+            raise ValueError('Supply 1–200 selected text files')
+        total = 0
+        for name, content in files.items():
+            _parts(name)
+            if not isinstance(content, str):
+                raise ValueError('Files must contain text')
+            size = len(content.encode('utf8'))
+            total += size
+            if size > MAX_FILE or total > 2*1024*1024:
+                raise ValueError('Test snapshot exceeds existing runner limits')
+        names = set(files)
+        for name in names:
+            parts=name.split('/')
+            if any('/'.join(parts[:i]) in names for i in range(1,len(parts))):
+                raise ValueError('File/directory conflict')
+    else:
+        if job.get('model') not in models:
+            raise ValueError('Model is not enabled by this worker owner')
+        if any(not isinstance(job.get(key),str) for key in ('question','policy')):
+            raise ValueError('Inference needs question and policy text')
+        if len((job['question']+job['policy']).encode())>32000:
+            raise ValueError('Inference input exceeds 32 KiB')
+    return job
+
+
+class Worker:
+    def __init__(self, root, models=(), inference=None, tests=None):
+        self.root=Path(root).resolve()
+        self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
+        self.models=tuple(models)
+        self.slot=threading.Lock()
+        self.inference=inference
+        self.tests=tests
+        from worker_queue import WorkerQueue
+        self.queue=WorkerQueue(self.root, self.execute)
+        self.certificate=None
+
+    def capabilities(self):
+        from improvement_planner import host_profile
+        from code_runner import available
+        ready,_=available()
+        from worker_preflight import local
+        preflight=local(self.root,self.models,self.certificate)
+        return dict(protocol=1, host=host_profile(self.root), preflight=preflight, models=list(self.models),
+                    tests=ready and preflight['image_ready'], busy=self.slot.locked(),
+                    paused=read_control(self.root)['paused'],
+                    jobs=['tests','inference'], durable_jobs=True, queue=self.queue.health(), administration=False)
+
+    def execute(self, job):
+        validate_job(job,self.models)
+        checkpoint(self.root)
+        if not self.slot.acquire(blocking=False):
+            raise ValueError('Worker is busy; no job was started')
+        try:
+            checkpoint(self.root)
+            if job['kind']=='inference':
+                if self.inference is None:
+                    from ollama88 import complete
+                    call=complete
+                else:
+                    call=self.inference
+                answer=call(job['model'],job['question'],job['policy'],[],4096,max_tokens=2048)
+                return dict(content=answer)
+            with TemporaryDirectory(prefix='job-',dir=self.root) as folder:
+                root=Path(folder)
+                for name,text in job['files'].items():
+                    target=root/name
+                    target.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+                    target.write_text(text,encoding='utf8')
+                    target.chmod(0o600)
+                workspace=CodeWorkspace(str(root))
+                try:
+                    checkpoint(self.root)
+                    if self.tests is None:
+                        from code_runner import run_tests,pin_image
+                        image=pin_image()
+                        if job.get('image_id',image)!=image:
+                            raise ValueError('Owner-configured test image changed; no tests started')
+                        return run_tests(workspace,image_id=image)
+                    return self.tests(workspace)
+                finally:
+                    workspace.close()
+        finally:
+            self.slot.release()
+
+
+def make_handler(worker, token):
+    class Handler(BaseHTTPRequestHandler):
+        worker_instance=worker
+        def log_message(self,*args):
+            pass  # Never log Authorization or submitted source/prompts.
+
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(15)
+
+        def reply(self, code, data):
+            raw=json.dumps(data,allow_nan=False).encode()
+            self.send_response(code)
+            self.send_header('Content-Type','application/json')
+            self.send_header('Content-Length',str(len(raw)))
+            self.send_header('Cache-Control','no-store')
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def authorized(self):
+            received=self.headers.get('Authorization','')
+            if not hmac.compare_digest(received.encode(), ('Bearer '+token).encode()):
+                self.reply(401,dict(error='Worker authentication required'))
+                return False
+            return True
+
+        def do_GET(self):
+            if not self.authorized():return
+            if self.path.startswith('/v1/jobs/'):
+                try:
+                    return self.reply(200,worker.queue.status(self.path[len('/v1/jobs/'):]))
+                except ValueError as error:
+                    return self.reply(400,dict(error=str(error)))
+            if self.path!='/v1/capabilities':return self.reply(404,dict(error='Unknown endpoint'))
+            self.reply(200,worker.capabilities())
+
+        def do_POST(self):
+            if not self.authorized():return
+            if self.path!='/v1/jobs':return self.reply(404,dict(error='Unknown endpoint'))
+            try:
+                if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Encoding'):
+                    raise ValueError('Unsupported request encoding')
+                length=int(self.headers.get('Content-Length','0'))
+                if not 0<length<=MAX_BODY:raise ValueError('Invalid job size')
+                raw=self.rfile.read(length)
+                if len(raw)!=length:raise ValueError('Incomplete job')
+                data=json.loads(raw)
+                if isinstance(data,dict) and 'job_id' in data:
+                    identifier=data.pop('job_id')
+                    validate_job(data,worker.models)
+                    checkpoint(worker.root)
+                    return self.reply(200,worker.queue.submit(identifier,data))
+                result=worker.execute(data)
+                self.reply(200,dict(result=result))
+            except (ValueError, OSError) as error:
+                self.reply(400,dict(error=str(error)))
+            except Exception:
+                self.reply(500,dict(error='Worker job failed; inspect the worker locally'))
+    return Handler
+
+
+class WorkerServer(ThreadingHTTPServer):
+    daemon_threads=True
+    def __init__(self,*args,**kwargs):
+        if ':' in args[0][0]:
+            self.address_family=socket.AF_INET6
+        self.connections=threading.BoundedSemaphore(8)
+        super().__init__(*args,**kwargs)
+
+    def server_close(self):
+        super().server_close()
+        if hasattr(self.RequestHandlerClass,'worker_instance'):
+            self.RequestHandlerClass.worker_instance.queue.close()
+
+    def process_request(self,request,address):
+        if not self.connections.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request,address)
+        except BaseException:
+            self.connections.release()
+            raise
+
+    def process_request_thread(self,*args):
+        try:super().process_request_thread(*args)
+        finally:self.connections.release()
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bind',default='127.0.0.1')
+    parser.add_argument('--port',type=int,default=8091)
+    parser.add_argument('--state',type=Path,default=Path('grove-data/worker'))
+    parser.add_argument('--token-env',default='GROVE_WORKER_TOKEN')
+    parser.add_argument('--model',action='append',default=[],help='Explicit installed Ollama model tag; repeatable')
+    parser.add_argument('--cert',type=Path)
+    parser.add_argument('--key',type=Path)
+    args=parser.parse_args()
+    token=os.environ.get(args.token_env,'')
+    if len(token)<32 or not token.isascii() or any(c.isspace() for c in token):
+        parser.error('Set a private random ASCII worker token of at least 32 characters in the named environment variable')
+    if bool(args.cert)!=bool(args.key):parser.error('Supply both --cert and --key')
+    if args.bind not in ('127.0.0.1','::1','localhost') and not args.cert:
+        parser.error('Non-loopback worker listeners require TLS --cert and --key')
+    from cpu_policy import configure_cpu_threads, lower_background_priority
+    configure_cpu_threads();lower_background_priority()
+    worker=Worker(args.state,args.model)
+    worker.certificate=args.cert
+    server=WorkerServer((args.bind,args.port),make_handler(worker,token))
+    if args.cert:
+        context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version=ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(args.cert,args.key)
+        server.socket=context.wrap_socket(server.socket,server_side=True)
+    try:server.serve_forever()
+    finally:server.server_close()
+
+
+if __name__=='__main__':main()

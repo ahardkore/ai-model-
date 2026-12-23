@@ -146,3 +146,64 @@ Internet controls in Library require per-search confirmation and use the normal
 chat request path. The backend remains the authority for the internet opt-in;
 preview state disables the search button. Source text is displayed with the
 same textContent-only rendering as other answers, not injected as HTML.
+
+
+## Deferred Studio control setup
+
+Training dimension inputs, preset/input handlers and the initial parameter
+estimate are initialized once when either Studio launcher is first used.
+Ordinary chat startup does not construct those inputs or calculate that estimate.
+Reopening Studio preserves edits and does not duplicate controls. Existing
+lightweight status updates, job recovery and chat behavior are unchanged.
+This reduces eager browser work; no target-device timing improvement is claimed.
+
+Saved-job recovery reserves its controls immediately, but waits to send its
+initial polling requests until an animation frame followed by a timer task.
+Status and history requests start first. A 250 ms timer fallback permits recovery
+when animation frames are suspended; it is not a wait for history/status to
+finish. Recovery keeps the saved job's original session and does not replay job
+creation requests. Active operations started by the user are not deferred.
+
+## Additional startup delivery safeguards
+
+- Writing and Coding dialogs live in inert templates until their first launch.
+  The loader hydrates each once before loading scripts; retries reuse that DOM.
+  Studio/Hub markup remains eager because existing recovery/status handlers use it.
+- `dialog.css` contains shared dialog presentation. It downloads with print media
+  without blocking the chat shell, and switches to screen presentation on first
+  interaction or a programmatic launcher. Core layout/responsive styles remain
+  in `dashboard.css`.
+- Production HTML references content-versioned asset URLs. Versioned assets are
+  process-lifetime snapshots with private immutable browser caching; their
+  server routes still require authentication. Unversioned compatibility routes
+  retain revalidation. Restart the server after editing frontend assets so the
+  shell and snapshot versions update together. API/history responses remain
+  no-store. This trades a small, bounded asset read/snapshot at server startup
+  for fewer transfers/revalidation round trips on repeat visits.
+- Initial chat responses were already limited to six turns. The new earlier
+  messages control uses six-turn ID-cursor pages, prepends text-only bubbles,
+  and discards results after workspace/main-conversation changes. No saved
+  conversation data is truncated or removed by pagination.
+- Real-server tests enforce deliberately generous ceilings: 15 seconds to chat
+  readiness, 10 initial script/link resources, and 150 KiB encoded resource
+  bodies. They also ensure editor scripts/DOM and Studio inputs are absent from
+  initial active state. These are CI regression guards, not Pi benchmarks or
+  measured speedup claims. Initial HTML itself still contains template text.
+
+The Electronics topic uses the data-only `electronics_catalog.py` catalog
+returned by the existing authenticated `/stem` endpoint. It is fetched on panel
+open, not initial page load. Labels/examples/hints are rendered with DOM text
+APIs; calculation submissions remain explicit `/science electronics` requests
+through normal chat/session handling. The backend—not catalog hints—is the
+source of input validation. Catalog unit tests execute every example against
+the real calculator, and a real-server browser test covers loaded-divider input
+and results without route mocks. No additional eager script is introduced.
+
+STEM feedback: `stemFeedback` is an alert region separate from the operation's
+assumptions/hint. Required-field validation does not replace backend validation.
+Blank inputs are rejected locally; backend unit/domain/range failures remain
+visible in chat and do not reset calculator fields. The on-demand catalog uses
+one in-flight request, validates base/optional catalog shapes, and clears failed
+loads for an explicit close/reopen retry. No model request is retried as part of
+catalog recovery. Browser coverage includes malformed-catalog recovery, retained
+values, local blank-input rejection and real-server unit-error correction.

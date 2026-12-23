@@ -46,6 +46,17 @@ if (location.hostname.endsWith(".e2b.app")) {
   }
   $("session").value = session;
 }
-resumeJobs();
+// Give essential status/history requests priority over saved-job polling.
+// A timer fallback also releases recovery in background tabs without animation frames.
+const startupRecoveryReady = new Promise((resolve) => {
+  const fallback = setTimeout(resolve, 250);
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      clearTimeout(fallback);
+      resolve();
+    }, 0),
+  );
+});
 refresh().finally(scheduleStatus);
 run("history");
+resumeJobs(startupRecoveryReady);

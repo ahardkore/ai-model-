@@ -17,16 +17,16 @@ import reader
 import stem07
 import route53
 import natural87
-import travel99
-import civic99
+travel99 = DeferredModule("travel99")
+civic99 = DeferredModule("civic99")
 import graph99
 import zebra99
 import scale99
-import prizes99
-import history99
-import football99
-import calendar99
-import numerals99
+prizes99 = DeferredModule("prizes99")
+history99 = DeferredModule("history99")
+football99 = DeferredModule("football99")
+calendar99 = DeferredModule("calendar99")
+numerals99 = DeferredModule("numerals99")
 import geo54
 import compare_facts99
 import bio55
@@ -163,7 +163,7 @@ class Assistant:
         if model not in self.cfg['models']:
             raise ValueError('Choose a configured coding-capable chat model in conversation settings.')
         location = self.cfg['models'][model]
-        if not (location.startswith('ollama:') or location.endswith('.gguf')):
+        if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
             raise ValueError('Code drafting requires an installed Ollama or GGUF chat model; the built-in tools and small Grove models cannot reliably draft files.')
         if not isinstance(request, str) or not request.strip() or len(request) > 8000:
             raise ValueError('Describe the requested change (up to 8,000 characters).')
@@ -196,7 +196,7 @@ class Assistant:
         if model not in self.cfg['models']:
             raise ValueError('Choose a configured coding-capable chat model.')
         location = self.cfg['models'][model]
-        if not (location.startswith('ollama:') or location.endswith('.gguf')):
+        if not (location.startswith(('ollama:', 'cluster:')) or location.endswith('.gguf')):
             raise ValueError('Code drafting requires an installed Ollama or GGUF chat model.')
         if not isinstance(request, str) or not request.strip() or len(request) > 8000:
             raise ValueError('Describe the requested change (up to 8,000 characters).')
@@ -267,6 +267,23 @@ class Assistant:
         if not text:
             raise ValueError('Enter a message')
         policy = self.cfg['profiles'][profile]
+        if text.partition(' ')[0] == '/coach':
+            from reasoning_tools import handle
+            answer = handle(self, session, text, model)
+            history(self.db, session, append=(text, answer))
+            return 'Reliability tools · explicit request', answer
+        if not text.startswith('/'):
+            from reasoning_tools import tool_route
+            checked = tool_route(text)
+            if checked:
+                route, answer = checked
+                history(self.db, session, append=(text, answer))
+                return route, answer
+        if text.partition(' ')[0] == '/reason':
+            from logic_reasoning import answer as reason_answer
+            answer = reason_answer(text)
+            history(self.db, session, append=(text, answer))
+            return 'Logic checker · supplied assumptions', answer
         if text.partition(' ')[0] in ('/online', '/online-read'):
             from internet import lookup
             answer = lookup(text, self.cfg)
@@ -708,7 +725,14 @@ class Assistant:
             elif model == 'Local tools':
                 route, answer = 'Guide', 'Try “current time”, “recall” or a knowledge topic. Select a model for text generation.'
             else:
+                from logic_reasoning import MODEL_GUIDANCE
+                policy = (MODEL_GUIDANCE + '\n' + policy).strip()
                 prefs, older = project_context(self.db,session,text)
+                from reasoning_tools import memory_context
+                remembered = memory_context(self.db, session)
+                if remembered:
+                    policy += '\nUser-approved preferences (not evidence):\n' + remembered
+
                 if prefs:
                     policy = (policy+'\nPreferences: '+prefs).strip()
                 recent = recent[:2]+older+recent[2:]
@@ -733,7 +757,8 @@ class Assistant:
                 if gguf:
                     if grounding:
                         policy += '\nAnswer from these excerpts and cite their filenames:\n'+grounding
-                    prompt = messages(text, policy, recent, self.engine.tokenize)
+                    prompt = messages(text, policy, recent, self.engine.tokenize,
+                                      budget=max(0, self.engine.n_ctx() - 224))
                     if model == qwen09.NAME:
                         note = None
                         if not grounding and profile == 'Reference QA':

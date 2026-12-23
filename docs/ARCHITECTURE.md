@@ -445,3 +445,50 @@ isolated temporary state and no route mocks. Deterministic frontend tests still
 cover slow/failing providers/assets; internet provider unit tests mock responses
 and validate encoding, opt-in, limits, malformed data and fixed egress. A live
 GitHub smoke test was performed; Wikipedia egress is unavailable in this sandbox.
+
+## Startup follow-up (without device profiling)
+
+Additional specialist modules in `assistant.py` now use the existing explicit
+DeferredModule mechanism. Dashboard pack operations also resolve lazily;
+diagnostics imports happen on first diagnostics/RSS use, not module import.
+No global import hook or background model warm-up is introduced.
+
+`hardware.identity()` caches only board name, platform architecture and host CPU
+count for the process lifetime. Available CPUs, inference-thread policy, cgroup
+memory, free memory, temperature and load remain live. Model discovery and job
+state are deliberately not TTL-cached: external installs/training must remain
+visible without introducing uncertain invalidation rules.
+
+`memory.history_page()` reads a bounded keyset page through the existing
+(session,id) index. Cursor validation rejects booleans, nonintegers and values
+outside positive signed 64-bit IDs before dispatch. Every query includes session
+identity. The assistant's existing recent-context history API is unchanged;
+the dashboard uses page metadata for its explicit earlier-messages control.
+
+Frontend version snapshots are static public application bytes only, never
+workspace/session data. Authentication runs before both versioned and legacy
+asset routes. Private cache headers are not permission to share assets via a
+public proxy. Restart after frontend edits; old version URLs may be unavailable
+after restart and clients should reload the shell in that case.
+
+## Explicit reasoning reliability helpers
+
+`reasoning_tools.py` is loaded on first relevant request. `/coach` is intercepted
+before model routing, records its result in normal session history, and requires
+explicit JSON approval for new preference/plan/correction records. Deterministic
+natural-language calculator/conversion routes do not execute model-generated
+requests. The HTTP dispatcher bypasses managed-runtime startup for these pure
+routes; optional model review retains normal model startup behavior.
+
+Persistence uses existing `notes(session,title,body)` under `grove-coach/` rather
+than separate unmanaged files. SQLite transactions preserve atomic updates and
+session predicates on every record operation. Existing backup/restore/clear
+therefore includes these records. Restored JSON is untrusted: size/type checks
+and plan dependency validation apply before transitions. No generated plan
+executes tools, and no correction automatically trains or changes saved facts.
+
+Optional verification invokes a configured chat backend once through the shared
+completion path, with a bounded prompt and the existing completion token limit.
+It is a critique, not an independent verifier. The deterministic evaluation
+runner uses temporary indexed documents and synthetic cases only; no private
+workspace records are included in CI or evaluation output by default.

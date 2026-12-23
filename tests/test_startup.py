@@ -83,7 +83,7 @@ class Startup(unittest.TestCase):
                 code, headers, body = asset.response('gzip')
                 self.assertEqual(code, 200)
                 self.assertTrue(gzip.decompress(body))
-                expected = 'text/css' if url.endswith('.css') else 'text/javascript'
+                expected = 'text/css' if url.split('?')[0].endswith('.css') else 'text/javascript'
                 self.assertTrue(headers['Content-Type'].startswith(expected))
                 self.assertEqual(asset.response('gzip', headers['ETag'])[0], 304)
 
@@ -121,8 +121,8 @@ class Startup(unittest.TestCase):
         parser = Assets()
         parser.feed(Path('dashboard.html').read_text())
         self.assertEqual(parser.scripts, [f'/assets/{name}.js' for name in dashboard_assets.SCRIPTS])
-        self.assertEqual(parser.styles, ['/assets/dashboard.css'])
-        self.assertEqual(set(parser.scripts + parser.styles) | {f'/assets/{name}.js' for name in dashboard_assets.OPTIONAL_SCRIPTS}, set(dashboard_assets.dashboard_assets))
+        self.assertEqual(parser.styles, ['/assets/dashboard.css', '/assets/dialog.css'])
+        self.assertEqual(set(parser.scripts + parser.styles) | {f'/assets/{name}.js' for name in dashboard_assets.OPTIONAL_SCRIPTS}, {url.split('?')[0] for url in dashboard_assets.dashboard_assets})
         self.assertTrue(set(parser.scripts).isdisjoint({f'/assets/{name}.js' for name in dashboard_assets.OPTIONAL_SCRIPTS}))
         self.assertTrue(all(parser.deferred))
         self.assertEqual(dashboard_assets.SCRIPTS[0], 'shared')

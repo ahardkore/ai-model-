@@ -154,7 +154,7 @@ def main():
         from memory import history, messages
         recent = history(args.memory, args.session) if args.memory else []
         policy = Path(args.policy).read_text() if args.policy else ''
-        prompt = messages(args.input, policy, recent, llm.tokenize)
+        prompt = messages(args.input, policy, recent, llm.tokenize, budget=max(0, llm.n_ctx() - 224))
         answer = []
         for chunk in llm.create_chat_completion(messages=prompt, stream=True, max_tokens=128, **sampling):
             piece = chunk['choices'][0]['delta'].get('content') or ''

@@ -3,7 +3,8 @@ import base64
 import binascii
 import hmac
 from urllib.parse import urlsplit
-import packs08
+from deferred_module import DeferredModule
+packs08 = DeferredModule("packs08")
 import json
 import os
 from cpu_policy import configure_cpu_threads
@@ -16,7 +17,14 @@ from pathlib import Path
 from assistant import Assistant, history
 from hardware import report
 from workspace import project
-from diagnostics import check, rss
+def check(*args, **kwargs):
+    from diagnostics import check as run_check
+    return run_check(*args, **kwargs)
+
+
+def rss(pid):
+    from diagnostics import rss as read_rss
+    return read_rss(pid)
 from time import perf_counter, monotonic
 from studio import Studio
 from tools import due_reminders
@@ -211,12 +219,50 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 shutil.copyfileobj(file, self.wfile)
             return
+        if self.path == '/cluster/worker.zip':
+            if args.preview:
+                return self.reply(dict(error='Cluster setup is unavailable in shared preview'),403)
+            from io import BytesIO
+            import zipfile
+            from cluster_setup import WORKER_FILES, HERE
+            stream=BytesIO()
+            with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
+                for name in WORKER_FILES:
+                    archive.write(HERE/name,name)
+                archive.writestr('START-HERE.txt','Unpack into a permanent folder on your chosen Pi. Run: python3 cluster_setup.py\nThe guided setup needs Python 3.10+, OpenSSL, and a systemd user manager. Docker/test images and Ollama/models must already be provisioned for those capabilities. No automatic downloads.\n')
+            raw=stream.getvalue()
+            self.send_response(200)
+            self.send_header('Content-Type','application/zip')
+            self.send_header('Content-Disposition','attachment; filename="grove-worker.zip"')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(raw)))
+            self.end_headers();self.wfile.write(raw)
+            return
+        if self.path == '/autonomy/settings':
+            if args.preview:
+                return self.reply(dict(disabled=True,message='Idle autonomy settings are local-only'))
+            from autonomy_settings import load
+            from improvement_planner import task_id
+            from autonomy_briefing import briefing, scheduler_status
+            try:
+                plan=json.loads((Path(__file__).resolve().parent/'improvement.json').read_text())
+                return self.reply(dict(settings=load(studio.root,plan),
+                                  briefing=briefing(studio.root/'improvement'),
+                                  scheduler=scheduler_status(studio.root/'improvement'),
+                                  tasks=[dict(id=task_id(task),label=', '.join(task['targets'])) for task in plan['tasks']]))
+            except (OSError,ValueError,KeyError,TypeError) as error:
+                return self.reply(dict(error='Autonomy settings unavailable: '+str(error)),400)
+        if self.path == '/activity':
+            from activity_view import snapshot
+            return self.reply(snapshot(studio.root, args.preview))
         if self.path == '/packs':
             return self.reply(packs08.inventory(bot.packs))
         if self.path == '/stem':
             from science07 import FORMULAS,BIO
+            from electronics_catalog import CATALOG
+            from subject_tools import CATALOG as SUBJECTS
             return self.reply(dict(formulas={name:dict(inputs=spec,unit=unit,rule=rule)
-                                   for name,(spec,unit,rule,_) in FORMULAS.items()},biology=list(BIO)))
+                                   for name,(spec,unit,rule,_) in FORMULAS.items()},biology=list(BIO),electronics=CATALOG,subjects=SUBJECTS))
         if self.path == '/diagnostics':
             return self.reply(check(cfg,args.preview))
         if self.path in ('/status', '/status?details=0'):
@@ -280,8 +326,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise RequestValidationError('request', 'Expected valid JSON.') from error
             req = validate_request(payload, globals().get("cfg"))
             action = req.get('action')
+            if globals().get('idle_runtime_enabled') and action not in ('history','historyPage','due','bookJob','analysisJob','evaluationJob','chatModelJob'):
+                from idle_autonomy import note_activity
+                note_activity(studio.root)
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
-                          'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due'):
+                          'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
+                          'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -310,6 +360,44 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, req):
         action, session = req['action'], req['session']
+        if action in ('pauseAutonomy', 'resumeAutonomy', 'directAutonomy'):
+            if args.preview:
+                raise ValueError('Autonomy controls are unavailable in shared preview')
+            from autonomy_control import update_control
+            result = update_control(studio.root/'improvement',
+                       paused=True if action == 'pauseAutonomy' else False if action == 'resumeAutonomy' else None,
+                       instruction=req.get('instruction') if action == 'directAutonomy' else None)
+            return self.reply(dict(owner_control=result))
+        if action == 'userActivity':
+            return self.reply(dict(recorded=True))
+        if action == 'saveAutonomySettings':
+            if args.preview:
+                raise ValueError('Idle goals are unavailable in shared preview')
+            from autonomy_settings import save,SettingsConflict
+            plan=json.loads((Path(__file__).resolve().parent/'improvement.json').read_text())
+            try:
+                return self.reply(dict(settings=save(studio.root,req.get('settings'),plan)))
+            except SettingsConflict as error:
+                return self.reply(dict(error=str(error),conflict=True),409)
+        if action in ('checkWorkers','scanWorkers'):
+            if args.preview:
+                raise ValueError('Network checks are unavailable in shared preview')
+            from network_workers import check, scan
+            result = (check(Path(__file__).resolve().parent) if action == 'checkWorkers' else
+                      scan(req.get('cidr'),req.get('port',8091)))
+            return self.reply(result)
+        if action == 'enrollWorker':
+            if args.preview:
+                raise ValueError('Worker enrollment is unavailable in shared preview')
+            from cluster_onboarding import enroll
+            try:
+                result=enroll(req, Path(__file__).resolve().parent, Path.home())
+            except Exception:
+                raise ValueError('Enrollment could not complete. Check the private join file, existing identity and local permissions. Partial enrollment may be retained; reimporting the same identity is safe.') from None
+            return self.reply(result)
+        if action == 'historyPage':
+            from memory import history_page
+            return self.reply(history_page(bot.db, session, req.get('before')))
         if action == 'releaseModel':
             if args.preview:
                 raise ValueError('Model release is disabled in shared preview')
@@ -319,8 +407,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(dict(message='Local inference and cached speech models released. Ollama models use their own keep-alive policy. No model files or conversations were deleted.'))
         # A finished setup can outlive its initiating tab. Restart Grove's
         # runtime on demand if the setup worker or prior dashboard stopped it.
-        explicit_internet = action == 'ask' and isinstance(req.get('text'), str) and req['text'].strip().partition(' ')[0] in ('/online', '/online-read')
-        if not args.preview and not explicit_internet and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
+        local_lookup = action == 'ask' and isinstance(req.get('text'), str) and req['text'].strip().partition(' ')[0] in ('/online', '/online-read', '/reason', '/coach')
+        if local_lookup and req['text'].strip().startswith('/coach verify '):
+            try:
+                local_lookup = not json.loads(req['text'].strip()[14:]).get('model_check', False)
+            except (ValueError, AttributeError):
+                pass
+        if action == 'ask' and not local_lookup:
+            from reasoning_tools import tool_route
+            local_lookup = tool_route(req['text']) is not None
+        if not args.preview and not local_lookup and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'):
             import chat_model_setup
             model = req.get('model')
             if isinstance(model, str) and any(model == name and cfg['models'].get(name) == 'ollama:' + tag
@@ -356,7 +452,11 @@ class Handler(BaseHTTPRequestHandler):
         if action in ('analysisJob','cancelAnalysisJob'):
             return self.reply(analysis_jobs.get(req['job'], session, cancel=action == 'cancelAnalysisJob'))
         if action in ('evaluationJob','cancelEvaluationJob'):
-            return self.reply(evaluation_jobs.get(req['job'], session, cancel=action == 'cancelEvaluationJob'))
+            result=evaluation_jobs.get(req['job'], session, cancel=action == 'cancelEvaluationJob')
+            if action=='evaluationJob' and not args.preview and result.get('state')=='done':
+                from autonomy_store import Store
+                Store(studio.root/'improvement').intake_evaluation(result.get('report',{}),req['job'],failed=bool(result.get('error')))
+            return self.reply(result)
         if action in ('bookJob','cancelBookJob'):
             return self.reply(book_jobs.get(req['job'], session, cancel=action == 'cancelBookJob'))
         if action in ('project','saveEntry','removeEntry','addTask','toggleTask','removeTurn','backup','restore'):
@@ -439,8 +539,11 @@ class Handler(BaseHTTPRequestHandler):
             if req.get('speak') and cfg.get('speaker'):
                 from devices import speak
                 speak(answer)
-        turns = history(bot.db, session, clear=action=='clear')
-        self.reply(dict(turns=turns[::-1], route=route, token_probability=bot.token_probability if route else None))
+        if action == 'clear':
+            history(bot.db, session, clear=True)
+        from memory import history_page
+        page = history_page(bot.db, session)
+        self.reply(dict(**page, route=route, token_probability=bot.token_probability if route else None))
 
 
 if __name__ == '__main__':
@@ -488,11 +591,30 @@ if __name__ == '__main__':
     bot = Assistant(cfg, 'preview.db' if args.preview else 'assistant.db')
     from model_lifecycle import idle_seconds, start_reaper
     stop_reaper = start_reaper(bot, assistant_lock, idle_seconds())
+    idle_runtime_enabled = not args.preview
+    idle_stop = idle_thread = None
+    if idle_runtime_enabled:
+        from idle_autonomy import start
+        def foreground_busy():
+            if assistant_lock.locked():
+                return True
+            if not state_lock.acquire(blocking=False):
+                return True
+            try:
+                if studio.status(details=False).get('running'):
+                    return True
+            finally:
+                state_lock.release()
+            return any(manager.busy() for manager in (book_jobs,evaluation_jobs,analysis_jobs,chat_jobs))
+        idle_stop, idle_thread = start(Path(__file__).resolve().parent, root, busy=foreground_busy)
     server = BoundedHTTPServer(('0.0.0.0' if args.preview else '127.0.0.1', 8080), Handler)
     try:
         server.serve_forever()
     finally:
         stop_reaper.set()
+        if idle_stop:
+            idle_stop.set()
+            idle_thread.join(timeout=5)
         server.server_close()
         # A request thread can still be finishing: do not release its engine.
         if assistant_lock.acquire(blocking=False):

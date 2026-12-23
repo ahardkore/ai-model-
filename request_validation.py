@@ -10,16 +10,18 @@ class RequestValidationError(ValueError):
 
 
 ACTIONS = CODING_ACTIONS | frozenset({
-    'ask', 'listen', 'history', 'clear', 'releaseModel', 'writePassage',
+    'ask', 'listen', 'history', 'historyPage', 'clear', 'releaseModel', 'writePassage',
     'setupChatModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
     'bookJob', 'cancelBookJob', 'project', 'saveEntry', 'removeEntry', 'addTask',
     'toggleTask', 'removeTurn', 'backup', 'restore', 'installPack', 'removePack',
     'due', 'evaluate', 'compare', 'embedLibrary', 'index', 'readingExamples',
+    'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings',
     'feedback', 'train', 'stop', 'resume', 'profile',
 })
 MODEL_ACTIONS = frozenset({'ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'})
 _REQUIRED = {
+    'directAutonomy': ('instruction',),
     'ask': ('text', 'model', 'profile'), 'listen': ('model', 'profile'),
     'writePassage': ('model', 'instruction', 'notes', 'excerpt'),
     'setupChatModel': ('model_size',), 'evaluate': ('version',),
@@ -59,6 +61,8 @@ def validate_request(req, config=None):
     if not isinstance(action, str) or action not in ACTIONS:
         raise RequestValidationError('action', 'Choose a supported action.')
     validate_session(req.get('session'))
+    if 'before' in req and (type(req['before']) is not int or not 0 < req['before'] <= 9223372036854775807):
+        raise RequestValidationError('before', 'before must be a positive 64-bit turn identifier.')
     required = set(_REQUIRED.get(action, ()))
     if action.endswith('Job'):
         required.add('job')

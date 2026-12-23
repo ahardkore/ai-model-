@@ -316,7 +316,7 @@ class CodingWorkspaceTest(unittest.TestCase):
 class CodingRunnerTest(unittest.TestCase):
     def test_container_constraints_and_harness(self):
         command = code_runner.command('trusted-python:local', '/tmp/snapshot', 'test-name')
-        for flag in ('--pull=never', '--network=none', '--read-only', '--user=65534:65534', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64', '--memory=256m'):
+        for flag in ('--pull=never', '--network=none', '--read-only', f'--user={os.getuid() or 65534}:{os.getgid() or 65534}', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64', '--memory=256m'):
             self.assertIn(flag, command)
         self.assertIn('type=bind,src=/tmp/snapshot,dst=/project,readonly', command)
         self.assertNotIn('sh', command)

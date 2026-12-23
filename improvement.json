@@ -1,0 +1,37 @@
+{
+  "model": null,
+  "tasks": [
+    {
+      "goal": "Investigate one reproducible numeric-range edge case and correct it if justified. Preserve finite arithmetic behavior and legitimate zeros. Independent baseline tests are read-only. Return unchanged files if there is no evidence-backed correction.",
+      "targets": [
+        "numeric_range.py"
+      ],
+      "references": [
+        "test_improvement_numeric.py"
+      ]
+    },
+    {
+      "goal": "Investigate memory history pagination and prompt-budget correctness. Correct one reproducible defect if justified; preserve session isolation and public behavior. Independent tests and database module are read-only. Return unchanged files if no justified correction is found.",
+      "targets": [
+        "memory.py"
+      ],
+      "references": [
+        "database.py",
+        "test_improvement_memory.py"
+      ]
+    },
+    {
+      "goal": "Investigate public-source lookup parsing and transport error handling for a reproducible correctness issue. Preserve existing host restrictions, explicit opt-in behavior, deadlines, and approval policies. Tests are read-only; do not make network calls or add downloads. Return unchanged files if no justified correction is found.",
+      "targets": [
+        "internet.py"
+      ],
+      "references": [
+        "test_improvement_internet.py"
+      ]
+    }
+  ],
+  "autonomous_planner": true,
+  "max_attempts": 2,
+  "evidence_workflow": true,
+  "benchmark_repetitions": 3
+}

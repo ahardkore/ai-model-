@@ -33,7 +33,7 @@ def check_syntax(name, text):
         return 'Not checked (only Python and JSON syntax are checked).'
     try:
         if suffix == '.py':
-            ast.parse(text, filename=name)
+            compile(text, name, 'exec', dont_inherit=True)
         else:
             json.loads(text)
         return ('Python' if suffix == '.py' else 'JSON') + ' syntax OK; behavior was not tested.'
@@ -317,6 +317,7 @@ class CodeWorkspace:
                 raise ValueError('The file changed since review. Make a new proposal before applying.')
             os.replace(temp, parts[-1], src_dir_fd=directory, dst_dir_fd=directory)
             temp = None
+            os.fsync(directory)
             del self.pending[token]
             return name
         finally:

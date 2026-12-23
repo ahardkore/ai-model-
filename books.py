@@ -92,10 +92,17 @@ def sections(path,name,archive_limit=256*1024*1024):
 
 
 def docx_sections(stream):
-    for _,node in ET.iterparse(stream):
+    parents = []
+    for event, node in ET.iterparse(stream, events=('start', 'end')):
+        if event == 'start':
+            parents.append(node)
+            continue
         if node.tag.endswith('}p'):
             yield 'body',''.join(t.text or '' for t in node.iter() if t.tag.endswith('}t'))+'\n'
+            if len(parents) > 1:
+                parents[-2].remove(node)
             node.clear()
+        parents.pop()
 
 
 

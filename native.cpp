@@ -15,9 +15,15 @@ extern "C" void project(const float *x, const int8_t *weights, float *out,
     for (size_t i=0; i<rows; ++i, x+=width) {
         float peak=0;
         for (size_t k=0;k<width;++k) peak=std::max(peak,std::abs(x[k]));
+        bool finite=std::isfinite(scale);
+        for(size_t k=0;k<width;++k) finite=finite && std::isfinite(x[k]);
+        if(!finite){
+            std::fill(out+i*cols,out+(i+1)*cols,NAN);
+            continue;
+        }
         float step=peak/127.f;
         for (size_t k=0;k<width;++k)
-            q[k]=step ? static_cast<int8_t>(std::nearbyint(x[k]/step)) : 0;
+            q[k]=step ? static_cast<int8_t>(std::clamp(std::nearbyint(x[k]/step),-127.f,127.f)) : 0;
         const auto* activation=q.data();
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static) if(width*cols >= 262144)

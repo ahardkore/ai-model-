@@ -87,3 +87,11 @@ grove.so
 node_modules/
 playwright-report/
 test-results/
+
+# Local cluster inventory and enrollment configuration (never commit credentials).
+/cluster.json
+
+# Generated installer payloads and staging
+/installer-build/
+/ai-model-deliverables/packaging/windows/staging/
+/ai-model-deliverables/packaging/windows/dist/

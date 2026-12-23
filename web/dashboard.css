@@ -638,60 +638,6 @@ main {
 .notice {
   color: #9b4d31;
 }
-dialog {
-  width: min(680px, 94vw);
-  max-height: 90vh;
-  border: 1px solid #d6e4d5;
-  border-radius: 20px;
-  padding: 25px;
-  color: var(--ink);
-  box-shadow: 0 24px 80px #102d2540;
-}
-dialog::backdrop {
-  background: #102d2599;
-}
-dialog p {
-  font-size: 13px;
-  margin: 9px 0;
-}
-dialog .row {
-  margin: 10px 0;
-}
-dialog textarea {
-  margin: 7px 0;
-}
-dialog label {
-  margin: 12px 0;
-}
-dialog button {
-  white-space: normal;
-}
-dialog a {
-  font-size: 12px;
-}
-dialog hr {
-  border: 0;
-  border-top: 1px solid #e5ece3;
-  margin: 20px 0;
-}
-.dialog-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.dialog-head button {
-  margin-left: auto;
-}
-.dialog-lead {
-  max-width: 540px;
-}
-.dialog-section {
-  background: #f8faf6;
-  border: 1px solid #e8efe5;
-  border-radius: 14px;
-  padding: 16px;
-  margin-top: 16px;
-}
 #hub {
   width: min(760px, 96vw);
 }
@@ -932,3 +878,14 @@ dialog hr {
     display: none;
   }
 }
+
+/* Keep host controls usable without horizontal overflow on narrow screens. */
+@media (max-width: 720px) {
+  .topbar-inner { flex-wrap: wrap; }
+  .top-actions { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
+  .top-actions .connection { margin-right: auto; }
+}
+#idleGoalControls { min-width: 0; border: 1px solid #d5dfd4; border-radius: 10px; margin: 12px 0; }
+.idle-goal-row { min-width: 0; margin: 14px 0; padding: 12px; border: 1px solid #d5dfd4; border-radius: 8px; }
+.idle-goal-row input[type="text"], .idle-goal-row select { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+#idleGoalControls input[type="checkbox"] { width: auto; }

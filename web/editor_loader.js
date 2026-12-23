@@ -4,11 +4,13 @@ const editorAssets = new Map(),
 const editorDefinitions = {
   coding: {
     button: "openCode",
+    template: "codeTemplate",
     files: ["coding"],
     open: () => openCodingEditor(),
   },
   writing: {
     button: "openWriting",
+    template: "writingTemplate",
     files: ["writing_recovery", "writing"],
     open: () => openWritingEditor(),
   },
@@ -17,7 +19,9 @@ function loadEditorAsset(name) {
   if (editorAssets.has(name)) return editorAssets.get(name);
   const promise = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "/assets/" + name + ".js";
+    const url = "/assets/" + name + ".js";
+    const versions = $("assetVersions");
+    script.src = versions ? JSON.parse(versions.textContent)[url] || url : url;
     script.async = false;
     script.onload = () => resolve();
     script.onerror = () => {
@@ -35,6 +39,10 @@ function loadEditorAsset(name) {
   return promise;
 }
 function loadEditor(name) {
+  const template = $(editorDefinitions[name].template);
+  if (template) {
+    template.replaceWith(template.content.cloneNode(true));
+  }
   if (!editorLoads.has(name)) {
     const operation = (async () => {
       for (const asset of editorDefinitions[name].files)
@@ -64,6 +72,7 @@ function loadEditor(name) {
   ]).finally(() => clearTimeout(timer));
 }
 async function openOptionalEditor(name) {
+  enableDialogStyles();
   const definition = editorDefinitions[name],
     button = $(definition.button);
   if (button.disabled) return;

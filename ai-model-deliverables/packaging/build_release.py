@@ -19,12 +19,12 @@ import re
 import tarfile
 from pathlib import Path
 
-ENTRY_POINTS = ['dashboard', 'voice_service', 'grove_update']
+ENTRY_POINTS = ['dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'studio_train', 'gguf_worker', 'peripheral_process']
 BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
-STATIC = ['chat.html', 'dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp']
+STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improvement.json', 'requirements.txt', 'README.md']
 # Read at import time: packs08 reads packs/catalog.json; fetch11 (imported by teacher11, imported by assistant)
 # reads releases/v0.11/coder.json.
-STATIC_TREES = ['packs', 'releases/v0.11']
+STATIC_TREES = ['packs', 'releases/v0.11', 'releases/v0.32', 'web', 'docs']
 EXCLUDE_DIRS = {'experiments', 'releases', 'models', 'data', 'voice-venv', '__pycache__'}
 
 
@@ -42,9 +42,9 @@ def imports_of(path):
 def local_modules(source):
     """Module name -> (path, archive name). Top-level modules, then the bench folder (added to sys.path at run time)."""
     modules = {path.stem: (path, path.name) for path in source.glob('*.py')}
-    bench = source / BENCH
-    for path in bench.glob('*.py') if bench.exists() else []:
-        modules.setdefault(path.stem, (path, f'bench/{path.name}'))
+    for bench in (source/BENCH,source/'ai-model-deliverables/experiments-ai-model-patch/bench'):
+        for path in bench.glob('*.py') if bench.exists() else []:
+            modules.setdefault(path.stem,(path,path.name if path.stem=='grove_update' else f'bench/{path.name}'))
     return modules
 
 

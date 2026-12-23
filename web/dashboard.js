@@ -1,23 +1,5 @@
 /* Dashboard behavior. Classic deferred script: existing inline controls use its globals. */
 let busy = false;
-for (const [key, n] of Object.entries({
-  steps: 1500,
-  width: 32,
-  heads: 4,
-  layers: 1,
-  context: 32,
-  merges: 0,
-  kv: 4,
-})) {
-  let l = document.createElement("label");
-  l.textContent = key === "kv" ? "KV heads" : key;
-  let i = document.createElement("input");
-  i.id = key;
-  i.type = "number";
-  i.value = n;
-  l.append(i);
-  $("dims").append(l);
-}
 const presets = {
   Nano: [32, 2, 1, 64, 1],
   Micro: [64, 4, 2, 128, 1],
@@ -45,21 +27,46 @@ function estimate() {
     info +
     `${((8 * l * c * w * k) / h / 1024).toFixed(1)} KiB KV cache · ${((4 * h * l * c * c) / 1048576).toFixed(2)} MiB training attention scores (excludes gradients and other buffers)`;
 }
-$("preset").onchange = () => {
-  const vals = presets[value("preset")];
-  if (!vals) return;
-  ["width", "heads", "layers", "context", "kv"].forEach(
-    (id, i) => ($(id).value = vals[i]),
-  );
-  $("modern").checked = $("rope").checked = true;
-  estimate();
-};
-for (const id of ["corpus", "dims", "modern", "rope", "encoding"])
-  $(id).oninput = () => {
-    if (id !== "corpus") $("preset").value = "Custom";
+// Build training-only controls on first use, not during chat startup.
+let studioControlsInitialized = false;
+function initializeStudioControls() {
+  if (studioControlsInitialized) return;
+  for (const [key, n] of Object.entries({
+    steps: 1500,
+    width: 32,
+    heads: 4,
+    layers: 1,
+    context: 32,
+    merges: 0,
+    kv: 4,
+  })) {
+    let l = document.createElement("label");
+    l.textContent = key === "kv" ? "KV heads" : key;
+    let i = document.createElement("input");
+    i.id = key;
+    i.type = "number";
+    i.value = n;
+    l.append(i);
+    $("dims").append(l);
+  }
+  $("preset").onchange = () => {
+    const vals = presets[value("preset")];
+    if (!vals) return;
+    ["width", "heads", "layers", "context", "kv"].forEach(
+      (id, i) => ($(id).value = vals[i]),
+    );
+    $("modern").checked = $("rope").checked = true;
     estimate();
   };
-estimate();
+  for (const id of ["corpus", "dims", "modern", "rope", "encoding"])
+    $(id).oninput = () => {
+      if (id !== "corpus") $("preset").value = "Custom";
+      estimate();
+    };
+  estimate();
+  studioControlsInitialized = true;
+  lockDims();
+}
 function displayName(id, name) {
   const friendly = {
     model: { "Local tools": "Built-in tools" },
@@ -177,6 +184,8 @@ $("use").onclick = () => {
   $("studio").close();
 };
 $("openStudio").onclick = () => {
+  enableDialogStyles();
+  initializeStudioControls();
   $("studio").showModal();
   refresh().finally(scheduleStatus);
 };
@@ -444,8 +453,30 @@ const chemExamples = {
   dilution: "",
 };
 let scienceData;
+const stemCatalogModes = new Set([
+  "electronics",
+  "mechanical",
+  "chemistry",
+  "biology",
+  "programming",
+]);
+function stemCatalog(mode) {
+  return mode === "electronics"
+    ? scienceData.electronics || {}
+    : scienceData.subjects?.[mode] || {};
+}
 function stemOptions() {
+  if (!scienceData) return;
   const mode = value("stemMode");
+  if (stemCatalogModes.has(mode)) {
+    $("stemOp").replaceChildren(
+      ...Object.entries(stemCatalog(mode)).map(
+        ([name, spec]) => new Option(spec.title, name),
+      ),
+    );
+    stemFields();
+    return;
+  }
   const names =
     mode === "bio"
       ? scienceData.biology
@@ -464,10 +495,41 @@ function stemOptions() {
   stemFields();
 }
 function stemFields() {
+  if (!scienceData) return;
   const mode = value("stemMode"),
     op = value("stemOp"),
     spec = scienceData.formulas[op];
   $("stemFields").replaceChildren();
+  $("stemFeedback").textContent = "";
+  if (stemCatalogModes.has(mode)) {
+    const tool = stemCatalog(mode)[op];
+    $("stemRun").disabled = !tool;
+    $("stemRun").textContent =
+      mode === "programming" ? "Inspect (no execution)" : "Calculate";
+    $("stemHint").textContent = tool
+      ? tool.hint +
+        (mode === "electronics"
+          ? " Low-voltage estimates only, not circuit safety certification. GPIO is not 5 V tolerant."
+          : " Educational tools only; assumptions and limitations apply.")
+      : "Subject tools unavailable. Restart Grove and reload to update the catalog.";
+    for (const field of tool?.fields || []) {
+      const label = document.createElement("label");
+      label.append(document.createTextNode(field.label));
+      const input = document.createElement(
+        ["programming", "biology"].includes(mode) ? "textarea" : "input",
+      );
+      if (input.tagName === "INPUT") input.type = "text";
+      input.maxLength =
+        mode === "programming" ? 6000 : mode === "biology" ? 4000 : 200;
+      input.value = field.example;
+      input.required = true;
+      input.oninput = () => input.setCustomValidity("");
+      label.append(input);
+      $("stemFields").append(label);
+    }
+    return;
+  }
+  $("stemRun").disabled = false;
   $("stemHint").textContent = spec
     ? spec.rule + " → " + spec.unit
     : mode === "math"
@@ -494,32 +556,110 @@ function stemFields() {
           : mode === "word"
             ? "A shop has 8 boxes with 6 pens each. How many pens are there?"
             : "72 km/h to m/s";
+    input.required = true;
+    input.oninput = () => input.setCustomValidity("");
     label.append(input);
     $("stemFields").append(label);
   }
 }
+let stemCatalogLoading = null;
+function validateStemData(data) {
+  const object = (value) =>
+    value && typeof value === "object" && !Array.isArray(value);
+  if (
+    !object(data) ||
+    !object(data.formulas) ||
+    !Array.isArray(data.biology) ||
+    !data.biology.every((name) => typeof name === "string") ||
+    !Object.values(data.formulas).every(
+      (spec) =>
+        object(spec) &&
+        [spec.inputs, spec.unit, spec.rule].every(
+          (value) => typeof value === "string",
+        ),
+    )
+  )
+    throw Error(
+      "Invalid tool catalog. Restart Grove and reload, or close and reopen this panel to retry.",
+    );
+  const catalogs = [data.electronics, ...Object.values(data.subjects || {})];
+  for (const catalog of catalogs) {
+    if (catalog === undefined) continue;
+    if (
+      !object(catalog) ||
+      Object.keys(catalog).length > 100 ||
+      !Object.values(catalog).every(
+        (spec) =>
+          object(spec) &&
+          typeof spec.title === "string" &&
+          typeof spec.hint === "string" &&
+          Array.isArray(spec.fields) &&
+          spec.fields.length <= 16 &&
+          spec.fields.every(
+            (field) =>
+              object(field) &&
+              typeof field.label === "string" &&
+              typeof field.example === "string",
+          ),
+      )
+    )
+      throw Error(
+        "Invalid subject catalog. Restart Grove and reload, or close and reopen this panel to retry.",
+      );
+  }
+  return data;
+}
 $("stemPanel").ontoggle = async () => {
   if (!$("stemPanel").open || scienceData) return;
+  $("stemRun").disabled = true;
   try {
-    scienceData = await requestJSON("/stem");
+    if (!stemCatalogLoading) {
+      stemCatalogLoading = requestJSON("/stem")
+        .then(validateStemData)
+        .finally(() => {
+          stemCatalogLoading = null;
+        });
+    }
+    scienceData = await stemCatalogLoading;
     stemOptions();
+    $("stemFeedback").textContent = "";
   } catch (e) {
-    $("stemHint").textContent = e.message;
+    scienceData = null;
+    $("stemRun").disabled = true;
+    $("stemFeedback").textContent =
+      e.message + " Close and reopen this panel to retry.";
   }
 };
 $("stemMode").onchange = stemOptions;
 $("stemOp").onchange = stemFields;
 $("stemRun").onclick = () => {
+  if (!scienceData || $("stemRun").disabled) return;
+  for (const input of $("stemFields").querySelectorAll("input, textarea")) {
+    input.setCustomValidity(
+      input.value.trim()
+        ? ""
+        : "Enter a value, including units where required.",
+    );
+    if (!input.reportValidity()) {
+      $("stemFeedback").textContent =
+        "Complete the required fields. Your entered values have not been changed.";
+      return;
+    }
+  }
+  $("stemFeedback").textContent = "";
   const mode = value("stemMode"),
     op = value("stemOp"),
-    args = [...$("stemFields").querySelectorAll("input")]
+    args = [...$("stemFields").querySelectorAll("input, textarea")]
       .map((i) => i.value.trim())
       .join(", ");
   run(
     "ask",
     [
-      "/" + (["chem", "bio"].includes(mode) ? "science" : mode),
-      mode === "bio" ? "bio" : "",
+      "/" +
+        (["chem", "bio"].includes(mode) || stemCatalogModes.has(mode)
+          ? "science"
+          : mode),
+      mode === "bio" ? "bio" : stemCatalogModes.has(mode) ? mode : "",
       op,
       args,
     ]
@@ -527,7 +667,13 @@ $("stemRun").onclick = () => {
       .join(" "),
   );
 };
-$("stemHelp").onclick = () => run("ask", "/math help");
+$("stemHelp").onclick = () =>
+  run(
+    "ask",
+    stemCatalogModes.has(value("stemMode"))
+      ? "/science " + value("stemMode") + " help"
+      : "/math help",
+  );
 $("quiz").onclick = () => run("ask", "/quiz " + value("volume"));
 function askEvidence(pasted) {
   const q = value(pasted ? "extractQuery" : "choiceQuestion").trim();
@@ -575,6 +721,8 @@ $("learnAsk").onclick = () => {
   run("ask", "/book " + q);
 };
 $("openTraining").onclick = () => {
+  enableDialogStyles();
+  initializeStudioControls();
   $("studio").showModal();
   $("trainingSection").scrollIntoView({ block: "start" });
   $("corpus").focus();
@@ -663,7 +811,7 @@ for (const id of ["cancelLibraryTraining", "cancelComparison", "cancelIndex"])
       $("notice").textContent = e.message;
     }
   };
-async function runAnalysis(job) {
+async function runAnalysis(job, startupReady = null) {
   currentAnalysis = job;
   rememberJob("groveAnalysisJob", job);
   $("embedLibrary").disabled = true;
@@ -682,6 +830,7 @@ async function runAnalysis(job) {
     $("notice").textContent =
       job.type === "index" ? "Indexing document…" : "Comparing models…";
   try {
+    if (startupReady) await startupReady;
     const d = await pollJob("analysisJob", job, "groveAnalysisJob");
     if (d.error) throw Error(d.error);
     if (job.type === "embed") $("bookResult").textContent = d.message;
@@ -899,7 +1048,7 @@ function showChatSetupProgress(result) {
   }
   $("chatSetupStatus").textContent = text;
 }
-async function watchChatSetup(job) {
+async function watchChatSetup(job, startupReady = null) {
   currentChatSetup = job;
   reconnectChatSetup = job;
   $("chatSetupRetry").hidden = true;
@@ -909,6 +1058,7 @@ async function watchChatSetup(job) {
   $("chatSetupStatus").textContent =
     "Installing the runtime and downloading the model; this can take a while…";
   try {
+    if (startupReady) await startupReady;
     const result = await pollJob(
       "chatModelJob",
       job,
@@ -1024,12 +1174,13 @@ function showPreparedTraining(data) {
   $("preparationStatus").textContent =
     "Preparation complete. Review the sample and full dataset before using them. No training has started.";
 }
-async function watchPreparation(job) {
+async function watchPreparation(job, startupReady = null) {
   preparationJob = job;
   preparationBusy = true;
   preparationControls();
   rememberJob("grovePreparationJob", job);
   try {
+    if (startupReady) await startupReady;
     const result = await pollJob("analysisJob", job, "grovePreparationJob");
     preparationJob = null;
     showPreparedTraining(result);
@@ -1162,22 +1313,23 @@ $("trainingCitations").onclick = () => {
   $("bookResult").textContent =
     "File selected. Choose Add material to import it for cited answers; no model weights will be changed.";
 };
-async function resumeJobs() {
+async function resumeJobs(startupReady = Promise.resolve()) {
   const prep = savedJob("grovePreparationJob");
   if (prep) {
     $("preparationStatus").textContent =
       "Reconnecting to training preparation…";
-    watchPreparation(prep);
+    watchPreparation(prep, startupReady);
   }
   const chat = savedJob("groveChatModelJob");
-  if (chat) watchChatSetup(chat);
+  if (chat) watchChatSetup(chat, startupReady);
   const book = savedJob("groveBookJob");
   if (book) {
     currentBookJob = book;
     $("importBooks").disabled = true;
     $("cancelBook").disabled = false;
     $("bookResult").textContent = "Reconnecting to import…";
-    pollJob("bookJob", book, "groveBookJob")
+    startupReady
+      .then(() => pollJob("bookJob", book, "groveBookJob"))
       .then((d) => {
         $("bookResult").textContent =
           d.error || d.message || "Import finished.";
@@ -1193,7 +1345,7 @@ async function resumeJobs() {
   }
   const analysis = savedJob("groveAnalysisJob");
   if (analysis) {
-    runAnalysis(analysis).catch((e) => {
+    runAnalysis(analysis, startupReady).catch((e) => {
       if (analysis.type === "embed")
         $("bookResult").textContent = "Could not reconnect: " + e.message;
       else $("notice").textContent = "Could not reconnect: " + e.message;
@@ -1205,7 +1357,8 @@ async function resumeJobs() {
     $("evaluate").disabled = true;
     $("cancelEvaluation").disabled = false;
     $("reportCard").textContent = "Reconnecting to evaluation…";
-    pollJob("evaluationJob", evaluation, "groveEvaluationJob")
+    startupReady
+      .then(() => pollJob("evaluationJob", evaluation, "groveEvaluationJob"))
       .then((d) => {
         if (d.error) throw Error(d.error);
         showReport(d.report);
@@ -1291,8 +1444,55 @@ function refresh() {
   });
   return refreshInFlight;
 }
+let historyCursor = null,
+  historySession = null,
+  historyGeneration = 0;
+function historyBubbles(turns) {
+  const fragment = document.createDocumentFragment();
+  for (const pair of turns)
+    pair.forEach((text, index) => {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble " + (index ? "" : "user");
+      bubble.textContent = text;
+      fragment.append(bubble);
+    });
+  return fragment;
+}
+$("earlierHistory").onclick = async () => {
+  const generation = historyGeneration;
+  const session = sessionName(),
+    cursor = historyCursor,
+    button = $("earlierHistory");
+  if (!cursor || historySession !== session || busy) return;
+  button.disabled = true;
+  try {
+    const page = await apiRequest("historyPage", { session, before: cursor });
+    if (
+      generation !== historyGeneration ||
+      sessionName() !== session ||
+      historyCursor !== cursor ||
+      busy
+    )
+      return;
+    const feed = $("feed"),
+      height = feed.scrollHeight,
+      top = feed.scrollTop;
+    feed.prepend(historyBubbles(page.turns));
+    feed.scrollTop = top + feed.scrollHeight - height;
+    historyCursor = page.before;
+    button.hidden = !page.has_more;
+  } catch (error) {
+    if (generation === historyGeneration && sessionName() === session)
+      $("err").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
 async function run(action, text = "") {
   if (busy) return;
+  historyGeneration++;
+  historyCursor = null;
+  $("earlierHistory").hidden = true;
   if (action === "history" || action === "clear") {
     $("due").hidden = true;
     if (dueRequest) dueRequest.abort();
@@ -1315,13 +1515,10 @@ async function run(action, text = "") {
     const f = $("feed");
     f.replaceChildren();
     if (!d.turns.length) f.append($("welcome").content.cloneNode(true));
-    for (const pair of d.turns)
-      pair.forEach((t, i) => {
-        const bubble = document.createElement("div");
-        bubble.className = "bubble " + (i ? "" : "user");
-        bubble.textContent = t;
-        f.append(bubble);
-      });
+    f.append(historyBubbles(d.turns));
+    historyCursor = d.before ?? null;
+    historySession = sessionName();
+    $("earlierHistory").hidden = !d.has_more;
     f.scrollTop = f.scrollHeight;
     $("info").textContent =
       action === "ask" ? "Answer ready" : "Ready when you are";

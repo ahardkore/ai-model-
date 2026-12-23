@@ -3,7 +3,7 @@
 Runtime is installed in the private Grove data directory, never system-wide.
 """
 import atexit
-import fcntl
+import file_locks as fcntl
 import hashlib
 from http.client import HTTPConnection, HTTPException
 import os

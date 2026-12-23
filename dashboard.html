@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Grove · Your personal assistant</title>
     <link rel="stylesheet" href="/assets/dashboard.css" />
+    <link
+      rel="stylesheet"
+      href="/assets/dialog.css"
+      media="print"
+      id="dialogStyles"
+    />
   </head>
   <body>
     <header class="topbar">
@@ -22,7 +28,7 @@
         </div>
         <div class="top-actions">
           <span id="online" class="connection" role="status">Connecting…</span
-          ><button id="openStudio" type="button">Model studio</button>
+          ><button id="openNetwork" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Network</button><button id="openActivity" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Activity</button><button id="openStudio" type="button">Model studio</button>
         </div>
       </div>
     </header>
@@ -89,6 +95,9 @@
             </div>
           </div>
           <div class="chat-body">
+            <button id="earlierHistory" type="button" hidden>
+              Load earlier messages
+            </button>
             <div hidden id="due" role="status"></div>
             <div
               id="feed"
@@ -370,6 +379,13 @@
                     <option value="math">Math</option>
                     <option value="word">Word problems (experimental)</option>
                     <option value="science">Science formulas</option>
+                    <option value="electronics">Electronics</option>
+                    <option value="mechanical">Mechanical engineering</option>
+                    <option value="chemistry">Chemistry calculations</option>
+                    <option value="biology">Biology tools</option>
+                    <option value="programming">
+                      Python debugging (static)
+                    </option>
                     <option value="convert">Convert units</option>
                     <option value="chem">Chemistry</option>
                     <option value="bio">Life science</option>
@@ -380,8 +396,9 @@
               </div>
               <p id="stemHint"></p>
               <div id="stemFields"></div>
+              <p id="stemFeedback" role="alert"></p>
               <div class="row">
-                <button id="stemRun">Calculate</button
+                <button id="stemRun" disabled>Calculate</button
                 ><button id="stemHelp">See examples</button>
               </div>
             </details>
@@ -431,6 +448,24 @@
             </div>
             <details class="settings">
               <summary>Conversation settings</summary>
+              <details id="idleGoalSettings">
+                <summary>Autonomous idle work &amp; goals</summary>
+                <p>Persistent goals are worked on only after Grove has been idle. User activity makes idle work yield at the next checkpoint. Deployment stays manual.</p>
+                <button id="loadIdleGoals" type="button">Load goals &amp; settings</button>
+                <fieldset id="idleGoalControls" disabled>
+                  <label><input id="idleWorkEnabled" type="checkbox" /> Enable idle work</label>
+                  <label for="idleWorkSeconds">Idle time before starting (seconds)</label><input id="idleWorkSeconds" type="number" min="60" max="86400" value="300" />
+                  <label for="idleDailyRuns">Maximum idle experiments per UTC day</label><input id="idleDailyRuns" type="number" min="1" max="24" value="3" />
+                  <label for="idleRuntimeBudget">Daily operation-time reservation budget (seconds)</label><input id="idleRuntimeBudget" type="number" min="300" max="86400" value="3600" />
+                  <label for="idleCallBudget">Daily model-call budget</label><input id="idleCallBudget" type="number" min="1" max="500" value="24" />
+                  <label for="idleStorageBudget">Autonomy storage admission limit (MiB)</label><input id="idleStorageBudget" type="number" min="8" max="10240" value="256" />
+                  <p>One worker operation at a time. Calls/tests reserve time before starting; storage is checked between operations, not enforced as a filesystem quota. Dependencies wait for owner-verified completion.</p>
+                  <div id="idleGoalRows"></div>
+                  <button id="addIdleGoal" type="button">Add goal</button>
+                  <button id="saveIdleGoals" type="button">Save idle settings</button>
+                </fieldset>
+                <p id="idleGoalStatus" role="status">Default: five minutes idle, up to three experiments per day. A coding model and test runner must be configured.</p>
+              </details>
               <p class="settings-help">
                 The built-in tools handle simple tasks. For open-ended chat,
                 select an installed chat model.
@@ -662,287 +697,296 @@
         ><button id="restore">Restore and switch</button>
       </div>
     </dialog>
-    <dialog id="writingDialog" aria-labelledby="writingTitle">
-      <div class="dialog-head">
-        <div>
-          <div class="eyebrow">Long-form writing</div>
-          <h2 id="writingTitle">Write with Grove</h2>
-        </div>
-        <button type="button" onclick="$('writingDialog').close()">
-          Close
-        </button>
-      </div>
-      <p>
-        Build a document passage by passage. Keep important plot, character and
-        style notes here; Grove sees only those notes and the end of your
-        document, so check continuity. Use an installed Ollama or GGUF chat
-        model. Shared preview is disabled.
-      </p>
-      <p>
-        <strong>Your work is not automatically saved by default.</strong>
-        Download a project backup regularly; closing or reloading the page loses
-        unsaved work. Text export contains the document only, not the notes or
-        pending passage.
-      </p>
-      <details class="advanced" id="writeRecoveryPanel">
-        <summary>Browser draft recovery · optional</summary>
-        <p>
-          Off by default. Opting in stores this workspace’s document, notes,
-          instructions and pending passage as plaintext in this browser profile,
-          not on Grove’s server. Other people using this browser profile may
-          access them. Browser storage can be cleared or fail; keep downloaded
-          backups. Clearing conversation memory does not delete this browser
-          recovery copy.
-        </p>
-        <label
-          ><input id="writeRecoveryToggle" type="checkbox" /> Enable browser
-          recovery for this workspace</label
-        >
-        <div class="row">
-          <button id="writeRecoveryRestore" type="button" disabled>
-            Restore recovery draft
-          </button>
-          <button id="writeRecoveryDelete" type="button" disabled>
-            Delete recovery copy
+    <template id="writingTemplate">
+      <dialog id="writingDialog" aria-labelledby="writingTitle">
+        <div class="dialog-head">
+          <div>
+            <div class="eyebrow">Long-form writing</div>
+            <h2 id="writingTitle">Write with Grove</h2>
+          </div>
+          <button type="button" onclick="$('writingDialog').close()">
+            Close
           </button>
         </div>
-        <p id="writeRecoveryStatus" role="status">Recovery is off.</p>
-      </details>
-      <small id="writeNotesBytes" role="status">0 / 500 UTF-8 bytes</small
-      ><label for="writeNotes">Continuity notes (up to 500 UTF-8 bytes)</label
-      ><textarea
-        aria-describedby="writeNotesBytes"
-        id="writeNotes"
-        maxlength="500"
-        rows="4"
-        placeholder="Characters, outline and important facts"
-      ></textarea>
-      <label for="writeDoc">Document</label
-      ><textarea
-        id="writeDoc"
-        maxlength="500000"
-        rows="14"
-        placeholder="Write here or generate a passage below."
-      ></textarea>
-      <p id="writeCount"></p>
-      <small id="writeInstructionBytes" role="status">0 / 300 UTF-8 bytes</small
-      ><label for="writeInstruction"
-        >What should happen next? (up to 300 UTF-8 bytes)</label
-      ><textarea
-        aria-describedby="writeInstructionBytes"
-        id="writeInstruction"
-        maxlength="300"
-        rows="3"
-        placeholder="Write the opening scene of chapter one..."
-      ></textarea>
-      <label for="writeContext">Recent document context</label
-      ><select id="writeContext">
-        <option value="200">Last 200 UTF-8 bytes</option>
-        <option value="0">None</option>
-        <option value="500">Last 500 UTF-8 bytes</option>
-        <option value="1000">Last 1,000 UTF-8 bytes</option>
-      </select>
-      <p>
-        The next request sends the instruction, notes and selected document
-        ending to the model. GGUF has a 600-byte combined prompt limit including
-        formatting; shorten the notes, instruction or context if needed. The
-        selected model may be remote.
-      </p>
-      <div class="row">
-        <button id="writeGenerate" type="button">Generate passage</button>
-      </div>
-      <p id="writeStatus" role="status"></p>
-      <div id="writeReview" hidden>
-        <label for="writePassage"
-          >Review and edit this passage before adding it</label
-        ><textarea id="writePassage" maxlength="16000" rows="9"></textarea>
-        <div class="row">
-          <button id="writeAppend" type="button">Add passage to document</button
-          ><button id="writeDiscard" type="button">Discard passage</button>
-        </div>
-      </div>
-      <hr />
-      <div class="row">
-        <button id="writeBackup" type="button">Download project backup</button
-        ><button id="writeExport" type="button">
-          Download document as text
-        </button>
-      </div>
-      <label for="writeImport"
-        >Open a project backup or UTF-8 text file (replaces current work)</label
-      ><input
-        id="writeImport"
-        type="file"
-        accept=".txt,.md,.json,application/json,text/plain"
-      />
-    </dialog>
-    <dialog id="codeDialog" aria-labelledby="codeTitle">
-      <div class="dialog-head">
-        <div>
-          <div class="eyebrow">Project files</div>
-          <h2 id="codeTitle">Build with Grove</h2>
-        </div>
-        <button class="quiet" type="button" onclick="$('codeDialog').close()">
-          Close
-        </button>
-      </div>
-      <p>
-        Draft up to eight text files together with an installed Ollama or GGUF
-        chat model. Review and approve each file separately. Files are saved
-        individually, not as an atomic batch; back up your project first.
-      </p>
-      <p id="codeRoot" role="status">Checking project folder…</p>
-      <p id="codeRecoveryNotice" role="status"></p>
-      <div class="row">
-        <button id="codeRetry" type="button" hidden>Retry draft recovery</button
-        ><button id="codeForget" type="button" hidden>
-          Forget saved draft references
-        </button>
-      </div>
-      <p>
-        Reviewed drafts can be reconnected in this browser tab for up to 15
-        minutes while Grove stays running. Unsubmitted editor changes are not
-        preserved.
-      </p>
-      <p>
-        Only the configured folder is available. Hidden paths, symbolic links
-        and hard-linked files are excluded.
-      </p>
-      <button id="codeFiles" type="button">List project files</button>
-      <pre id="codeList" hidden></pre>
-      <details class="advanced">
-        <summary>Inspect a file (read-only)</summary>
         <p>
-          Examine a saved file without running it. Grove can identify common
-          file formats, show Python structure, ELF section metadata, or list ZIP
-          archive names. Binary analysis is limited to metadata and optional
-          readable strings; it does not disassemble programs.
+          Build a document passage by passage. Keep important plot, character
+          and style notes here; Grove sees only those notes and the end of your
+          document, so check continuity. Use an installed Ollama or GGUF chat
+          model. Shared preview is disabled.
         </p>
-        <label for="inspectPath">File path inside the project folder</label
-        ><input
-          id="inspectPath"
-          placeholder="my-app/main.py"
-          maxlength="512"
-        /><label
-          ><input type="checkbox" id="inspectStrings" /> Include readable
-          strings from binary files (may expose secrets)</label
-        ><label
-          ><input type="checkbox" id="inspectSource" /> Include a text source
-          excerpt (may expose secrets)</label
-        ><button id="codeInspect" type="button">Inspect saved file</button>
-        <p id="inspectMessage" role="status"></p>
-        <pre id="inspectReport" hidden></pre>
-        <label for="inspectQuestion"
-          >Question about this report (optional)</label
+        <p>
+          <strong>Your work is not automatically saved by default.</strong>
+          Download a project backup regularly; closing or reloading the page
+          loses unsaved work. Text export contains the document only, not the
+          notes or pending passage.
+        </p>
+        <details class="advanced" id="writeRecoveryPanel">
+          <summary>Browser draft recovery · optional</summary>
+          <p>
+            Off by default. Opting in stores this workspace’s document, notes,
+            instructions and pending passage as plaintext in this browser
+            profile, not on Grove’s server. Other people using this browser
+            profile may access them. Browser storage can be cleared or fail;
+            keep downloaded backups. Clearing conversation memory does not
+            delete this browser recovery copy.
+          </p>
+          <label
+            ><input id="writeRecoveryToggle" type="checkbox" /> Enable browser
+            recovery for this workspace</label
+          >
+          <div class="row">
+            <button id="writeRecoveryRestore" type="button" disabled>
+              Restore recovery draft
+            </button>
+            <button id="writeRecoveryDelete" type="button" disabled>
+              Delete recovery copy
+            </button>
+          </div>
+          <p id="writeRecoveryStatus" role="status">Recovery is off.</p>
+        </details>
+        <small id="writeNotesBytes" role="status">0 / 500 UTF-8 bytes</small
+        ><label for="writeNotes">Continuity notes (up to 500 UTF-8 bytes)</label
         ><textarea
-          id="inspectQuestion"
-          rows="2"
-          maxlength="1500"
-          placeholder="For example: What does this file appear to do?"
-        ></textarea>
-        <p>
-          Only if you ask, the entire displayed report—including any selected
-          strings or source excerpt—will be sent to the selected chat model.
-          That model may use a remote provider. File contents may be misleading;
-          check any explanation.
-        </p>
-        <button id="codeExplain" type="button" disabled>
-          Ask Grove to explain
-        </button>
-        <pre id="inspectAnswer" hidden></pre>
-      </details>
-      <label
-        >Files to create or change, one path per line<textarea
-          id="codePath"
-          rows="3"
-          placeholder="my-app/index.html&#10;my-app/app.js"
-        ></textarea></label
-      ><button id="codeRead" type="button">View one current file</button>
-      <pre id="codeCurrent" hidden></pre>
-      <label
-        >Other files Grove should read for context (optional, one path per
-        line)<textarea
-          id="codeReferences"
-          rows="2"
-          placeholder="my-app/README.md"
-        ></textarea>
-      </label>
-      <label
-        >What should Grove build or change?<textarea
-          id="codeRequest"
+          aria-describedby="writeNotesBytes"
+          id="writeNotes"
+          maxlength="500"
           rows="4"
-          maxlength="8000"
-          placeholder="For example: Create a simple to-do list page with a button to add tasks."
+          placeholder="Characters, outline and important facts"
         ></textarea>
-      </label>
-      <p>
-        The selected chat model receives the request and the selected file
-        contents. Model output can be incomplete or unsafe.
-      </p>
-      <button id="codeDraft" type="button">Draft changes</button>
-      <p id="codeMessage" role="status"></p>
-      <section id="codeReview" hidden>
-        <h3>Review before saving</h3>
-        <p id="codeReviewPath"></p>
-        <p id="codeCheck"></p>
-        <p>Changes (− removed, + added):</p>
-        <pre id="codeDiff"></pre>
-        <label for="codeEdit"
-          >Complete proposed file (you can edit this draft)</label
-        ><textarea id="codeEdit" rows="12" spellcheck="false"></textarea>
-        <p id="codeEditStatus" role="status"></p>
-        <div class="row">
-          <button id="codeRevise" type="button">
-            Update review from my edits</button
-          ><button id="codeUndo" type="button">Undo my edits</button>
-        </div>
-        <label for="codeFeedback">Ask Grove to revise this file</label
+        <label for="writeDoc">Document</label
         ><textarea
-          id="codeFeedback"
-          rows="2"
-          maxlength="4000"
-          placeholder="For example: handle an empty input safely"
+          id="writeDoc"
+          maxlength="500000"
+          rows="14"
+          placeholder="Write here or generate a passage below."
         ></textarea>
+        <p id="writeCount"></p>
+        <small id="writeInstructionBytes" role="status"
+          >0 / 300 UTF-8 bytes</small
+        ><label for="writeInstruction"
+          >What should happen next? (up to 300 UTF-8 bytes)</label
+        ><textarea
+          aria-describedby="writeInstructionBytes"
+          id="writeInstruction"
+          maxlength="300"
+          rows="3"
+          placeholder="Write the opening scene of chapter one..."
+        ></textarea>
+        <label for="writeContext">Recent document context</label
+        ><select id="writeContext">
+          <option value="200">Last 200 UTF-8 bytes</option>
+          <option value="0">None</option>
+          <option value="500">Last 500 UTF-8 bytes</option>
+          <option value="1000">Last 1,000 UTF-8 bytes</option>
+        </select>
         <p>
-          Grove sees this file’s reviewed draft and your feedback, not the other
-          proposed files. Check the new diff before saving.
+          The next request sends the instruction, notes and selected document
+          ending to the model. GGUF has a 600-byte combined prompt limit
+          including formatting; shorten the notes, instruction or context if
+          needed. The selected model may be remote.
         </p>
-        <button id="codeImprove" type="button">Revise with Grove</button>
         <div class="row">
-          <button id="codeApply" type="button">
-            Approve and save this file</button
-          ><button id="codeDiscard" type="button">Discard this file</button>
+          <button id="writeGenerate" type="button">Generate passage</button>
         </div>
-        <p>
-          Other proposed files are not saved automatically. There is no
-          automatic rollback for files already saved.
-        </p>
-      </section>
-      <details class="advanced">
-        <summary>Run Python tests (optional)</summary>
-        <p>
-          Runs Python unittest discovery on a temporary project copy. You can
-          test saved files or overlay all pending drafts without saving them.
-          Tests execute project code in a restricted local Docker container with
-          no network; Docker shares the host kernel and is not a perfect
-          security boundary. Only use trusted projects and images. No packages
-          are installed.
-        </p>
-        <p id="codeTestInfo"></p>
+        <p id="writeStatus" role="status"></p>
+        <div id="writeReview" hidden>
+          <label for="writePassage"
+            >Review and edit this passage before adding it</label
+          ><textarea id="writePassage" maxlength="16000" rows="9"></textarea>
+          <div class="row">
+            <button id="writeAppend" type="button">
+              Add passage to document</button
+            ><button id="writeDiscard" type="button">Discard passage</button>
+          </div>
+        </div>
+        <hr />
         <div class="row">
-          <button id="codeRun" type="button" disabled>Test saved project</button
-          ><button id="codeRunDraft" type="button" disabled>
-            Test pending drafts
+          <button id="writeBackup" type="button">Download project backup</button
+          ><button id="writeExport" type="button">
+            Download document as text
+          </button>
+        </div>
+        <label for="writeImport"
+          >Open a project backup or UTF-8 text file (replaces current
+          work)</label
+        ><input
+          id="writeImport"
+          type="file"
+          accept=".txt,.md,.json,application/json,text/plain"
+        />
+      </dialog>
+    </template>
+    <template id="codeTemplate">
+      <dialog id="codeDialog" aria-labelledby="codeTitle">
+        <div class="dialog-head">
+          <div>
+            <div class="eyebrow">Project files</div>
+            <h2 id="codeTitle">Build with Grove</h2>
+          </div>
+          <button class="quiet" type="button" onclick="$('codeDialog').close()">
+            Close
           </button>
         </div>
         <p>
-          Draft testing includes every pending draft and may execute their code,
-          including files not yet individually reviewed. Results apply only to
-          the snapshot tested; review changes before saving.
+          Draft up to eight text files together with an installed Ollama or GGUF
+          chat model. Review and approve each file separately. Files are saved
+          individually, not as an atomic batch; back up your project first.
         </p>
-        <pre id="codeTestOutput" hidden></pre>
-      </details>
-    </dialog>
+        <p id="codeRoot" role="status">Checking project folder…</p>
+        <p id="codeRecoveryNotice" role="status"></p>
+        <div class="row">
+          <button id="codeRetry" type="button" hidden>
+            Retry draft recovery</button
+          ><button id="codeForget" type="button" hidden>
+            Forget saved draft references
+          </button>
+        </div>
+        <p>
+          Reviewed drafts can be reconnected in this browser tab for up to 15
+          minutes while Grove stays running. Unsubmitted editor changes are not
+          preserved.
+        </p>
+        <p>
+          Only the configured folder is available. Hidden paths, symbolic links
+          and hard-linked files are excluded.
+        </p>
+        <button id="codeFiles" type="button">List project files</button>
+        <pre id="codeList" hidden></pre>
+        <details class="advanced">
+          <summary>Inspect a file (read-only)</summary>
+          <p>
+            Examine a saved file without running it. Grove can identify common
+            file formats, show Python structure, ELF section metadata, or list
+            ZIP archive names. Binary analysis is limited to metadata and
+            optional readable strings; it does not disassemble programs.
+          </p>
+          <label for="inspectPath">File path inside the project folder</label
+          ><input
+            id="inspectPath"
+            placeholder="my-app/main.py"
+            maxlength="512"
+          /><label
+            ><input type="checkbox" id="inspectStrings" /> Include readable
+            strings from binary files (may expose secrets)</label
+          ><label
+            ><input type="checkbox" id="inspectSource" /> Include a text source
+            excerpt (may expose secrets)</label
+          ><button id="codeInspect" type="button">Inspect saved file</button>
+          <p id="inspectMessage" role="status"></p>
+          <pre id="inspectReport" hidden></pre>
+          <label for="inspectQuestion"
+            >Question about this report (optional)</label
+          ><textarea
+            id="inspectQuestion"
+            rows="2"
+            maxlength="1500"
+            placeholder="For example: What does this file appear to do?"
+          ></textarea>
+          <p>
+            Only if you ask, the entire displayed report—including any selected
+            strings or source excerpt—will be sent to the selected chat model.
+            That model may use a remote provider. File contents may be
+            misleading; check any explanation.
+          </p>
+          <button id="codeExplain" type="button" disabled>
+            Ask Grove to explain
+          </button>
+          <pre id="inspectAnswer" hidden></pre>
+        </details>
+        <label
+          >Files to create or change, one path per line<textarea
+            id="codePath"
+            rows="3"
+            placeholder="my-app/index.html&#10;my-app/app.js"
+          ></textarea></label
+        ><button id="codeRead" type="button">View one current file</button>
+        <pre id="codeCurrent" hidden></pre>
+        <label
+          >Other files Grove should read for context (optional, one path per
+          line)<textarea
+            id="codeReferences"
+            rows="2"
+            placeholder="my-app/README.md"
+          ></textarea>
+        </label>
+        <label
+          >What should Grove build or change?<textarea
+            id="codeRequest"
+            rows="4"
+            maxlength="8000"
+            placeholder="For example: Create a simple to-do list page with a button to add tasks."
+          ></textarea>
+        </label>
+        <p>
+          The selected chat model receives the request and the selected file
+          contents. Model output can be incomplete or unsafe.
+        </p>
+        <button id="codeDraft" type="button">Draft changes</button>
+        <p id="codeMessage" role="status"></p>
+        <section id="codeReview" hidden>
+          <h3>Review before saving</h3>
+          <p id="codeReviewPath"></p>
+          <p id="codeCheck"></p>
+          <p>Changes (− removed, + added):</p>
+          <pre id="codeDiff"></pre>
+          <label for="codeEdit"
+            >Complete proposed file (you can edit this draft)</label
+          ><textarea id="codeEdit" rows="12" spellcheck="false"></textarea>
+          <p id="codeEditStatus" role="status"></p>
+          <div class="row">
+            <button id="codeRevise" type="button">
+              Update review from my edits</button
+            ><button id="codeUndo" type="button">Undo my edits</button>
+          </div>
+          <label for="codeFeedback">Ask Grove to revise this file</label
+          ><textarea
+            id="codeFeedback"
+            rows="2"
+            maxlength="4000"
+            placeholder="For example: handle an empty input safely"
+          ></textarea>
+          <p>
+            Grove sees this file’s reviewed draft and your feedback, not the
+            other proposed files. Check the new diff before saving.
+          </p>
+          <button id="codeImprove" type="button">Revise with Grove</button>
+          <div class="row">
+            <button id="codeApply" type="button">
+              Approve and save this file</button
+            ><button id="codeDiscard" type="button">Discard this file</button>
+          </div>
+          <p>
+            Other proposed files are not saved automatically. There is no
+            automatic rollback for files already saved.
+          </p>
+        </section>
+        <details class="advanced">
+          <summary>Run Python tests (optional)</summary>
+          <p>
+            Runs Python unittest discovery on a temporary project copy. You can
+            test saved files or overlay all pending drafts without saving them.
+            Tests execute project code in a restricted local Docker container
+            with no network; Docker shares the host kernel and is not a perfect
+            security boundary. Only use trusted projects and images. No packages
+            are installed.
+          </p>
+          <p id="codeTestInfo"></p>
+          <div class="row">
+            <button id="codeRun" type="button" disabled>
+              Test saved project</button
+            ><button id="codeRunDraft" type="button" disabled>
+              Test pending drafts
+            </button>
+          </div>
+          <p>
+            Draft testing includes every pending draft and may execute their
+            code, including files not yet individually reviewed. Results apply
+            only to the snapshot tested; review changes before saving.
+          </p>
+          <pre id="codeTestOutput" hidden></pre>
+        </details>
+      </dialog>
+    </template>
     <dialog id="studio" aria-labelledby="studioTitle">
       <div class="dialog-head">
         <div>
@@ -1265,11 +1309,73 @@
       </div>
       <p id="notice" role="status"></p>
     </dialog>
+    <dialog id="activityDialog" aria-labelledby="activityTitle">
+      <div class="dialog-head"><div><p class="eyebrow">Grove workspace</p><h2 id="activityTitle">Activity</h2></div>
+        <button id="closeActivity" type="button">Close</button></div>
+      <p class="dialog-lead">Recorded plans, source retrieval, model work and tool results. Not private internal reasoning or an interactive terminal.</p>
+      <div class="activity-toolbar"><span id="activityState" class="badge">Loading…</span>
+        <button id="refreshActivity" type="button">Refresh</button>
+        <label><input id="followActivity" type="checkbox" checked /> Live updates</label></div>
+      <p id="activityNotice" role="status"></p>
+      <p id="workerMonitorStatus" role="status">Worker monitoring status has not been loaded.</p>
+      <fieldset id="autonomyControls" disabled>
+        <legend>Owner controls · autonomous experiments only</legend>
+        <p id="autonomyControlState" role="status">Loading owner controls…</p>
+        <button id="pauseAutonomy" type="button">Pause autonomous work</button>
+        <button id="resumeAutonomy" type="button">Allow autonomous work</button>
+        <label for="autonomyInstruction">Direction for the next model step (within the configured task)</label>
+        <input id="autonomyInstruction" type="text" maxlength="1500" placeholder="For example: focus on fixing failed tests; avoid cosmetic changes." />
+        <button id="saveAutonomyInstruction" type="button">Save direction</button>
+        <p>Pause takes effect between steps. It does not instantly interrupt an operation already running. Allow does not start a run or deploy anything.</p>
+      </fieldset>
+      <details id="networkPanel">
+        <summary><strong>Network &amp; workers</strong></summary>
+        <fieldset id="networkControls" disabled>
+          <legend>Registered machines</legend>
+          <button id="checkWorkers" type="button">Check registered workers</button>
+          <p id="workerNetworkStatus" role="status">Checks are manual. No jobs are started.</p>
+          <div id="registeredWorkers"></div>
+          <h3>Find possible workers on your LAN</h3>
+          <p>One TCP connection per address on one port. No credentials, enrollment, or jobs. Only scan a network you own or administer.</p>
+          <label for="workerScanRange">Private IPv4 range (up to 256 addresses)</label>
+          <input id="workerScanRange" type="text" placeholder="192.168.1.0/24" maxlength="32" />
+          <label for="workerScanPort">TCP port</label><input id="workerScanPort" type="number" min="1" max="65535" value="8091" />
+          <label><input id="workerScanConsent" type="checkbox" /> I own or administer this range and authorize this scan.</label>
+          <button id="scanWorkers" type="button">Scan this range</button>
+          <p id="workerScanStatus" role="status"></p><div id="workerScanResults"></div>
+        </fieldset>
+      </details>
+      <fieldset id="clusterSetupControls" disabled>
+        <legend>Add a machine · guided setup</legend>
+        <ol><li><a href="/cluster/worker.zip" id="downloadWorkerPackage" download="grove-worker.zip">Download worker package</a> and unpack it on your chosen Pi.</li>
+          <li>On that Pi, run <code>python3 cluster_setup.py</code> and follow the prompts.</li>
+          <li>Securely transfer its private join file here and select it below. Do not paste it into chat.</li></ol>
+        <label for="workerJoinFile">Private worker enrollment file</label>
+        <input id="workerJoinFile" type="file" accept=".json,application/json" />
+        <p id="workerJoinPreview">No file selected. Credentials are never displayed or sent to a model.</p>
+        <label for="workerJoinModel">Use worker inference</label>
+        <select id="workerJoinModel"><option value="">Keep current inference settings</option></select>
+        <label><input id="workerJoinTests" type="checkbox" disabled /> Use registered workers for development tests</label>
+        <button id="enrollWorkerButton" type="button" disabled>Add this worker</button>
+        <p id="workerJoinStatus" role="status">Joining does not start jobs or enable the daily schedule.</p>
+      </fieldset>
+      <section class="activity-explanation" aria-labelledby="activitySummaryTitle">
+        <h3 id="activitySummaryTitle">What Grove is doing and why</h3>
+        <p class="activity-summary-label">Progress summaries from recorded actions — not hidden thoughts.</p>
+        <div id="activitySummary"><p>No progress summary has been recorded yet.</p></div>
+      </section>
+      <div class="activity-layout"><aside><h3>Current experiment</h3><p id="activityStep"></p><p id="activityGoal"></p>
+        <h3>Development files</h3><pre id="activityFiles"></pre><h3>Evaluation</h3><p id="activityEvaluation"></p>
+        <p>Deployment requires your approval.</p></aside>
+        <section aria-label="Recorded activity"><h3>Timeline</h3><div id="activityTimeline"></div></section></div>
+    </dialog>
     <script src="/assets/shared.js" defer></script>
     <script src="/assets/dashboard.js" defer></script>
     <script src="/assets/workspace.js" defer></script>
     <script src="/assets/editor_loader.js" defer></script>
     <script src="/assets/navigation.js" defer></script>
+    <script src="/assets/activity.js" defer></script>
+    <script src="/assets/autonomy_settings.js" defer></script>
     <script src="/assets/bootstrap.js" defer></script>
   </body>
 </html>

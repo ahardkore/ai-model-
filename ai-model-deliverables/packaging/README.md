@@ -1,3 +1,15 @@
+# Current installer builds (1.0.4)
+
+Run the `build-installers` GitHub Actions workflow on the merged source, with version `1.0.4`. It builds payloads directly from that checkout (not a stale committed archive), compiles the Windows executable on `windows-latest`, and installs/tests the Pi package on `ubuntu-24.04-arm`. Tested outputs and checksums are attached as workflow artifacts for 30 days. Build artifacts are not stored in Git.
+
+The package includes split `web/` assets, current autonomy/worker/admin entry points, the default improvement policy, docs, the country atlas and runtime import closure. It excludes owner settings, inventory credentials, databases and model weights. `file_locks.py` supplies actual cross-process exclusion on both platforms; the smoke test checks contention from a second process.
+
+The Windows smoke test silently installs into a temporary directory, then checks startup, dashboard assets, settings/activity APIs and geography data. POSIX descriptor-inherited background supervisors, resource-limit workers, Linux managed Ollama, voice playback and automatic updates are **not Windows-supported**; packaging does not port those features. Calls requiring POSIX facilities may be refused/fail rather than running without their protections. The Windows native engine is not built; the Python engine is used.
+
+The Pi installer retains `grove-data` across version upgrades, including owner goals and approvals. It does not install system packages, start services or activate deployment. Linux ARM64 CI is not a physical Raspberry Pi, real model, Docker workload or peripheral test. Installers need internet to fetch Python dependencies (Windows also fetches the embedded Python runtime).
+
+Historical implementation notes follow; historical test counts and machine paths below are not current build results.
+
 # Grove packaging: installers and updates
 
 Status is marked for each part. "Tested here" means run in this Linux sandbox. Nothing below has been run on a real Raspberry Pi or on Windows.

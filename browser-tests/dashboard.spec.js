@@ -13,8 +13,8 @@ async function setup(page, answer) {
   await page.route('**/*', async route => {
     const request=route.request(), path=new URL(request.url()).pathname;
     if(path==='/')return route.fulfill({contentType:'text/html',body:html});
-    const assets={'/assets/dashboard.css':['web/dashboard.css','text/css']};
-    for(const name of ['shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','bootstrap'])
+    const assets={'/assets/dashboard.css':['web/dashboard.css','text/css'], '/assets/dialog.css':['web/dialog.css','text/css']};
+    for(const name of ['shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','activity','autonomy_settings','bootstrap'])
       assets[`/assets/${name}.js`]=[`web/${name}.js`,'text/javascript'];
     if(assets[path])return route.fulfill({contentType:assets[path][1],body:fs.readFileSync(assets[path][0],'utf8')});
     if(path==='/status')return route.fulfill({json:status});
@@ -30,6 +30,7 @@ async function setup(page, answer) {
     if(data.action==='codeApply')result={path:'app.py'};
     if(data.action==='writePassage')result={passage:'A new scene.'};
     if(data.action==='bookJob')result={state:'done',message:'Import complete'};
+    if(data.action==='saveAutonomySettings')result={settings:{...data.settings,revision:(data.settings.revision??0)+1}};
     await route.fulfill({json:result});
   });
   return calls;
@@ -699,4 +700,379 @@ test('internet lookup requires confirmation and sends only the explicit command'
   await expect(page.locator('#feed')).toContainText('Test answer');
   expect(calls.filter(call=>call.action==='ask')).toHaveLength(1);
   expect(calls.find(call=>call.action==='ask').text).toBe('/online github raspberry pi audio');
+});
+
+test('Studio training controls initialize only on first open and retain edits', async ({page}) => {
+  await setup(page);
+  await ready(page);
+  await expect(page.locator('#dims input')).toHaveCount(0);
+  await page.locator('#openStudio').click();
+  await expect(page.locator('#studio')).toBeVisible();
+  await expect(page.locator('#dims input')).toHaveCount(7);
+  await expect(page.locator('#estimate')).toContainText('KiB KV cache');
+  await page.evaluate(()=>{for(let node=document.getElementById('width').parentElement;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;});
+  await page.locator('#width').fill('48');
+  await page.evaluate(()=>document.getElementById('studio').close());
+  await page.locator('[data-section=training]').click();
+  await expect(page.locator('#dims input')).toHaveCount(7);
+  await expect(page.locator('#width')).toHaveValue('48');
+  await page.locator('#preset').selectOption('Micro');
+  await expect(page.locator('#width')).toHaveValue('64');
+});
+
+test('startup recovery locks saved jobs immediately but defers polling past initial rendering', async ({page}) => {
+  await page.addInitScript(()=>sessionStorage.setItem('groveBookJob',JSON.stringify({id:'saved-import',session:'owner'})));
+  const calls=await setup(page);
+  await ready(page);
+  await expect.poll(()=>calls.some(c=>c.action==='bookJob')).toBeTruthy();
+  expect(calls.findIndex(c=>c.action==='history')).toBeLessThan(calls.findIndex(c=>c.action==='bookJob'));
+  await page.evaluate(async()=>{
+    sessionStorage.setItem('groveBookJob',JSON.stringify({id:'held-import',session:'owner'}));
+    window.releaseStartup=null;
+    resumeJobs(new Promise(resolve=>window.releaseStartup=resolve));
+  });
+  await expect(page.locator('#importBooks')).toBeDisabled();
+  expect(calls.some(c=>c.job==='held-import')).toBeFalsy();
+  await page.evaluate(()=>window.releaseStartup());
+  await expect.poll(()=>calls.some(c=>c.job==='held-import'&&c.session==='owner')).toBeTruthy();
+});
+
+test('saved-job recovery has a timer fallback when animation frames are suspended', async ({page}) => {
+  await page.addInitScript(()=>{
+    window.requestAnimationFrame=()=>0;
+    sessionStorage.setItem('groveBookJob',JSON.stringify({id:'background-import',session:'owner'}));
+  });
+  const calls=await setup(page);
+  await ready(page);
+  await expect.poll(()=>calls.some(c=>c.action==='bookJob'&&c.job==='background-import')).toBeTruthy();
+});
+
+test('earlier history prepends text safely without replacing recent messages', async ({page})=>{
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='history') {await route.fulfill({json:{turns:[['new question','new answer']],before:20,has_more:true}});return true;}
+    if(data.action==='historyPage') {await route.fulfill({json:{turns:[['<img src=x>','old answer']],before:10,has_more:false}});return true;}
+  });
+  await ready(page);
+  await page.locator('#earlierHistory').click();
+  await expect(page.locator('#feed')).toContainText('old answer');
+  await expect(page.locator('#feed')).toContainText('new answer');
+  await expect(page.locator('#feed img')).toHaveCount(0);
+  await expect(page.locator('#earlierHistory')).toBeHidden();
+  expect(calls.find(call=>call.action==='historyPage').before).toBe(20);
+});
+
+test('older history from a previous workspace cannot enter the new conversation',async({page})=>{
+  let held;
+  await setup(page,async(data,route)=>{
+    if(data.action==='history'){
+      await route.fulfill({json:{turns:[[data.session,'current answer']],before:20,has_more:true}});return true;
+    }
+    if(data.action==='historyPage'){held=route;return true;}
+  });
+  await ready(page);
+  await page.locator('#earlierHistory').click();
+  await expect.poll(()=>!!held).toBeTruthy();
+  await page.locator('details.settings > summary').click();
+  await page.locator('#session').fill('new-workspace');
+  await page.locator('#session').press('Tab');
+  await expect(page.locator('#feed')).toContainText('new-workspace');
+  await held.fulfill({json:{turns:[['PRIVATE OLD QUESTION','PRIVATE OLD ANSWER']],before:10,has_more:false}});
+  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,50)));
+  await expect(page.locator('#feed')).not.toContainText('PRIVATE OLD');
+});
+
+test('Electronics topic builds labeled inputs and sends the explicit science command',async({page})=>{
+  const calls=await setup(page);
+  await page.route('**/stem',route=>route.fulfill({json:{formulas:{},biology:[],electronics:{
+    led:{title:'LED series resistor',hint:'Fixed LED forward drop.',fields:[{label:'Supply voltage',example:'5 V'},{label:'LED forward voltage',example:'2 V'},{label:'Target current',example:'10 mA'}]},
+    logic:{title:'Static logic-level margins',hint:'Absolute maximum is a damage limit.',fields:[{label:'Driver VOL maximum',example:'0.4 V'},{label:'Driver VOH minimum',example:'2.9 V'}]}
+  }}}));
+  await ready(page);
+  await page.locator('#quickMath').click();
+  await expect(page.locator('#stemRun')).toBeEnabled();
+  await page.locator('#stemMode').selectOption('electronics');
+  await expect(page.locator('#stemHint')).toContainText('not circuit safety certification');
+  await expect(page.locator('#stemFields input')).toHaveCount(3);
+  await page.getByLabel('Supply voltage',{exact:true}).fill('3.3 V');
+  await page.locator('#stemRun').click();
+  await expect.poll(()=>calls.some(call=>call.text==='/science electronics led 3.3 V, 2 V, 10 mA')).toBeTruthy();
+  await page.locator('#stemOp').selectOption('logic');
+  await expect(page.locator('#stemFields input')).toHaveCount(2);
+  await expect(page.locator('#stemHint')).toContainText('Absolute maximum');
+  await page.locator('#stemHelp').click();
+  await expect.poll(()=>calls.some(call=>call.text==='/science electronics help')).toBeTruthy();
+});
+
+test('STEM catalog failure can retry without reloading the page',async({page})=>{
+  await setup(page);
+  let attempts=0;
+  await page.route('**/stem',route=>{
+    attempts++;
+    return route.fulfill({json:attempts===1?{formulas:null,biology:[]}:{formulas:{},biology:[]}});
+  });
+  await ready(page);
+  await page.locator('#quickMath').click();
+  await expect(page.locator('#stemFeedback')).toContainText('Invalid tool catalog');
+  await expect(page.locator('#stemRun')).toBeDisabled();
+  await page.locator('#stemPanel > summary').click();
+  await page.locator('#stemPanel > summary').click();
+  await expect(page.locator('#stemRun')).toBeEnabled();
+  await expect(page.locator('#stemFeedback')).toBeEmpty();
+  expect(attempts).toBe(2);
+});
+
+test('blank STEM input is blocked locally while other values are preserved',async({page})=>{
+  const calls=await setup(page);
+  await page.route('**/stem',route=>route.fulfill({json:{formulas:{},biology:[],electronics:{led:{title:'LED',hint:'Fixed drop',fields:[
+    {label:'Supply voltage',example:'5 V'},{label:'Forward drop',example:'2 V'},{label:'Current',example:'10 mA'}
+  ]}}}}));
+  await ready(page);await page.locator('#quickMath').click();
+  await expect(page.locator('#stemRun')).toBeEnabled();
+  await page.locator('#stemMode').selectOption('electronics');
+  const inputs=page.locator('#stemFields input');
+  await inputs.nth(0).fill('3.3 V');await inputs.nth(1).fill('   ');
+  await page.locator('#stemRun').click();
+  await expect(page.locator('#stemFeedback')).toContainText('Complete the required fields');
+  expect(calls.filter(call=>call.action==='ask')).toHaveLength(0);
+  await expect(inputs.nth(0)).toHaveValue('3.3 V');await expect(inputs.nth(2)).toHaveValue('10 mA');
+  await inputs.nth(1).fill('2 V');await page.locator('#stemRun').click();
+  await expect.poll(()=>calls.some(call=>call.text==='/science electronics led 3.3 V, 2 V, 10 mA')).toBeTruthy();
+  await expect(page.locator('#stemFeedback')).toBeEmpty();
+});
+
+test('activity workspace shows recorded tools safely and stops polling on close',async({page})=>{
+  await setup(page);
+  let reads=0;
+  await page.route('**/activity',route=>{reads++;return route.fulfill({json:{state:'running',current_step:'Running baseline tests',goal:'Improve arithmetic',events:[
+    {stage:'planning',title:'Selecting a task',detail:'Previously failing baseline'},
+    {stage:'result',title:'Baseline test result',command:['docker','run','local-image'],status:1,output:'<script>window.activityInjected=true</script>\nFAILED'}
+  ]}})});
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityDialog')).toBeVisible();
+  await expect(page.locator('#activityStep')).toHaveText('Running baseline tests');
+  await page.locator('#activityTimeline summary').click();
+  await expect(page.locator('#activityTimeline')).toContainText('FAILED');
+  await expect(page.locator('#activityTimeline')).toContainText('docker');
+  expect(await page.evaluate(()=>window.activityInjected)).toBeUndefined();
+  await page.locator('#followActivity').uncheck();
+  await page.locator('#refreshActivity').click();await expect.poll(()=>reads).toBe(2);
+  await page.locator('#closeActivity').click();
+  await page.waitForTimeout(2700);expect(reads).toBe(2);
+});
+
+test('activity workspace explains a not-started or disabled loop',async({page})=>{
+  await setup(page);await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],message:'No autonomous experiment has run yet.'}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityNotice')).toContainText('No autonomous experiment');
+  await expect(page.locator('#activityTimeline')).toContainText('No recorded events');
+});
+
+test('activity explains actions with evidence and uncertainty without rendering summary HTML',async({page})=>{
+  await setup(page);
+  const summary={action:'Testing a development candidate',why:'Compare against unchanged reference tests.',evidence:'Exit status 1 recorded.',uncertainty:'May be a test or environment problem.',next:'Inspect output before a bounded repair.'};
+  await page.route('**/activity',route=>route.fulfill({json:{state:'running',current_summary:summary,events:[{stage:'result',title:'Test result',summary:{...summary,evidence:'<img src=x onerror="window.summaryInjected=true">'}}]}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activitySummary')).toContainText(summary.why);
+  await expect(page.locator('#activitySummary')).toContainText(summary.uncertainty);
+  await expect(page.locator('#activitySummary')).toContainText(summary.next);
+  await page.locator('#activityTimeline summary').click();
+  await expect(page.locator('#activityTimeline')).toContainText('<img src=x');
+  expect(await page.evaluate(()=>window.summaryInjected)).toBeUndefined();
+  await expect(page.locator('.activity-summary-label')).toContainText('not hidden thoughts');
+});
+
+test('activity owner pause and direction use explicit control actions',async({page})=>{
+  const calls=await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],owner_control:{paused:false,instruction:''}}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#pauseAutonomy')).toBeEnabled();
+  await page.locator('#pauseAutonomy').click();
+  await expect.poll(()=>calls.some(c=>c.action==='pauseAutonomy')).toBeTruthy();
+  await expect(page.locator('#autonomyControls')).toBeEnabled();
+  await page.locator('#autonomyInstruction').fill('Focus on failed tests');
+  await expect(page.locator('#autonomyInstruction')).toHaveValue('Focus on failed tests');
+  await page.locator('#saveAutonomyInstruction').click();
+  await expect.poll(()=>calls.filter(c=>c.action==='directAutonomy')).toEqual([expect.objectContaining({instruction:'Focus on failed tests'})]);
+});
+
+test('cluster onboarding previews only public fields and submits explicit enrollment',async({page})=>{
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='enrollWorker'){await route.fulfill({json:{worker:'pi-one',message:'Worker registered. No job was started.'}});return true;}
+  });
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#clusterSetupControls')).toBeEnabled();
+  const enrollment={version:1,id:'pi-one',url:'https://pi-one.local:8091',token:'test-secret-must-not-be-displayed',certificate:'test-certificate',models:['local-model'],test_image_configured:true};
+  await page.locator('#workerJoinFile').setInputFiles({name:'join.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(enrollment))});
+  await expect(page.locator('#workerJoinPreview')).toContainText('pi-one');
+  await expect(page.locator('#activityDialog')).not.toContainText(enrollment.token);
+  await page.locator('#workerJoinModel').selectOption('local-model');
+  await page.locator('#workerJoinTests').check();
+  await page.locator('#enrollWorkerButton').click();
+  await expect(page.locator('#workerJoinStatus')).toContainText('No job was started');
+  expect(calls.some(c=>c.action==='enrollWorker'&&c.worker_model==='local-model'&&c.use_tests)).toBeTruthy();
+  await expect(page.locator('#workerJoinFile')).toHaveValue('');
+});
+
+test('network panel checks registered workers and requires explicit scoped scan consent',async({page})=>{
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='checkWorkers'){
+      await route.fulfill({json:{message:'Snapshot only',workers:[
+        {id:'pi-one',url:'https://pi-one.local:8091',state:'busy',tests:true,models:['local-model'],host:{cpus:4,memory_available_bytes:1073741824,memory_total_bytes:2147483648}},
+        {id:'pi-two',url:'https://pi-two.local:8091',state:'offline',problem:'certificate',message:'Certificate verification failed'}]}});return true;
+    }
+    if(data.action==='scanWorkers'){
+      await route.fulfill({json:{checked:2,message:'Identity unverified',candidates:[{address:'192.168.1.2',port:8091,state:'open'}]}});return true;
+    }
+  });
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  await ready(page);await page.locator('#openNetwork').click();
+  await expect(page.locator('#networkPanel')).toHaveAttribute('open','');
+  await page.locator('#checkWorkers').click();
+  await expect(page.locator('#registeredWorkers')).toContainText('pi-one · busy');
+  await expect(page.locator('#registeredWorkers')).toContainText('1024 MiB');
+  await expect(page.locator('#registeredWorkers')).toContainText('certificate');
+  await page.locator('#scanWorkers').click();
+  expect(calls.some(c=>c.action==='scanWorkers')).toBeFalsy();
+  await page.locator('#workerScanRange').fill('192.168.1.0/30');
+  await page.locator('#workerScanConsent').check();await page.locator('#scanWorkers').click();
+  await expect(page.locator('#workerScanResults')).toContainText('identity unverified');
+  expect(calls.some(c=>c.action==='scanWorkers'&&c.cidr==='192.168.1.0/30'&&c.port===8091)).toBeTruthy();
+});
+
+test('idle goals load and save scoped persistent settings without starting a run', async ({page}) => {
+  const calls = await setup(page);
+  await page.route('**/autonomy/settings', route => route.fulfill({json: {
+    settings: {enabled:true, idle_seconds:300, daily_runs:3, goals:[
+      {id:'goal-one', text:'Investigate numeric edge cases', task_id:'scope-one', priority:3, enabled:true}
+    ]}, tasks:[{id:'scope-one', label:'numeric_range.py'}]
+  }}));
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#idleGoalSettings > summary').click();
+  await page.getByRole('button',{name:'Load goals & settings'}).click();
+  await expect(page.getByLabel('Goal 1', {exact:true})).toHaveValue('Investigate numeric edge cases');
+  await page.getByLabel('Goal 1', {exact:true}).fill('Preserve legitimate zeros');
+  await page.locator('#idleWorkSeconds').fill('600');
+  await page.getByRole('button',{name:'Save idle settings'}).click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('Saved.');
+  const saved = calls.find(call=>call.action==='saveAutonomySettings');
+  expect(saved.settings.idle_seconds).toBe(600);
+  expect(saved.settings.goals[0].text).toBe('Preserve legitimate zeros');
+  expect(saved.settings.goals[0].task_id).toBe('scope-one');
+  expect(calls.some(call=>call.action==='userActivity')).toBe(true);
+  expect(calls.some(call=>call.action==='codeDraftBatch')).toBe(false);
+});
+
+test('idle settings unavailable in preview remain disabled', async ({page}) => {
+  await setup(page);
+  await page.route('**/autonomy/settings', route => route.fulfill({json: {
+    disabled:true, message:'Idle autonomy settings are local-only'
+  }}));
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#idleGoalSettings > summary').click();
+  await page.locator('#loadIdleGoals').click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('local-only');
+  await expect(page.locator('#saveIdleGoals')).toBeDisabled();
+});
+
+test('idle goal criteria dependencies owner completion and budgets persist in save payload', async ({page}) => {
+  const calls = await setup(page);
+  await page.route('**/autonomy/settings', route => route.fulfill({json: {
+    settings: {enabled:true, idle_seconds:300, daily_runs:3,
+      budgets:{runtime_seconds:3600,model_calls:24,storage_bytes:268435456,workers:1},goals:[
+      {id:'first',text:'Fix one demonstrated defect',task_id:'scope',priority:3,enabled:true,criteria:'',depends_on:[],completed:false},
+      {id:'second',text:'Follow-up investigation',task_id:'scope',priority:2,enabled:true,criteria:'',depends_on:['first'],completed:false}
+    ]}, tasks:[{id:'scope',label:'numeric_range.py'}]
+  }}));
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#idleGoalSettings > summary').click();
+  await page.locator('#loadIdleGoals').click();
+  await page.getByLabel('Acceptance criteria 1',{exact:true}).fill('Reproduction fails before and passes after');
+  await page.getByLabel('Owner verified completion 1',{exact:true}).check();
+  await page.locator('#idleCallBudget').fill('12');
+  await page.locator('#saveIdleGoals').click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('Saved.');
+  const saved=calls.find(call=>call.action==='saveAutonomySettings').settings;
+  expect(saved.goals[0].completed).toBe(true);
+  expect(saved.goals[0].criteria).toContain('Reproduction');
+  expect(saved.goals[1].depends_on).toEqual(['first']);
+  expect(saved.budgets.model_calls).toBe(12);
+  expect(saved.budgets.workers).toBe(1);
+});
+
+test('stale idle settings preserve local edits and require reload/merge without retry', async ({page}) => {
+  let attempts=0, loads=0;
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='saveAutonomySettings' && ++attempts===1) {
+      await route.fulfill({status:409,json:{error:'Settings changed elsewhere',conflict:true}});return true;
+    }
+  });
+  await page.route('**/autonomy/settings',route=>route.fulfill({json:{
+    settings:{revision:loads++ ? 8 : 7,enabled:true,idle_seconds:300,daily_runs:3,goals:[
+      {id:'one',text:loads>1?'Another tab edit':'Original',task_id:'scope',priority:3,enabled:true}
+    ]},tasks:[{id:'scope',label:'a.py'}]
+  }}));
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#idleGoalSettings > summary').click();
+  await page.locator('#loadIdleGoals').click();
+  await page.getByLabel('Goal 1',{exact:true}).fill('My unsaved edit');
+  await page.locator('#saveIdleGoals').click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('Your edits are still here');
+  await expect(page.getByLabel('Goal 1',{exact:true})).toHaveValue('My unsaved edit');
+  expect(calls.filter(call=>call.action==='saveAutonomySettings')).toHaveLength(1);
+  expect(calls.find(call=>call.action==='saveAutonomySettings').settings.revision).toBe(7);
+  await page.locator('#loadIdleGoals').click();
+  await expect(page.getByLabel('Goal 1',{exact:true})).toHaveValue('Another tab edit');
+  await page.getByLabel('Goal 1',{exact:true}).fill('Merged owner goal');
+  await page.locator('#saveIdleGoals').click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('Saved.');
+  expect(calls.filter(call=>call.action==='saveAutonomySettings').at(-1).settings.revision).toBe(8);
+});
+
+test('idle settings revision advances without erasing edits made during save',async({page})=>{
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  let first=true;
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='saveAutonomySettings' && first) {
+      first=false;await gate;
+      await route.fulfill({json:{settings:{...data.settings,revision:data.settings.revision+1}}});return true;
+    }
+  });
+  await page.route('**/autonomy/settings',route=>route.fulfill({json:{
+    settings:{revision:2,enabled:true,idle_seconds:300,daily_runs:3,goals:[
+      {id:'one',text:'Original',task_id:'scope',priority:3,enabled:true}
+    ]},tasks:[{id:'scope',label:'a.py'}]
+  }}));
+  await page.goto(origin);
+  await page.locator('details.settings > summary').click();
+  await page.locator('#idleGoalSettings > summary').click();
+  await page.locator('#loadIdleGoals').click();
+  await page.locator('#saveIdleGoals').click();
+  await expect(page.locator('#loadIdleGoals')).toBeDisabled();
+  await page.getByLabel('Goal 1',{exact:true}).fill('Newer unsaved goal');
+  release();
+  await expect(page.locator('#idleGoalStatus')).toContainText('Saved.');
+  await expect(page.getByLabel('Goal 1',{exact:true})).toHaveValue('Newer unsaved goal');
+  await page.locator('#saveIdleGoals').click();
+  await expect.poll(()=>calls.filter(call=>call.action==='saveAutonomySettings').length).toBe(2);
+  const last=calls.filter(call=>call.action==='saveAutonomySettings').at(-1).settings;
+  expect(last.revision).toBe(3);expect(last.goals[0].text).toBe('Newer unsaved goal');
+});
+
+test('Activity persistently displays degraded worker monitoring as plain text',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],owner_control:{paused:false,instruction:''},
+    monitor:{state:'degraded',category:'configuration',last_attempt:1800000000,
+      message:'Inspect monitoring configuration. <script>window.monitorInjected=true</script>'}}}));
+  await page.goto(origin);
+  await page.locator('#openActivity').click();
+  await expect(page.locator('#workerMonitorStatus')).toContainText('Worker monitoring: degraded');
+  await expect(page.locator('#workerMonitorStatus')).toContainText('<script>');
+  await expect(page.locator('#workerMonitorStatus')).toContainText('Last check:');
+  expect(await page.evaluate(()=>window.monitorInjected)).toBeUndefined();
 });

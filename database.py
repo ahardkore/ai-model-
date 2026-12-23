@@ -4,6 +4,7 @@ WAL permits readers during imports; writes still serialize. Busy waits are
 bounded to two seconds and surfaced as retryable application errors.
 """
 import sqlite3
+import os
 
 VERSION = 1
 
@@ -89,10 +90,28 @@ def migrate(db):
 
 
 def connect(path, *, timeout=2):
+    # Create privately without changing the process-wide umask (other threads
+    # may be creating unrelated files). SQLite sidecars inherit DB permissions.
+    if str(path) != ':memory:':
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+        finally:
+            os.close(fd)
     db = sqlite3.connect(path, timeout=timeout, factory=Connection)
     try:
         db.execute('PRAGMA foreign_keys=ON')
         migrate(db)
+        if str(path) != ':memory:':
+            for suffix in ('-wal', '-shm', '-journal'):
+                try:
+                    fd = os.open(str(path)+suffix, os.O_RDONLY | os.O_NOFOLLOW)
+                except FileNotFoundError:
+                    continue
+                try:
+                    os.fchmod(fd, 0o600)
+                finally:
+                    os.close(fd)
         return db
     except BaseException:
         db.close()

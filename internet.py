@@ -8,16 +8,50 @@ from http.client import HTTPSConnection, HTTPException
 import json
 import socket
 import threading
+import subprocess
+import sys
+import time
 from urllib.parse import urlencode, quote
 
 MAX_BYTES = 512 * 1024
 HOSTS = frozenset({'en.wikipedia.org', 'api.github.com'})
 
 
+def bounded_connection(address, timeout=5, source_address=None, **kwargs):
+    """Resolve in a killable subprocess: socket timeouts do not bound DNS."""
+    deadline = time.monotonic() + timeout
+    script = ('import socket,json,sys; '
+              'print(json.dumps(socket.getaddrinfo(sys.argv[1],int(sys.argv[2]),'
+              'type=socket.SOCK_STREAM)))')
+    try:
+        result = subprocess.run([sys.executable, '-I', '-c', script, address[0], str(address[1])],
+                                capture_output=True, text=True, timeout=timeout, check=True)
+        addresses = json.loads(result.stdout)
+    except (subprocess.SubprocessError, ValueError) as error:
+        raise OSError('DNS lookup failed or timed out') from error
+    last = OSError('No usable source addresses')
+    for family, kind, protocol, _, target in addresses:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError('Connection timed out')
+        sock = socket.socket(family, kind, protocol)
+        try:
+            sock.settimeout(remaining)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(tuple(target))
+            return sock
+        except OSError as error:
+            last = error
+            sock.close()
+    raise last
+
+
 def get_json(host, path):
     if host not in HOSTS or not path.startswith('/') or path.startswith('//'):
         raise ValueError('Unsupported internet source')
     connection = HTTPSConnection(host, timeout=5)
+    connection._create_connection = bounded_connection
     response_socket = [None]
     expired = threading.Event()
     def expire():

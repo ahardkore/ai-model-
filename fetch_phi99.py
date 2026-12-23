@@ -15,7 +15,8 @@ def fetch(folder):
     tree = json.loads(
         subprocess.check_output(["curl", "-fsSL", BASE + "git/trees/" + REV])
     )
-    assert tree["sha"] == REV and len(tree["tree"]) == 91
+    if tree.get("sha") != REV or len(tree.get("tree", [])) != 91:
+        raise ValueError("Unexpected benchmark repository tree")
 
     def part(row):
         name = row["path"]
@@ -57,7 +58,8 @@ def fetch(folder):
                 shutil.copyfileobj(f, stream)
     with py7zr.SevenZipFile(archive) as z:
         print(z.getnames())
-        assert z.getnames() == ["Phi-3.5-mini-instruct.Q4_K_M.gguf"]
+        if z.getnames() != ["Phi-3.5-mini-instruct.Q4_K_M.gguf"]:
+            raise ValueError("Unexpected benchmark archive members")
         z.extractall(path=folder)
 
 

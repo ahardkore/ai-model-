@@ -123,7 +123,10 @@ def project(path, session, req):
             table = req['table']
             if table not in ('notes','facts','preferences'):
                 raise ValueError('Unknown entry category')
-            title = req['title'].strip().casefold()
+            title = req['title'].strip()
+            # Coach IDs are case-sensitive opaque keys, including existing IDs.
+            if not (table == 'notes' and title.startswith('grove-coach/')):
+                title = title.casefold()
             if not title:
                 raise ValueError('Enter a name')
             key = FIELDS[table].split(',')[0]
@@ -141,7 +144,13 @@ def project(path, session, req):
             due = reminder_time(req['due']) if req.get('due') else None
             db.execute('INSERT INTO work(session,body,due) VALUES(?,?,?)',(session,body,due))
         if action=='toggleTask':
-            db.execute('UPDATE work SET done=1-done WHERE session=? AND id=?',(session,req['id']))
+            if 'done' in req:
+                if type(req['done']) is not bool:
+                    raise ValueError('Task state must be true or false')
+                db.execute('UPDATE work SET done=? WHERE session=? AND id=?', (int(req['done']),session,req['id']))
+            else:
+                # Compatibility with older clients. New clients send desired state.
+                db.execute('UPDATE work SET done=1-done WHERE session=? AND id=?',(session,req['id']))
         if action=='removeTurn':
             db.execute('DELETE FROM turns WHERE session=? AND id=?',(session,req['id']))
         entries = {t:db.execute(f'SELECT {FIELDS[t]} FROM {t} WHERE session=? ORDER BY 1',(session,)).fetchall()

@@ -89,6 +89,7 @@ class Internet(unittest.TestCase):
         with patch.object(dashboard,'args',SimpleNamespace(preview=False),create=True), \
              patch.object(dashboard,'cfg',cfg,create=True),patch.object(dashboard,'bot',bot,create=True), \
              patch.object(dashboard,'timings',[],create=True),patch.object(dashboard,'history',return_value=[]), \
+             patch('memory.history_page',return_value=dict(turns=[],before=None,has_more=False)), \
              patch('grove_ollama.ensure') as start:
             handler.dispatch(dict(action='ask',session='a',model=name,profile='Default',text='/online github Pi'))
         start.assert_not_called()

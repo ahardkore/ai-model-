@@ -4,4 +4,4 @@ setlocal
 set "HERE=%~dp0"
 cd /d "%HERE%app"
 start "" http://127.0.0.1:8080/
-"%HERE%python\python.exe" dashboard.py
+"%HERE%python\python.exe" -X utf8 dashboard.py

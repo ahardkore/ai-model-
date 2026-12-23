@@ -18,11 +18,11 @@ def check(app,python):
     with tempfile.TemporaryDirectory() as folder:
         lock=Path(folder)/'smoke.lock'
         child="import file_locks as f;import sys;p=open(sys.argv[1],'a');f.flock(p,f.LOCK_EX|f.LOCK_NB)"
-        parent="import file_locks as f,subprocess,sys;p=open(sys.argv[1],'a');f.flock(p,f.LOCK_EX);r=subprocess.run([sys.executable,'-c',sys.argv[2],sys.argv[1]],capture_output=True);assert r.returncode!=0;assert b'BlockingIOError' in r.stderr"
-        subprocess.run([python,'-c',parent,str(lock),child],cwd=app,env=env,check=True)
-    subprocess.run([python,'-c',"import geo32;assert geo32.lookup('capital of Japan')==['Tokyo'];import autonomy_settings,book_jobs,studio,daily_improvement"],cwd=app,env=env,check=True)
+        parent="import file_locks as f,subprocess,sys;p=open(sys.argv[1],'a');f.flock(p,f.LOCK_EX);r=subprocess.run([sys.executable,'-X','utf8','-c',sys.argv[2],sys.argv[1]],capture_output=True);assert r.returncode!=0;assert b'BlockingIOError' in r.stderr"
+        subprocess.run([python,'-X','utf8','-c',parent,str(lock),child],cwd=app,env=env,check=True)
+    subprocess.run([python,'-X','utf8','-c',"import geo32;assert geo32.lookup('capital of Japan')==['Tokyo'];import autonomy_settings,book_jobs,studio,daily_improvement"],cwd=app,env=env,check=True)
     with tempfile.TemporaryFile() as log:
-        process=subprocess.Popen([python,'-B','dashboard.py'],cwd=app,env=env,stdout=log,stderr=log)
+        process=subprocess.Popen([python,'-X','utf8','-B','dashboard.py'],cwd=app,env=env,stdout=log,stderr=log)
         try:
             for attempt in range(60):
                 if process.poll() is not None:raise RuntimeError('Packaged dashboard exited before readiness')

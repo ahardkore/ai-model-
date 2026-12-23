@@ -84,6 +84,9 @@ jobs:
           exec > >(tee installer-build/pi-smoke.log) 2>&1
           trap 'python ai-model-deliverables/packaging/report_failure.py installer-build/pi-smoke.log' ERR
           version='${{ inputs.version }}'
+          # Ephemeral Ubuntu CI runner policy blocks Chromium's userns sandbox.
+          # Permit namespaces on this test VM only; Grove retains chromium_sandbox=True.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sh -n ai-model-deliverables/packaging/pi/install-pi.sh
           sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --dry-run
           sh ai-model-deliverables/packaging/pi/install-pi.sh --archive "installer-build/grove-$version.tar.gz" --home "$RUNNER_TEMP/grove-test" --yes --no-systemd

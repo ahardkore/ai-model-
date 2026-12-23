@@ -126,3 +126,11 @@ sandbox has not produced or published updated platform installers.
   browser JavaScript, exercise a Windows reinstall/owner-data sentinel, and reject
   an active Pi version overwrite. Windows CI is not proof of every non-admin
   machine configuration; Linux ARM64 CI is not a physical Pi hardware test.
+
+
+First platform pass: Windows built, installed, exercised scanned-PDF OCR/browser
+JavaScript, and passed a reinstall/owner-data test. Ubuntu ARM64 initially refused
+Chromium's user-namespace sandbox. The installer failed before activation. The CI
+runner now permits those namespaces on its ephemeral VM only; production setup
+does not weaken sandboxing. AppArmor-restricted hosts receive an early preflight
+error requiring administrator browser-profile/namespace configuration.

@@ -179,6 +179,9 @@ ancestor=home
 while not ancestor.exists(): ancestor=ancestor.parent
 if not os.access(ancestor,os.W_OK):raise SystemExit('Install parent is not writable')
 if shutil.disk_usage(ancestor).free < 4*1024**3:raise SystemExit('At least 4 GiB free disk space is required')
+restriction=pathlib.Path('/proc/sys/kernel/apparmor_restrict_unprivileged_userns')
+if restriction.exists() and restriction.read_text().strip()=='1':
+    raise SystemExit('Host AppArmor restricts Chromium sandbox namespaces. Ask the administrator to allow the browser user namespaces/profile; Grove does not disable its sandbox automatically.')
 with tarfile.open(sys.argv[2],'r:gz') as archive:
     for member in archive:
         path=pathlib.PurePosixPath(member.name)

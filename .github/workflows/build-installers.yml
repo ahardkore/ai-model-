@@ -70,6 +70,7 @@ jobs:
             Stop-Transcript
             $detail = ($_ | Out-String) + (Get-Content installer-build/windows-smoke.log -Tail 12 | Out-String)
             if (Test-Path installer-build/windows-runtime-smoke.log) { $detail += (Get-Content installer-build/windows-runtime-smoke.log -Tail 65 | Out-String) }
+            if ($detail.Length -gt 2800) { $detail = $detail.Substring($detail.Length - 2800) }
             $detail = $detail.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
             Write-Output "::error::$detail"
             exit 1

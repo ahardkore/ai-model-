@@ -27,15 +27,20 @@ class NoReproduction(ValueError):
     pass
 
 
+def diff_lines(text):
+    parts = (text or '').split('\n')
+    return [part+'\n' for part in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
 def review_diff(name, before, after):
-    lines = difflib.unified_diff((before or '').splitlines(True), after.splitlines(True),
+    lines = difflib.unified_diff(diff_lines(before), diff_lines(after),
                                 fromfile='a/'+name if before is not None else '/dev/null', tofile='b/'+name)
     return ''.join(line if line.endswith('\n') else line+'\n\\ No newline at end of file\n' for line in lines)
 
 
 def publish(path, data):
     temporary = path.with_suffix('.tmp')
-    with temporary.open('w', encoding='utf8') as stream:
+    with temporary.open('w', encoding='utf8', newline='') as stream:
         json.dump(data, stream, indent=2, allow_nan=False)
         stream.flush()
         os.fsync(stream.fileno())
@@ -63,6 +68,11 @@ def validate_plan(plan):
         raise ValueError('benchmark_repetitions must be 2–5')
     if type(plan.get('evidence_workflow',False)) is not bool:
         raise ValueError('evidence_workflow must be boolean')
+    if 'proposal_pr' in plan:
+        from autonomy_proposals import policy
+        proposal=policy(plan['proposal_pr'])
+        if proposal['enabled'] and not plan.get('evidence_workflow',False):
+            raise ValueError('Automatic draft PRs require evidence_workflow=true.')
     routing=plan.get('routing_models')
     if routing is not None:
         if not isinstance(routing,list) or not 1<=len(routing)<=16:
@@ -164,9 +174,9 @@ def experiment(source, root, plan, draft, test, now=None):
         folder.mkdir(mode=0o700)
         development = folder/'workspace'
         development.mkdir(mode=0o700)
-        report = dict(day=day, started=now.isoformat(), state='running',
+        report = dict(day=day, experiment_id=folder.name, started=now.isoformat(), state='running',
                       workspace=str(development), goal=task['goal'], owner_goal=task.get('owner_goal'),
-                      task_kind=task.get('task_kind','coding'),
+                      task_kind=task.get('task_kind','coding'), evidence_workflow=plan.get('evidence_workflow',False),
                       deployment='requires human approval')
         if planning:
             report.update(planning)
@@ -215,7 +225,7 @@ def experiment(source, root, plan, draft, test, now=None):
                 if text is not None:
                     target = development/name
                     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-                    target.write_text(text, encoding='utf8')
+                    target.write_bytes(text.encode('utf8'))
                     target.chmod(0o600)
             emit('tool', 'Running baseline tests', 'Existing isolated Docker unittest runner')
             started = time.monotonic()
@@ -302,7 +312,7 @@ def experiment(source, root, plan, draft, test, now=None):
                     checkpoint(root)
                     workspace.apply('daily-improvement', proposal['proposal'])
                 patch = ''.join(review_diff(name, before, after) for name, before, after in changes)
-                (folder/'changes.diff').write_text(patch, encoding='utf8')
+                (folder/'changes.diff').write_bytes(patch.encode('utf8'))
                 emit('tool', 'Testing the development candidate', 'Reference files remain unchanged')
                 started = time.monotonic()
                 report['candidate'] = test(workspace)
@@ -342,8 +352,8 @@ def experiment(source, root, plan, draft, test, now=None):
                         workspace.apply('daily-improvement', proposal['proposal'])
                     changes = [(name, before, workspace.read(name)) for name, before in targets.items()
                                if before != workspace.read(name)]
-                    (folder/'changes.diff').write_text(
-                        ''.join(review_diff(name, before, after) for name, before, after in changes), encoding='utf8')
+                    (folder/'changes.diff').write_bytes(
+                        ''.join(review_diff(name, before, after) for name, before, after in changes).encode('utf8'))
                     emit('tool', 'Testing repair — attempt '+str(attempt), 'Existing isolated Docker unittest runner')
                     started = time.monotonic()
                     report['candidate'] = test(workspace)
@@ -433,6 +443,20 @@ def experiment(source, root, plan, draft, test, now=None):
                 except (OSError,ValueError) as error:
                     report['resource_error']=str(error)
             report['finished'] = datetime.now(timezone.utc).isoformat()
+            # The publisher verifies the durable report and release manifest. Persist
+            # the final state before it starts, including for automatic publication.
+            publish(folder/'report.json', report)
+            publish(state, report)
+            proposal=plan.get('proposal_pr') or {}
+            if proposal.get('enabled') and report['state']=='awaiting_review':
+                from autonomy_proposals import policy, publish_candidate, public
+                options=policy(proposal)
+                try:
+                    report['proposal']=public(publish_candidate(source,root,folder.name,base=options['base'],
+                        repository=options['repository'],require_evidence=True))
+                except (OSError,ValueError) as error:
+                    report['proposal']=dict(state='publication_failed',error=str(error)[:500])
+                emit('proposal', 'Draft PR: '+report['proposal']['state'], report['proposal'].get('error','Owner merge and deployment remain manual.'))
             emit('complete', 'Experiment: '+report['state'], report.get('error', report.get('comparison', {}).get('outcome', 'Deployment requires human approval')))
             publish(folder/'report.json', report)
             publish(state, report)

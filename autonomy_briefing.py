@@ -31,6 +31,8 @@ def briefing(root, day=None):
     history = read_history(root)
     from autonomy_store import Store
     from worker_monitor import snapshot,monitor_status
+    from growth_benchmark import status
+    from autonomy_proposals import public
     store=Store(root,readonly=True)
     reviews={row['id']:row for row in store.rows('owner-review',100)}
     def unresolved(row):
@@ -72,6 +74,7 @@ def briefing(root, day=None):
                 monitor=monitor_status(root), workers=snapshot(store), regression_tasks=store.rows('regression',30),
                 unresolved_jobs=store.pending_dispatches(limit=100),
                 owner_reviews=list(reviews.values())[:30],
+                proposals=[public(row) for row in store.rows('proposal',30)], growth=status(root),
                 scheduled_maintenance=store.rows('maintenance',30),
                 resource_note='Test wall time plus conservative daily operation-time/model-call reservations. Storage is checked between operations; not CPU-time accounting or a filesystem quota.',
                 evidence_note='Bounded to the latest 100 readable reports. Attempts and passing tests do not establish goal completion.',

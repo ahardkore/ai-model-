@@ -1,0 +1,228 @@
+"""Versioned, offline capability benchmarks; optional explicit model probes.
+
+The deterministic suite uses no network or model. Model probes are opt-in,
+use fixed prompts, and never download a model or train on conversations.
+"""
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from autonomy_store import Store, digest
+
+HERE = Path(__file__).resolve().parent
+DETERMINISTIC = 'grove-growth-v1'
+MODEL = 'grove-model-v1'
+MODEL_CASES = (
+    ('model-arithmetic', 'chat', 'Reply with only the answer: what is 6 times 7?', ('42',)),
+    ('model-capital', 'chat', 'Reply with only the city name: what is the capital of France?', ('Paris',)),
+    ('model-python', 'coding', 'Reply with only the Python keyword used to define a function.', ('def',)),
+    ('model-instruction', 'instruction-following', 'Reply with only the word READY, in uppercase.', ('READY',)),
+)
+GROUPS = {'arithmetic':'tools','division':'tools','length':'tools','mass':'tools','time':'tools',
+          'ambiguity':'tools','dimension':'tools','multistep':'logic','missing-evidence':'logic',
+          'conflicting-evidence':'logic','conjunction':'logic','document-paraphrase-citation':'retrieval'}
+
+
+def _text(value):
+    if not isinstance(value, str):
+        return ''
+    return ''.join(c for c in value if c in '\n\t' or (ord(c) >= 32 and not 127 <= ord(c) <= 159))[:200]
+
+
+def _normalize(value):
+    return _text(value).strip().rstrip('.!').casefold()
+
+
+def _deterministic():
+    from reasoning_eval import run as reasoning
+    cases = []
+    for row in reasoning()['results']:
+        cases.append(dict(row, category=GROUPS.get(row['id'], 'other')))
+    with TemporaryDirectory() as folder:
+        root = Path(folder)
+        from assistant import Assistant
+        bot = Assistant({'models':{}, 'profiles':{}, 'packs_db':str(root/'packs.db'), 'index':False}, root/'assistant.db')
+        def chat_calc():
+            return bot.ask('/calc 2 + 2', 'growth', 'Local tools', 'Default'), ('Calc', '4')
+        def chat_geo():
+            route, answer = bot.ask('capital of Japan', 'growth', 'Local tools', 'Default')
+            return (route, 'Tokyo' in answer), ('Geography', True)
+        def chat_history():
+            from memory import history_page
+            rows = history_page(bot.db, 'growth')['turns']
+            other = history_page(bot.db, 'other')['turns']
+            return (len(rows), len(other)), (2, 0)
+        def code_syntax():
+            from code_workspace import check_syntax
+            return check_syntax('candidate.py', 'def broken(:').startswith('Syntax issue:'), True
+        def safe_path():
+            from code_workspace import _parts
+            try:
+                _parts('../escape.py')
+            except ValueError:
+                return True, True
+            return False, True
+        for identifier, category, operation in (('chat-calculator','chat',chat_calc), ('chat-geography','chat',chat_geo),
+                ('chat-history-isolation','memory',chat_history), ('coding-syntax','coding',code_syntax),
+                ('coding-path-boundary','coding',safe_path)):
+            # The generic case formatter expects strings; preserve boolean/tuple checks explicitly.
+            try:
+                actual, expected = operation()
+                cases.append(dict(id=identifier,category=category,status='pass' if actual == expected else 'fail',
+                                  actual=str(actual),expected=str(expected)))
+            except Exception as error:
+                cases.append(dict(id=identifier,category=category,status='error',error=type(error).__name__+': '+_text(str(error))))
+    return cases
+
+
+def _model(model, completion):
+    if not isinstance(model, str) or not model.strip() or len(model) > 200:
+        raise ValueError('Use a configured model name up to 200 characters.')
+    if not callable(completion):
+        raise ValueError('An explicit model completion callback is required.')
+    cases = []
+    for identifier, category, prompt, expected in MODEL_CASES:
+        try:
+            answer = completion(prompt, 'Return only the requested answer. Do not explain.', 64)
+            actual = _text(answer).strip() if identifier == 'model-instruction' else _normalize(answer)
+            choices = expected if identifier == 'model-instruction' else tuple(value.casefold() for value in expected)
+            cases.append(dict(id=identifier,category=category,status='pass' if actual in choices else 'fail',
+                              actual=_text(answer),expected=expected[0]))
+        except Exception:
+            cases.append(dict(id=identifier,category=category,status='error',error='Model call failed; inspect the configured provider locally.'))
+    return cases
+
+
+def run(model=None, completion=None):
+    if model is not None:
+        cases = _model(model, completion)
+        suite = MODEL
+    else:
+        cases = _deterministic()
+        suite = DETERMINISTIC
+    if len({row['id'] for row in cases}) != len(cases):
+        raise ValueError('Benchmark case IDs must be unique.')
+    passed = sum(row['status'] == 'pass' for row in cases)
+    return dict(schema=1, suite=suite, model=model, finished=datetime.now(timezone.utc).isoformat(),
+                passed=passed, total=len(cases), failed=len(cases)-passed, cases=cases,
+                scope='Fixed model probes; not a general intelligence score.' if model else
+                      'Fixed deterministic tools, chat routing, memory, coding boundaries, logic and retrieval; no model quality score.')
+
+
+def key(report):
+    if (not isinstance(report, dict) or report.get('schema') != 1 or report.get('suite') not in (DETERMINISTIC, MODEL)
+            or (report['suite'] == MODEL and not isinstance(report.get('model'), str))):
+        raise ValueError('Unsupported benchmark report.')
+    return report['suite'] if report.get('model') is None else report['suite']+':'+digest(report['model'])
+
+
+def compare(baseline, current):
+    if not isinstance(baseline, dict):
+        return None
+    if baseline.get('suite') != current.get('suite') or baseline.get('model') != current.get('model'):
+        return dict(comparable=False, regressions=[], improvements=[], missing=[], added=[])
+    def statuses(report):
+        return {row['id']:row['status'] for row in report.get('cases', []) if isinstance(row, dict)
+                and isinstance(row.get('id'), str) and row.get('status') in ('pass','fail','error','unsupported')}
+    old, new = statuses(baseline), statuses(current)
+    return dict(comparable=True, regressions=sorted(name for name in old.keys() & new.keys() if old[name]=='pass' and new[name]!='pass'),
+                improvements=sorted(name for name in old.keys() & new.keys() if old[name]!='pass' and new[name]=='pass'),
+                missing=sorted(old.keys()-new.keys()), added=sorted(new.keys()-old.keys()),
+                passed_delta=current.get('passed',0)-baseline.get('passed',0))
+
+
+def record(root, report, *, baseline=False):
+    identifier = key(report)
+    store = Store(root)
+    previous = store.get('growth-baseline', identifier)
+    result = compare(previous, report)
+    store.put('growth-latest', identifier, report)
+    if baseline:
+        if report['failed']:
+            raise ValueError('A failing benchmark cannot replace the owner baseline; latest results were saved.')
+        store.put('growth-baseline', identifier, report)
+    return result
+
+
+def _summary(report, baseline=None):
+    if not isinstance(report, dict):
+        return None
+    comparison = compare(baseline, report)
+    return {name:report[name] for name in ('suite','model','finished','passed','total','failed','scope') if name in report} | dict(comparison=comparison)
+
+
+def status(root):
+    store = Store(root, readonly=True)
+    try:
+        latest = store.get('growth-latest', DETERMINISTIC)
+        baseline = store.get('growth-baseline', DETERMINISTIC)
+        models = []
+        for row in store.rows('growth-latest', 1000):
+            if row.get('suite') == MODEL and isinstance(row.get('model'), str):
+                models.append(_summary(row, store.get('growth-baseline', row['id'])))
+        models.sort(key=lambda row:row.get('finished',''), reverse=True)
+        return dict(deterministic=_summary(latest, baseline), models=models[:10])
+    except (OSError, ValueError):
+        return dict(deterministic=None, models=[], unavailable=True)
+
+
+def _configured(model, settings_path, state):
+    from assistant import Assistant
+    state = Path(state).resolve()
+    settings_path = Path(settings_path).resolve()
+    config = json.loads(settings_path.read_text(encoding='utf8'))
+    if not isinstance(config, dict) or not isinstance(config.get('models', {}), dict):
+        raise ValueError('Settings must contain a models object.')
+    config.setdefault('models', {})
+    from chat_model_setup import register
+    register(config, settings_path.parent/'grove-data')
+    if model not in config.get('models', {}):
+        raise ValueError('Choose an explicitly configured model name in settings.json.')
+    location = config['models'][model]
+    if not isinstance(location, str) or not (location.startswith(('ollama:','cluster:')) or location.endswith('.gguf')):
+        raise ValueError('Model probes require a configured Ollama, cluster or GGUF chat model.')
+    config['cluster_state'] = str(state)
+    bot = Assistant(config, state/'benchmark-assistant.db')
+    if location.startswith('ollama:'):
+        import grove_ollama
+        grove_ollama.ensure(settings_path.parent/'grove-data')
+    return bot, location
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--state', type=Path, default=HERE/'grove-data/improvement')
+    parser.add_argument('--settings', type=Path, default=HERE/'settings.json')
+    parser.add_argument('--model', help='Run fixed probes against this explicitly configured model; no download or training')
+    parser.add_argument('--set-baseline', action='store_true', help='Owner-approved passing baseline; never replaced automatically')
+    parser.add_argument('--no-save', action='store_true', help='Read-only: do not persist latest results or a baseline')
+    parser.add_argument('--output', type=Path, help='Write the same JSON report to a chosen file')
+    args = parser.parse_args()
+    if args.no_save and args.set_baseline:
+        parser.error('--no-save cannot be combined with --set-baseline')
+    try:
+        if args.model:
+            bot, location = _configured(args.model, args.settings, args.state)
+            try:
+                report = run(args.model, lambda prompt, policy, budget: bot._code_completion(args.model, location, policy, prompt, max_tokens=budget))
+            finally:
+                bot.release_engine()
+                if location.startswith('ollama:'):
+                    import grove_ollama
+                    grove_ollama.stop()
+        else:
+            report = run()
+        if not args.no_save:
+            report['comparison'] = record(args.state, report, baseline=args.set_baseline)
+        if args.output:
+            args.output.write_text(json.dumps(report, indent=2)+'\n', encoding='utf8')
+        print(json.dumps(report, indent=2))
+        return 0 if report['passed'] == report['total'] else 1
+    except (OSError, ValueError) as error:
+        parser.exit(1, str(error)+'\n')
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -45,6 +45,29 @@
       make("p", "No progress summary has been recorded for this run. Older reports remain available in the timeline."));
     $("activityFiles").textContent = Array.isArray(data.changed) ? data.changed.filter(x => typeof x === "string").join("\n") : "No file changes recorded yet";
     $("activityEvaluation").textContent = text(data.comparison?.outcome) || "No completed comparison";
+    const proposal = data.proposal && typeof data.proposal === "object" ? data.proposal : null;
+    $("activityProposal").replaceChildren();
+    if (proposal) {
+      $("activityProposal").append(make("p", `State: ${text(proposal.state) || "unknown"}. ${text(proposal.error)}`));
+      if (typeof proposal.url === "string" && /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[1-9]\d*\/?$/.test(proposal.url)) {
+        const link = make("a", proposal.draft === false ? "Open pull request" : "Open draft PR"); link.href = proposal.url; link.target = "_blank"; link.rel = "noreferrer";
+        $("activityProposal").append(link);
+      }
+    } else $("activityProposal").append(make("p", data.state === "disabled" ? "Local proposals are unavailable in shared preview." :
+      "No draft proposal recorded. Use the owner CLI to prepare one; publishing is opt-in."));
+    const growth = data.growth && typeof data.growth === "object" ? data.growth : null;
+    const benchmark = growth?.deterministic;
+    if (benchmark && Number.isInteger(benchmark.passed) && Number.isInteger(benchmark.total)) {
+      const comparison = benchmark.comparison;
+      const baseline = !comparison ? "no baseline set" : comparison.comparable === false ? "baseline incompatible" :
+        `${Array.isArray(comparison.regressions) ? comparison.regressions.length : 0} baseline regressions`;
+      const models = Array.isArray(growth.models) ? growth.models : [];
+      const model = models.find(row => Number.isInteger(row?.passed) && Number.isInteger(row?.total));
+      $("activityBenchmark").textContent = `Deterministic: ${benchmark.passed}/${benchmark.total}; ${baseline}.` +
+        (model ? ` Latest model (${text(model.model)}): ${model.passed}/${model.total}.` : " No model benchmark recorded.");
+    } else $("activityBenchmark").textContent = data.state === "disabled" ? "Growth benchmarks are unavailable in shared preview." :
+      growth?.unavailable ? "Benchmark history unavailable; inspect local storage." :
+      "No benchmark recorded. Run python growth_benchmark.py to measure fixed capabilities.";
     $("activityNotice").textContent = text(data.message) || text(data.error) ||
       "Showing the latest host-wide autonomous experiment. Other chat and tool activity is not included.";
     const open = new Set([...timeline.querySelectorAll("details[open]")].map(el => el.dataset.event));

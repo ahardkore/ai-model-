@@ -33,7 +33,7 @@ def private_text(path,text):
     path=Path(path)
     fd,name=tempfile.mkstemp(dir=path.parent,prefix='.cluster-')
     try:
-        with os.fdopen(fd,'w') as stream:
+        with os.fdopen(fd,'w',encoding='utf8',newline='') as stream:
             stream.write(text);stream.flush();os.fsync(stream.fileno())
         os.replace(name,path)
     finally:Path(name).unlink(missing_ok=True)

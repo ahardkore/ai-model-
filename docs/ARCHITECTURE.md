@@ -145,6 +145,24 @@ support requires deliberately revisiting the budget rather than silently risking
 the dashboard. Offline tests use a fake engine in a real subprocess; real GGUF
 quality, performance and target-device memory use still need integration testing.
 
+### Opt-in live-chat Auto routing
+
+`chat_routing.py` owns owner settings, keyword category selection, allowed-model
+ordering and a single safe handoff. It never discovers models or chooses model
+names from model output. `Assistant.ask` keeps the existing explicit-model path;
+only `Auto` loads the private `grove-data/chat-routing.json` configuration. The
+default is off, cluster models require separate consent, and fallback aliases
+pointing to the same backend are not retried. The model can request a capability
+handoff via a standalone marker; generic safety refusals are not rerouted.
+Ollama streams internally to detect the marker early. The GGUF worker also
+streams internally and returns a framed handoff with bounded partial text; it
+still enforces the existing resident-process/RPC limits. Cluster jobs are not
+streamed: a completed result can signal a handoff, but uncertain durable jobs
+are never replayed. The dashboard polls an in-process session-scoped progress
+snapshot while the request is in flight and persists final model-route metadata
+alongside the turn in SQLite. History remains session-scoped, bounded and
+independent of the model; failed attempts are not saved as chat turns.
+
 ## Database policy and history search
 
 `database.py` owns versioned migrations for the core session schema, sets WAL

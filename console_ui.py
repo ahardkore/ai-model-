@@ -17,7 +17,7 @@ HELP = """Console commands
   /help                Show this guide
   /status              Show current session, model and profile
   /models              List available models
-  /model NAME          Select a model (spaces allowed)
+  /model NAME          Select a model (spaces allowed); /model Auto uses dashboard opt-in settings
   /profiles            List available profiles
   /profile NAME        Select a profile
   /session NAME        Switch memory session; does not erase history
@@ -93,7 +93,7 @@ class Console:
         return True
 
     def models(self):
-        return list(dict.fromkeys(['Local tools', *self.bot.cfg.get('models', {})]))
+        return list(dict.fromkeys(['Local tools', 'Auto', *self.bot.cfg.get('models', {})]))
 
     def run(self):
         try:

@@ -23,7 +23,7 @@ from reasoning import facts
 import geo32
 assert geo32.lookup('capital of Japan') == ['Tokyo']
 assert facts('capital of Japan') == 'Tokyo' and facts('iso alpha-2 code for Japan') == 'JP'
-for name in ('autonomy_settings','book_jobs','studio','daily_improvement','chat_model_worker','cluster_client','cluster_worker','cluster_history',
+for name in ('autonomy_settings','book_jobs','studio','daily_improvement','chat_model_worker','cluster_client','cluster_worker','cluster_history','autonomy_proposals','growth_benchmark','chat_routing',
              'planner99','rank_scale99','transfer100','library93','travel99','civic99','prizes99',
              'history99','football99','calendar99','numerals99'):
     module = importlib.import_module(name)
@@ -33,6 +33,9 @@ for name in ('book_job_worker','training_data_worker','index_job_worker','analys
     if sys.platform.startswith('linux'):
         module = importlib.import_module(name)
         assert Path(module.__file__).resolve().parent == Path.cwd().resolve(), name
+from growth_benchmark import run
+benchmark = run()
+assert benchmark['suite'] == 'grove-growth-v1' and benchmark['passed'] == benchmark['total'] >= 17, benchmark
 assert json.loads(Path('countries.json').read_text(encoding='utf8'))['JP'][1] == 'Tokyo'
 assert json.loads(Path('evaluation.jsonl').read_text(encoding='utf8').splitlines()[0])['prompt']
 assert json.loads(Path('cluster.example.json').read_text(encoding='utf8'))['workers']
@@ -52,6 +55,14 @@ with TemporaryDirectory() as folder:
         assert remote.ask('hello','smoke','Remote','Default') == ('Remote','remote answer')
         assert remote.ask('hello','smoke','Remote','Default') == ('Remote','remote answer')
         assert factory.return_value.complete.call_args.kwargs['recent'] == [('hello','remote answer')]
+    from chat_routing import defaults, save
+    auto=Assistant({'models':{'A':'ollama:a','B':'ollama:b'},'profiles':{},'packs_db':str(root/'auto-packs.db'),'index':False,'chat_routing_root':str(root/'auto-settings')},root/'auto.db')
+    settings=defaults();settings.update(enabled=True,default='A',models=['A','B'])
+    save(auto.routing_root(),settings,auto.cfg['models'])
+    with patch('ollama88.complete',side_effect=['GROVE_HANDOFF: outside capability','continued']) as complete:
+        assert auto.ask('hello','smoke','Auto','Default') == ('Auto · general · A → B','continued')
+        assert complete.call_count == 2
+    assert history_page(auto.db,'smoke')['turn_routes'][0]['switched'] is True
 '''
 
 
@@ -147,14 +158,16 @@ def check(app,python):
                     break
                 except (URLError,TimeoutError,ConnectionError):time.sleep(1)
             else:raise RuntimeError('Packaged dashboard readiness timeout')
-            for route in ('/','/assets/shared.js','/assets/applications.js','/assets/activity.js','/assets/autonomy_settings.js','/assets/dashboard.css'):
+            for route in ('/','/assets/shared.js','/assets/applications.js','/assets/activity.js','/assets/autonomy_settings.js','/assets/chat_routing.js','/assets/dashboard.css'):
                 status,body=request(route)
                 assert status==200 and body,route
                 if route=='/':assert b'id="model"' in body and b'id="profile"' in body,route
-            for route in ('/activity','/autonomy/settings'):
+            for route in ('/activity','/autonomy/settings','/chat-routing'):
                 status,body=request(route)
                 data=json.loads(body)
                 assert status==200 and isinstance(data,dict) and 'error' not in data,(route,data)
+                if route=='/activity':assert 'growth' in data,(route,data)
+                if route=='/chat-routing':assert type(data['settings']['enabled']) is bool and type(data['available']) is bool,(route,data)
             session='installer-smoke-'+uuid4().hex
             def api(action,**fields):
                 status,body=request('/api',dict(action=action,session=session,**fields))

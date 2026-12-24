@@ -22,8 +22,8 @@ class ReleasePackaging(unittest.TestCase):
     def test_runtime_payload_has_assets_entrypoints_and_no_owner_data(self):
         names={name for _,name in BUILDER.release_files(ROOT)}
         for required in ('research_runtime_setup.py','web_access.py','web_documents.py','web_document_worker.py','browser_access.py','browser_worker.py','research_tasks.py','internet_research.py','dashboard_research.py','web/research.js','application_cli.py','application_planning.py','project_dependencies.py','web/applications.js','dashboard.py','grove_update.py','web/activity.js','web/autonomy_settings.js',
-                         'web/dashboard.css','improvement.json','geo32.py','releases/v0.32/atlas.json',
-                         'file_locks.py','autonomy_admin.py','cluster_worker.py','cluster_history.py','book_job_worker.py',
+                         'web/dashboard.css','web/chat_routing.js','chat_routing.py','improvement.json','geo32.py','releases/v0.32/atlas.json',
+                         'file_locks.py','autonomy_admin.py','autonomy_proposals.py','growth_benchmark.py','cluster_worker.py','cluster_history.py','book_job_worker.py',
                          'training_data_worker.py','index_job_worker.py','analysis_job_worker.py','evaluation_job_worker.py','chat_model_worker.py',
                          'studio_train.py','peripheral_process.py','worker_queue.py','countries.json','evaluation.jsonl','example.txt','conversations.jsonl',
                          'planner99.py','rank_scale99.py','transfer100.py','library93.py','travel99.py','civic99.py','prizes99.py','history99.py','football99.py','calendar99.py','numerals99.py','cluster.example.json'):

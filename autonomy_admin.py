@@ -40,6 +40,12 @@ def main():
     review=commands.add_parser('review-candidate')
     review.add_argument('experiment_id')
     review.add_argument('--decision',choices=['accepted','rejected'],required=True)
+    proposal=commands.add_parser('propose-candidate',help='Prepare a verified patch or explicitly publish a draft GitHub PR')
+    proposal.add_argument('experiment_id')
+    proposal.add_argument('--source',type=Path,default=Path(__file__).resolve().parent)
+    proposal.add_argument('--publish',action='store_true',help='Explicitly push a candidate branch and open a draft PR; never merges')
+    proposal.add_argument('--repository',help='Explicit GitHub OWNER/REPO; required for --publish')
+    proposal.add_argument('--base',default='main',help='Existing GitHub base branch (default: main)')
     approve=commands.add_parser('approve-cache-eviction')
     approve.add_argument('--key',action='append',required=True)
     approve.add_argument('--start',type=float,required=True,help='UTC Unix timestamp')
@@ -77,6 +83,14 @@ def main():
                 raise ValueError('Experiment report not found')
             result=dict(decision=args.decision,reviewed=time.time(),deployment='not performed')
             Store(args.state).put('owner-review',args.experiment_id,result)
+        elif args.command=='propose-candidate':
+            from autonomy_proposals import prepare_candidate, publish_candidate
+            if args.publish:
+                if not args.repository:
+                    raise ValueError('--publish requires an explicit --repository OWNER/REPO.')
+                result=publish_candidate(args.source,args.state,args.experiment_id,base=args.base,repository=args.repository)
+            else:
+                result=prepare_candidate(args.source,args.state,args.experiment_id)
         elif args.command=='resolve-worker-job':
             from worker_queue import resolve_worker_job
             result=resolve_worker_job(args.state,args.job_id)

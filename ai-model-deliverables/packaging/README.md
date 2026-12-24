@@ -1,6 +1,6 @@
-# Current installer builds (workflow default: 1.0.5)
+# Current installer builds (workflow default: 1.0.6)
 
-Run the `build-installers` GitHub Actions workflow on the merged source; its default version is `1.0.5`. Choose a new semantic version when publishing a new build. It builds payloads directly from that checkout (not a stale committed archive), compiles the Windows executable on `windows-latest`, and installs/tests the Pi package on `ubuntu-24.04-arm`. Tested outputs and checksums are attached as workflow artifacts for 30 days. Build artifacts are not stored in Git.
+Run the `build-installers` GitHub Actions workflow on the merged source; its default version is `1.0.6`. Choose a new semantic version when publishing a new build. It builds payloads directly from that checkout (not a stale committed archive), compiles the Windows executable on `windows-latest`, and installs/tests the Pi package on `ubuntu-24.04-arm`. Tested outputs and checksums are attached as workflow artifacts for 30 days. Build artifacts are not stored in Git; publishing them as GitHub Release assets is a separate explicit step.
 
 The package includes split `web/` assets, explicit durable/worker/admin entry points, the default improvement policy, docs, geography data (`countries.json` and the atlas), evaluation and training samples, and static plus literal deferred runtime imports. It excludes owner settings, inventory credentials, databases and model weights. `file_locks.py` supplies actual cross-process exclusion on both platforms; the smoke test checks contention from a second process.
 
@@ -94,7 +94,7 @@ of any generated application. This increases installer size/downloads and Pi
 system dependencies. Builds still require Windows/ARM64 CI validation; the current
 sandbox has not produced or published updated platform installers.
 
-## Installer recovery, preflight and logs (1.0.5 source)
+## Installer recovery, preflight and logs (1.0.5+ source)
 
 - Pi dependencies and Chromium now live in each release's `.venv` and `.browsers`
   directories. The active symlink switches only after setup/readiness and service

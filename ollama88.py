@@ -12,7 +12,7 @@ REQUEST_TIMEOUT = 180
 DEFAULT_OUTPUT = 512
 
 
-def complete(tag, question, policy, recent, context=8192, max_tokens=None):
+def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_chunk=None):
     if not tag.strip():
         raise ValueError("Specify an installed model after ollama:")
     messages = [{"role": "system", "content": policy}] if policy else []
@@ -24,7 +24,7 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None):
     payload = dict(
         model=tag,
         messages=messages,
-        stream=False,
+        stream=on_chunk is not None,
         options=dict(num_ctx=int(context), num_thread=inference_threads(), temperature=0),
     )
     keep_alive = os.environ.get('GROVE_OLLAMA_KEEP_ALIVE')
@@ -70,18 +70,52 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None):
             response_socket[0] = getattr(raw, '_sock', None)
         if expired.is_set():
             raise ValueError('Ollama chat exceeded its total time limit')
-        raw_data = response.read(MAX_RESPONSE + 1)
-        if expired.is_set():
-            raise ValueError('Ollama chat exceeded its total time limit')
-        if len(raw_data) > MAX_RESPONSE:
-            raise ValueError('Ollama response exceeds the 1 MiB limit')
-        data = json.loads(raw_data)
-        if not isinstance(data, dict):
-            raise ValueError("Unexpected Ollama response.")
-        if response.status != 200 or data.get("error"):
-            raise ValueError(f"Ollama: {data.get('error') or response.status}")
-        message = data.get("message")
-        content = message.get("content") if isinstance(message, dict) else None
+        if on_chunk is not None and response.status == 200:
+            parts, size, done = [], 0, False
+            while True:
+                line = response.readline(MAX_RESPONSE + 1)
+                if expired.is_set():
+                    raise ValueError('Ollama chat exceeded its total time limit')
+                if not line:
+                    break
+                size += len(line)
+                if size > MAX_RESPONSE or len(line) > MAX_RESPONSE:
+                    raise ValueError('Ollama response exceeds the 1 MiB limit')
+                if not line.strip():
+                    continue
+                data = json.loads(line)
+                if not isinstance(data, dict):
+                    raise ValueError('Unexpected Ollama response.')
+                if data.get('error'):
+                    raise ValueError('Ollama: '+str(data['error'])[:300])
+                message = data.get('message')
+                if message is not None and not isinstance(message, dict):
+                    raise ValueError('Unexpected Ollama response.')
+                chunk = message.get('content', '') if message else ''
+                if not isinstance(chunk, str):
+                    raise ValueError('Unexpected Ollama response.')
+                if chunk:
+                    parts.append(chunk)
+                    on_chunk(''.join(parts))
+                if data.get('done') is True:
+                    done = True
+                    break
+            if not done:
+                raise ValueError('Ollama stream ended before completion.')
+            content = ''.join(parts)
+        else:
+            raw_data = response.read(MAX_RESPONSE + 1)
+            if expired.is_set():
+                raise ValueError('Ollama chat exceeded its total time limit')
+            if len(raw_data) > MAX_RESPONSE:
+                raise ValueError('Ollama response exceeds the 1 MiB limit')
+            data = json.loads(raw_data)
+            if not isinstance(data, dict):
+                raise ValueError("Unexpected Ollama response.")
+            if response.status != 200 or data.get("error"):
+                raise ValueError(f"Ollama: {data.get('error') or response.status}")
+            message = data.get("message")
+            content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str) or not content.strip():
             raise ValueError("Ollama returned no answer.")
         return content.strip()

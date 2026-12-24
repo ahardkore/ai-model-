@@ -44,6 +44,7 @@ async function requestJSON(
         result?.error || `Request failed (${response.status}).`,
       );
       error.status = response.status;
+      if (result?.routing) error.routing = result.routing;
       error.retryable = [408, 429, 500, 502, 503, 504].includes(
         response.status,
       );
@@ -68,6 +69,7 @@ async function requestJSON(
 const readActions = new Set([
   "history",
   "historyPage",
+  "chatRoutingProgress",
   "due",
   "project",
   "codeInfo",

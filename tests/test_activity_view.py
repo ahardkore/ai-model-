@@ -25,6 +25,22 @@ class Activity(unittest.TestCase):
             self.assertEqual(len(result['events']),80)
             self.assertEqual(result['events'][0]['title'],'10')
 
+    def test_growth_and_proposal_are_bounded_and_read_only(self):
+        from autonomy_store import Store
+        from growth_benchmark import DETERMINISTIC
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement';state.mkdir()
+            identifier='2026-12-22-'+'a'*12
+            (state/'latest.json').write_text(json.dumps(dict(state='awaiting_review',experiment_id=identifier,events=[])))
+            store=Store(state)
+            store.put('proposal',identifier,dict(state='published',url='https://github.com/owner/repo/pull/1',secret='omit'))
+            store.put('growth-latest',DETERMINISTIC,dict(schema=1,suite=DETERMINISTIC,model=None,passed=17,total=17,failed=0,cases=[{'id':'private','status':'pass'}]))
+            result=snapshot(root)
+            self.assertEqual(result['proposal']['url'],'https://github.com/owner/repo/pull/1')
+            self.assertNotIn('secret',result['proposal'])
+            self.assertEqual(result['growth']['deterministic']['passed'],17)
+            self.assertNotIn('cases',result['growth']['deterministic'])
+
     def test_preview_never_reads_local_reports(self):
         with patch('activity_view.Path.open',side_effect=AssertionError('must not read')):
             self.assertEqual(snapshot('/unused',preview=True)['state'],'disabled')

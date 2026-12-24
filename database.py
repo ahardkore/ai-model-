@@ -7,7 +7,7 @@ import errno
 import sqlite3
 import os
 
-VERSION = 1
+VERSION = 2
 
 
 class DatabaseBusy(ValueError):
@@ -59,6 +59,11 @@ SCHEMA = [
     'CREATE TABLE IF NOT EXISTS session_generations(session TEXT PRIMARY KEY,generation INTEGER NOT NULL)',
 ]
 
+CHAT_ROUTES = (
+    'CREATE TABLE IF NOT EXISTS chat_routes(turn_id INTEGER PRIMARY KEY REFERENCES turns(id) ON DELETE CASCADE, session TEXT NOT NULL, data TEXT NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS chat_routes_session ON chat_routes(session,turn_id)',
+)
+
 
 def migrate(db):
     if db.execute('PRAGMA user_version').fetchone()[0] >= VERSION:
@@ -66,7 +71,8 @@ def migrate(db):
     db.execute('PRAGMA journal_mode=WAL')
     db.execute('BEGIN IMMEDIATE')
     try:
-        if db.execute('PRAGMA user_version').fetchone()[0] < VERSION:
+        current = db.execute('PRAGMA user_version').fetchone()[0]
+        if current < 1:
             for sql in SCHEMA:
                 db.execute(sql)
             try:
@@ -83,7 +89,10 @@ def migrate(db):
                     INSERT INTO turns_fts(turns_fts,rowid,question,answer) VALUES('delete',old.id,old.question,old.answer);
                     INSERT INTO turns_fts(rowid,question,answer) VALUES(new.id,new.question,new.answer); END''')
                 db.execute("INSERT INTO turns_fts(turns_fts) VALUES('rebuild')")
-            db.execute(f'PRAGMA user_version={VERSION}')
+        if current < 2:
+            for sql in CHAT_ROUTES:
+                db.execute(sql)
+        db.execute(f'PRAGMA user_version={VERSION}')
         db.commit()
     except BaseException:
         db.rollback()

@@ -22,6 +22,14 @@ document.querySelector("form").onsubmit = (e) => {
 $("mic").onclick = () => run("listen");
 $("cam").onclick = () => run("ask", "camera");
 $("model").onchange = updateChatBadge;
+$("autoChatSettings").addEventListener("toggle", async () => {
+  if (!$("autoChatSettings").open) return;
+  try {
+    await loadEditorAsset("chat_routing");
+  } catch (error) {
+    $("autoChatStatus").textContent = error.message + " Close and reopen this section to retry.";
+  }
+});
 $("session").onchange = () => run("history");
 $("clear").onclick = () => {
   if (

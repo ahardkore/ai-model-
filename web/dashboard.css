@@ -300,6 +300,12 @@ main {
   color: white;
   border-radius: 15px 4px 15px 15px;
 }
+.routing-note {
+  color: #526c5d;
+  font-size: 11px;
+  margin: -4px 0 10px 4px;
+}
+#autoProgress { margin: 4px 0 8px; font-size: 12px; }
 .empty-state {
   max-width: 470px;
   margin: 34px auto;

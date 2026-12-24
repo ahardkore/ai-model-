@@ -1,5 +1,6 @@
 """Transport-level dashboard validation; domain/path checks remain in their owners."""
 import math
+import re
 from dashboard_coding import CODING_ACTIONS
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
@@ -19,6 +20,7 @@ ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | frozenset({
     'toggleTask', 'removeTurn', 'backup', 'restore', 'installPack', 'removePack',
     'due', 'evaluate', 'compare', 'embedLibrary', 'index', 'readingExamples',
     'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings',
+    'saveChatRouting', 'chatRoutingProgress',
     'feedback', 'train', 'stop', 'resume', 'profile',
 })
 MODEL_ACTIONS = frozenset({'researchTask','appResearchBuild','researchAssess','appReview','appPlan','appChange','appGenerate','appRepair','ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'})
@@ -48,12 +50,12 @@ _REQUIRED = {
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),
     'restore': ('data',), 'installPack': ('slug',), 'removePack': ('slug',),
     'compare': ('names', 'reference'), 'train': ('steps', 'width', 'heads', 'layers', 'context', 'merges'),
-    'resume': ('steps',),
+    'resume': ('steps',), 'saveChatRouting': ('settings',),
 }
 _STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
     'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
-    'query', 'encoding', 'parent', 'validation', 'job'})
+    'query', 'encoding', 'parent', 'validation', 'job', 'routing_id'})
 _INTS = frozenset({'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id'})
 _BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source'})
@@ -93,16 +95,21 @@ def validate_request(req, config=None):
         if field in ('paths', 'references', 'names', 'proposals','research_ids'):
             if not isinstance(value, list) or len(value) > 128 or not all(isinstance(item, str) for item in value):
                 raise RequestValidationError(field, f'{field} must be a list of names (at most 128).')
-        if field in ('data', 'report','files','plan') and not isinstance(value, dict):
+        if field in ('data', 'report','files','plan','settings') and not isinstance(value, dict):
             raise RequestValidationError(field, f'{field} must be an object.')
+        if field == 'routing_id' and not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', value):
+            raise RequestValidationError(field, 'routing_id must be 1–64 letters, digits, underscores or hyphens.')
     if action == 'ask' and not req['text'].strip():
         raise RequestValidationError('text', 'Enter a message.')
     for field in ('model', 'profile'):
         if field in req and (not req[field].strip() or len(req[field]) > 200):
             raise RequestValidationError(field, f'Choose a valid {field} name.')
     if config is not None and action in MODEL_ACTIONS:
-        if req['model'] != 'Local tools' and req['model'] not in config.get('models', {}):
+        auto = req['model'] == 'Auto' and action in ('ask', 'listen')
+        if not auto and req['model'] != 'Local tools' and req['model'] not in config.get('models', {}):
             raise RequestValidationError('model', 'Choose an available model.')
+        if req['model'] == 'Auto' and action not in ('ask', 'listen'):
+            raise RequestValidationError('model', 'Auto is for live chat; choose an explicit model for this tool.')
         if action in ('ask', 'listen') and req['profile'] not in config.get('profiles', {}):
             raise RequestValidationError('profile', 'Choose an available profile.')
     return req

@@ -257,6 +257,15 @@ class Handler(BaseHTTPRequestHandler):
                                   tasks=[dict(id=task_id(task),label=', '.join(task['targets'])) for task in plan['tasks']]))
             except (OSError,ValueError,KeyError,TypeError) as error:
                 return self.reply(dict(error='Autonomy settings unavailable: '+str(error)),400)
+        if self.path == '/chat-routing':
+            from chat_routing import defaults, snapshot
+            if args.preview:
+                return self.reply(dict(disabled=True,settings=defaults(),models=[],available=False,
+                                       message='Auto model selection is local-only in shared preview.'))
+            try:
+                return self.reply(snapshot(studio.root, cfg.get('models', {})))
+            except (OSError, ValueError) as error:
+                return self.reply(dict(error='Auto chat settings unavailable: '+str(error)),400)
         if self.path == '/activity':
             from activity_view import snapshot
             return self.reply(snapshot(studio.root, args.preview))
@@ -276,7 +285,15 @@ class Handler(BaseHTTPRequestHandler):
                     from chat_model_setup import register
                     register(cfg, studio.root)
                 state = studio.status(details=False) if self.path.endswith("?details=0") else studio.status()
-                payload = dict(**status(), studio=state, models=['Local tools', *cfg['models']], profiles=list(cfg['profiles']),
+                auto_chat = False
+                if not args.preview:
+                    from chat_routing import load
+                    try:
+                        auto_chat = load(studio.root)['enabled']
+                    except (OSError, ValueError):
+                        pass  # The dedicated settings endpoint reports the precise error.
+                payload = dict(**status(), studio=state, models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
+                               profiles=list(cfg['profiles']), auto_chat=auto_chat,
                                mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker'))
             return self.reply(payload)
         self.send_error(404)
@@ -331,12 +348,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise RequestValidationError('request', 'Expected valid JSON.') from error
             req = validate_request(payload, globals().get("cfg"))
             action = req.get('action')
-            if globals().get('idle_runtime_enabled') and action not in ('history','historyPage','due','bookJob','analysisJob','evaluationJob','chatModelJob'):
+            if globals().get('idle_runtime_enabled') and action not in ('history','historyPage','due','bookJob','analysisJob','evaluationJob','chatModelJob','chatRoutingProgress'):
                 from idle_autonomy import note_activity
                 note_activity(studio.root)
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
-                          'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings'):
+                          'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings',
+                          'saveChatRouting', 'chatRoutingProgress'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -361,7 +379,9 @@ class Handler(BaseHTTPRequestHandler):
         except database.DatabaseBusy as error:
             self.reply(dict(error=str(error)), 503)
         except Exception as error:
-            self.reply(dict(error=str(error)), 400)
+            routing = getattr(globals().get('bot'), 'chat_routing', None) if locals().get('action') in ('ask','listen') and locals().get('req',{}).get('model') == 'Auto' else None
+            extra = {'routing':routing} if isinstance(routing, dict) else {}
+            self.reply(dict(error=str(error), **extra), 400)
 
     def dispatch(self, req):
         action, session = req['action'], req['session']
@@ -373,6 +393,17 @@ class Handler(BaseHTTPRequestHandler):
                        paused=True if action == 'pauseAutonomy' else False if action == 'resumeAutonomy' else None,
                        instruction=req.get('instruction') if action == 'directAutonomy' else None)
             return self.reply(dict(owner_control=result))
+        if action == 'chatRoutingProgress':
+            progress = getattr(bot, 'routing_progress', None)
+            return self.reply(dict(routing=progress(session, req.get('routing_id')) if progress else None))
+        if action == 'saveChatRouting':
+            if args.preview:
+                raise ValueError('Auto model selection is unavailable in shared preview.')
+            from chat_routing import RoutingConflict, save
+            try:
+                return self.reply(dict(settings=save(studio.root, req['settings'], cfg.get('models', {}))))
+            except RoutingConflict as error:
+                return self.reply(dict(error=str(error), conflict=True), 409)
         if action == 'userActivity':
             return self.reply(dict(recorded=True))
         if action == 'saveAutonomySettings':
@@ -429,7 +460,7 @@ class Handler(BaseHTTPRequestHandler):
         if not args.preview and not local_lookup and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain', 'appGenerate', 'appRepair', 'appPlan', 'appChange', 'appReview', 'researchAssess', 'researchTask', 'appResearchBuild'):
             import chat_model_setup
             model = req.get('model')
-            if isinstance(model, str) and any(model == name and cfg['models'].get(name) == 'ollama:' + tag
+            if isinstance(model, str) and model != 'Auto' and any(model == name and cfg['models'].get(name) == 'ollama:' + tag
                                               for name, tag in chat_model_setup.MODELS.values()):
                 import grove_ollama
                 grove_ollama.ensure(studio.root)
@@ -547,9 +578,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(studio.status())
         route = ''
         if action in ('ask','listen'):
+            if args.preview and req['model'] == 'Auto':
+                raise ValueError('Auto model selection is unavailable in shared preview. Choose a model explicitly.')
             text = bot.listen() if action=='listen' else req['text']
             started = perf_counter()
-            route, answer = bot.ask(text, session, req['model'], req['profile'])
+            if req['model'] == 'Auto' and req.get('routing_id'):
+                route, answer = bot.ask(text, session, req['model'], req['profile'], routing_id=req['routing_id'])
+            else:
+                route, answer = bot.ask(text, session, req['model'], req['profile'])
             timings.append(round((perf_counter()-started)*1000,2))
             del timings[:-60]
             if req.get('speak') and cfg.get('speaker'):
@@ -559,7 +595,9 @@ class Handler(BaseHTTPRequestHandler):
             history(bot.db, session, clear=True)
         from memory import history_page
         page = history_page(bot.db, session)
-        self.reply(dict(**page, route=route, token_probability=bot.token_probability if route else None))
+        routing = getattr(bot, 'chat_routing', None) if route else None
+        extra = {'routing':routing} if isinstance(routing, dict) else {}
+        self.reply(dict(**page, route=route, token_probability=bot.token_probability if route else None, **extra))
 
 
 if __name__ == '__main__':
@@ -590,6 +628,8 @@ if __name__ == '__main__':
         discover(cfg)
     root = Path('preview-data' if args.preview else 'grove-data')
     cfg['studio_index'] = str(root/'documents.db')
+    cfg['chat_routing_root'] = str(root.resolve())
+    cfg['chat_runtime_root'] = str(root.resolve())
     studio = Studio(root, cfg, args.preview)
     if not args.preview:
         from chat_model_setup import register

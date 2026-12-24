@@ -73,6 +73,29 @@ Generated Python is never executed on the host by this workflow. It uses the exi
 
 `evidence_workflow` is an explicit plan option, not a replacement for existing owner controls. Tests cover both the legacy injected experiment interface and the enhanced path. The existing public-plan risk flag and deployment approvals remain in effect.
 
+### Candidate-to-draft-PR workflow and growth evidence
+
+`python autonomy_admin.py propose-candidate EXPERIMENT_ID` verifies the saved
+candidate and prepares a private Git-applicable patch offline. To explicitly
+publish it, add `--publish --repository OWNER/REPO --base main`. Only a passing
+candidate awaiting review is eligible; the live source and remote base must
+still match the originals. An isolated temporary checkout makes the commit;
+Grove pushes only its own candidate branch without force and opens a draft PR.
+It never merges or deploys, and retries reconcile an existing PR without
+creating duplicates. Publication is off by default. Optional automatic
+publication (`proposal_pr.enabled: true` plus an explicit repository) requires
+`evidence_workflow: true`, a recorded baseline failure/candidate pass, advisory
+approval, and no changed test files. The full repository CI is separate from
+selected experiment tests. See [daily improvement documentation](DAILY_IMPROVEMENT.md#candidate-proposals) for commands and exact controls.
+
+Run `python growth_benchmark.py --no-save` for 17 fixed offline capability
+checks. `--set-baseline` explicitly records a passing owner baseline; ordinary
+runs persist latest results and compare against it. Optional `--model "Configured
+model"` runs four fixed probes against an explicitly configured Ollama, cluster
+or GGUF model; it never downloads or trains. The Activity workspace and daily
+briefing expose counts/regressions, not raw model answers. This is not a general
+intelligence score and does not replace held-out evaluation or full CI.
+
 ## Budgets and measurements: exact interpretation
 
 Model calls reserve one call and 240 operation-time units before starting; isolated tests reserve 35 operation-time units. These are admission reservations, **not measured CPU seconds or a hard process quota**; transport, setup, cleanup and an in-flight operation can exceed them. The scheduler separately bounds idle child lifetime to 30 minutes. Reservations for uncertain/failed work are not refunded. UTC budgets persist in a private transactional SQLite ledger.
@@ -149,7 +172,7 @@ The idle scheduler consumes the approval only while idle and within its time win
 
 ## Validation boundary
 
-Offline tests exercise the service ledger, concurrency accounting, goal DAGs, cache integrity, maintenance scope, model routing, reproduction/review branches, benchmarks, release packages, queue idempotency/restart recovery, authenticated loopback worker receipts, diagnostics, UI and regression suites. They do not establish behavior on actual Raspberry Pi hardware, a real coding model, real Docker workloads, or a live LAN cluster. No real LAN scan, model experiment, deployment, service installation, commit, or push was performed for these additions.
+Offline tests exercise the service ledger, concurrency accounting, goal DAGs, cache integrity, maintenance scope, model routing, reproduction/review branches, benchmarks, release packages, queue idempotency/restart recovery, authenticated loopback worker receipts, diagnostics, UI and regression suites. Proposal tests also exercise real Git in an isolated checkout against a local bare remote; GitHub responses are mocked. They do not establish behavior on actual Raspberry Pi hardware, a real coding model, real Docker workloads, a live LAN cluster, or GitHub. No real LAN scan, model experiment, deployment, service installation, or GitHub commit/push was performed for these additions.
 
 Final regression results after the six-issue reliability follow-up: **528 Python tests ran successfully (3 skipped)** and **72 browser tests passed**. Python and JavaScript syntax checks and `git diff --check` also passed. Python logs include third-party deprecation warnings; no failing tests or worker-thread exceptions were observed in the final run. Added coverage includes stale snapshot publication, concurrent submission/owner-resolution exclusion, legacy ledger migration/read-only compatibility, old unresolved receipts beyond the history window, removed-worker fairness, malformed completions, and the busy-foreground monotonic watchdog.
 

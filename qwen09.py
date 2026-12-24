@@ -18,8 +18,9 @@ def prompt(messages):
     )
 
 
-def complete(engine, messages, limit=192):
-    return engine(prompt(messages), max_tokens=limit, temperature=0, stop=["<|im_end|>"])[
+def complete(engine, messages, limit=192, handoff=False):
+    options = {'grove_handoff':True} if handoff else {}
+    return engine(prompt(messages), max_tokens=limit, temperature=0, stop=["<|im_end|>"], **options)[
         "choices"
     ][0]["text"].strip()
 

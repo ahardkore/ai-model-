@@ -1,9 +1,11 @@
 # Daily development-only improvement loop
 
 Grove can run one unattended development experiment per UTC day. It **never
-updates the running Grove, restarts the dashboard, commits, pushes, creates a
-branch, opens a PR, or deploys a candidate**. Deployment requires a human review.
-The loop does not download models, tools or dependencies.
+updates the running Grove, restarts the dashboard, merges, or deploys a candidate**.
+By default it also never commits, pushes, creates a branch, or opens a PR. An
+owner can prepare a patch offline or explicitly opt in to a draft-only GitHub PR;
+see [Candidate proposals](#candidate-proposals). Deployment requires human
+review. The loop does not download models, tools or dependencies.
 
 ## Setup on the Grove host
 
@@ -73,6 +75,82 @@ Always inspect the entire diff and run the complete supported suites before
 approving deployment. New experiments start from current source, not yesterday's
 unapproved candidate. Reports flag selected source files that changed during a
 run; review against the current source, not merely the copied baseline.
+
+## Candidate proposals
+
+A passing `awaiting_review` experiment can be prepared offline. Use the exact
+`experiment_id` shown in `latest.json` or Activity. The command verifies the
+saved originals, candidate workspace, patch and live source, then writes a
+private Git-applicable patch and a local receipt. It does not invoke Git or
+change the checkout:
+
+```sh
+python autonomy_admin.py propose-candidate 2026-12-22-0123456789ab
+```
+
+To explicitly publish that candidate as a **draft** GitHub pull request:
+
+```sh
+python autonomy_admin.py propose-candidate 2026-12-22-0123456789ab \
+  --publish --repository OWNER/REPO --base main
+```
+
+The owner must have Git and authenticated GitHub CLI (`gh`) available and an
+`origin` pointing to the explicitly named GitHub repository. Grove clones and
+commits in an isolated temporary checkout, verifies that the remote base still
+matches the candidate originals, and pushes only `grove/improvement-<ID>`
+without force. It never changes the live checkout, merges, deploys, or overwrites
+a different remote branch. Retries reconcile an existing open PR; pause blocks
+new publication steps. The PR description contains only evidence status and
+fingerprints, not private prompts or model reasoning. GitHub CI is separate
+from the selected tests. Inspect the full diff and CI before owner approval.
+
+Automatic publication is **off by default**. To opt in, set this in
+`improvement.json`:
+
+```json
+{
+  "evidence_workflow": true,
+  "proposal_pr": {"enabled": true, "repository": "OWNER/REPO", "base": "main"}
+}
+```
+
+Automatic publication additionally requires a recorded baseline regression that
+fails, a candidate reproduction that passes, an advisory approval without an
+owner-permission flag, and no changed test files. A publication failure does
+not erase a passing candidate; use the owner CLI to retry after inspecting it.
+The Activity workspace and daily briefing show public proposal state and link.
+
+## Growth benchmark
+
+Run the deterministic suite offline; it needs no model, network or Docker:
+
+```sh
+python growth_benchmark.py --no-save
+python growth_benchmark.py --set-baseline
+python growth_benchmark.py
+```
+
+It currently covers 17 fixed tools, chat routing, history isolation, coding
+boundaries, logic and retrieval cases. The suite is versioned `grove-growth-v1`;
+passing it is not a model-quality score. The first command is read-only. The
+second explicitly sets a passing owner baseline; the third records latest
+results and compares against that baseline. A failing run never replaces the
+baseline; it still records the latest result and reports regressions. Use
+`--output /path/report.json` for a copy or `--state /path/improvement` for a
+non-default ledger. The GitHub test workflow runs this suite without saving.
+
+Optional fixed model probes are separate, opt-in and do not download or train:
+
+```sh
+python growth_benchmark.py --model "Configured model" --set-baseline
+```
+
+Use an exact installed Ollama, cluster or GGUF chat model name from settings.
+The four prompts are fixed; model output is bounded and is not a general
+intelligence score. Each model has a separate baseline and latest record. The
+Activity workspace and daily briefing expose counts and regressions, not raw
+model answers. No real model inference is required for the offline suite.
 
 ## Review and operations
 

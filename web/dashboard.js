@@ -93,6 +93,38 @@ function options(id, names) {
 function updateChatBadge() {
   $("badge").textContent =
     displayName("model", value("model")) || "Built-in tools";
+  if (!busy && value("model") !== "Auto") $("autoProgress").hidden = true;
+}
+function routingLabel(routing) {
+  if (!routing || !Array.isArray(routing.attempts) || !routing.attempts.length) return "";
+  const names = routing.attempts.map(row => row?.model).filter(Boolean);
+  return "Auto · " + (routing.category || "general") + " · " + names.join(" → ");
+}
+function renderAutoProgress(routing) {
+  const label = routingLabel(routing);
+  if (!label) return;
+  const reason = routing.attempts.find(row => row && ["declined","error","empty"].includes(row.status))?.reason;
+  $("autoProgress").hidden = false;
+  $("autoProgress").textContent = label + (routing.switched && reason ? " · Switched: " + reason : routing.state === "running" ? " · Working…" : "") + (routing.state === "error" ? " · Failed" : "");
+}
+let routingTimer = null, routingController = null;
+function stopRoutingPoll() {
+  if (routingTimer) clearTimeout(routingTimer);
+  if (routingController) routingController.abort();
+  routingTimer = routingController = null;
+}
+function pollRouting(session, id) {
+  stopRoutingPoll();
+  const controller = new AbortController(); routingController = controller;
+  async function poll() {
+    if (controller !== routingController || controller.signal.aborted) return;
+    try {
+      const data = await apiRequest("chatRoutingProgress", {session, routing_id:id}, {signal:controller.signal, timeoutMs:5000});
+      if (controller === routingController && sessionName() === session && data.routing) renderAutoProgress(data.routing);
+    } catch (error) { if (controller.signal.aborted) return; }
+    if (controller === routingController && !controller.signal.aborted) routingTimer = setTimeout(poll, 1000);
+  }
+  routingTimer = setTimeout(poll, 400);
 }
 let records = {},
   trainingPending = false,
@@ -1418,7 +1450,10 @@ function refresh() {
         })
       ).json();
       $("online").textContent = "●  Connected";
-      for (const key of ["model", "profile"]) options(key, s[key + "s"]);
+      for (const key of ["model", "profile"]) {
+        const names = s[key + "s"];
+        options(key, key === "model" && !names.includes("Auto") ? ["Local tools", "Auto", ...names.filter(name => name !== "Local tools")] : names);
+      }
       updateChatBadge();
       $("board").textContent =
         `${s.board} · ${s.architecture} · ${s.available_cores ?? s.cores} available cores`;
@@ -1447,15 +1482,17 @@ function refresh() {
 let historyCursor = null,
   historySession = null,
   historyGeneration = 0;
-function historyBubbles(turns) {
+function historyBubbles(turns, routing = []) {
   const fragment = document.createDocumentFragment();
-  for (const pair of turns)
+  turns.forEach((pair, turn) => {
     pair.forEach((text, index) => {
       const bubble = document.createElement("div");
       bubble.className = "bubble " + (index ? "" : "user");
       bubble.textContent = text;
       fragment.append(bubble);
+      if (index && routing?.[turn] && routingLabel(routing[turn])) fragment.append(make("div", routingLabel(routing[turn]), "routing-note"));
     });
+  });
   return fragment;
 }
 $("earlierHistory").onclick = async () => {
@@ -1477,7 +1514,7 @@ $("earlierHistory").onclick = async () => {
     const feed = $("feed"),
       height = feed.scrollHeight,
       top = feed.scrollTop;
-    feed.prepend(historyBubbles(page.turns));
+    feed.prepend(historyBubbles(page.turns, page.turn_routes));
     feed.scrollTop = top + feed.scrollHeight - height;
     historyCursor = page.before;
     button.hidden = !page.has_more;
@@ -1490,6 +1527,14 @@ $("earlierHistory").onclick = async () => {
 };
 async function run(action, text = "") {
   if (busy) return;
+  stopRoutingPoll();
+  const auto = (action === "ask" || action === "listen") && value("model") === "Auto";
+  const routingId = auto ? (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)) : null;
+  const selectedSession = sessionName();
+  if (auto) {
+    $("autoProgress").hidden = false;
+    $("autoProgress").textContent = "Auto is choosing from your allowed models…";
+  } else $("autoProgress").hidden = true;
   historyGeneration++;
   historyCursor = null;
   $("earlierHistory").hidden = true;
@@ -1504,27 +1549,34 @@ async function run(action, text = "") {
   $("info").textContent =
     action === "listen" ? "Listening for 5 seconds…" : "Working on it…";
   $("session").disabled = true;
+  if (auto) pollRouting(selectedSession, routingId);
   try {
     const d = await apiRequest(action, {
       text,
-      session: sessionName(),
+      session: selectedSession,
       model: value("model"),
       profile: value("profile"),
       speak: $("speak").checked,
+      ...(auto ? {routing_id:routingId} : {}),
     });
     const f = $("feed");
     f.replaceChildren();
     if (!d.turns.length) f.append($("welcome").content.cloneNode(true));
-    f.append(historyBubbles(d.turns));
+    f.append(historyBubbles(d.turns, d.turn_routes));
     historyCursor = d.before ?? null;
     historySession = sessionName();
     $("earlierHistory").hidden = !d.has_more;
     f.scrollTop = f.scrollHeight;
     $("info").textContent =
       action === "ask" ? "Answer ready" : "Ready when you are";
-    $("routeDetail").textContent = d.route
+    const latest = d.turn_routes?.[d.turn_routes.length - 1];
+    if (d.routing) renderAutoProgress(d.routing);
+    else if (action === "history" && latest) renderAutoProgress(latest);
+    else if (auto) $("autoProgress").hidden = true;
+    const route = d.route || (action === "history" && latest ? routingLabel(latest) : "");
+    $("routeDetail").textContent = route
       ? "How Grove answered: " +
-        d.route +
+        route +
         (d.token_probability == null
           ? ""
           : `. Word-prediction score: ${(100 * d.token_probability).toFixed(1)}%. This does not measure whether an answer is correct.`)
@@ -1532,9 +1584,12 @@ async function run(action, text = "") {
     if (action === "ask" && value("text") === text) $("text").value = "";
     void showDue();
   } catch (e) {
+    if (auto && e.routing) renderAutoProgress(e.routing);
+    else if (auto) $("autoProgress").hidden = true;
     $("err").textContent = e.message;
     $("info").textContent = "Ready when you are";
   } finally {
+    stopRoutingPoll();
     busy = false;
     $("send").disabled = false;
     $("feed").setAttribute("aria-busy", "false");

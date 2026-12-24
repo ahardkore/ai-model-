@@ -21,6 +21,8 @@ def summarize(stage, title, detail='', result=None, state=None):
                   'Run the candidate against the selected tests.'),
         'result': ('Use the actual test outcome to decide the next development step.',
                    'Compare with the baseline; a failed candidate may receive a bounded repair.'),
+        'proposal': ('Prepare or publish an evidence-backed draft PR without merging or deploying.',
+                     'Review the draft and full repository CI; publication failures can be retried safely.'),
         'complete': ('Finish this experiment and retain its evidence for review.',
                      'Review the diff and independent tests before any deployment.'),
     }

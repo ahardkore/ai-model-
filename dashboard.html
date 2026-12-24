@@ -109,6 +109,7 @@
             <div id="info" class="status-line" role="status">
               Ready when you are
             </div>
+            <p id="autoProgress" class="status-line" role="status" hidden></p>
             <form class="composer">
               <input
                 id="text"
@@ -490,8 +491,27 @@
               </details>
               <p class="settings-help">
                 The built-in tools handle simple tasks. For open-ended chat,
-                select an installed chat model.
+                select an installed chat model or opt in to Auto model selection.
               </p>
+              <details id="autoChatSettings">
+                <summary>Auto model selection</summary>
+                <p>Off by default. Choose a default and explicitly allow the configured models Auto may use. Grove uses simple task categories and can switch once if a model declines or fails. It does not independently judge which model gives the best answer.</p>
+                <button id="loadAutoChat" type="button">Reload Auto settings</button>
+                <fieldset id="autoChatControls" disabled>
+                  <label><input id="autoChatEnabled" type="checkbox" /> Enable Auto model selection</label>
+                  <label for="autoChatDefault">Default model</label><select id="autoChatDefault"><option value="">Choose a default</option></select>
+                  <fieldset><legend>Allowed models (up to eight)</legend><div id="autoChatModels"></div></fieldset>
+                  <label for="autoChatCoding">Coding model (optional)</label><select id="autoChatCoding"><option value="">Use default</option></select>
+                  <label for="autoChatResearch">Research model (optional)</label><select id="autoChatResearch"><option value="">Use default</option></select>
+                  <label for="autoChatWriting">Writing model (optional)</label><select id="autoChatWriting"><option value="">Use default</option></select>
+                  <label><input id="autoChatHandoff" type="checkbox" checked /> Allow one handoff to another allowed model</label>
+                  <p>Handoff needs a second distinct backend. The same model under two names is not tried twice.</p>
+                  <label><input id="autoChatRemote" type="checkbox" /> Allow configured cluster models</label>
+                  <p>Cluster models are off unless explicitly allowed here and selected above. Allowed remote models receive the current question and bounded conversation context. An uncertain remote job is never automatically replayed.</p>
+                  <button id="saveAutoChat" type="button">Save Auto settings</button>
+                </fieldset>
+                <p id="autoChatStatus" role="status">Open this section to load settings. Select Auto in Chat option after enabling it.</p>
+              </details>
               <details>
                 <summary>Install a chat model</summary>
                 <p>
@@ -531,6 +551,7 @@
               <label
                 >Chat option<select id="model">
                   <option value="Local tools">Built-in tools</option>
+                  <option value="Auto">Auto</option>
                 </select></label
               ><label
                 >Response style<select id="profile">
@@ -1433,6 +1454,8 @@
       </section>
       <div class="activity-layout"><aside><h3>Current experiment</h3><p id="activityStep"></p><p id="activityGoal"></p>
         <h3>Development files</h3><pre id="activityFiles"></pre><h3>Evaluation</h3><p id="activityEvaluation"></p>
+        <h3>Draft proposal</h3><div id="activityProposal"><p>No draft proposal recorded.</p></div>
+        <h3>Growth benchmark</h3><p id="activityBenchmark">No benchmark recorded.</p>
         <p>Deployment requires your approval.</p></aside>
         <section aria-label="Recorded activity"><h3>Timeline</h3><div id="activityTimeline"></div></section></div>
     </dialog>

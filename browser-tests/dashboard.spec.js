@@ -14,10 +14,11 @@ async function setup(page, answer) {
     const request=route.request(), path=new URL(request.url()).pathname;
     if(path==='/')return route.fulfill({contentType:'text/html',body:html});
     const assets={'/assets/dashboard.css':['web/dashboard.css','text/css'], '/assets/dialog.css':['web/dialog.css','text/css']};
-    for(const name of ['research','applications','shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','activity','autonomy_settings','bootstrap'])
+    for(const name of ['research','applications','shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','activity','autonomy_settings','chat_routing','bootstrap'])
       assets[`/assets/${name}.js`]=[`web/${name}.js`,'text/javascript'];
     if(assets[path])return route.fulfill({contentType:assets[path][1],body:fs.readFileSync(assets[path][0],'utf8')});
     if(path==='/status')return route.fulfill({json:status});
+    if(path==='/chat-routing')return route.fulfill({json:{settings:{revision:0,enabled:false,default:'',models:[],routes:{coding:'',research:'',writing:''},handoff:true,allow_remote:false},models:[],available:false}});
     if(path!=='/api')return route.fulfill({json:{}});
     const data=request.postDataJSON();calls.push(data);
     const custom=await answer?.(data,route);if(custom===true)return;
@@ -31,6 +32,8 @@ async function setup(page, answer) {
     if(data.action==='writePassage')result={passage:'A new scene.'};
     if(data.action==='bookJob')result={state:'done',message:'Import complete'};
     if(data.action==='saveAutonomySettings')result={settings:{...data.settings,revision:(data.settings.revision??0)+1}};
+    if(data.action==='saveChatRouting')result={settings:{...data.settings,revision:(data.settings.revision??0)+1}};
+    if(data.action==='chatRoutingProgress')result={routing:null};
     await route.fulfill({json:result});
   });
   return calls;
@@ -861,10 +864,32 @@ test('activity workspace shows recorded tools safely and stops polling on close'
 });
 
 test('activity workspace explains a not-started or disabled loop',async({page})=>{
-  await setup(page);await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],message:'No autonomous experiment has run yet.'}}));
+  await setup(page);let report={state:'not_started',events:[],message:'No autonomous experiment has run yet.'};
+  await page.route('**/activity',route=>route.fulfill({json:report}));
   await ready(page);await page.locator('#openActivity').click();
   await expect(page.locator('#activityNotice')).toContainText('No autonomous experiment');
   await expect(page.locator('#activityTimeline')).toContainText('No recorded events');
+  report={state:'disabled',events:[],message:'Local experiment activity is unavailable in shared preview.'};
+  await page.locator('#refreshActivity').click();
+  await expect(page.locator('#activityBenchmark')).toContainText('unavailable in shared preview');
+  await expect(page.locator('#activityProposal')).toContainText('unavailable in shared preview');
+});
+
+test('activity shows opt-in proposals and distinguishes a missing benchmark baseline',async({page})=>{
+  await setup(page);
+  let report={state:'awaiting_review',events:[],proposal:{state:'published',url:'https://github.com/owner/repo/pull/7',draft:true},
+    growth:{deterministic:{passed:17,total:17,comparison:null},models:[]}};
+  await page.route('**/activity',route=>route.fulfill({json:report}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityProposal a')).toHaveAttribute('href','https://github.com/owner/repo/pull/7');
+  await expect(page.locator('#activityBenchmark')).toContainText('no baseline set');
+  report={...report,proposal:{state:'publication_failed',url:'javascript:alert(1)',error:'Owner inspection required.'},
+    growth:{deterministic:{passed:16,total:17,comparison:{comparable:true,regressions:['arithmetic']}},models:[{model:'Configured model',passed:3,total:4}]}};
+  await page.locator('#refreshActivity').click();
+  await expect(page.locator('#activityProposal')).toContainText('Owner inspection required');
+  await expect(page.locator('#activityProposal a')).toHaveCount(0);
+  await expect(page.locator('#activityBenchmark')).toContainText('1 baseline regressions');
+  await expect(page.locator('#activityBenchmark')).toContainText('Configured model');
 });
 
 test('activity explains actions with evidence and uncertainty without rendering summary HTML',async({page})=>{
@@ -1273,6 +1298,60 @@ test('persistent research cites sources and labels model assessment as non-verif
   await expect(page.locator('#researchEvidence')).toContainText(note.sources[0].url);
   expect(await page.evaluate(()=>window.researchInjected)).toBeUndefined();
   expect(calls.some(call=>call.action==='researchAssess')).toBe(true);
+});
+
+test('Auto settings are opt-in, explicit and preserve edits on conflict',async({page})=>{
+  const settings={revision:0,enabled:false,default:'',models:[],routes:{coding:'',research:'',writing:''},handoff:true,allow_remote:false};
+  let saves=0;
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='saveChatRouting'){
+      saves++;
+      if(saves===1)await route.fulfill({json:{settings:{...data.settings,revision:data.settings.revision+1}}});
+      else await route.fulfill({status:409,json:{error:'Settings changed elsewhere',conflict:true}});return true;
+    }
+  });
+  await page.route('**/chat-routing',route=>route.fulfill({json:{settings,models:[{name:'General',remote:false},{name:'Coder',remote:false},{name:'Remote',remote:true}],available:false}}));
+  await ready(page);await page.locator('details.settings > summary').click();await page.locator('#autoChatSettings > summary').click();
+  await expect(page.locator('#autoChatControls')).toBeEnabled();await expect(page.locator('#autoChatEnabled')).not.toBeChecked();
+  const remote=page.locator('#autoChatModels label').filter({hasText:'Remote'}).locator('input');
+  await expect(remote).toBeDisabled();await page.locator('#autoChatRemote').check();await expect(remote).toBeEnabled();
+  await page.locator('#autoChatModels label').filter({hasText:'General'}).locator('input').check();
+  await page.locator('#autoChatModels label').filter({hasText:'Coder'}).locator('input').check();
+  await page.locator('#autoChatDefault').selectOption('General');await page.locator('#autoChatCoding').selectOption('Coder');
+  await page.locator('#autoChatEnabled').check();await page.locator('#saveAutoChat').click();
+  await expect(page.locator('#autoChatStatus')).toContainText('Saved. Select Auto');
+  await page.locator('#saveAutoChat').click();await expect(page.locator('#autoChatStatus')).toContainText('Settings changed in another tab');
+  await expect(page.locator('#autoChatDefault')).toHaveValue('General');await expect(page.locator('#autoChatEnabled')).toBeChecked();
+  const saved=calls.filter(call=>call.action==='saveChatRouting');expect(saved[0].settings).toMatchObject({revision:0,enabled:true,default:'General',models:['General','Coder'],routes:{coding:'Coder'},allow_remote:true});expect(saved[1].settings.revision).toBe(1);
+});
+
+test('Auto shows a live model switch and retains the route in chat history',async({page})=>{
+  const routing={category:'coding',selected:'Coder',attempts:[{model:'General',status:'declined',reason:'model requested a capability handoff'},{model:'Coder',status:'answered'}],switched:true,state:'done'};
+  let release;const gate=new Promise(resolve=>release=resolve);let polled=false;
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='chatRoutingProgress'){
+      polled=true;await route.fulfill({json:{routing:{...routing,state:'running',attempts:[routing.attempts[0],{model:'Coder',status:'running'}]}}});return true;
+    }
+    if(data.action==='ask'){
+      await gate;await route.fulfill({json:{turns:[[data.text,'Final answer']],turn_routes:[routing],route:'Auto · coding · General → Coder',routing}});return true;
+    }
+  });
+  await ready(page);await page.locator('details.settings > summary').click();await page.locator('#model').selectOption('Auto');
+  await page.locator('#text').fill('Write a Python function');await page.locator('#send').click();
+  await expect(page.locator('#autoProgress')).toContainText('General → Coder');await expect.poll(()=>polled).toBeTruthy();
+  release();await expect(page.locator('#feed')).toContainText('Final answer');await expect(page.locator('.routing-note')).toContainText('General → Coder');
+  await expect(page.locator('#routeDetail')).toContainText('Auto · coding · General → Coder');
+  const ask=calls.find(call=>call.action==='ask');expect(ask.model).toBe('Auto');expect(ask.routing_id).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+  expect(calls.some(call=>call.action==='chatRoutingProgress'&&call.routing_id===ask.routing_id)).toBe(true);
+});
+
+test('Auto disabled errors are actionable and never leave a misleading progress state',async({page})=>{
+  await setup(page,async(data,route)=>{
+    if(data.action==='ask'){await route.fulfill({status:400,json:{error:'Auto chat is off. Open Conversation settings.'}});return true;}
+  });
+  await ready(page);await page.locator('details.settings > summary').click();await page.locator('#model').selectOption('Auto');
+  await page.locator('#text').fill('hello');await page.locator('#send').click();
+  await expect(page.locator('#err')).toContainText('Auto chat is off');await expect(page.locator('#autoProgress')).toBeHidden();await expect(page.locator('#send')).toBeEnabled();
 });
 
 test('general web tools expose search, document reading, browser assertions and research tasks',async({page})=>{

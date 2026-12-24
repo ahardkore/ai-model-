@@ -55,7 +55,7 @@ def reproduce(folder, targets, references, proposal, test):
     for name, text in files.items():
         path = folder/name
         path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-        path.write_text(text)
+        path.write_bytes(text.encode('utf8'))
         path.chmod(0o600)
     workspace = CodeWorkspace(str(folder))
     try:
@@ -110,7 +110,7 @@ def release_package(folder, report, task, originals, candidate):
     manifest = dict(schema=1, remote_dispatches=dispatches, goal=report['goal'], owner_goal=report.get('owner_goal'),
                     acceptance_criteria=task.get('acceptance_criteria',''),
                     source_digest=digest(originals), candidate_digest=digest(candidate),
-                    changed=report.get('changed',[]), diff='changes.diff',
+                    changed=report.get('changed',[]), targets=task.get('targets',[]), diff='changes.diff',
                     baseline=report.get('baseline'), candidate=report.get('candidate'),
                     reproduction=report.get('reproduction'), review=report.get('review'),
                     benchmarks=report.get('benchmarks'), resources=report.get('resources'),

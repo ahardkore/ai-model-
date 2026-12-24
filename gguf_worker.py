@@ -61,6 +61,9 @@ class GGUFWorker(Worker):
             except (OSError, ValueError, RuntimeError, TimeoutError):
                 self.close()
                 raise ValueError('GGUF inference failed or timed out; retry to reload the model') from None
+            if 'handoff' in result:
+                from chat_routing import Handoff
+                raise Handoff(result['handoff'])
             if 'error' in result:
                 raise ValueError(result['error'])
             return result['value']
@@ -92,6 +95,34 @@ class GGUFWorker(Worker):
         return self._request('chat', **kwargs)
 
 
+def streamed(iterator, chat):
+    from chat_routing import observe
+    parts, size = [], 0
+    try:
+        for event in iterator:
+            choices = event.get('choices') if isinstance(event, dict) else None
+            choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+            if chat:
+                delta = choice.get('delta')
+                chunk = delta.get('content', '') if isinstance(delta, dict) else ''
+            else:
+                chunk = choice.get('text', '')
+            if not isinstance(chunk, str):
+                continue
+            if chunk:
+                parts.append(chunk)
+                size += len(chunk)
+                if size > 1024*1024:
+                    raise ValueError('GGUF response exceeds frame limit')
+                observe(''.join(parts))
+    finally:
+        close = getattr(iterator, 'close', None)
+        if close:
+            close()
+    content = ''.join(parts)
+    return {'choices':[{'message':{'content':content}}]} if chat else {'choices':[{'text':content}]}
+
+
 def serve(engine, source, output):
     def send(value):
         data = json.dumps(value).encode()
@@ -115,14 +146,25 @@ def serve(engine, source, output):
         try:
             request = json.loads(data)
             op, args, kwargs = request['op'], request['args'], request['kwargs']
+            handoff = kwargs.pop('grove_handoff', False)
+            if type(handoff) is not bool:
+                raise ValueError('Invalid GGUF handoff flag')
             if op == 'tokenize':
                 value = engine.tokenize(bytes(args[0]), **kwargs)
             elif op == 'detokenize':
                 value = list(engine.detokenize(*args, **kwargs))
             elif op == 'call':
-                value = engine(*args, **kwargs)
+                if handoff:
+                    kwargs['stream'] = True
+                    value = streamed(engine(*args, **kwargs), False)
+                else:
+                    value = engine(*args, **kwargs)
             elif op == 'chat':
-                value = engine.create_chat_completion(**kwargs)
+                if handoff:
+                    kwargs['stream'] = True
+                    value = streamed(engine.create_chat_completion(**kwargs), True)
+                else:
+                    value = engine.create_chat_completion(**kwargs)
             elif op == 'logit':
                 index = args[0]
                 if not 0 <= index < engine.n_vocab():
@@ -134,7 +176,11 @@ def serve(engine, source, output):
                 raise ValueError('Unsupported GGUF operation')
             send({'value': value})
         except Exception as error:
-            send({'error': str(error)[:1000]})
+            from chat_routing import Handoff
+            if isinstance(error, Handoff):
+                send({'handoff': error.partial})
+            else:
+                send({'error': str(error)[:1000]})
 
 
 def main():

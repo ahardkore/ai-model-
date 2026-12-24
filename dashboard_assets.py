@@ -5,7 +5,7 @@ from static_page import StaticPage
 ROOT = Path(__file__).resolve().parent
 # Keep this order in sync with dashboard.html; bootstrap must load last.
 SCRIPTS = ('shared', 'dashboard', 'workspace', 'editor_loader', 'navigation', 'activity', 'autonomy_settings', 'bootstrap')
-OPTIONAL_SCRIPTS = ('research','applications','coding', 'writing', 'writing_recovery')
+OPTIONAL_SCRIPTS = ('research','applications','coding', 'writing', 'writing_recovery', 'chat_routing')
 dashboard_page = StaticPage(ROOT / 'dashboard.html')
 dashboard_assets = {
     '/assets/dialog.css': StaticPage(ROOT / 'web/dialog.css', 'text/css; charset=utf-8'),

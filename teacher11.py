@@ -29,12 +29,13 @@ def prompt(messages):
     )
 
 
-def complete(engine, messages, limit=192, stop=None):
+def complete(engine, messages, limit=192, stop=None, handoff=False):
     text = prompt(messages)
     tokens = engine.tokenize(text.encode(), add_bos=False, special=True)
     if len(tokens) + limit > engine.n_ctx():
         raise ValueError("Input exceeds context. Shorten the passages.")
-    return engine(tokens, max_tokens=limit, temperature=0, stop=stop or ["<|im_end|>"])[
+    options = {'grove_handoff':True} if handoff else {}
+    return engine(tokens, max_tokens=limit, temperature=0, stop=stop or ["<|im_end|>"], **options)[
         "choices"
     ][0]["text"].strip()
 

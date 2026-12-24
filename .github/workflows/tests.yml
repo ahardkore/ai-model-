@@ -23,6 +23,7 @@ jobs:
             requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: python reasoning_eval.py
+      - run: python growth_benchmark.py --no-save
       - run: python run_tests.py
         env:
           OPENBLAS_NUM_THREADS: '1'

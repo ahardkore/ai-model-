@@ -100,6 +100,14 @@ with TemporaryDirectory() as folder:
             if 'Custom' in config.get('profiles',{}):self.assertEqual(profiles['Custom'],'custom')
             if config.get('profiles',{}).get('Default')=='owner':self.assertEqual(profiles['Default'],'owner')
 
+    def test_installer_publishing_is_explicit_and_verifies_artifacts(self):
+        workflow=(ROOT/'.github/workflows/publish-installers.yml').read_text()
+        for token in ('workflow_dispatch:','contents: write','actions: read','gh run download','hashlib.sha256','manifest','--clobber','--draft=false'):
+            self.assertIn(token,workflow)
+        self.assertIn("data['conclusion']=='success'",workflow)
+        self.assertIn("data['headBranch']=='main'",workflow)
+        self.assertIn('git merge-base --is-ancestor',workflow)
+
     @unittest.skipIf(os.name=='nt','POSIX virtualenv symlink fixture')
     def test_smoke_keeps_virtualenv_interpreter_symlink(self):
         spec=importlib.util.spec_from_file_location('release_smoke',ROOT/'ai-model-deliverables/packaging/smoke_release.py')

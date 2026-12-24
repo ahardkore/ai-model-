@@ -1,0 +1,121 @@
+name: publish-installers
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful main build-installers run ID
+        required: true
+        type: string
+      version:
+        description: Installer version (MAJOR.MINOR.PATCH)
+        default: '1.0.6'
+        required: true
+        type: string
+      notes:
+        description: Optional release-summary text
+        required: false
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate successful installer run and source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh run view "$RUN_ID" --json workflowName,headBranch,headSha,conclusion,event,status > run.json
+          python - <<'PY'
+          import json, os
+          data=json.load(open('run.json',encoding='utf8'))
+          assert data['workflowName']=='build-installers' and data['headBranch']=='main', data
+          assert data['event']=='workflow_dispatch' and data['status']=='completed' and data['conclusion']=='success', data
+          assert len(data['headSha'])==40 and all(c in '0123456789abcdef' for c in data['headSha']), data
+          with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
+              output.write('sha='+data['headSha']+'\n')
+          PY
+          git merge-base --is-ancestor "$(python -c "import json; print(json.load(open('run.json'))['headSha'])")" HEAD
+      - name: Download tested installer artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p artifacts/windows artifacts/pi
+          gh run download "$RUN_ID" -n "grove-$VERSION-windows" -D artifacts/windows
+          gh run download "$RUN_ID" -n "grove-$VERSION-pi" -D artifacts/pi
+      - name: Verify checksums and release manifest
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+          version=os.environ['VERSION']
+          windows=Path('artifacts/windows'); pi=Path('artifacts/pi')
+          def checksum(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+          def verify(path, record):
+              assert path.is_file() and record.is_file(), (path,record)
+              expected=record.read_text(encoding='ascii').split()[0].lower()
+              assert re.fullmatch('[a-f0-9]{64}',expected) and checksum(path)==expected, path
+          exe=windows/f'GroveSetup-{version}.exe'
+          archive=pi/f'grove-{version}.tar.gz'
+          verify(exe,windows/(exe.name+'.sha256'))
+          verify(archive,pi/(archive.name+'.sha256'))
+          manifest=pi/f'grove-{version}.manifest.json'
+          data=json.loads(manifest.read_text(encoding='utf8'))
+          assert data['version']==version and data['sha256']==checksum(archive) and data['size']==archive.stat().st_size, data
+          assert (pi/'install-pi.sh').is_file()
+          PY
+          sh -n artifacts/pi/install-pi.sh
+      - name: Publish release assets after verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tag="grove-v$VERSION"
+          if gh release view "$tag" --json targetCommitish > existing.json 2>/dev/null; then
+            python - <<'PY'
+          import json, os
+          data=json.load(open('existing.json',encoding='utf8'))
+          assert data['targetCommitish']==os.environ['SOURCE_SHA'], data
+          PY
+          else
+            printf '%s\n\n' "${NOTES:-Tested Windows and Raspberry Pi/Linux ARM64 installers.}" > release-notes.md
+            printf '%s\n' "Installer workflow: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" >> release-notes.md
+            printf '%s\n' "Source: ${SOURCE_SHA}. No model weights are bundled; optional models are installed separately." >> release-notes.md
+            printf '%s\n' "CI tests Windows and Linux ARM64; physical Raspberry Pi hardware and live model inference are not covered." >> release-notes.md
+            gh release create "$tag" --draft --target "$SOURCE_SHA" --title "Grove $VERSION — installers" --notes-file release-notes.md
+          fi
+          gh release upload "$tag" --clobber \
+            "artifacts/windows/GroveSetup-$VERSION.exe" \
+            "artifacts/windows/GroveSetup-$VERSION.exe.sha256" \
+            "artifacts/pi/grove-$VERSION.tar.gz" \
+            "artifacts/pi/grove-$VERSION.tar.gz.sha256" \
+            "artifacts/pi/grove-$VERSION.manifest.json" \
+            artifacts/pi/install-pi.sh
+          gh release edit "$tag" --draft=false

@@ -14,6 +14,9 @@ def snapshot(root, preview=False):
     from autonomy_briefing import scheduler_status
     growth=status(Path(root)/'improvement')
     scheduler=scheduler_status(Path(root)/'improvement')
+    from skill_growth import snapshot as skill_snapshot
+    try:skills=skill_snapshot(Path(root)/'improvement')
+    except (OSError,ValueError,TypeError):skills=dict(unavailable=True)
     path=Path(root)/'improvement'/'latest.json'
     try:
         if path.is_symlink():
@@ -28,7 +31,7 @@ def snapshot(root, preview=False):
         from progress_summary import normalize_yield
         data = normalize_yield(data)
         # Explicit display fields only, never arbitrary files/paths from a query.
-        fields=('state','day','experiment_id','started','finished','current_step','goal','workspace','model','task_kind',
+        fields=('state','day','experiment_id','started','finished','current_step','goal','workspace','model','task_kind','model_profile',
                 'recovered_at','source_changed_during_run','message','stop_reason','current_summary','changed','comparison',
                 'selection_reasons','error','events','host','deployment','proposal')
         result={key:data[key] for key in fields if key in data}
@@ -44,12 +47,26 @@ def snapshot(root, preview=False):
                     result[field]=result[field][:limit]
         if 'source_changed_during_run' in result and type(result['source_changed_during_run']) is not bool:
             result.pop('source_changed_during_run')
+        profile=result.get('model_profile')
+        if isinstance(profile,dict):
+            clean={key:profile[key] for key in ('min_memory_bytes','context_tokens') if type(profile.get(key)) is int and 0 < profile[key] <= 2**50}
+            if profile.get('coding') in ('limited','general','specialized'):
+                clean['coding']=profile['coding']
+            if type(profile.get('autonomy_coding')) is bool:
+                clean['autonomy_coding']=profile['autonomy_coding']
+            if clean:
+                result['model_profile']=clean
+            else:
+                result.pop('model_profile',None)
+        else:
+            result.pop('model_profile',None)
         events=result.get('events',[])
         result['events']=events[-80:] if isinstance(events,list) else []
         result['owner_control']=control
         result['monitor']=monitor
         result['growth']=growth
         result['scheduler']=scheduler
+        result['skills']=skills
         if result.get('state') == 'running' and (path.parent/'active.lock').exists():
             import file_locks as fcntl
             try:
@@ -77,6 +94,6 @@ def snapshot(root, preview=False):
             result['proposal']=public(result['proposal'])
         return result
     except FileNotFoundError:
-        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
+        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
     except (OSError, ValueError):
-        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')
+        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')

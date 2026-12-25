@@ -77,8 +77,14 @@ def briefing(root, day=None):
         with (Path(root)/'backlog.json').open('rb') as stream:raw=stream.read(1048577)
         if len(raw)<=1048576:
             backlog=json.loads(raw)
-            priorities=[{key:item[key] for key in ('task_id','goal','score','reasons','blocked','model_error') if key in item}
-                        for item in backlog.get('tasks',[])[:10]]
+            for item in backlog.get('tasks',[])[:10]:
+                if not isinstance(item,dict):continue
+                row={key:item[key] for key in ('task_id','goal','score','reasons','blocked','task_kind','model','model_error') if key in item}
+                for key,limit in (('task_kind',60),('model',200),('model_error',300)):
+                    if key in row:
+                        if not isinstance(row[key],str):row.pop(key)
+                        else:row[key]=row[key][:limit]
+                priorities.append(row)
     except (OSError,ValueError,TypeError,AttributeError):
         pass
     return dict(day=day, experiments=len(today), outcomes=counts, goals=goals,

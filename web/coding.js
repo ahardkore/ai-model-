@@ -385,7 +385,7 @@ async function openCodingEditor() {
     if (Array.isArray(d.coding_skills) && d.coding_skills.length) {
       const list = $("codeSkills");
       list.replaceChildren();
-      for (const skill of d.coding_skills.slice(0, 12)) {
+      for (const skill of d.coding_skills.slice(0, 32)) {
         if (!skill || typeof skill.title !== "string" || typeof skill.description !== "string") continue;
         const item = document.createElement("li");
         item.textContent = skill.title + ": " + skill.description;

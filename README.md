@@ -420,7 +420,7 @@ best-loss tracking restart for each invocation, including resume.
 
 ## Set up a chat model in Grove
 
-In **Conversation settings → Install a chat model**, choose one of these Qwen2.5 options and explicitly approve the download. Nothing is selected or downloaded automatically. Sizes are approximate; model tags can change upstream. Larger models may improve general reasoning, coding and writing, but none is guaranteed correct. Available RAM, context length, CPU/GPU and runtime affect speed and whether a model can load; **disk space is not RAM**.
+In **Conversation settings → Install a chat model**, choose a stock Qwen2.5 option, owner-steerable Dolphin 3.0, or a third-party abliterated Qwen coding variant and explicitly approve the download. Nothing is selected or downloaded automatically. Sizes are approximate; model tags can change upstream. Larger models may improve general reasoning, coding and writing, but none is guaranteed correct. Available RAM, context length, CPU/GPU and runtime affect speed and whether a model can load; **disk space is not RAM**.
 
 | Option | Ollama tag | Approximate model download | Conservative available RAM starting point |
 |---|---|---:|---|
@@ -429,12 +429,16 @@ In **Conversation settings → Install a chat model**, choose one of these Qwen2
 | Capable | `qwen2.5:3b` | 2 GB | Roughly 4–6 GiB |
 | Advanced | `qwen2.5:7b` | 4.7 GB | Roughly 8–12 GiB |
 | Large | `qwen2.5:14b` | 9 GB | Roughly 16–24 GiB; likely unsuitable for a typical Pi |
+| Dolphin 3.0 8B (owner-steerable) | `dolphin3:8b` | 4.9 GB | Roughly 8–12 GiB |
+| Qwen2.5-Coder 7B (abliterated) | `huihui_ai/qwen2.5-coder-abliterate:7b` | 4.7 GB | Roughly 8–12 GiB |
+| Qwen2.5-Coder 14B (abliterated) | `huihui_ai/qwen2.5-coder-abliterate:14b` | 9 GB | Roughly 16–24 GiB |
+| Qwen3-Coder 30B (abliterated) | `huihui_ai/qwen3-coder-abliterated:30b` | 19 GB | Roughly 24–32 GiB; 30.5B total / 3.3B active parameters; unsuitable for a typical Pi |
 
-Grove downloads and installs its own pinned Ollama runtime for **Linux x86-64 and ARM64**; Windows and macOS are not supported by this installer. The runtime download is about 2 GB. A new runtime needs at least 13 GiB free, plus model headroom (14/15/16/19/24 GiB total for compact/standard/capable/advanced/large respectively). If the runtime is already installed, setup checks only the selected model's headroom. The runtime is installed under `grove-data/ollama-runtime` without administrator privileges or system service changes; Grove starts and stops its own runtime. Its version is pinned and requires a Grove update to receive runtime updates. The downloaded release is checked against a pinned SHA-256 before extraction.
+Grove downloads and installs its own pinned Ollama runtime for **Linux x86-64 and ARM64**; Windows and macOS are not supported by this installer. The runtime download is about 2 GB. A new runtime needs at least 13 GiB free, plus model headroom (14/15/16/19/24 GiB total for compact/standard/capable/advanced/large; 19/19/24/36 GiB for Dolphin 8B, Qwen2.5-Coder 7B/14B and Qwen3-Coder 30B respectively). If the runtime is already installed, setup checks only the selected model's headroom (6/6/11/23 GiB for those four options). The runtime is installed under `grove-data/ollama-runtime` without administrator privileges or system service changes; Grove starts and stops its own runtime. Its version is pinned and requires a Grove update to receive runtime updates. The downloaded release is checked against a pinned SHA-256 before extraction.
 
 To put managed runtime and model files on an external disk, set `GROVE_OLLAMA_ROOT` to an **existing writable absolute directory** before starting Grove, for example `export GROVE_OLLAMA_ROOT=/media/your-user/grove-ollama` (create and mount that directory first). If Grove runs as a service, set it in that service's environment. Grove then uses `ollama-runtime/` and `ollama-models/` below it; it does not move existing files or discover disks. Keep the same location across restarts and model setup; if you switch locations, rerun setup to download the desired models there. Registration stays private under `grove-data/`; workspace data, indexes and autonomy evidence are not moved. If an Ollama service is already listening on local port 11434, Grove uses that service instead and does not install or relocate it; its own `OLLAMA_MODELS`/storage configuration controls model files. Grove cannot inspect that service's disk usage.
 
-These managed Qwen2.5 options are instruction-tuned, **not uncensored**: Qwen’s [technical report](https://arxiv.org/html/2412.15115#S4.SS3) describes safety-related preference training, and a model can refuse even a benign request. Grove supplies its own policy separately; it cannot erase model training, and model refusal or approval never overrides Grove’s owner controls. The 3B tag is listed under the Qwen Research License; the other four managed sizes are listed under Apache 2.0. Review the [Qwen2.5 model page](https://ollama.com/library/qwen2.5), [Ollama project](https://github.com/ollama/ollama), and [model safety and Grove-native coding skills](docs/CODING_SKILLS.md). Grove registers a model only after Ollama reports success and selects it after setup completes. You can reselect it in **Chat option**. For autonomous coding, explicitly set `improvement.json`'s `model` to the installed name (for example `Grove Chat · advanced`); installing a model does not enable autonomy or deploy changes. Setup shows runtime and model progress when Ollama supplies it (model progress is for the current layer, not overall). If status polling fails, choose **Reconnect** to check the same job; the same tab can also reconnect after a reload. Cancellation can leave partial files or race with completion. Interrupted runtime downloads are cleaned on the next attempt, while Ollama may retain partial model data. Setup is disabled in shared preview. Workspace backups do not include these models or runtime files. Use `/coach models` for memory-based advice and `growth_benchmark.py --model "Grove Chat · advanced"` for fixed opt-in probes, not a general intelligence score.
+The stock Qwen2.5 options are instruction-tuned, **not uncensored**: Qwen’s [technical report](https://arxiv.org/html/2412.15115#S4.SS3) describes safety-related preference training, and a model can refuse even a benign request. The 3B tag is listed under the Qwen Research License; the other four stock sizes are listed under Apache 2.0. The official [Dolphin 3.0 8B](https://ollama.com/library/dolphin3:8b) is owner-steerable (Llama 3.1 Community License); it is not described as weight-level abliterated and can still refuse. The third-party [Qwen2.5-Coder 7B](https://ollama.com/huihui_ai/qwen2.5-coder-abliterate:7b), [14B](https://ollama.com/huihui_ai/qwen2.5-coder-abliterate:14b) and [Qwen3-Coder 30B](https://ollama.com/huihui_ai/qwen3-coder-abliterated:30b) are advertised as abliterated to reduce refusals; their Ollama tags list Apache 2.0. They are not a guarantee of zero refusals, safe output or coding quality. Grove supplies its own policy separately, and model refusal or approval never overrides Grove’s owner controls. See [model safety and Grove-native coding skills](docs/CODING_SKILLS.md), the [Qwen2.5 model page](https://ollama.com/library/qwen2.5), and the [Ollama project](https://github.com/ollama/ollama). Grove registers a model only after Ollama reports success and selects it after setup completes. You can reselect it in **Chat option**. For autonomous coding, explicitly set `improvement.json`'s `model` to the installed name (for example `Grove Chat · Qwen2.5-Coder 7B abliterated`); installing a model does not enable autonomy or deploy changes. Setup shows runtime and model progress when Ollama supplies it (model progress is for the current layer, not overall). If status polling fails, choose **Reconnect** to check the same job; the same tab can also reconnect after a reload. Cancellation can leave partial files or race with completion. Interrupted runtime downloads are cleaned on the next attempt, while Ollama may retain partial model data. Setup is disabled in shared preview. Workspace backups do not include these models or runtime files. Use `/coach models` for memory-based advice and `growth_benchmark.py --model "Grove Chat · advanced"` for fixed opt-in probes, not a general intelligence score.
 
 ### Auto model selection (opt-in)
 
@@ -1923,14 +1927,31 @@ review diffs live under `grove-data/improvement/`. See
 The daily runner includes a host-aware planner, persistent ranked backlog and
 prior-experiment lessons. It compares unchanged reference tests against candidate
 results without treating two passing runs as demonstrated improvement. Preview
-its next priorities with `.venv/bin/python daily_improvement.py --plan`; inspect
-the last run with `--status`. Deployment remains manual.
+its next priorities and model eligibility with `.venv/bin/python daily_improvement.py --plan`;
+inspect the last run with `--status`. Known compact/standard models are excluded
+from autonomous structured coding; capable (3B) is allowed but limited. The
+coding-specialized Qwen 7B is a starting option if at least 8 GiB available RAM
+is measured; 14B and 30B have 16 GiB and 24 GiB local floors respectively.
+Models remain explicitly installed/configured; Grove never downloads or selects
+one automatically. RAM is separate from external disk, and floors are not fit
+or quality guarantees. See [exact model limits and routing](docs/DAILY_IMPROVEMENT.md#autonomous-model-eligibility-and-limitations).
+Deployment remains manual.
 
 Failed development candidates can now receive a test-driven repair (two total
 attempts by default). Reports retain each attempt and the final source-relative
 diff. Interrupted runs can recover without overwriting their old workspaces, and
 host-capacity ranking incorporates readable container memory limits. These are
 still development experiments—not automatic deployment or proof of improvement.
+
+Grove now includes 26 fixed coding skills and can grow advisory skills from
+recorded experiment evidence. Vetted rules activate after evidence on two distinct UTC days;
+model-written suggestions require owner approval and cannot execute commands or
+grant permissions. Public plans can include assumptions, alternatives, decision
+criteria and risks, without exposing private model reasoning. The offline
+benchmark has 28 checks; 14 optional model probes cover logic, evidence, coding,
+structured output, safety and planning. These do not establish parity with
+another chat model. Manage learned skills in **Activity → Grove skills &
+self-growth** or see [skills and owner controls](docs/CODING_SKILLS.md#evidence-backed-self-growth).
 
 Open **Activity** in the dashboard header to follow autonomous experiments:
 recorded planning summaries, source reads, model drafting, file updates, real

@@ -31,12 +31,19 @@ def resolve_dispatch(root, identifier, resolution):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--state',type=Path,default=Path('grove-data/improvement'))
+    parser.add_argument('--settings',type=Path,default=Path(__file__).resolve().parent/'settings.json')
     commands=parser.add_subparsers(dest='command',required=True)
     for name in ('preflight','reconcile'):
         command=commands.add_parser(name)
         command.add_argument('--inventory',type=Path,default=Path('cluster.json'))
     commands.add_parser('heartbeats')
     commands.add_parser('regressions')
+    commands.add_parser('skills',help='Read fixed and learned advisory skills without model calls')
+    skill_review=commands.add_parser('review-skill',help='Owner approval, rejection or disablement of a learned advisory skill')
+    skill_review.add_argument('skill_id')
+    skill_review.add_argument('--decision',choices=['approve','reject','disable','remove'],required=True)
+    skill_suggest=commands.add_parser('suggest-skill',help='Explicitly ask a configured model for one evidence-backed advisory skill')
+    skill_suggest.add_argument('--model',required=True)
     review=commands.add_parser('review-candidate')
     review.add_argument('experiment_id')
     review.add_argument('--decision',choices=['accepted','rejected'],required=True)
@@ -75,6 +82,19 @@ def main():
             result=snapshot(Store(args.state))
         elif args.command=='regressions':
             result=Store(args.state).rows('regression')
+        elif args.command=='skills':
+            from coding_skills import catalog
+            from skill_growth import snapshot
+            result=dict(snapshot(args.state),catalog=catalog())
+        elif args.command=='review-skill':
+            from skill_growth import review as review_skill
+            result=review_skill(args.state,args.skill_id,args.decision)
+        elif args.command=='suggest-skill':
+            from dashboard_skills import handle_skills
+            from growth_benchmark import _configured
+            bot,_=_configured(args.model,args.settings,args.state)
+            try:result=handle_skills(dict(action='skillSuggest',model=args.model),args.state,bot)
+            finally:bot.release_engine()
         elif args.command=='review-candidate':
             if not re.fullmatch(r'\d{4}-\d{2}-\d{2}-[a-f0-9]{12}',args.experiment_id):
                 raise ValueError('Use an exact experiment folder ID')

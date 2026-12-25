@@ -36,7 +36,7 @@ def main():
     progress = Progress(Path(result).with_name('progress.json'))
     try:
         if model not in MODEL_DISK:
-            raise ValueError('Choose a supported model size.')
+            raise ValueError('Choose a supported model.')
         if grove_ollama.healthy():
             progress('runtime_ready')
         else:

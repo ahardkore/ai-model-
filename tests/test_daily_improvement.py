@@ -152,6 +152,90 @@ class DailyImprovement(unittest.TestCase):
         self.assertEqual(report['changed'],['other.py'])
         self.assertEqual((self.source/'other.py').read_text(),'y = 1\n')
 
+    def test_model_admission_checks_known_review_and_fixed_limits_without_network(self):
+        from autonomy_runtime import ModelSetupError
+        from chat_model_setup import GIB
+        from daily_improvement import model_admission
+        configured={'tiny':'ollama:qwen2.5:0.5b','q7':'ollama:huihui_ai/qwen2.5-coder-abliterate:7b',
+                    'q14':'ollama:huihui_ai/qwen2.5-coder-abliterate:14b','custom':'ollama:custom'}
+        (self.source/'settings.json').write_text(json.dumps({'models':configured,'ollama_context':32768}))
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':8*GIB}) as host:
+            _,choose,memory=model_admission(self.source,self.root,dict(self.plan,model='q7'),self.root)
+            self.assertEqual(memory,8*GIB);self.assertEqual(choose(self.plan['tasks'][0]),'q7')
+            host.assert_called_once()
+            with self.assertRaisesRegex(ModelSetupError,'available RAM'):
+                model_admission(self.source,self.root,dict(self.plan,model='q14'),self.root)[1](self.plan['tasks'][0])
+            with self.assertRaisesRegex(ModelSetupError,'review_model:.*not suitable'):
+                model_admission(self.source,self.root,dict(self.plan,model='q7',review_model='tiny'),self.root)
+            with self.assertRaisesRegex(ModelSetupError,'review_model:.*available RAM'):
+                model_admission(self.source,self.root,dict(self.plan,model='q7',review_model='q14'),self.root)
+            self.assertEqual(model_admission(self.source,self.root,dict(self.plan,model='q7',review_model='q14',review_model_min_memory_bytes=GIB),self.root)[1](self.plan['tasks'][0]),'q7')
+            with patch('improvement_planner.host_profile',side_effect=AssertionError('remote model must not use local RAM')):
+                _,choose,_=model_admission(self.source,self.root,dict(self.plan,cluster={'model':'remote'},model='q14'),self.root)
+                self.assertEqual(choose(self.plan['tasks'][0]),'Cluster coding')
+        (self.source/'settings.json').write_text(json.dumps({'models':configured,'ollama_context':32769}))
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':8*GIB}):
+            with self.assertRaisesRegex(ModelSetupError,'context limit'):
+                model_admission(self.source,self.root,dict(self.plan,model='q7'),self.root)[1](self.plan['tasks'][0])
+
+    def test_plan_reports_unsuitable_models_without_starting_a_runtime(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from chat_model_setup import GIB
+        from daily_improvement import main
+        plan=dict(self.plan,model='tiny')
+        (self.source/'improvement.json').write_text(json.dumps(plan))
+        (self.source/'settings.json').write_text(json.dumps({'models':{'tiny':'ollama:qwen2.5:0.5b'}}))
+        output=StringIO()
+        with patch('daily_improvement.HERE',self.source), patch('improvement_planner.host_profile',return_value={'memory_available_bytes':8*GIB}), \
+             patch('daily_improvement.runner_admission',side_effect=AssertionError('no runner')), \
+             patch('sys.argv',['daily_improvement.py','--plan','--config',str(self.source/'improvement.json'),'--state',str(self.root)]), redirect_stdout(output):
+            main()
+        report=json.loads(output.getvalue())
+        self.assertIsNone(report['selected']);self.assertIn('not suitable',report['model_error'])
+        self.assertEqual(report['backlog'][0]['blocked'],'needs_model_setup')
+        self.assertFalse(report['model_profiles']['tiny']['autonomy_coding'])
+        self.assertFalse(self.root.exists())
+
+    def test_plan_exposes_the_explicit_eligible_model(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from chat_model_setup import GIB
+        from daily_improvement import main
+        (self.source/'improvement.json').write_text(json.dumps(dict(self.plan,model='q7')))
+        (self.source/'settings.json').write_text(json.dumps({'models':{'q7':'ollama:huihui_ai/qwen2.5-coder-abliterate:7b'}}))
+        output=StringIO()
+        with patch('daily_improvement.HERE',self.source), patch('improvement_planner.host_profile',return_value={'memory_available_bytes':8*GIB}), \
+             patch('daily_improvement.runner_admission',side_effect=AssertionError('no runner')), \
+             patch('sys.argv',['daily_improvement.py','--plan','--config',str(self.source/'improvement.json'),'--state',str(self.root)]), redirect_stdout(output):
+            main()
+        report=json.loads(output.getvalue())
+        self.assertEqual(report['model'],'q7');self.assertIsNotNone(report['selected'])
+        self.assertEqual(report['backlog'][0]['task_kind'],'coding')
+        self.assertEqual(report['model_profiles']['q7']['coding'],'specialized')
+        self.assertNotIn('model_error',report);self.assertFalse(self.root.exists())
+
+    def test_plan_without_model_explains_explicit_setup(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from daily_improvement import main
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        output=StringIO()
+        with patch('daily_improvement.HERE',self.source), \
+             patch('sys.argv',['daily_improvement.py','--plan','--config',str(self.source/'improvement.json'),'--state',str(self.root)]), redirect_stdout(output):
+            main()
+        report=json.loads(output.getvalue())
+        self.assertIsNone(report['selected']);self.assertIn('Configure a coding model',report['model_error'])
+        self.assertEqual(report['backlog'][0]['blocked'],'needs_model_setup')
+
+    def test_selected_model_and_known_profile_are_recorded(self):
+        self.draft.model='specialist'
+        self.draft.model_profile={'coding':'specialized','min_memory_bytes':8589934592,'context_tokens':32768,'autonomy_coding':True}
+        report=experiment(self.source,self.root,self.plan,self.draft,self.test,now=self.now,model_for_task=lambda task:'specialist')
+        self.assertEqual(report['state'],'awaiting_review')
+        self.assertEqual(report['model'],'specialist');self.assertEqual(report['model_profile'],self.draft.model_profile)
+        self.assertEqual(json.loads((self.root/'latest.json').read_text())['model_profile'],self.draft.model_profile)
+
     def test_idle_cli_reports_empty_goals_without_model_or_runner_setup(self):
         from contextlib import redirect_stdout
         from io import StringIO

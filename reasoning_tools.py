@@ -203,12 +203,21 @@ def handle(bot, session, text, model):
     if group == 'models':
         from hardware import report
         available = report()['memory_mib'].get('MemAvailable',0)
-        choice = ('built-in tools (no additional model)' if available<1200 else 'compact chat model (0.5B)' if available<3000
-                  else 'standard chat model (1.5B)' if available<5000 else 'capable chat model (3B)' if available<8000
-                  else 'advanced chat model (7B)' if available<16000 else 'large chat model (14B), if needed; advanced (7B) is a smaller option')
+        from chat_model_setup import MIB, MODEL_PROFILES
+        def floor(key):return MODEL_PROFILES[key]['min_memory_bytes']//MIB
+        choice = ('built-in tools (no additional model)' if available<floor('compact') else 'compact chat model (0.5B)' if available<floor('standard')
+                  else 'standard chat model (1.5B)' if available<floor('capable') else 'capable chat model (3B)' if available<floor('advanced')
+                  else 'advanced chat model (7B)' if available<floor('large') else 'large chat model (14B), if needed; advanced (7B) is a smaller option')
+        optional = ''
+        if available >= MODEL_PROFILES['dolphin3']['min_memory_bytes']//MIB:
+            optional = ' Optional managed choices: owner-steerable Dolphin 3.0 8B or abliterated Qwen2.5-Coder 7B (roughly 8–12 GiB available RAM).'
+        if available >= MODEL_PROFILES['qwen25_coder_14b']['min_memory_bytes']//MIB:
+            optional += ' Abliterated Qwen2.5-Coder 14B is a larger coding option (roughly 16–24 GiB).'
+        if available >= MODEL_PROFILES['qwen3_coder_30b']['min_memory_bytes']//MIB:
+            optional += ' Abliterated Qwen3-Coder 30B is another coding option (roughly 24–32 GiB); active parameters are not the total memory requirement.'
         return (f'Available effective memory estimate: {available} MiB. Suggested starting point: {choice}. '
                 'Heuristic only, not device-tested or an OOM guarantee. Context, runtime and other processes add memory; disk space is not RAM. '
-                'Evaluate quality/latency on your device. This does not install or select any model.')
+                'Evaluate quality/latency on your device.' + optional + ' Autonomous structured coding excludes compact/standard; configure a coding model explicitly. This does not install or select any model.')
     operation, _, arg = arg.partition(' ')
     if group not in ('memory','plan','cases'):
         raise ValueError(HELP)

@@ -79,9 +79,10 @@ class Planner(unittest.TestCase):
                 raise ValueError('No explicitly configured model for this task')
             return 'configured'
         chosen,backlog=select_task(self.source,self.tasks,[],self.host,model_for_task=choose)
-        self.assertEqual(chosen['task_id'],task_id(self.tasks[1]))
-        self.assertEqual(backlog[0]['blocked'],'needs_model_setup')
+        self.assertEqual(chosen['task_id'],task_id(self.tasks[1]));self.assertEqual(chosen['model'],'configured')
+        self.assertEqual(backlog[0]['blocked'],'needs_model_setup');self.assertNotIn('model',backlog[0])
         self.assertIn('explicitly configured',backlog[0]['model_error'])
+        self.assertEqual(backlog[1]['model'],'configured');self.assertNotIn('model_error',backlog[1])
         self.assertIsNone(select_task(self.source,[self.tasks[0]],[],self.host,model_for_task=choose)[0])
 
     def test_history_rejects_symlinked_reports_and_loads_owner_reviews(self):

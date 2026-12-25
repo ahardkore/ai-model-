@@ -145,7 +145,48 @@ def model_settings(source, data_root):
     return settings
 
 
-def model_for_task(plan, task, configured, history=(), available_memory=None):
+def model_limits(name, location, available_memory=None, context=8192, minimum=0):
+    """Explain a known model limit; custom/cluster models retain owner control."""
+    from chat_model_setup import model_profile
+    if type(minimum) is not int or not 0 <= minimum <= 2**50:
+        return name+' memory minimum must be a nonnegative integer up to 2^50.'
+    profile = model_profile(location)
+    if profile and not profile['autonomy_coding']:
+        return (name+' is not suitable for autonomous structured coding (limited model). '
+                'Configure a coding-capable model; Grove does not download one automatically.')
+    if profile:
+        if type(context) is int:
+            requested = context
+        elif isinstance(context, str) and context.isascii() and context.isdigit():
+            try:
+                requested = int(context)
+            except ValueError:
+                requested = 0
+        else:
+            requested = 0
+        if requested <= 0:
+            return name+' cannot use the configured ollama_context; set it to a positive integer.'
+        if requested > profile['context_tokens']:
+            return (name+' has a published context limit of '+str(profile['context_tokens'])+
+                    ' tokens; settings.json requests '+str(requested)+'. Lower ollama_context or choose a different model.')
+    required = minimum or (profile['min_memory_bytes'] if profile else 0)
+    if not required:
+        return None
+    def label(amount):
+        if amount % 1024**3 == 0:
+            return str(amount//1024**3)+' GiB'
+        if amount % 1024**2 == 0:
+            return str(amount//1024**2)+' MiB'
+        return str(amount)+' bytes'
+    if type(available_memory) not in (int, float) or (type(available_memory) is float and not math.isfinite(available_memory)) or available_memory < 0:
+        return name+' needs at least '+label(required)+' available RAM; Grove could not measure it. Check host memory; this minimum cannot be verified without a measurement.'
+    if available_memory < required:
+        return (name+' needs at least '+label(required)+' available RAM; Grove measured '+label(int(available_memory))+
+                '. Choose a smaller eligible model or free memory; an explicit minimum can override the catalog floor for known GPU/offload capacity.')
+    return None
+
+
+def model_for_task(plan, task, configured, history=(), available_memory=None, context=8192):
     """Resolve explicit routing/fixed/cluster models for the actual selected task."""
     cluster = plan.get('cluster') or {}
     if not isinstance(cluster, dict):
@@ -156,24 +197,33 @@ def model_for_task(plan, task, configured, history=(), available_memory=None):
         return 'Cluster coding'  # Explicit remote; never silently fall back to local.
     kind = task.get('task_kind', 'coding')
     routing = plan.get('routing_models')
-    if routing and any(kind in item.get('tasks', ['coding']) for item in routing):
+    if routing and (not isinstance(routing,(list,tuple)) or any(not isinstance(item,dict) or kind in item.get('tasks',['coding']) for item in routing)):
         try:
-            return route(routing, history, kind, available_memory, configured=configured)
-        except ValueError:
-            raise ModelSetupError('No explicitly configured routing model meets task kind '+str(kind)[:60]+' and its memory requirements.') from None
+            return route(routing, history, kind, available_memory, configured=configured, context=context)
+        except ValueError as error:
+            if not str(error).startswith('No configured model meets'):
+                raise ModelSetupError(str(error)[:300]) from None
+            message = 'No explicitly configured routing model meets task kind '+str(kind)[:60]+' and its memory/capability requirements.'
+            detail = str(error).partition('. ')[2]
+            if detail:
+                message += ' '+detail
+            raise ModelSetupError(message[:600]) from None
     fixed = plan.get('model')
     if not fixed:
         raise ModelSetupError('Configure a coding model for this task in improvement.json and settings.json.')
     if not coding_model(fixed, configured):
         raise ModelSetupError('Set improvement.json model to an installed coding-capable model name in settings.json.')
+    issue = model_limits(fixed, configured.get(fixed), available_memory, context, plan.get('model_min_memory_bytes',0))
+    if issue:
+        raise ModelSetupError(issue)
     return fixed
 
 
-def route(models, history, task_kind, available_memory=None, configured=None):
+def route(models, history, task_kind, available_memory=None, configured=None, context=8192):
     """Owner-scoped routing: smoothed success, then median elapsed time and order."""
     if not isinstance(models, (list, tuple)):
         raise ValueError('Routing models must be an explicit list')
-    eligible = []
+    eligible, rejections = [], []
     seen = set()
     history = history if isinstance(history, (list, tuple)) else ()
     for index, model in enumerate(models):
@@ -184,16 +234,19 @@ def route(models, history, task_kind, available_memory=None, configured=None):
             raise ValueError('Routing model names must be distinct')
         seen.add(name)
         memory = model.get('min_memory_bytes', 0)
-        if type(memory) is not int or memory < 0:
-            raise ValueError('Model memory requirement must be a nonnegative integer')
-        if configured is not None and not coding_model(name, configured):
-            continue
-        if memory and (type(available_memory) not in (int, float) or not math.isfinite(available_memory) or available_memory < memory):
-            continue
+        if type(memory) is not int or not 0 <= memory <= 2**50:
+            raise ValueError('Model memory requirement must be a nonnegative integer up to 2^50')
         tasks = model.get('tasks', ['coding'])
         if not isinstance(tasks, (list, tuple)) or not all(isinstance(kind, str) for kind in tasks):
             raise ValueError('Routing tasks must be a list of labels')
         if task_kind not in tasks:
+            continue
+        if configured is not None and not coding_model(name, configured):
+            rejections.append(name+' is not configured as an installed coding model')
+            continue
+        issue = model_limits(name, configured.get(name) if configured is not None else None, available_memory, context, memory)
+        if issue:
+            rejections.append(issue)
             continue
         rows = [row for row in history if isinstance(row, dict) and row.get('model') == name and row.get('task_kind') == task_kind
                 and type(row.get('passed')) is bool and type(row.get('seconds')) in (int, float)
@@ -205,7 +258,12 @@ def route(models, history, task_kind, available_memory=None, configured=None):
         latency = statistics.median(row['seconds'] for row in rows) if rows else float('inf')
         eligible.append((score, -latency, -index, name))
     if not eligible:
-        raise ValueError('No configured model meets task/resource requirements')
+        message = 'No configured model meets task/resource requirements'
+        if rejections:
+            message += '. '+'; '.join(rejections[:3])
+            if len(rejections)>3:
+                message += '; additional routes are also unavailable'
+        raise ValueError(message[:600])
     return max(eligible)[3]
 
 

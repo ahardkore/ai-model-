@@ -120,6 +120,55 @@ class Services(unittest.TestCase):
               'cluster':{'inventory':'cluster.json','model':'remote-tag'}}
         self.assertEqual(model_for_task(plan,{'task_kind':'coding'},{'fixed':'ollama:fixed'}),'Cluster coding')
 
+    def test_known_coding_models_enforce_suitability_ram_and_context(self):
+        from autonomy_runtime import ModelSetupError, model_for_task
+        from chat_model_setup import GIB
+        configured={'tiny':'ollama:qwen2.5:0.5b','standard':'ollama:qwen2.5:1.5b','capable':'ollama:qwen2.5:3b',
+                    'q7':'ollama:huihui_ai/qwen2.5-coder-abliterate:7b',
+                    'q14':'ollama:huihui_ai/qwen2.5-coder-abliterate:14b',
+                    'q30':'ollama:huihui_ai/qwen3-coder-abliterated:30b',
+                    'custom':'ollama:custom','gguf':'custom.gguf','remote':'cluster:worker-tag'}
+        for name in ('tiny','standard'):
+            with self.subTest(name=name), self.assertRaisesRegex(ModelSetupError,'not suitable'):
+                model_for_task({'model':name},{},configured,available_memory=64*GIB)
+        for name,floor in (('capable',4*GIB),('q7',8*GIB),('q14',16*GIB),('q30',24*GIB)):
+            with self.subTest(name=name):
+                self.assertEqual(model_for_task({'model':name},{},configured,available_memory=floor),name)
+                with self.assertRaisesRegex(ModelSetupError,'available RAM'):
+                    model_for_task({'model':name},{},configured,available_memory=floor-1)
+        for name in ('custom','gguf','remote'):
+            self.assertEqual(model_for_task({'model':name},{},configured,available_memory=None,context=999999),name)
+        with self.assertRaisesRegex(ModelSetupError,'could not measure'):
+            model_for_task({'model':'q7'},{},configured,available_memory=None)
+        with self.assertRaisesRegex(ModelSetupError,'could not measure'):
+            model_for_task({'model':'custom','model_min_memory_bytes':100},{},configured)
+        self.assertEqual(model_for_task({'model':'custom','model_min_memory_bytes':100},{},configured,available_memory=100),'custom')
+        self.assertEqual(model_for_task({'model':'q7','model_min_memory_bytes':GIB},{},configured,available_memory=GIB),'q7')
+        with self.assertRaisesRegex(ModelSetupError,'context limit'):
+            model_for_task({'model':'q7'},{},configured,available_memory=8*GIB,context=32769)
+        self.assertEqual(model_for_task({'model':'q7'},{},configured,available_memory=8*GIB,context='32768'),'q7')
+        self.assertEqual(model_for_task({'model':'q30'},{},configured,available_memory=24*GIB,context=262144),'q30')
+        with self.assertRaisesRegex(ModelSetupError,'positive integer'):
+            model_for_task({'model':'q7'},{},configured,available_memory=8*GIB,context=False)
+
+    def test_known_routes_skip_ineligible_models_without_silent_fixed_fallback(self):
+        from autonomy_runtime import ModelSetupError, model_for_task
+        from chat_model_setup import GIB
+        configured={'fixed':'ollama:fixed','tiny':'ollama:qwen2.5:0.5b',
+                    'q7':'ollama:huihui_ai/qwen2.5-coder-abliterate:7b',
+                    'q14':'ollama:huihui_ai/qwen2.5-coder-abliterate:14b'}
+        plan={'model':'fixed','routing_models':[{'name':'tiny'},{'name':'q14'},{'name':'q7'}]}
+        self.assertEqual(model_for_task(plan,{},configured,available_memory=8*GIB),'q7')
+        with self.assertRaisesRegex(ModelSetupError,'not suitable'):
+            model_for_task({'model':'fixed','routing_models':[{'name':'tiny'}]}, {},configured,available_memory=64*GIB)
+        with self.assertRaisesRegex(ModelSetupError,'available RAM'):
+            model_for_task({'model':'fixed','routing_models':[{'name':'q14'}]}, {},configured,available_memory=8*GIB)
+        self.assertEqual(model_for_task({'model':'fixed','routing_models':[{'name':'q14','min_memory_bytes':GIB}]}, {},configured,available_memory=GIB),'q14')
+        with self.assertRaisesRegex(ModelSetupError,'No explicitly configured routing model'):
+            model_for_task({'model':'fixed','routing_models':[{'name':'q14'}]}, {},configured,available_memory=8*GIB)
+        self.assertEqual(model_for_task(plan,{'task_kind':'research'},configured,available_memory=0),'fixed')
+        self.assertEqual(model_for_task({'cluster':{'model':'remote'},'model':'tiny'}, {},configured,available_memory=0),'Cluster coding')
+
     def test_guarded_repeats_yield_before_next_sample_when_owner_returns(self):
         from autonomy_control import OwnerPaused
         from autonomy_runtime import guarded_tests

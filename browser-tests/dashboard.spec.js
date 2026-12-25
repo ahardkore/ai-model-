@@ -656,7 +656,9 @@ test('coding workspace shows the native skills and safely renders catalog descri
     if(data.action==='codeInfo'){
       await route.fulfill({json:{root:'/test-project',test_ready:false,test_detail:'Disabled',coding_skills:[
         {id:'scope-and-plan',title:'Scope and plan',description:'<b>plain text</b>'},
-        {id:'owner-controls',title:'Owner controls',description:'Human approval'}]}});return true;
+        {id:'owner-controls',title:'Owner controls',description:'Human approval'},
+        ...Array.from({length:10},(_,index)=>({id:'skill-'+index,title:'Skill '+index,description:'Bounded guidance'})),
+        {id:'extra-skill',title:'Additional skill',description:'Visible beyond the original catalog'}]}});return true;
     }
   });await ready(page);await page.locator('#openCode').click();
   await expect(page.locator('#codeRoot')).toContainText('/test-project');
@@ -665,6 +667,7 @@ test('coding workspace shows the native skills and safely renders catalog descri
   await expect(page.locator('#codeSkills')).toContainText('<b>plain text</b>');
   await expect(page.locator('#codeSkills b')).toHaveCount(0);
   await expect(page.locator('#codeSkills')).toContainText('Human approval');
+  await expect(page.locator('#codeSkills')).toContainText('Additional skill');
 });
 
 test('a failed editor asset can be retried without breaking chat',async({page})=>{
@@ -891,6 +894,25 @@ test('activity workspace explains a not-started or disabled loop',async({page})=
   await expect(page.locator('#activityProposal')).toContainText('unavailable in shared preview');
 });
 
+test('activity skill growth shows evidence and requires explicit owner review',async({page})=>{
+  let skill={id:'learned-example',title:'Review failures',description:'A bounded rule.',guidance:'<img src=x onerror="window.skillInjected=true">',stage:'review',origin:'model',status:'proposed',observations:0};
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='skillReview') { skill={...skill,status:data.decision==='approve'?'active':'rejected'};await route.fulfill({json:{skill}});return true; }
+    if(data.action==='skillSuggest') { await route.fulfill({json:{skill}});return true; }
+  });
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],skills:{fixed:26,active:skill.status==='active'?1:0,proposed:skill.status==='proposed'?1:0,skills:[skill]}}}));
+  await ready(page);await page.locator('#openActivity').click();await page.locator('#skillPanel > summary').click();
+  await expect(page.locator('#skillStatus')).toContainText('26 fixed skills');
+  await expect(page.locator('#skillList')).toContainText('<img src=x');
+  expect(await page.evaluate(()=>window.skillInjected)).toBeUndefined();
+  await expect(page.locator('#suggestSkill')).toBeDisabled();await page.locator('#skillModel').selectOption('Chat');
+  await page.locator('#suggestSkill').click();await expect(page.locator('#skillMessage')).toContainText('Owner approval is required');
+  await page.locator('#skillList').getByRole('button',{name:'Approve'}).click();
+  await expect(page.locator('#skillMessage')).toContainText('active');
+  expect(calls.some(call=>call.action==='skillReview'&&call.skill==='learned-example'&&call.decision==='approve')).toBeTruthy();
+  expect(calls.some(call=>call.action==='skillSuggest'&&call.model==='Chat')).toBeTruthy();
+});
+
 test('activity shows opt-in proposals and distinguishes a missing benchmark baseline',async({page})=>{
   await setup(page);
   let report={state:'awaiting_review',events:[],proposal:{state:'published',url:'https://github.com/owner/repo/pull/7',draft:true},
@@ -992,6 +1014,7 @@ test('activity distinguishes idle yields from owner pauses and unreadable contro
 test('activity distinguishes launch failures, retry timing and the selected model',async({page})=>{
   await setup(page);
   await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',model:'Configured specialist',task_kind:'research',events:[],
+    model_profile:{coding:'specialized',min_memory_bytes:8589934592,context_tokens:32768,autonomy_coding:true},
     scheduler:{state:'launch_failed',runs:1,message:'Idle process could not start: unavailable',retry_after:1800000300}}}));
   await ready(page);await page.locator('#openActivity').click();
   await expect(page.locator('#activityScheduler')).toContainText('launch failed');
@@ -1000,6 +1023,10 @@ test('activity distinguishes launch failures, retry timing and the selected mode
   await expect(page.locator('#activityScheduler')).toContainText('unavailable');
   await expect(page.locator('#activityModel')).toContainText('Configured specialist');
   await expect(page.locator('#activityModel')).toContainText('research');
+  await expect(page.locator('#activityModel')).toContainText('coding: specialized');
+  await expect(page.locator('#activityModel')).toContainText('RAM floor: 8 GiB');
+  await expect(page.locator('#activityModel')).toContainText('context: 32,768 tokens');
+  await expect(page.locator('#activityDialog')).toContainText('not a fit or quality guarantee');
 });
 
 test('activity owner pause and direction use explicit control actions',async({page})=>{
@@ -1479,7 +1506,8 @@ test('larger chat models require approval and show RAM and external-storage guid
   await page.route('**/status*',route=>route.fulfill({json:{...status,models:['Local tools','Auto','Grove Chat · advanced']}}));
   await ready(page);await page.locator('details.settings > summary').click();
   await page.getByText('Install a chat model',{exact:true}).click();
-  await expect(page.locator('#chatSetupSize option')).toHaveCount(5);
+  await expect(page.locator('#chatSetupSize option')).toHaveCount(9);
+  await expect(page.locator('#chatSetupSize')).toHaveValue('compact');
   await page.locator('#chatSetupSize').selectOption('large');
   await expect(page.locator('#chatSetupAdvice')).toContainText('16–24 GiB available RAM');
   await expect(page.locator('#chatSetupAdvice')).toContainText('24 GiB free');
@@ -1495,6 +1523,46 @@ test('larger chat models require approval and show RAM and external-storage guid
   await expect(page.locator('#chatSetupStatus')).toContainText('Ready',{timeout:10000});
   await expect(page.locator('#model')).toHaveValue('Grove Chat · advanced');
   expect(calls.find(call=>call.action==='setupChatModel').model_size).toBe('advanced');
+});
+
+test('Dolphin and Qwen coding variants are opt-in and retain Grove safety guidance',async({page})=>{
+  const options=[
+    ['dolphin3','Grove Chat · Dolphin 3.0 8B','Dolphin 3.0 8B','8–12 GiB','19','owner-steerable'],
+    ['qwen25_coder_7b','Grove Chat · Qwen2.5-Coder 7B abliterated','Qwen2.5-Coder 7B','8–12 GiB','19','abliterated'],
+    ['qwen25_coder_14b','Grove Chat · Qwen2.5-Coder 14B abliterated','Qwen2.5-Coder 14B','16–24 GiB','24','abliterated'],
+    ['qwen3_coder_30b','Grove Chat · Qwen3-Coder 30B abliterated','Qwen3-Coder 30B','24–32 GiB','36','abliterated'],
+  ];
+  let selected='';
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='setupChatModel'){selected=data.model_size;await route.fulfill({json:{job:'optional-model-'+selected}});return true;}
+    if(data.action==='chatModelJob'){await route.fulfill({json:{state:'done',model:selected,message:'Ready'}});return true;}
+  });
+  await page.route('**/status*',route=>route.fulfill({json:{...status,models:['Local tools','Auto',...options.map(option=>option[1])]}}));
+  await ready(page);await page.locator('details.settings > summary').click();
+  await page.getByText('Install a chat model',{exact:true}).click();
+  expect(calls.some(call=>call.action==='setupChatModel')).toBe(false);
+  for(const [key,name,label,ram,disk,safety] of options){
+    await page.locator('#chatSetupSize').selectOption(key);
+    await expect(page.locator('#chatSetupSize option:checked')).toContainText(label);
+    await expect(page.locator('#chatSetupAdvice')).toContainText(ram);
+    await expect(page.locator('#chatSetupAdvice')).toContainText(disk+' GiB free');
+    await expect(page.locator('#chatModelSafety')).toContainText(safety);
+    await expect(page.locator('#chatModelSafety')).toContainText('Grove’s own controls');
+    if(key==='qwen3_coder_30b')await expect(page.locator('#chatSetupAdvice')).toContainText('3.3B active');
+    if(key!=='dolphin3')await expect(page.locator('#chatModelSafety')).toContainText('not as a guarantee');
+    if(key==='dolphin3'){
+      let message='';page.once('dialog',async dialog=>{message=dialog.message();await dialog.dismiss();});
+      await page.locator('#chatSetup').click();expect(message).toContain('Dolphin 3.0 8B');
+      expect(calls.some(call=>call.action==='setupChatModel')).toBe(false);
+    }
+    page.once('dialog',async dialog=>{expect(dialog.message()).toContain(label);await dialog.accept();});
+    await page.locator('#chatSetup').click();
+    await expect(page.locator('#chatSetupStatus')).toContainText('Ready',{timeout:10000});
+    await expect(page.locator('#model')).toHaveValue(name);
+  }
+  expect(calls.filter(call=>call.action==='setupChatModel').map(call=>call.model_size)).toEqual(options.map(option=>option[0]));
+  await page.locator('#chatSetupSize').selectOption('compact');
+  await expect(page.locator('#chatModelSafety')).toContainText('not uncensored');
 });
 
 test('general web tools expose search, document reading, browser assertions and research tasks',async({page})=>{

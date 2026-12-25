@@ -127,6 +127,20 @@ class ReasoningTools(unittest.TestCase):
             with patch('hardware.report',return_value={'memory_mib':{'MemAvailable':amount}}):
                 result=self.call('models')
                 self.assertIn(expected,result); self.assertIn('disk space is not RAM',result)
+                if amount < 8000:
+                    self.assertNotIn('Dolphin',result)
+                else:
+                    self.assertIn('Dolphin 3.0 8B',result); self.assertIn('Qwen2.5-Coder 7B',result)
+                if amount < 16000:
+                    self.assertNotIn('Qwen2.5-Coder 14B',result)
+                else:
+                    self.assertIn('Qwen2.5-Coder 14B',result)
+                self.assertNotIn('Qwen3-Coder 30B',result)
+        for amount,expected in ((8191,False),(8192,True),(16383,False),(16384,True),(24575,False),(24576,True)):
+            with self.subTest(amount=amount), patch('hardware.report',return_value={'memory_mib':{'MemAvailable':amount}}):
+                result=self.call('models')
+                model='Dolphin 3.0 8B' if amount<16000 else 'Qwen2.5-Coder 14B' if amount<24000 else 'Qwen3-Coder 30B'
+                self.assertEqual(model in result,expected)
         self.bot._code_completion.assert_not_called()
     def test_stored_records_follow_workspace_backup_and_clear(self):
         from workspace import project

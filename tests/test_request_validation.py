@@ -58,6 +58,13 @@ class RequestValidation(unittest.TestCase):
         self.check('addTask',body='Read',due='')
         self.check('history',extra_future_field='ignored')
 
+    def test_skill_actions_require_explicit_owner_fields_and_models(self):
+        self.check('skillInfo')
+        self.check('skillReview',skill='learned-example',decision='approve')
+        self.check('skillSuggest',model='Local model')
+        for action, fields in (('skillReview',{}),('skillReview',dict(skill=3,decision='approve')),('skillSuggest',{}),('skillSuggest',dict(model='Auto'))):
+            with self.subTest(action=action,fields=fields),self.assertRaises(RequestValidationError):self.check(action,**fields)
+
     def test_http_errors_are_structured_and_do_not_reach_dispatch(self):
         import dashboard
         calls=[]

@@ -46,6 +46,18 @@ class Activity(unittest.TestCase):
             self.assertFalse(result['source_changed_during_run'])
             self.assertEqual(result['scheduler']['message'],'Could not start')
 
+    def test_known_model_profile_is_allowlisted_without_revealing_extra_fields(self):
+        from cluster_setup import private_json
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement'
+            profile=dict(coding='specialized',min_memory_bytes=8589934592,context_tokens=32768,autonomy_coding=True,secret='omit')
+            private_json(state/'latest.json',dict(state='awaiting_review',model='configured',model_profile=profile))
+            result=snapshot(root)
+            self.assertEqual(result['model_profile'],{key:value for key,value in profile.items() if key!='secret'})
+            for invalid in (None,[],{'coding':'private','min_memory_bytes':True,'context_tokens':-1,'autonomy_coding':'true'}):
+                private_json(state/'latest.json',dict(state='awaiting_review',model='configured',model_profile=invalid))
+                self.assertNotIn('model_profile',snapshot(root))
+
     def test_growth_and_proposal_are_bounded_and_read_only(self):
         from autonomy_store import Store
         from growth_benchmark import DETERMINISTIC
@@ -61,6 +73,16 @@ class Activity(unittest.TestCase):
             self.assertNotIn('secret',result['proposal'])
             self.assertEqual(result['growth']['deterministic']['passed'],17)
             self.assertNotIn('cases',result['growth']['deterministic'])
+
+    def test_skill_growth_is_visible_without_exposing_raw_evidence(self):
+        from skill_growth import learn
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement'
+            learn(state,dict(experiment_id='2026-12-20-'+'a'*12,day='2026-12-20',state='no_reproduction',error='private output'))
+            data=snapshot(root)
+            self.assertEqual(data['skills']['fixed'],26);self.assertEqual(data['skills']['proposed'],1)
+            self.assertEqual(data['skills']['skills'][0]['id'],'learned-reproduction-first')
+            self.assertNotIn('private output',json.dumps(data))
 
     def test_scheduler_and_stale_running_report_are_visible_without_modifying_evidence(self):
         import file_locks as fcntl

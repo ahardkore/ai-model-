@@ -1051,18 +1051,35 @@ async function submitStudio(action) {
 const chatModelNames = {
   compact: "Grove Chat · compact", standard: "Grove Chat · standard",
   capable: "Grove Chat · capable", advanced: "Grove Chat · advanced", large: "Grove Chat · large",
+  dolphin3: "Grove Chat · Dolphin 3.0 8B",
+  qwen25_coder_7b: "Grove Chat · Qwen2.5-Coder 7B abliterated",
+  qwen25_coder_14b: "Grove Chat · Qwen2.5-Coder 14B abliterated",
+  qwen3_coder_30b: "Grove Chat · Qwen3-Coder 30B abliterated",
 };
 const chatModelAdvice = {
   compact: "A starting point for low-memory devices, including Raspberry Pi. Limited reasoning and writing quality.",
   standard: "A step up from compact; needs more RAM and may be slow on Raspberry Pi.",
   capable: "A stronger starting point for general reasoning and coding; allow roughly 4–6 GiB available RAM, depending on context and runtime.",
   advanced: "A stronger option for complex requests; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
-  large: "The largest option offered here; allow roughly 16–24 GiB available RAM. It may be very slow without a suitable GPU or CPU; unsuitable for a typical Raspberry Pi.",
+  large: "A larger stock Qwen2.5 option; allow roughly 16–24 GiB available RAM. It may be very slow without a suitable GPU or CPU; unsuitable for a typical Raspberry Pi.",
+  dolphin3: "Owner-steerable general chat and coding; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
+  qwen25_coder_7b: "Third-party abliterated coding option; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
+  qwen25_coder_14b: "Larger third-party abliterated coding option; allow roughly 16–24 GiB available RAM. It may be slow without a suitable GPU or CPU; unsuitable for a typical Raspberry Pi.",
+  qwen3_coder_30b: "Newer third-party abliterated coding option; allow roughly 24–32 GiB available RAM. The 30.5B total / 3.3B active architecture still needs to store model weights; unsuitable for a typical Raspberry Pi.",
+};
+const stockChatModelSafety = $("chatModelSafety").textContent.trim().replace(/\s+/g, " ");
+const abliteratedChatModelSafety = "This third-party Qwen coding variant is advertised as abliterated to reduce refusals, not as a guarantee of zero refusals or safe output. Grove’s own controls still apply; a model cannot approve risky actions or deployment.";
+const chatModelSafety = {
+  dolphin3: "Dolphin 3.0 is owner-steerable; the official model is not described as weight-level abliterated and may still refuse requests. Grove’s own controls still apply; a model cannot approve risky actions or deployment.",
+  qwen25_coder_7b: abliteratedChatModelSafety,
+  qwen25_coder_14b: abliteratedChatModelSafety,
+  qwen3_coder_30b: abliteratedChatModelSafety,
 };
 function showChatModelAdvice() {
   const key = value("chatSetupSize"), option = $("chatSetupSize").selectedOptions[0];
   $("chatSetupAdvice").textContent = (chatModelAdvice[key] || "") + " Disk space is not RAM. Model sizes may change; none is guaranteed correct. " +
     (option?.dataset.disk ? "If Grove installs its runtime too, allow at least " + option.dataset.disk + " GiB free in managed storage." : "");
+  $("chatModelSafety").textContent = chatModelSafety[key] || stockChatModelSafety;
 }
 $("chatSetupSize").onchange = showChatModelAdvice;
 showChatModelAdvice();

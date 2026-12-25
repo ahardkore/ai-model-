@@ -129,6 +129,7 @@ def select_task(source, tasks, history, host, *, exclude_pending=False, model_fo
         unchanged = latest is not None and latest.get('source_digest') == digest
         blocked = None
         model_error = None
+        selected_model = None
         if latest and not unchanged:
             score += 80
             reasons.append('selected source changed since the previous experiment')
@@ -159,7 +160,8 @@ def select_task(source, tasks, history, host, *, exclude_pending=False, model_fo
             reasons.append('owner rejected the previous candidate; an explicit retry is eligible')
         if model_for_task is not None:
             try:
-                if not model_for_task(task):
+                selected_model = model_for_task(task)
+                if not selected_model:
                     raise ValueError('No configured model is available for this task')
             except ValueError as error:
                 if not blocked:
@@ -180,8 +182,10 @@ def select_task(source, tasks, history, host, *, exclude_pending=False, model_fo
             score -= cost * 3
             reasons.append('prefer smaller file sets on this memory-constrained host')
         item = dict(task_id=identifier, source_digest=digest, score=score,
-                    reasons=reasons, goal=task['goal'], order=order,
+                    reasons=reasons, goal=task['goal'], task_kind=task.get('task_kind','coding'), order=order,
                     prior_attempts=len(prior), task=task)
+        if isinstance(selected_model,str):
+            item['model'] = selected_model
         if blocked:
             item['blocked'] = blocked
         if model_error:
@@ -208,7 +212,7 @@ def lessons(history, identifier):
         plan = row.get('implementation_plan')
         if isinstance(plan,dict):
             item['implementation_plan'] = {key:[value[:140] for value in plan[key][:1] if isinstance(value,str)]
-                                          for key in ('changes','verification','limitations') if isinstance(plan.get(key),list)}
+                                          for key in ('changes','verification','limitations','assumptions','alternatives','decision_criteria','risks') if isinstance(plan.get(key),list)}
         if isinstance(row.get('approach_digest'),str):
             item['approach_digest'] = row['approach_digest'][:64]
         candidate = row.get('candidate')

@@ -11,10 +11,42 @@ MODELS = {
     'capable': ('Grove Chat · capable', 'qwen2.5:3b'),
     'advanced': ('Grove Chat · advanced', 'qwen2.5:7b'),
     'large': ('Grove Chat · large', 'qwen2.5:14b'),
+    'dolphin3': ('Grove Chat · Dolphin 3.0 8B', 'dolphin3:8b'),
+    'qwen25_coder_7b': ('Grove Chat · Qwen2.5-Coder 7B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:7b'),
+    'qwen25_coder_14b': ('Grove Chat · Qwen2.5-Coder 14B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:14b'),
+    'qwen3_coder_30b': ('Grove Chat · Qwen3-Coder 30B abliterated', 'huihui_ai/qwen3-coder-abliterated:30b'),
 }
 # Conservative extra GiB for managed setup (download plus working headroom),
 # not a RAM requirement or an exact Ollama blob size. Runtime needs 13 GiB.
-MODEL_DISK = {'compact': 1, 'standard': 2, 'capable': 3, 'advanced': 6, 'large': 11}
+MODEL_DISK = {'compact': 1, 'standard': 2, 'capable': 3, 'advanced': 6, 'large': 11,
+              'dolphin3': 6, 'qwen25_coder_7b': 6, 'qwen25_coder_14b': 11, 'qwen3_coder_30b': 23}
+# Conservative local admission defaults, not measured RAM requirements or a
+# guarantee of fit/quality. Context caps are published Ollama tag guidance;
+# Grove's adapter defaults to 8192 tokens. Unknown/custom/cluster models have
+# no inferred profile. Coding suitability is for structured autonomy drafts.
+MIB = 1024**2
+GIB = 1024**3
+MODEL_PROFILES = {
+    'compact': dict(min_memory_bytes=1200*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
+    'standard': dict(min_memory_bytes=3000*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
+    'capable': dict(min_memory_bytes=4*GIB, context_tokens=32768, coding='limited', autonomy_coding=True),
+    'advanced': dict(min_memory_bytes=8*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
+    'large': dict(min_memory_bytes=16*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
+    'dolphin3': dict(min_memory_bytes=8*GIB, context_tokens=131072, coding='general', autonomy_coding=True),
+    'qwen25_coder_7b': dict(min_memory_bytes=8*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
+    'qwen25_coder_14b': dict(min_memory_bytes=16*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
+    'qwen3_coder_30b': dict(min_memory_bytes=24*GIB, context_tokens=262144, coding='specialized', autonomy_coding=True),
+}
+
+
+def model_profile(location):
+    """Return a copy for an exact known local Ollama tag, including owner aliases."""
+    if not isinstance(location, str) or not location.startswith('ollama:'):
+        return None
+    for key, (_, tag) in MODELS.items():
+        if location == 'ollama:'+tag:
+            return dict(MODEL_PROFILES[key])
+    return None
 
 
 def managed(name, location):
@@ -40,7 +72,7 @@ def register(cfg, root):
 def pull(key, root, progress=None):
     progress = progress or (lambda *args: None)
     if not isinstance(key, str) or key not in MODELS:
-        raise ValueError('Choose a supported model size.')
+        raise ValueError('Choose a supported model.')
     name, tag = MODELS[key]
     progress('downloading_model')
     conn = HTTPConnection('127.0.0.1', 11434, timeout=60)

@@ -77,6 +77,7 @@ const readActions = new Set([
   "codeFiles",
   "codeRecover",
   "codeInspect",
+  "skillInfo",
   "readingExamples",
   "feedback",
 ]);

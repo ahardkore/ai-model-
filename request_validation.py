@@ -4,6 +4,7 @@ import re
 from dashboard_coding import CODING_ACTIONS
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
+from dashboard_skills import SKILL_ACTIONS
 
 
 class RequestValidationError(ValueError):
@@ -12,7 +13,7 @@ class RequestValidationError(ValueError):
         super().__init__(message)
 
 
-ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | frozenset({
+ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | frozenset({
     'ask', 'listen', 'history', 'historyPage', 'clear', 'releaseModel', 'writePassage',
     'setupChatModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
@@ -23,7 +24,7 @@ ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | frozenset({
     'saveChatRouting', 'chatRoutingProgress',
     'feedback', 'train', 'stop', 'resume', 'profile',
 })
-MODEL_ACTIONS = frozenset({'researchTask','appResearchBuild','researchAssess','appReview','appPlan','appChange','appGenerate','appRepair','ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain'})
+MODEL_ACTIONS = frozenset({'researchTask','appResearchBuild','researchAssess','appReview','appPlan','appChange','appGenerate','appRepair','ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain','skillSuggest'})
 _REQUIRED = {
     'researchSearch': ('query',), 'researchBrowser': ('url',), 'researchTask': ('question','model'),
     'appResearchBuild': ('application','revision','question','model'),
@@ -36,6 +37,7 @@ _REQUIRED = {
     **{action:('application',) for action in ('appOpen','appScaffold','appTest','appExport','appHistory')},
     'appInspect': ('application','path'),
     'directAutonomy': ('instruction',),
+    'skillReview': ('skill','decision'), 'skillSuggest': ('model',),
     'ask': ('text', 'model', 'profile'), 'listen': ('model', 'profile'),
     'writePassage': ('model', 'instruction', 'notes', 'excerpt'),
     'setupChatModel': ('model_size',), 'evaluate': ('version',),
@@ -55,7 +57,7 @@ _REQUIRED = {
 _STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
     'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
-    'query', 'encoding', 'parent', 'validation', 'job', 'routing_id'})
+    'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision'})
 _INTS = frozenset({'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id'})
 _BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source'})

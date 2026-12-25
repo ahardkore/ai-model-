@@ -80,6 +80,9 @@ def validate_plan(plan):
         raise ValueError('benchmark_repetitions must be 2–5')
     if type(plan.get('evidence_workflow',False)) is not bool:
         raise ValueError('evidence_workflow must be boolean')
+    for name in ('skill_growth','skill_suggestions'):
+        if name in plan and type(plan[name]) is not bool:
+            raise ValueError(name+' must be boolean')
     if 'proposal_pr' in plan:
         from autonomy_proposals import policy
         proposal=policy(plan['proposal_pr'])
@@ -89,6 +92,9 @@ def validate_plan(plan):
         value=plan.get(name)
         if value is not None and (not isinstance(value,str) or not 1<=len(value)<=200 or not value.strip()):
             raise ValueError(name+' must be a configured model name up to 200 characters')
+    for name in ('model_min_memory_bytes','review_model_min_memory_bytes'):
+        if name in plan and (type(plan[name]) is not int or not 0 <= plan[name] <= 2**50):
+            raise ValueError(name+' must be a nonnegative integer up to 2^50')
     cluster=plan.get('cluster')
     if cluster is not None:
         if not isinstance(cluster,dict):
@@ -148,19 +154,39 @@ def validate_plan(plan):
 
 def model_admission(source, state, plan, data_root):
     """Build a read-only, task-aware model admission check; never starts a runtime."""
-    from autonomy_runtime import ModelSetupError, coding_model, model_for_task, model_settings
+    from autonomy_runtime import ModelSetupError, coding_model, model_for_task, model_limits, model_settings
     from autonomy_store import Store
+    from chat_model_setup import model_profile
     from improvement_planner import host_profile
     settings = model_settings(source, data_root)
     configured = settings['models']
     if plan.get('review_model') and not coding_model(plan['review_model'], configured):
         raise ModelSetupError('review_model must be an explicitly configured coding-capable model.')
-    routing = plan.get('routing_models')
-    memory = host_profile(source).get('memory_available_bytes') if routing and any(
-        item.get('min_memory_bytes', 0) for item in routing) else None
+    routing = plan.get('routing_models') or []
+    cluster = plan.get('cluster')
+    remote = isinstance(cluster,dict) and cluster.get('model') is not None
+    names = [plan.get('review_model')]
+    if not remote:
+        names.extend([plan.get('model'), *(item.get('name') for item in routing if isinstance(item,dict))])
+    known = any(model_profile(configured.get(name)) for name in names if isinstance(name,str))
+    explicit = plan.get('review_model_min_memory_bytes',0)
+    if not remote:
+        explicit = explicit or any(item.get('min_memory_bytes',0) for item in routing if isinstance(item,dict)) or plan.get('model_min_memory_bytes',0)
+    memory = None
+    if known or explicit:
+        try:
+            memory = host_profile(source).get('memory_available_bytes')
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass  # Known/explicit requirements fail closed with an actionable message.
+    context = settings.get('ollama_context',8192)
+    if plan.get('review_model'):
+        issue = model_limits(plan['review_model'], configured.get(plan['review_model']), memory, context,
+                             plan.get('review_model_min_memory_bytes',0))
+        if issue:
+            raise ModelSetupError('review_model: '+issue)
     history = Store(state, readonly=True).rows('model-measurement', 100) if routing else ()
     def choose(task):
-        return model_for_task(plan, task, configured, history, memory)
+        return model_for_task(plan, task, configured, history, memory, context)
     return settings, choose, memory
 
 
@@ -234,6 +260,7 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
                                      or candidate.parent.name == latest.get('experiment_id'))):
                             publish(candidate, dict(previous, state='interrupted', recovered_at=now.isoformat()))
         planning = None
+        selected_model = None
         if plan.get('autonomous_planner', False):
             from improvement_planner import host_profile, read_history, select_task, lessons
             host = host_profile(root)
@@ -246,26 +273,33 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
                 if plan.get('_idle_run') and backlog and all(row.get('blocked') == 'pending_review' for row in backlog):
                     return dict(day=day, state='pending_review',
                                 message='All enabled idle goals have unchanged candidates awaiting owner review. No experiment was started.')
-                return dict(day=day, state='needs_model_setup',
-                            message='No eligible goal has an explicitly configured coding model for its task and resources. No experiment was started.')
+                message = next((row['model_error'] for row in backlog if row.get('model_error')),
+                               'No eligible goal has an explicitly configured coding model for its task and resources. No experiment was started.')
+                return dict(day=day, state='needs_model_setup', message=message[:300])
             task = chosen['task']
+            selected_model = chosen.get('model')
             planning = dict(task_id=chosen['task_id'], source_digest=chosen['source_digest'],
                             selection_reasons=chosen['reasons'], host=host,
                             prior_lessons=lessons(history, chosen['task_id']))
         else:
             candidates = tasks
             if model_for_task is not None:
-                candidates = []
+                candidates, choices, errors = [], [], []
                 for item in tasks:
                     try:
-                        if model_for_task(item):
+                        choice = model_for_task(item)
+                        if choice:
                             candidates.append(item)
-                    except ValueError:
-                        continue
+                            choices.append(choice)
+                    except ValueError as error:
+                        errors.append(str(error))
                 if not candidates:
                     return dict(day=day, state='needs_model_setup',
-                                message='No eligible goal has an explicitly configured coding model for its task and resources. No experiment was started.')
-            task = candidates[now.date().toordinal() % len(candidates)]
+                                message=(errors[0] if errors else 'No eligible goal has an explicitly configured coding model for its task and resources. No experiment was started.')[:300])
+            index = now.date().toordinal() % len(candidates)
+            task = candidates[index]
+            if model_for_task is not None:
+                selected_model = choices[index]
         folder = root/(day+'-'+uuid.uuid4().hex[:12])
         folder.mkdir(mode=0o700)
         development = folder/'workspace'
@@ -276,8 +310,13 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
                       deployment='requires human approval')
         if planning:
             report.update(planning)
-        if isinstance(getattr(draft,'model',None),str):
+        if isinstance(selected_model,str):
+            report['model']=selected_model
+        elif isinstance(getattr(draft,'model',None),str):
             report['model']=draft.model
+        if (isinstance(getattr(draft,'model_profile',None),dict) and
+                (not report.get('model') or getattr(draft,'model',None)==report['model'])):
+            report['model_profile']=draft.model_profile
         enhanced=plan.get('evidence_workflow',False)
         regression_proposal=None
         publish(folder/'report.json', report)
@@ -316,13 +355,18 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
             publish(state, report)
         if hasattr(type(draft), 'set_progress'):
             draft.set_progress(emit)
+        if hasattr(type(draft), 'learned'):
+            draft.skill_root=root if plan.get('skill_growth',True) else None
         original = CodeWorkspace(str(source))
         workspace = CodeWorkspace(str(development))
         try:
             checkpoint(root)
             if hasattr(type(draft),'set_task'):
                 draft.set_task(task)
-                report['model']=draft.model
+                if isinstance(getattr(draft,'model',None),str):
+                    report['model']=draft.model
+                if isinstance(getattr(draft,'model_profile',None),dict):
+                    report['model_profile']=draft.model_profile
             emit('planning', 'Selecting an improvement task',
                  '\n'.join(report.get('selection_reasons', [])) or task['goal'])
             emit('retrieve', 'Reading selected source files', '\n'.join(task['targets'] + task.get('references', [])))
@@ -598,6 +642,8 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
                 report.update(state='yielded', stop_reason=error.reason, message=str(error))
             else:
                 report.update(state='paused', stop_reason=error.reason, error=str(error), message=str(error))
+        except ModelSetupError as error:
+            report.update(state='needs_model_setup', message=str(error)[:300])
         except Exception as error:
             report.update(state='error', error=str(error) or type(error).__name__)
             from autonomy_store import Store, digest
@@ -612,7 +658,7 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
             workspace.close()
             # Cooperative stops and unusable runner/budget evidence are not model failures.
             if isinstance(report.get('model'),str) and report.get('state') not in (
-                    'paused','yielded','budget_exhausted','no_tests','runner_error','incomplete_evidence'):
+                    'paused','yielded','budget_exhausted','needs_model_setup','no_tests','runner_error','incomplete_evidence'):
                 from autonomy_store import Store
                 try:
                     Store(root).put('model-measurement',folder.name,dict(model=report['model'],task_kind=report['task_kind'],
@@ -628,6 +674,23 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
             evidence_decision=final_decision(report.get('decision'),report['state'],report.get('stop_reason'))
             if evidence_decision:
                 report['decision']=evidence_decision
+            if plan.get('skill_growth',True):
+                from skill_growth import evidence, learn
+                try:
+                    changes=learn(root,report)
+                    if changes:report['skill_growth']=changes
+                    if (plan.get('skill_suggestions',True) and any(row['newly_active'] for row in changes)
+                            and hasattr(type(draft),'suggest_skill')):
+                        try:
+                            checkpoint(root)
+                            suggestion=draft.suggest_skill(evidence(report))
+                            if suggestion:report['skill_suggestion']=suggestion
+                        except (OwnerPaused, BudgetExhausted):
+                            report['skill_suggestion_error']='Skill suggestion skipped at an owner or budget checkpoint; experiment evidence is retained.'
+                        except Exception:
+                            report['skill_suggestion_error']='Skill suggestion unavailable; experiment evidence is retained.'
+                except (OSError,ValueError,TypeError):
+                    report['skill_growth_error']='Advisory skill learning unavailable; experiment evidence is retained.'
             # The publisher verifies the durable report and release manifest. Persist
             # the final state before it starts, including for automatic publication.
             publish(folder/'report.json', report)
@@ -731,11 +794,48 @@ def main():
             return
         tasks = validate_plan(plan)
     if args.plan:
+        from autonomy_runtime import model_for_task, model_settings
+        from chat_model_setup import model_profile
         from improvement_planner import host_profile, read_history, select_task
         host = host_profile(HERE)
-        chosen, backlog = select_task(HERE, tasks, read_history(state), host, exclude_pending=args.idle)
-        print(json.dumps(dict(host=host, selected=chosen['task_id'] if chosen else None,
-                              backlog=[{k:v for k,v in row.items() if k != 'task'} for row in backlog]), indent=2))
+        choose, model_error, profiles = None, None, {}
+        data_root = state.parent if args.idle else HERE/'grove-data'
+        if plan.get('model') or plan.get('review_model') or plan.get('routing_models') or (plan.get('cluster') or {}).get('model'):
+            try:
+                settings, choose, _ = model_admission(HERE, state, plan, data_root)
+            except (OSError, ValueError) as error:
+                model_error = str(error)[:300]
+                def choose(task):
+                    raise ModelSetupError(model_error)
+                try:
+                    settings = model_settings(HERE, data_root)
+                except (OSError, ValueError):
+                    settings = {}
+            names = [plan.get('review_model')]
+            if not (plan.get('cluster') or {}).get('model'):
+                names.extend([plan.get('model'), *(item.get('name') for item in (plan.get('routing_models') or []) if isinstance(item,dict))])
+            for name in names:
+                if isinstance(name,str):
+                    profile = model_profile(settings.get('models',{}).get(name))
+                    if profile:
+                        profiles[name] = profile
+        else:
+            def choose(task):
+                return model_for_task(plan, task, {})
+        chosen, backlog = select_task(HERE, tasks, read_history(state), host, exclude_pending=args.idle, model_for_task=choose)
+        output = dict(host=host, selected=chosen['task_id'] if chosen else None,
+                      backlog=[{k:v for k,v in row.items() if k != 'task'} for row in backlog])
+        if chosen and chosen.get('model'):
+            output['model'] = chosen['model']
+        if model_error:
+            output['model_error'] = model_error
+        elif chosen is None:
+            detail = next((row['model_error'] for row in backlog if row.get('model_error')), None)
+            if detail:
+                output['model_error'] = detail
+        if profiles:
+            output['model_profiles'] = profiles
+        print(json.dumps(output, indent=2))
         return
     try:
         settings, choose, memory = model_admission(HERE, state, plan, state.parent if args.idle else HERE/'grove-data')
@@ -753,10 +853,11 @@ def main():
                                       exclude_pending=True, model_for_task=choose)
         if chosen is None:
             pending = backlog and all(row.get('blocked') == 'pending_review' for row in backlog)
+            message = 'All enabled idle goals have unchanged candidates awaiting owner review. No experiment was started.' if pending else next(
+                (row['model_error'] for row in backlog if row.get('model_error')),
+                'No eligible goal has an explicitly configured coding model for its task and resources. No experiment was started.')
             print(json.dumps(dict(day=datetime.now(timezone.utc).date().isoformat(),
-                                  state='pending_review' if pending else 'needs_model_setup',
-                                  message='All enabled idle goals have unchanged candidates awaiting owner review. No experiment was started.' if pending else
-                                  'No eligible goal has an explicitly configured coding model for its task and resources. No experiment was started.'), indent=2))
+                                  state='pending_review' if pending else 'needs_model_setup', message=message[:300]), indent=2))
             if not pending:
                 raise SystemExit(1)
             return
@@ -828,7 +929,8 @@ def main():
     draft.resources=resources
     if plan.get('routing_models') and not remote_model:
         draft.routing_config=dict(models=plan['routing_models'],store=resources.store,memory=memory,
-                                  fallback=plan.get('model'))
+                                  fallback=plan.get('model'),fallback_memory=plan.get('model_min_memory_bytes',0),
+                                  context=settings.get('ollama_context',8192))
     draft.review_model=plan.get('review_model')
     try:
         report = experiment(HERE, state, plan, draft, run_tests, model_for_task=choose)

@@ -14,9 +14,11 @@ class CodingSkills(unittest.TestCase):
     def test_catalog_is_stable_bounded_and_does_not_expose_mutable_state(self):
         from coding_skills import catalog, guidance
         skills = catalog()
-        self.assertEqual([item['id'] for item in skills], [
+        self.assertEqual([item['id'] for item in skills[:6]], [
             'scope-and-plan', 'systematic-debugging', 'test-first',
             'evidence-before-completion', 'review-diff', 'owner-controls'])
+        self.assertEqual(len(skills),26)
+        self.assertEqual(len({item['id'] for item in skills}),26)
         self.assertTrue(all(set(item) == {'id', 'title', 'description'} for item in skills))
         self.assertTrue(all(item['title'] and item['description'] for item in skills))
         skills[0]['title'] = 'changed'
@@ -40,6 +42,20 @@ class CodingSkills(unittest.TestCase):
         self.assertIn('weak', guidance('review'))
         self.assertIn('Passing selected tests', guidance('draft'))
         self.assertIn('deployment', guidance('review'))
+
+    def test_context_selects_bounded_relevant_skills_without_treating_input_as_commands(self):
+        from coding_skills import contextual
+        self.assertIn('path traversal',contextual('draft','network transport path'))
+        self.assertIn('atomic writes',contextual('plan','sqlite database persistence'))
+        self.assertIn('locks',contextual('review','thread queue retry'))
+        self.assertIn('cited evidence',contextual('plan','research citations and document sources'))
+        learned=[dict(stage='plan',guidance='Owner-approved rule.'),dict(stage='review',guidance='Review-only rule.'),
+                 dict(stage='all',guidance='Universal rule.'),dict(stage='plan',guidance='Third rule.')]
+        text=contextual('plan','',learned)
+        self.assertIn('Owner-approved rule',text);self.assertIn('Universal rule',text);self.assertNotIn('Review-only',text);self.assertNotIn('Third rule',text)
+        self.assertLessEqual(len(text),600)
+        self.assertLessEqual(len(contextual('review','x'*10000,[dict(stage='review',guidance='y'*10000)])),600)
+        with self.assertRaisesRegex(ValueError,'Unknown coding skill stage'):contextual('other')
 
     def test_dashboard_exposes_catalog_without_calling_model(self):
         from coding_skills import catalog

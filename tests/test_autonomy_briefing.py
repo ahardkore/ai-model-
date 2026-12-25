@@ -77,6 +77,16 @@ class Briefing(unittest.TestCase):
             self.assertEqual(len(rows),1);self.assertEqual(rows[0]['stop_reason'],'waiting_for_idle')
             self.assertEqual(search(root,'idle_conditions')[0]['state'],'yielded')
 
+    def test_backlog_model_and_limit_diagnostics_are_bounded(self):
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'backlog.json').write_text(json.dumps({'tasks':[dict(task_id='one',task_kind='coding',model='x'*250,model_error='y'*400,secret='omit'),
+                                                                  dict(task_id='two',model=[],model_error=3)]}))
+            priorities=briefing(root,'2026-12-22')['next_priorities']
+            self.assertEqual(priorities[0]['task_kind'],'coding')
+            self.assertEqual(len(priorities[0]['model']),200);self.assertEqual(len(priorities[0]['model_error']),300)
+            self.assertNotIn('secret',priorities[0]);self.assertNotIn('model',priorities[1]);self.assertNotIn('model_error',priorities[1])
+
     def test_invalid_queries_are_rejected(self):
         with self.assertRaises(ValueError):
             search('.', 'x'*201)

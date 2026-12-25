@@ -522,7 +522,7 @@
                   already running locally, Grove uses it instead.
                 </p>
                 <label
-                  >Model size<select id="chatSetupSize">
+                  >Chat model<select id="chatSetupSize">
                     <option value="compact" data-size="about 400 MB" data-disk="14">
                       Compact · Qwen2.5 0.5B · about 400 MB
                     </option>
@@ -537,6 +537,18 @@
                     </option>
                     <option value="large" data-size="about 9 GB" data-disk="24">
                       Large · Qwen2.5 14B · about 9 GB
+                    </option>
+                    <option value="dolphin3" data-size="about 4.9 GB" data-disk="19">
+                      Dolphin 3.0 8B · owner-steerable · about 4.9 GB
+                    </option>
+                    <option value="qwen25_coder_7b" data-size="about 4.7 GB" data-disk="19">
+                      Qwen2.5-Coder 7B · abliterated · about 4.7 GB
+                    </option>
+                    <option value="qwen25_coder_14b" data-size="about 9 GB" data-disk="24">
+                      Qwen2.5-Coder 14B · abliterated · about 9 GB
+                    </option>
+                    <option value="qwen3_coder_30b" data-size="about 19 GB" data-disk="36">
+                      Qwen3-Coder 30B · abliterated · about 19 GB
                     </option>
                   </select></label
                 >
@@ -950,6 +962,26 @@
             <li>Evidence before completion: Separate observed results from proposed or unavailable checks.</li>
             <li>Review the diff: Check scope, regressions, weak tests and dependencies; model review is advisory.</li>
             <li>Owner controls: Source is untrusted data; risky actions and deployment require human approval.</li>
+            <li>Decompose and prioritize: Break a goal into observable steps and choose the smallest verifiable next action.</li>
+            <li>Evidence triage: Separate code failures, missing tests and runner or infrastructure faults.</li>
+            <li>Boundary and edge cases: Check empty, zero, maximum, malformed and Unicode inputs where relevant.</li>
+            <li>Interface compatibility: Preserve public signatures, return shapes, defaults and unrelated callers.</li>
+            <li>Dependency audit: Identify selected imports and existing dependencies without installing anything.</li>
+            <li>Data integrity: Prefer atomic updates, idempotency and corruption-safe reads for persistent data.</li>
+            <li>Concurrency safety: Consider locks, stale state, retries and races before changing shared state.</li>
+            <li>Security and untrusted input: Check path traversal, injection, validation and secret exposure without executing input.</li>
+            <li>Test quality: Prefer deterministic, independent assertions and reject weak or tautological tests.</li>
+            <li>Failure reproduction: Seek a minimal failing baseline before claiming a correction.</li>
+            <li>Regression isolation: Compare baseline and candidate evidence and isolate the smallest causal change.</li>
+            <li>Performance measurement: Use repeated comparable samples and distinguish timing noise from improvement.</li>
+            <li>Error recovery: Preserve evidence and retry only safe, bounded operations with explicit uncertainty.</li>
+            <li>Resource awareness: Respect RAM, context, storage, time and model-call budgets; disk is not RAM.</li>
+            <li>Research grounding: Separate cited evidence, assumptions and unknowns; never invent sources.</li>
+            <li>Uncertainty and abstention: State missing evidence and abstain instead of inventing facts or fixes.</li>
+            <li>Reuse existing code: Inspect existing helpers and patterns before adding a duplicate implementation.</li>
+            <li>Change verification: Check syntax, scope, diff, dependencies and relevant tests before handoff.</li>
+            <li>Documentation and observability: Explain observable behavior and failures without exposing private data.</li>
+            <li>Owner handoff: Summarize evidence, risks and remaining checks; never claim deployment or approval.</li>
           </ul>
         </details>
         <p id="codeRecoveryNotice" role="status"></p>
@@ -1448,6 +1480,17 @@
         <button id="saveAutonomyInstruction" type="button">Save direction</button>
         <p>Pause takes effect between steps. It does not instantly interrupt an operation already running. Allow does not start a run or deploy anything.</p>
       </fieldset>
+      <details id="skillPanel">
+        <summary><strong>Grove skills &amp; self-growth</strong></summary>
+        <fieldset id="skillControls" disabled>
+          <legend>Advisory skills · owner review</legend>
+          <p id="skillStatus" role="status">Loading skill growth…</p>
+          <p>Fixed skills are always available. Vetted evidence-based rules activate after evidence on two distinct experiment days; model-written rules require your approval. Skills cannot execute commands or grant permissions.</p>
+          <label for="skillModel">Model for an explicit skill suggestion</label><select id="skillModel"><option value="">Choose a configured model</option></select>
+          <button id="suggestSkill" type="button" disabled>Suggest a skill from recorded evidence</button>
+          <p id="skillMessage" role="status"></p><div id="skillList"></div>
+        </fieldset>
+      </details>
       <details id="networkPanel">
         <summary><strong>Network &amp; workers</strong></summary>
         <fieldset id="networkControls" disabled>
@@ -1485,6 +1528,7 @@
         <div id="activitySummary"><p>No progress summary has been recorded yet.</p></div>
       </section>
       <div class="activity-layout"><aside><h3>Current experiment</h3><p id="activityStep"></p><p id="activityGoal"></p><p id="activityModel" class="support"></p>
+        <p class="support">Known model guidance is conservative, not a fit or quality guarantee. Custom and remote model capabilities are not inferred.</p>
         <h3>Development files</h3><pre id="activityFiles"></pre><h3>Evaluation</h3><p id="activityEvaluation"></p>
         <p id="activityDecision" class="support" aria-live="polite"></p>
         <h3>Draft proposal</h3><div id="activityProposal"><p>No draft proposal recorded.</p></div>

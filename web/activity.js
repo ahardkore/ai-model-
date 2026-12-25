@@ -1,6 +1,6 @@
 /* Read-only experiment observability. No command execution or model thoughts. */
 (() => {
-  let timer = null, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false;
+  let timer = null, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false, skillBusy = false, skillsSignature = "";
   const dialog = $("activityDialog"), timeline = $("activityTimeline");
   const text = (value) => typeof value === "string" ? value : "";
   const stopReasons = {waiting_for_idle:"dashboard activity returned", disabled:"idle work disabled", activity_unavailable:"dashboard inactivity could not be confirmed", idle_conditions:"idle conditions (older report)", owner_control_unavailable:"owner controls unavailable"};
@@ -42,10 +42,65 @@
     }
     return list;
   }
+  function renderSkills(data) {
+    const disabled = data.state === "disabled";
+    $("skillControls").disabled = disabled || skillBusy;
+    const current = $("skillModel").value;
+    const choices = [...$("model").options].filter(option => option.value && !["Auto", "Local tools"].includes(option.value));
+    if (JSON.stringify(choices.map(option => option.value)) !== $("skillModel").dataset.options) {
+      $("skillModel").replaceChildren(new Option("Choose a configured model", ""));
+      for (const option of choices) $("skillModel").append(new Option(option.textContent, option.value));
+      $("skillModel").dataset.options = JSON.stringify(choices.map(option => option.value));
+      if (choices.some(option => option.value === current)) $("skillModel").value = current;
+    }
+    $("suggestSkill").disabled = !$("skillModel").value || disabled || skillBusy;
+    const skills = data.skills && typeof data.skills === "object" ? data.skills : null;
+    if (disabled) { $("skillStatus").textContent = "Skill growth is local-only in shared preview."; return; }
+    if (!skills || skills.unavailable) { $("skillStatus").textContent = "Skill history is unavailable; inspect local storage."; return; }
+    const fixed = Number.isInteger(skills.fixed) ? skills.fixed : 0, active = Number.isInteger(skills.active) ? skills.active : 0,
+      proposed = Number.isInteger(skills.proposed) ? skills.proposed : 0;
+    $("skillStatus").textContent = `${fixed} fixed skills · ${active} active learned · ${proposed} proposed.`;
+    const key = JSON.stringify(skills.skills || []);
+    if (key === skillsSignature || skillBusy) return;
+    skillsSignature = key;
+    $("skillList").replaceChildren();
+    const rows = Array.isArray(skills.skills) ? skills.skills : [];
+    if (!rows.length) $("skillList").append(make("p", "No learned skills recorded yet. Grove records recurring evidence automatically; no model call is needed for vetted rules."));
+    for (const row of rows) {
+      if (!row || typeof row.id !== "string") continue;
+      const card = make("article", undefined, "activity-event");
+      card.append(make("h4", `${text(row.title) || row.id} · ${text(row.status)}`), make("p", text(row.description)),
+        make("p", text(row.guidance)), make("p", `${text(row.stage)} · ${text(row.origin)} · ${Number.isInteger(row.observations) ? row.observations : 0} recorded observation${row.observations === 1 ? "" : "s"}`));
+      if (row.origin === "evidence" && Number.isInteger(row.threshold)) card.append(make("p", `Vetted rule: ${Number.isInteger(row.days) ? row.days : 0}/${row.threshold} distinct experiment days.`));
+      if (Array.isArray(row.signals) && row.signals.length) card.append(make("p", `Signals: ${row.signals.filter(value => typeof value === "string").join(", ")}`));
+      if (row.rationale) card.append(make("p", `Rationale: ${text(row.rationale)}`));
+      if (row.status === "proposed") {
+        card.append(button("Approve", () => skillAction("skillReview", {skill: row.id, decision: "approve"})),
+          button("Reject", () => skillAction("skillReview", {skill: row.id, decision: "reject"})));
+      } else if (row.status === "active") card.append(button("Disable", () => skillAction("skillReview", {skill: row.id, decision: "disable"})));
+      else card.append(button("Approve", () => skillAction("skillReview", {skill: row.id, decision: "approve"})),
+        button("Remove", () => skillAction("skillReview", {skill: row.id, decision: "remove"})));
+      $("skillList").append(card);
+    }
+  }
+  async function skillAction(action, params) {
+    if (skillBusy) return;
+    skillBusy = true;
+    $("skillControls").disabled = true;
+    $("skillMessage").textContent = action === "skillSuggest" ? "Requesting an advisory skill from recorded evidence…" : "Saving owner review…";
+    try {
+      const result = await apiRequest(action, params);
+      $("skillMessage").textContent = action === "skillSuggest" ? (result.skill ? `Proposed: ${text(result.skill.title)}. Owner approval is required.` : "No generalizable skill was proposed.") :
+        `Owner review saved: ${text(result.skill?.status) || "unknown"}.`;
+      skillsSignature = ""; signature = "";
+    } catch (error) { $("skillMessage").textContent = "Skill action was not confirmed: " + error.message; }
+    finally { skillBusy = false; $("skillControls").disabled = false; refresh(); }
+  }
   function render(data) {
     if (ownerBusy) return;
     $("clusterSetupControls").disabled = data.state === "disabled";
     $("networkControls").disabled = data.state === "disabled";
+    renderSkills(data);
     $("activityScheduler").textContent = data.state === "disabled" ? "Idle scheduler is unavailable in shared preview." : schedulerStatus(data.scheduler);
     const monitor = data.monitor;
     $("workerMonitorStatus").textContent = monitor && typeof monitor === "object" ?
@@ -71,7 +126,12 @@
     $("activityState").textContent = experimentState(data);
     $("activityStep").textContent = text(data.current_step) || "No recorded step";
     $("activityGoal").textContent = text(data.goal);
-    $("activityModel").textContent = text(data.model) ? `Model: ${text(data.model)}` + (text(data.task_kind) ? ` · Task: ${text(data.task_kind)}` : "") : "";
+    const profile = data.model_profile && typeof data.model_profile === "object" ? data.model_profile : {};
+    const profileParts = [];
+    if (["limited", "general", "specialized"].includes(profile.coding)) profileParts.push(`coding: ${profile.coding}`);
+    if (Number.isSafeInteger(profile.min_memory_bytes) && profile.min_memory_bytes > 0) profileParts.push(`RAM floor: ${profile.min_memory_bytes % 1073741824 === 0 ? profile.min_memory_bytes / 1073741824 + " GiB" : Math.ceil(profile.min_memory_bytes / 1048576) + " MiB"}`);
+    if (Number.isSafeInteger(profile.context_tokens) && profile.context_tokens > 0) profileParts.push(`context: ${profile.context_tokens.toLocaleString()} tokens`);
+    $("activityModel").textContent = text(data.model) ? `Model: ${text(data.model)}` + (text(data.task_kind) ? ` · Task: ${text(data.task_kind)}` : "") + (profileParts.length ? ` · ${profileParts.join(" · ")}` : "") : "";
     const summary = data.current_summary;
     $("activitySummary").replaceChildren(
       summary && typeof summary === "object" && text(summary.action) ? explanation(summary) :
@@ -212,6 +272,8 @@
   $("resumeAutonomy").onclick = () => ownerAction("resumeAutonomy");
   $("saveAutonomyInstruction").onclick = () => ownerAction("directAutonomy", {instruction: $("autonomyInstruction").value});
   $("autonomyInstruction").oninput = () => { $("autonomyInstruction").dataset.edited = "1"; };
+  $("skillModel").onchange = () => { $("suggestSkill").disabled = !$("skillModel").value || skillBusy; };
+  $("suggestSkill").onclick = () => skillAction("skillSuggest", {model: $("skillModel").value});
   let enrollment = null;
   $("workerJoinFile").onchange = async () => {
     const file = $("workerJoinFile").files[0];

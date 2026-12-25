@@ -354,7 +354,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings',
-                          'saveChatRouting', 'chatRoutingProgress'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -368,7 +368,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.dispatch(req)
                 finally:
                     try:
-                        if action in ('ask','listen','writePassage','codeDraft','codeDraftBatch','codeImprove','codeExplain','appGenerate','appRepair','appPlan','appChange','appReview','researchAssess','researchTask','appResearchBuild'):
+                        if action in ('ask','listen','writePassage','codeDraft','codeDraftBatch','codeImprove','codeExplain','appGenerate','appRepair','appPlan','appChange','appReview','researchAssess','researchTask','appResearchBuild','skillSuggest'):
                             touch = getattr(bot, 'touch_engine', None)
                             if touch:
                                 touch()
@@ -385,6 +385,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, req):
         action, session = req['action'], req['session']
+        if action in ('skillInfo','skillReview','skillSuggest'):
+            from dashboard_skills import handle_skills
+            return self.reply(handle_skills(req,studio.root/'improvement',bot,args.preview))
         if action in ('pauseAutonomy', 'resumeAutonomy', 'directAutonomy'):
             if args.preview:
                 raise ValueError('Autonomy controls are unavailable in shared preview')
@@ -457,7 +460,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == 'ask' and not local_lookup:
             from reasoning_tools import tool_route
             local_lookup = tool_route(req['text']) is not None
-        if not args.preview and not local_lookup and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain', 'appGenerate', 'appRepair', 'appPlan', 'appChange', 'appReview', 'researchAssess', 'researchTask', 'appResearchBuild'):
+        if not args.preview and not local_lookup and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain', 'appGenerate', 'appRepair', 'appPlan', 'appChange', 'appReview', 'researchAssess', 'researchTask', 'appResearchBuild', 'skillSuggest'):
             import chat_model_setup
             model = req.get('model')
             if isinstance(model, str) and model != 'Auto' and chat_model_setup.managed(model, globals().get('cfg', {}).get('models', {}).get(model)):
@@ -471,7 +474,7 @@ class Handler(BaseHTTPRequestHandler):
                 from tempfile import TemporaryDirectory
                 model = req.get('model_size')
                 if not isinstance(model, str) or model not in MODELS:
-                    raise ValueError('Choose a supported model size.')
+                    raise ValueError('Choose a supported model.')
                 return self.reply({'job': chat_jobs.start_chat_model(session, TemporaryDirectory(), studio.root, model)})
             result = chat_jobs.get(req.get('job'), session, cancel=action == 'cancelChatModelJob')
             if result.get('state') == 'done' and not result.get('error'):

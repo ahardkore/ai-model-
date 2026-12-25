@@ -45,6 +45,59 @@ service has a 45-minute total timeout and reduced CPU priority. A filesystem
 lock prevents overlapping runs and the latest UTC date prevents duplicate runs.
 A failed/no-change run also counts for that day; next attempt is tomorrow.
 
+## Autonomous model eligibility and limitations
+
+The shipped `model` is `null`. Grove never downloads or selects a model for
+an autonomous run automatically. Set `model` to the exact display name of an
+already-installed coding model in `settings.json`, or explicitly configure
+`routing_models` for task kinds. Dashboard-managed names are recognized after
+successful setup; owner-defined aliases to exact known Ollama tags receive the
+same guidance. The following are conservative **local admission defaults**, not
+benchmarks, an OOM guarantee, or proof of quality:
+
+| Known Ollama tag | Available RAM floor | Context cap | Autonomous structured coding |
+|---|---:|---:|---|
+| `qwen2.5:0.5b` (compact) | 1,200 MiB | 32,768 | Excluded: too limited |
+| `qwen2.5:1.5b` (standard) | 3,000 MiB | 32,768 | Excluded: too limited |
+| `qwen2.5:3b` (capable) | 4 GiB | 32,768 | Allowed but limited; prefer a stronger model for complex work |
+| `qwen2.5:7b` (advanced) | 8 GiB | 32,768 | General coding |
+| `qwen2.5:14b` (large) | 16 GiB | 32,768 | General coding |
+| `dolphin3:8b` | 8 GiB | 131,072 | General coding; owner-steerable, not weight-level abliterated |
+| `huihui_ai/qwen2.5-coder-abliterate:7b` | 8 GiB | 32,768 | Coding-specialized; third-party abliterated |
+| `huihui_ai/qwen2.5-coder-abliterate:14b` | 16 GiB | 32,768 | Coding-specialized; third-party abliterated |
+| `huihui_ai/qwen3-coder-abliterated:30b` | 24 GiB | 262,144 | Coding-specialized; third-party abliterated; 30.5B total / 3.3B active |
+
+For known tags, Grove checks the configured `settings.json` `ollama_context`
+(default `8192`) against the tag's context cap. The floor is compared to the
+lower of host-reported available RAM and readable cgroup headroom when known;
+missing/unreadable memory fails closed when a floor or explicit minimum exists.
+Context, quantization, runtime, concurrent processes and GPU/CPU offload affect
+actual memory and speed. Disk space, including an external drive, does not
+increase RAM. These checks do not reserve RAM or guarantee a model will load.
+
+An explicit positive `model_min_memory_bytes` (fixed fallback),
+`review_model_min_memory_bytes` (reviewer), or route `min_memory_bytes`
+overrides the catalog RAM floor for that model; `0` or omission uses the known
+floor. Use an override only when you understand your host/offload; an explicit
+minimum still requires a measurable host snapshot. It never overrides known
+suitability or context limits. Unknown/custom Ollama tags, GGUF and `cluster:`
+aliases have no inferred catalog capability or RAM/context defaults; an explicit
+minimum for a configured alias still checks the coordinator's snapshot. An
+explicit `cluster.model` uses the registered worker and never falls back to
+local inference; local RAM/context defaults are not applied to that remote tag.
+
+Routing selects among eligible **explicitly configured** models for the task
+kind; recorded success/elapsed time break ties as before. An unavailable
+explicit route never silently falls back to `model` for that kind; a fixed
+model is used only when no route declares the kind. `--plan` reports each
+blocked task and known model profiles without starting Ollama or Docker. If
+nothing is configured, it reports setup guidance rather than selecting a model.
+The Activity model line reports a known profile for the actual selected model.
+Model-written public-plan `limitations` are separate: they are advisory and
+unverified, not these host-side checks. Grove's owner controls, review gates and
+manual deployment remain authoritative; abliterated does not mean zero
+refusals or safe output.
+
 ## What a run does
 
 - Selects a task from the configured backlog using host capacity and previous
@@ -149,9 +202,10 @@ python growth_benchmark.py --set-baseline
 python growth_benchmark.py
 ```
 
-It currently covers 20 fixed tools, chat routing, history isolation, coding
-boundaries, logic and retrieval cases. The suite is versioned `grove-growth-v1`;
-passing it is not a model-quality score. The first command is read-only. The
+It currently covers 28 fixed tools, chat routing, history isolation, coding
+boundaries, contextual skills, guarded self-growth, logic and retrieval cases.
+The suite is versioned `grove-growth-v1`; earlier baselines show added checks
+as added. Passing it is not a model-quality score. The first command is read-only. The
 second explicitly sets a passing owner baseline; the third records latest
 results and compares against that baseline. A failing run never replaces the
 baseline; it still records the latest result and reports regressions. Use
@@ -165,10 +219,25 @@ python growth_benchmark.py --model "Configured model" --set-baseline
 ```
 
 Use an exact installed Ollama, cluster or GGUF chat model name from settings.
-The four prompts are fixed; model output is bounded and is not a general
-intelligence score. Each model has a separate baseline and latest record. The
-Activity workspace and daily briefing expose counts and regressions, not raw
-model answers. No real model inference is required for the offline suite.
+The 14 prompts are fixed and cover arithmetic, logic, evidence, coding,
+structured output, safety and planning. Model output is bounded and is not a
+general intelligence score or evidence of parity with another chat model. Each
+model has a separate baseline and latest record. The Activity workspace and
+daily briefing expose counts and regressions, not raw model answers. No real
+model inference is required for the offline suite.
+
+## Advisory skill self-growth
+
+The experiment loop automatically records known failure patterns and can activate
+vetted advisory skills after two distinct experiment days. It never records
+prompts or raw output in the skill ledger. After a rule is newly promoted, the
+configured model may suggest one new advisory skill; that suggestion stays
+pending until owner approval. This model call is bounded and uses the existing
+budget/checkpoints. Set `skill_growth: false` to disable evidence learning and
+active learned guidance, or `skill_suggestions: false` to disable only automatic
+model suggestions. Both default to enabled. Manage or explicitly suggest skills
+in **Activity → Grove skills & self-growth** or with `autonomy_admin.py skills`,
+`review-skill`, and `suggest-skill`. See [skills and owner controls](CODING_SKILLS.md#evidence-backed-self-growth).
 
 ## Review and operations
 

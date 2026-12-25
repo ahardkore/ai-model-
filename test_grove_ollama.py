@@ -115,6 +115,23 @@ class GroveRuntime(unittest.TestCase):
                 pull.assert_not_called()
                 self.assertIn('bad archive', result.read_text())
 
+    def test_worker_uses_optional_model_disk_allowance(self):
+        import chat_model_worker
+        with TemporaryDirectory() as folder:
+            result = Path(folder)/'result.json'
+            for key, disk in (('dolphin3',6), ('qwen25_coder_7b',6), ('qwen25_coder_14b',11), ('qwen3_coder_30b',23)):
+                with self.subTest(key=key), patch('sys.argv', ['worker', str(result), folder, key]), \
+                     patch.object(chat_model_worker.grove_ollama, 'healthy', return_value=False), \
+                     patch.object(chat_model_worker.grove_ollama, 'install') as install, \
+                     patch.object(chat_model_worker.grove_ollama, 'ensure') as ensure, \
+                     patch.object(chat_model_worker.grove_ollama, 'stop') as stop, \
+                     patch.object(chat_model_worker, 'pull', return_value={'model':key}) as pull:
+                    chat_model_worker.main()
+                    self.assertEqual(install.call_args.kwargs, {'model_gib':disk})
+                    ensure.assert_called_once_with(folder); pull.assert_called_once(); stop.assert_called_once()
+                    self.assertEqual(pull.call_args.args[0], key)
+                    self.assertIn(key, result.read_text())
+
     def test_ensure_reuses_existing_and_starts_private_runtime(self):
         with TemporaryDirectory() as folder, patch.object(runtime, 'healthy', return_value=True), patch.object(runtime.subprocess, 'Popen') as spawn:
             runtime.ensure(folder)

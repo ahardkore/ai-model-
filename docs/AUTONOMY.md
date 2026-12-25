@@ -92,16 +92,24 @@ publication (`proposal_pr.enabled: true` plus an explicit repository) requires
 approval, and no changed test files. The full repository CI is separate from
 selected experiment tests. See [daily improvement documentation](DAILY_IMPROVEMENT.md#candidate-proposals) for commands and exact controls.
 
-Run `python growth_benchmark.py --no-save` for 20 fixed offline capability
-checks, including multi-term evidence ranking, cited numeric disagreement and
-partial/no-evidence abstention. `--set-baseline` explicitly records a passing
-owner baseline; ordinary runs persist latest results and compare against it.
-Earlier baselines from the same suite report the three new checks as added.
-Optional `--model "Configured model"` runs four fixed probes against an explicitly
-configured Ollama, cluster or GGUF model; it never downloads or trains. The
-Activity workspace and daily briefing expose counts/regressions, not raw model
-answers. This is not a general intelligence score and does not replace held-out
-evaluation or full CI.
+Run `python growth_benchmark.py --no-save` for 28 fixed offline capability
+checks, including multi-term evidence ranking, cited numeric disagreement,
+partial/no-evidence abstention, contextual coding skills and guarded self-growth.
+`--set-baseline` explicitly records a passing owner baseline; ordinary runs
+persist latest results and compare against it. Earlier baselines from the same
+suite report the added checks as added. Optional `--model "Configured model"`
+runs 14 fixed probes (logic, evidence, coding, structured output, safety and
+planning) against an explicitly configured Ollama, cluster or GGUF model; it
+never downloads or trains. The Activity workspace and daily briefing expose
+counts/regressions, not raw model answers. This is not a general intelligence
+score, does not demonstrate parity with another chat model, and does not replace
+held-out evaluation or full CI.
+
+Advisory skills can grow from known experiment failure patterns without model
+calls: vetted rules activate after two distinct experiment days. Model-authored
+suggestions require owner approval and never gain tool or deployment authority.
+See [coding skills and self-growth](CODING_SKILLS.md#evidence-backed-self-growth)
+for controls and local commands.
 
 ## Budgets and measurements: exact interpretation
 
@@ -166,6 +174,19 @@ This is an audit assertion by the owner, not a cancellation operation. Per-worke
 ```
 
 Names must already be in `settings.json`. A routing-only configuration can start idle work without a separate fixed `model` value, including task kinds other than `coding`. Routing is checked against the selected task's `task_kind` and memory requirements before an idle child starts; if another eligible goal has a configured model, the planner can select it instead. This is a read-only configuration check, not a network probe or download. A fixed `model` is a fallback only when no routing entry declares that task kind; it is not silently used when an explicitly declared route is unavailable. An explicit `cluster.model` remains remote and never falls back to local inference. Per-task `task_kind` defaults to `coding`. Per-task `requirements` can specify `architecture`, `min_memory_bytes`, `min_disk_bytes`, `test_image_id`, and `dependencies` capability labels. These are explicit constraints, not permission to install dependencies. Remote model configuration remains explicit through the cluster configuration.
+
+Known local models also have conservative coding-suitability, RAM and context
+checks; compact and standard are excluded from autonomous structured coding.
+Capable (3B) is allowed but limited; the Qwen coding-specialized variants are
+explicit options, not automatic choices. Set optional `model_min_memory_bytes`
+for a fixed fallback or `review_model_min_memory_bytes` for a reviewer to
+override a known RAM floor (positive values only; `0` uses the default). An
+explicit route minimum overrides the floor for that route. Unknown/custom and
+remote tags are not assigned invented capabilities. `--plan` explains blocked
+models and exposes known profiles; Activity shows the selected model's known
+profile. See [autonomous model eligibility and limitations](DAILY_IMPROVEMENT.md#autonomous-model-eligibility-and-limitations)
+for exact floors, context caps and override semantics. No model is downloaded
+or selected automatically, and Grove's safety/owner controls remain in force.
 
 ## Exact maintenance approval
 

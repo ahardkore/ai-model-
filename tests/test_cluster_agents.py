@@ -337,6 +337,27 @@ class PublicCodingPlan(unittest.TestCase):
         drafter.set_task({'task_kind':'writing'})
         self.assertEqual(drafter.model,'fixed')
 
+    def test_routing_rechecks_known_fallback_limits_and_updates_public_profile(self):
+        from chat_model_setup import GIB
+        bot=Mock();bot.cfg={'models':{'fixed':'ollama:huihui_ai/qwen2.5-coder-abliterate:7b',
+                                      'specialist':'ollama:huihui_ai/qwen2.5-coder-abliterate:14b'}}
+        store=Mock();store.rows.return_value=[]
+        drafter=PlanningDrafter(bot,'fixed')
+        self.assertEqual(drafter.model_profile['min_memory_bytes'],8*GIB)
+        drafter.routing_config={'models':[{'name':'specialist','tasks':['research']}],'store':store,'memory':16*GIB,
+                                'fallback':'fixed','fallback_memory':0,'context':32768}
+        drafter.set_task({'task_kind':'research'})
+        self.assertEqual(drafter.model,'specialist');self.assertEqual(drafter.model_profile['min_memory_bytes'],16*GIB)
+        drafter.set_task({'task_kind':'writing'})
+        self.assertEqual(drafter.model,'fixed');self.assertEqual(drafter.model_profile['min_memory_bytes'],8*GIB)
+        drafter.routing_config['memory']=4*GIB
+        with self.assertRaisesRegex(ValueError,'available RAM'):
+            drafter.set_task({'task_kind':'writing'})
+        drafter.routing_config.update(memory=8*GIB,context=32769)
+        with self.assertRaisesRegex(ValueError,'context limit'):
+            drafter.set_task({'task_kind':'writing'})
+        bot._code_completion.assert_not_called();bot.propose_code_batch.assert_not_called()
+
     def test_malformed_plan_falls_back_without_fabricating_facts(self):
         bot=Mock();bot.cfg={'models':{'coding':'ollama:local'}};bot._code_completion.return_value='not json'
         drafter=PlanningDrafter(bot,'coding')

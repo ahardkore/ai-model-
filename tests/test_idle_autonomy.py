@@ -192,6 +192,29 @@ class IdleAutonomy(unittest.TestCase):
         self.spawn.assert_called_once()
         self.assertEqual(self.state()['state'],'running')
 
+    def test_idle_known_models_fail_closed_then_recover_without_burning_launches(self):
+        from chat_model_setup import GIB
+        self.plan['model']='q7'
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        (self.source/'settings.json').write_text(json.dumps({'models':{'q7':'ollama:huihui_ai/qwen2.5-coder-abliterate:7b',
+                                                                 'tiny':'ollama:qwen2.5:0.5b'}}))
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':4*GIB}):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_not_called();self.runner_check.assert_not_called()
+        self.assertEqual(self.state()['state'],'needs_model_setup');self.assertEqual(self.state()['runs'],0)
+        self.assertIn('8 GiB',self.state()['message']);self.assertIn('4 GiB',self.state()['message'])
+        self.plan['model']='tiny'
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':64*GIB}):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_not_called();self.runner_check.assert_not_called()
+        self.assertIn('not suitable',self.state()['message']);self.assertEqual(self.state()['runs'],0)
+        self.plan['model']='q7'
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':8*GIB}):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_called_once();self.assertEqual(self.state()['runs'],1)
+
     def test_scheduler_records_child_exit_even_while_foreground_is_busy(self):
         self.scheduler.tick(self.now)
         self.child.poll.return_value=2

@@ -21,21 +21,35 @@ def note_activity(root, now=None):
     timestamp=time.time() if now is None else now
     if type(timestamp) not in (int,float) or not math.isfinite(timestamp):
         raise ValueError('Invalid activity time')
-    with (root/'user-activity.lock').open('a') as lock:
+    lock_path = root/'user-activity.lock'
+    if lock_path.is_symlink():
+        raise ValueError('Activity lock must not be a symlink')
+    with lock_path.open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         try:
-            with (root/'user-activity.json').open('rb') as stream:
-                previous=json.loads(stream.read(1024))['time']
-            if type(previous) in (int,float) and math.isfinite(previous):
-                timestamp=max(timestamp,previous)
+            marker = root/'user-activity.json'
+            if not marker.is_symlink():
+                with marker.open('rb') as stream:
+                    raw = stream.read(1025)
+                if len(raw) > 1024:
+                    raise ValueError('Oversized activity marker')
+                previous = json.loads(raw)['time']
+                if type(previous) in (int,float) and math.isfinite(previous):
+                    timestamp=max(timestamp,previous)
         except (OSError,ValueError,KeyError,TypeError):
             pass  # A real activity event can repair a missing/corrupt marker.
         private_json(root/'user-activity.json',dict(time=timestamp))
 
 
 def is_idle(root, settings, now):
-    with (Path(root)/'user-activity.json').open('rb') as stream:
-        activity = json.loads(stream.read(1024))['time']
+    marker = Path(root)/'user-activity.json'
+    if marker.is_symlink():
+        raise ValueError('Activity marker must not be a symlink')
+    with marker.open('rb') as stream:
+        raw = stream.read(1025)
+    if len(raw) > 1024:
+        raise ValueError('Oversized activity marker')
+    activity = json.loads(raw)['time']
     if type(activity) not in (int, float) or not math.isfinite(activity):
         raise ValueError('Invalid activity time')
     return settings['enabled'] and now-activity >= settings['idle_seconds']
@@ -45,134 +59,347 @@ def idle_checkpoint(root):
     """Only idle-launched processes obey this; daily/manual jobs do not."""
     if os.environ.get('GROVE_IDLE_RUN') != '1':
         return
-    from autonomy_control import OwnerPaused
+    from autonomy_control import IdleYielded
     root = Path(root)
     try:
-        with (root.parent/'autonomy-settings.json').open('rb') as stream:
-            policy = json.loads(stream.read(65537))
-        if (type(policy.get('enabled')) is not bool or
+        policy_path = root.parent/'autonomy-settings.json'
+        if policy_path.is_symlink():
+            raise ValueError('Idle settings must not be a symlink')
+        with policy_path.open('rb') as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            raise ValueError('Oversized idle settings')
+        policy = json.loads(raw)
+        if (not isinstance(policy, dict) or type(policy.get('enabled')) is not bool or
                 type(policy.get('idle_seconds')) is not int or
                 not 60 <= policy['idle_seconds'] <= 86400):
             raise ValueError('Invalid idle policy')
-        if not is_idle(root, policy, time.time()):
-            raise OwnerPaused('Idle work yielded to user activity or disabled settings.')
+        if not policy['enabled']:
+            raise IdleYielded('disabled')
+        idle = is_idle(root, policy, time.time())
+    except IdleYielded:
+        raise
     except (OSError, ValueError, KeyError, TypeError):
-        raise OwnerPaused('Idle work yielded because inactivity could not be confirmed.') from None
+        raise IdleYielded('activity_unavailable') from None
+    if not idle:
+        raise IdleYielded('waiting_for_idle')
 
 
 class IdleScheduler:
-    def __init__(self, source, root, spawn=subprocess.Popen):
+    def __init__(self, source, root, spawn=subprocess.Popen, runner_check=None):
         self.source = Path(source).resolve()
         self.root = Path(root).resolve()
         self.spawn = spawn
+        self.runner_check = runner_check
+        self.runner_cache = None
         self.process = self.log = None
         self.state = self.root/'improvement/idle-scheduler.json'
         self.started_monotonic = 0
 
+    def _signal(self, force=False):
+        killpg = getattr(os, 'killpg', None)
+        if callable(killpg):
+            killpg(self.process.pid, getattr(signal, 'SIGKILL', signal.SIGTERM) if force else signal.SIGTERM)
+        elif force:
+            self.process.kill()
+        else:
+            self.process.terminate()
+
     def stop_job(self):
         """Only terminate our own child, never a persisted or remote PID."""
+        code = None
         if self.process is not None:
-            if self.process.poll() is None:
+            code = self.process.poll()
+            if code is None:
                 try:
-                    os.killpg(self.process.pid, signal.SIGTERM)
-                    self.process.wait(timeout=2)
+                    self._signal()
+                    code = self.process.wait(timeout=2)
                 except subprocess.TimeoutExpired:
                     try:
-                        os.killpg(self.process.pid, signal.SIGKILL)
+                        self._signal(force=True)
                     except ProcessLookupError:
                         pass
-                    self.process.wait(timeout=2)
+                    try:
+                        code = self.process.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        return None  # Keep supervising; do not lose a live child.
                 except ProcessLookupError:
-                    self.process.wait(timeout=2)
+                    try:
+                        code = self.process.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        return None
             self.process = None
         if self.log:
             self.log.close()
             self.log = None
+        return code
+
+    @staticmethod
+    def _last(previous, day=None):
+        if not isinstance(previous, dict):
+            return {}
+        result = {key:previous[key] for key in ('last_exit_code','last_exit_state','finished') if key in previous}
+        if type(result.get('last_exit_code')) is not int:
+            result.pop('last_exit_code', None)
+        if result.get('last_exit_state') not in ('completed', 'failed', 'timed_out', 'interrupted'):
+            result.pop('last_exit_state', None)
+        if type(result.get('finished')) not in (int, float) or not math.isfinite(result['finished']):
+            result.pop('finished', None)
+        if previous.get('day') == day and isinstance(previous.get('last_launch_error'), str):
+            result['last_launch_error'] = previous['last_launch_error'][:300]
+        return result
+
+    def _runner(self, plan, now):
+        from autonomy_runtime import RunnerSetupError
+        from daily_improvement import runner_admission
+        cluster = plan.get('cluster') or {}
+        key = ('cluster', cluster.get('inventory')) if cluster.get('tests') else ('local', os.environ.get('GROVE_CODE_TEST_IMAGE', ''))
+        if self.runner_cache and self.runner_cache[0] == key and 0 <= now-self.runner_cache[1] < 60:
+            return self.runner_cache[2], self.runner_cache[1]+60 if self.runner_cache[2] else None
+        error = None
+        try:
+            result = (self.runner_check or runner_admission)(plan, self.source)
+            if result is False:
+                raise RunnerSetupError('The isolated test runner is unavailable.')
+        except RunnerSetupError as failure:
+            error = str(failure)[:300]
+        self.runner_cache = (key, now, error)
+        return error, now+60 if error else None
+
+    def _status(self, day, runs, state, launched, previous, *, message=None, retry_after=None,
+                budget_invalid=False, last_launch_error=None):
+        data = dict(day=day, runs=runs, state=state, launched=launched, **self._last(previous, day))
+        if message:
+            data['message'] = str(message).replace('\n', ' ').replace('\r', ' ')[:300]
+        if type(retry_after) in (int, float) and math.isfinite(retry_after):
+            data['retry_after'] = retry_after
+        if budget_invalid:
+            data['budget_invalid'] = True
+        if last_launch_error:
+            data['last_launch_error'] = str(last_launch_error)[:300]
+        private_json(self.state, data)
+        return data
+
+    def _finish(self, state, now, code=None):
+        try:
+            if not self.state.exists():
+                return
+            with (self.state.parent/'idle-reservation.lock').open('a') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                data = json.loads(self.state.read_text())
+                if not isinstance(data, dict) or data.get('state') != 'running' or data.get('owner_pid', os.getpid()) != os.getpid():
+                    return
+                data.pop('owner_pid', None)
+                data.update(state=state, last_exit_state=state, finished=now)
+                if state == 'failed':
+                    data['message'] = 'The idle process exited unsuccessfully; inspect idle-run.log and the latest experiment report.'
+                elif state == 'timed_out':
+                    data['message'] = 'The idle process exceeded 30 minutes and was terminated; inspect idle-run.log and retained experiment evidence.'
+                else:
+                    data.pop('message', None)
+                if type(code) is int:
+                    data['last_exit_code'] = code
+                else:
+                    data.pop('last_exit_code', None)
+                private_json(self.state, data)
+        except (OSError, ValueError):
+            pass  # The child was reaped; unreadable scheduler state still fails closed.
 
     def tick(self, now=None, *, allow_start=True):
         now = time.time() if now is None else now
+        if type(now) not in (int, float) or not math.isfinite(now):
+            raise ValueError('Invalid scheduler time')
         if self.process is not None:
-            if self.process.poll() is None:
+            code = self.process.poll()
+            if code is None:
                 if time.monotonic()-self.started_monotonic >= 1800:
-                    self.stop_job()
+                    code = self.stop_job()
+                    self._finish('timed_out', now, code)
                 return
             self.stop_job()
-        if not allow_start:return
+            self._finish('completed' if code == 0 else 'failed', now, code)
+        if not allow_start:
+            return
         self.state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self.state.is_symlink():
+            raise ValueError('Idle scheduler state must not be a symlink')
+        reservation = self.state.parent/'idle-reservation.lock'
+        if reservation.is_symlink():
+            raise ValueError('Idle reservation lock must not be a symlink')
         # Serialize reservations across dashboards. The runner separately holds
         # active.lock for its entire lifetime, including a recovered child.
-        with (self.state.parent/'idle-reservation.lock').open('a') as lock:
+        with reservation.open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
             previous = {}
             runs = 0
+            launched = 0
             try:
                 if self.state.exists():
-                    previous = json.loads(self.state.read_text())
+                    with self.state.open('rb') as stream:
+                        raw = stream.read(8193)
+                    if len(raw) > 8192:
+                        raise ValueError('Idle scheduler state is too large')
+                    previous = json.loads(raw)
                     if not isinstance(previous, dict):
                         raise ValueError('Invalid scheduler state')
-                runs = previous.get('runs', 0) if previous.get('day') == day else 0
-                if type(runs) is not int or runs < 0:
-                    raise ValueError('Invalid daily budget')
+                if previous.get('day') == day:
+                    runs = previous.get('runs', 0)
+                if type(runs) is not int or not 0 <= runs <= 24:
+                    raise ValueError('Invalid daily launch budget')
                 launched = previous.get('launched', 0)
-                if type(launched) not in (int, float) or not math.isfinite(launched):
+                if type(launched) not in (int, float) or not math.isfinite(launched) or launched < 0:
                     raise ValueError('Invalid reservation timestamp')
-                with (self.state.parent/'active.lock').open('a') as active:
+            except (OSError, ValueError, TypeError):
+                if not isinstance(previous, dict):
+                    previous = {}
+                if type(launched) not in (int, float) or not math.isfinite(launched) or launched < 0:
+                    launched = 0
+                self._status(day, 24, 'configuration_error', launched, previous, budget_invalid=True,
+                             message='Idle scheduler state is invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
+                return
+            if previous.get('day') == day and previous.get('budget_invalid') is True:
+                self._status(day, 24, 'configuration_error', launched, previous, budget_invalid=True,
+                             message='Idle scheduler state was invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
+                return
+            try:
+                active_path = self.state.parent/'active.lock'
+                if active_path.is_symlink():
+                    raise ValueError('Improvement lock must not be a symlink')
+                with active_path.open('a') as active:
                     try:
                         fcntl.flock(active, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError:
                         return
-                # Reservation covers the spawn-to-runner-lock gap. After a
-                # coordinator restart an unknown launch is not blindly retried.
-                if previous.get('state') == 'running' and now-launched < 1800:
-                    if previous.get('owner_pid') != os.getpid():
+                # Never retry an unknown reservation within the child lifetime.
+                # Once that window has elapsed and the active lock is free, keep
+                # the uncertainty visible without claiming the child exited.
+                if previous.get('state') == 'running':
+                    if now-launched < 1800:
                         return
+                    previous = dict(previous, last_exit_state='interrupted', finished=now)
+                    previous.pop('last_exit_code', None)
                 plan = json.loads((self.source/'improvement.json').read_text())
+                if not isinstance(plan, dict):
+                    raise ValueError('improvement.json must contain an object')
+                from daily_improvement import validate_plan
+                validate_plan(plan)
                 settings = load(self.root, plan)
                 if not (self.root/'autonomy-settings.json').exists():
-                    settings=ensure_defaults(self.root,plan)
+                    settings = ensure_defaults(self.root, plan)
                 from autonomy_control import read_control
-                if settings['enabled'] and not read_control(self.state.parent)['paused'] and is_idle(self.state.parent,settings,now):
+                control = read_control(self.state.parent)
+                scoped = goal_plan(plan, settings)
+                reason = message = None
+                if control['paused']:
+                    reason = 'owner_control_unavailable' if control.get('error') else 'owner_paused'
+                    message = control.get('error')
+                elif not settings['enabled']:
+                    reason = 'disabled'
+                else:
+                    try:
+                        idle = is_idle(self.state.parent, settings, now)
+                    except (OSError, ValueError, KeyError, TypeError):
+                        self._status(day, runs, 'activity_unavailable', launched, previous,
+                                     message='Dashboard inactivity could not be confirmed; interact with Grove to restore its activity marker.')
+                        return
+                    if not idle:
+                        reason = 'waiting_for_idle'
+                if not reason:
                     from autonomy_store import Store
                     from autonomy_runtime import run_maintenance
-                    for approval in Store(self.state.parent,readonly=True).rows('maintenance',100):
-                        if not approval['used'] and approval['starts']<=now<=approval['ends']:
-                            run_maintenance(self.state.parent,approval['id'],now=now)
-                reason = ('disabled' if not settings['enabled'] else
-                          'owner_paused' if read_control(self.state.parent)['paused'] else
-                          'waiting_for_idle' if not is_idle(self.state.parent, settings, now) else
-                          'daily_budget_used' if runs >= settings['daily_runs'] else
-                          'no_eligible_goals' if not goal_plan(plan,settings)['tasks'] else
-                          'needs_model_setup' if not (plan.get('model') or plan.get('routing_models') or plan.get('cluster', {}).get('model')) else '')
+                    for approval in Store(self.state.parent, readonly=True).rows('maintenance', 100):
+                        if not approval['used'] and approval['starts'] <= now <= approval['ends']:
+                            run_maintenance(self.state.parent, approval['id'], now=now)
+                if not reason and runs >= settings['daily_runs']:
+                    reason = 'daily_budget_used'
+                if not reason and not scoped['tasks']:
+                    reason = 'no_eligible_goals'
+                if not reason:
+                    cluster = plan.get('cluster') or {}
+                    if not (plan.get('model') or plan.get('routing_models') or cluster.get('model')):
+                        reason, message = 'needs_model_setup', 'Configure an installed coding model in improvement.json and settings.json.'
+                if not reason:
+                    from autonomy_runtime import ModelSetupError
+                    from daily_improvement import model_admission
+                    try:
+                        _, choose, _ = model_admission(self.source, self.state.parent, plan, self.root)
+                    except ModelSetupError as error:
+                        reason, message = 'needs_model_setup', str(error)
+                    else:
+                        if plan.get('autonomous_planner'):
+                            from improvement_planner import host_profile, read_history, select_task
+                            chosen, backlog = select_task(self.source, scoped['tasks'], read_history(self.state.parent),
+                                                          host_profile(self.source), exclude_pending=True, model_for_task=choose)
+                            if chosen is None:
+                                if backlog and all(row.get('blocked') == 'pending_review' for row in backlog):
+                                    reason = 'pending_review'
+                                else:
+                                    reason = 'needs_model_setup'
+                                    message = next((row['model_error'] for row in backlog if row.get('model_error')),
+                                                   'No eligible goal has an explicitly configured coding model for its task and resources.')
+                        else:
+                            for task in scoped['tasks']:
+                                try:
+                                    if choose(task):
+                                        break
+                                except ModelSetupError as error:
+                                    message = str(error)
+                            else:
+                                reason = 'needs_model_setup'
                 if reason:
-                    private_json(self.state, dict(day=day, runs=runs, state=reason, launched=launched))
+                    self._status(day, runs, reason, launched, previous, message=message)
                     return
-                if now-launched < 300:
+                if launched and now-launched < 300:
+                    if previous.get('last_launch_error') and previous.get('day') == day:
+                        self._status(day, runs, 'launch_failed', launched, previous,
+                                     message=previous['last_launch_error'], retry_after=launched+300)
                     return
+                runner_error, runner_retry = self._runner(plan, now)
+                if runner_error:
+                    self._status(day, runs, 'needs_runner_setup', launched, previous,
+                                 message=runner_error, retry_after=runner_retry)
+                    return
+                logfile = self.state.parent/'idle-run.log'
+                if logfile.is_symlink() or logfile.with_suffix('.previous.log').is_symlink():
+                    raise ValueError('Idle diagnostic logs must not be symlinks')
                 # Count attempted launches, including failures, against budget.
                 runs += 1
-                private_json(self.state, dict(day=day, runs=runs, state='running', launched=now, owner_pid=os.getpid()))
-                # This is diagnostic output, not the durable evidence archive.
-                logfile = self.state.parent/'idle-run.log'
-                if logfile.exists() and logfile.stat().st_size > 1024*1024:
-                    logfile.replace(logfile.with_suffix('.previous.log'))
-                self.log = logfile.open('ab')
-                self.process = self.spawn(
-                    [sys.executable, '-B', str(self.source/'daily_improvement.py'),
-                     '--state', str(self.state.parent), '--idle'], cwd=self.source,
-                    env=dict(os.environ, GROVE_IDLE_RUN='1'), start_new_session=True,
-                    stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log)
-                self.started_monotonic = time.monotonic()
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                previous.pop('last_launch_error', None)
+                private_json(self.state, dict(day=day, runs=runs, state='running', launched=now,
+                                              owner_pid=os.getpid(), **self._last(previous, day)))
+                try:
+                    # This is diagnostic output, not the durable evidence archive.
+                    if logfile.exists() and logfile.stat().st_size > 1024*1024:
+                        logfile.replace(logfile.with_suffix('.previous.log'))
+                    self.log = logfile.open('ab')
+                    process = self.spawn(
+                        [sys.executable, '-B', str(self.source/'daily_improvement.py'),
+                         '--state', str(self.state.parent), '--idle'], cwd=self.source,
+                        env=dict(os.environ, GROVE_IDLE_RUN='1'), start_new_session=os.name != 'nt',
+                        stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log)
+                    if not callable(getattr(process, 'poll', None)):
+                        raise ValueError('The idle process could not be started')
+                    self.process = process
+                    self.started_monotonic = time.monotonic()
+                except Exception as error:
+                    if self.log:
+                        self.log.close()
+                        self.log = None
+                    message = 'Idle process could not start: '+(str(error) or type(error).__name__)
+                    self._status(day, runs, 'launch_failed', now, previous, message=message, retry_after=now+300,
+                                 last_launch_error=message)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                from autonomy_control import IdleYielded, OwnerPaused
                 if self.log:
                     self.log.close()
                     self.log = None
-                # A corrupt budget fails closed for the rest of the day.
-                last_launch=previous.get('launched',now) if isinstance(previous,dict) else now
-                if type(last_launch) not in (int,float) or not math.isfinite(last_launch):last_launch=now
-                used=max(runs,24) if type(runs) is int and runs>=0 else 24
-                private_json(self.state, dict(day=day, runs=used, state='configuration_error',
-                                              launched=last_launch))
+                if isinstance(error, OwnerPaused):
+                    reason = error.reason if isinstance(error, IdleYielded) or error.reason == 'owner_control_unavailable' else 'owner_paused'
+                    self._status(day, runs, reason, launched, previous, message=str(error))
+                else:
+                    self._status(day, runs, 'configuration_error', launched, previous,
+                                 message=str(error) or 'Inspect local autonomy settings and the improvement plan.')
 
 
 def start(source, root, busy=lambda: False):

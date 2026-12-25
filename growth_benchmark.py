@@ -22,7 +22,8 @@ MODEL_CASES = (
 )
 GROUPS = {'arithmetic':'tools','division':'tools','length':'tools','mass':'tools','time':'tools',
           'ambiguity':'tools','dimension':'tools','multistep':'logic','missing-evidence':'logic',
-          'conflicting-evidence':'logic','conjunction':'logic','document-paraphrase-citation':'retrieval'}
+          'conflicting-evidence':'logic','conjunction':'logic','document-paraphrase-citation':'retrieval',
+          'document-conflict-sources':'retrieval','document-partial-evidence':'retrieval','document-abstention':'retrieval'}
 
 
 def _text(value):

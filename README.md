@@ -6,6 +6,8 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 
 - **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).
 - **Frontend:** [dashboard file layout and development](web/README.md).
+- **Autonomous development:** [evidence-based planning and repair](docs/DAILY_IMPROVEMENT.md#host-aware-autonomous-planning).
+- **Chat model safety and coding skills:** [managed model alignment, Grove controls and GitHub references](docs/CODING_SKILLS.md).
 
 - **Dashboard and assistant:** [setup and privacy](#grove-assistant-and-dashboard).
 - **CLI:** command classification, chat and image examples below. Model weights and optional backends are separate.
@@ -418,17 +420,27 @@ best-loss tracking restart for each invocation, including resume.
 
 ## Set up a chat model in Grove
 
-In **Conversation settings → Install a chat model**, choose the compact Qwen2.5 0.5B (about 400 MB) or the larger 1.5B (about 1 GB), then approve the download. These are approximate model sizes; disk and memory needs, runtime speed and writing quality vary. The compact option is a starting point for Pi 4/5; the standard option needs more memory and may be too slow or large for some devices. Both models have significant limitations and can produce incorrect or inconsistent content.
+In **Conversation settings → Install a chat model**, choose one of these Qwen2.5 options and explicitly approve the download. Nothing is selected or downloaded automatically. Sizes are approximate; model tags can change upstream. Larger models may improve general reasoning, coding and writing, but none is guaranteed correct. Available RAM, context length, CPU/GPU and runtime affect speed and whether a model can load; **disk space is not RAM**.
 
-Grove downloads and installs its own pinned Ollama runtime for **Linux x86-64 and ARM64**, including Raspberry Pi 4/5; Windows and macOS are not supported by this installer. The runtime download is about 2 GB in addition to the model. Allow at least 13 GiB free disk space. It is installed under `grove-data/ollama-runtime` without administrator privileges or system service changes; Grove starts and stops its own runtime. Its version is pinned and requires a Grove update to receive runtime updates. The downloaded release is checked against a pinned SHA-256 before extraction.
+| Option | Ollama tag | Approximate model download | Conservative available RAM starting point |
+|---|---|---:|---|
+| Compact | `qwen2.5:0.5b` | 400 MB | Low-memory devices, including Pi 4/5; limited quality |
+| Standard | `qwen2.5:1.5b` | 1 GB | More than compact; may still be slow on Pi |
+| Capable | `qwen2.5:3b` | 2 GB | Roughly 4–6 GiB |
+| Advanced | `qwen2.5:7b` | 4.7 GB | Roughly 8–12 GiB |
+| Large | `qwen2.5:14b` | 9 GB | Roughly 16–24 GiB; likely unsuitable for a typical Pi |
 
-If an Ollama service is already listening on local port 11434, Grove uses that service instead; pulling may update an existing tag and model files are managed by that service. Otherwise Grove's runtime uses `grove-data/ollama-models`. The model tag can change upstream. Review the model's license and details on the [Qwen2.5 model page](https://ollama.com/library/qwen2.5) and the [Ollama project](https://github.com/ollama/ollama). Grove registers a model only after Ollama reports success and selects it after setup completes. You can reselect it in **Chat option**. Setup shows the runtime download and installation phases, and reports progress for the current model layer when Ollama supplies it (not overall model progress). If status polling fails, choose **Reconnect** to check the same job; the same tab can also reconnect after a reload. Cancellation can leave partial files or race with completion. Interrupted runtime downloads are cleaned on the next attempt, while Ollama may retain partial model data. Setup is disabled in shared preview. Workspace backups do not include these models or runtime files.
+Grove downloads and installs its own pinned Ollama runtime for **Linux x86-64 and ARM64**; Windows and macOS are not supported by this installer. The runtime download is about 2 GB. A new runtime needs at least 13 GiB free, plus model headroom (14/15/16/19/24 GiB total for compact/standard/capable/advanced/large respectively). If the runtime is already installed, setup checks only the selected model's headroom. The runtime is installed under `grove-data/ollama-runtime` without administrator privileges or system service changes; Grove starts and stops its own runtime. Its version is pinned and requires a Grove update to receive runtime updates. The downloaded release is checked against a pinned SHA-256 before extraction.
+
+To put managed runtime and model files on an external disk, set `GROVE_OLLAMA_ROOT` to an **existing writable absolute directory** before starting Grove, for example `export GROVE_OLLAMA_ROOT=/media/your-user/grove-ollama` (create and mount that directory first). If Grove runs as a service, set it in that service's environment. Grove then uses `ollama-runtime/` and `ollama-models/` below it; it does not move existing files or discover disks. Keep the same location across restarts and model setup; if you switch locations, rerun setup to download the desired models there. Registration stays private under `grove-data/`; workspace data, indexes and autonomy evidence are not moved. If an Ollama service is already listening on local port 11434, Grove uses that service instead and does not install or relocate it; its own `OLLAMA_MODELS`/storage configuration controls model files. Grove cannot inspect that service's disk usage.
+
+These managed Qwen2.5 options are instruction-tuned, **not uncensored**: Qwen’s [technical report](https://arxiv.org/html/2412.15115#S4.SS3) describes safety-related preference training, and a model can refuse even a benign request. Grove supplies its own policy separately; it cannot erase model training, and model refusal or approval never overrides Grove’s owner controls. The 3B tag is listed under the Qwen Research License; the other four managed sizes are listed under Apache 2.0. Review the [Qwen2.5 model page](https://ollama.com/library/qwen2.5), [Ollama project](https://github.com/ollama/ollama), and [model safety and Grove-native coding skills](docs/CODING_SKILLS.md). Grove registers a model only after Ollama reports success and selects it after setup completes. You can reselect it in **Chat option**. For autonomous coding, explicitly set `improvement.json`'s `model` to the installed name (for example `Grove Chat · advanced`); installing a model does not enable autonomy or deploy changes. Setup shows runtime and model progress when Ollama supplies it (model progress is for the current layer, not overall). If status polling fails, choose **Reconnect** to check the same job; the same tab can also reconnect after a reload. Cancellation can leave partial files or race with completion. Interrupted runtime downloads are cleaned on the next attempt, while Ollama may retain partial model data. Setup is disabled in shared preview. Workspace backups do not include these models or runtime files. Use `/coach models` for memory-based advice and `growth_benchmark.py --model "Grove Chat · advanced"` for fixed opt-in probes, not a general intelligence score.
 
 ### Auto model selection (opt-in)
 
 Open **Conversation settings → Auto model selection**. Choose up to eight already configured models, select a default, optionally assign coding, research and writing models, then enable Auto and select **Auto** in **Chat option**. Nothing is downloaded or selected automatically before you opt in. Built-in tools still handle supported requests; Auto is for ordinary live chat, not autonomous work or explicit model-based tools such as code drafting. The terminal also accepts `/model Auto` after dashboard setup.
 
-Grove uses simple task keywords and recent conversation to choose the initial model; it does not run a separate quality judge or promise that the selected model is better. With handoff enabled, it can switch once when a model explicitly signals that it cannot handle the task, returns no answer, or fails safely. Generic safety refusals are not treated as a request to switch. Ollama and local GGUF detect the handoff signal while generating; cluster jobs are durable and only hand off after a completed response or a safe failure, never by replaying an uncertain remote job. The fallback receives the same bounded conversation history and up to 1,000 characters of untrusted partial draft when available. The chat shows model names and switches; route details remain in that workspace’s history. A short follow-up can stay with the last Auto model. History is still session-scoped, bounded and stored locally; it is not model training. Manual model choices remain unchanged.
+Grove uses task keywords and recent conversation to choose the initial model; it does not run a separate quality judge or promise that the selected model is better. With handoff enabled, it can switch once when a model explicitly signals that it cannot handle the task, returns no answer, or fails safely. Generic safety refusals are not treated as a request to switch. Ollama and local GGUF detect the handoff signal while generating; closed Markdown examples are not treated as handoffs. Cluster jobs are durable and only hand off after a completed response or a safe failure, never by replaying an uncertain remote job. The fallback receives the same bounded conversation history and up to 1,000 characters of untrusted partial draft when available. Chat shows the selection reason, model names and any bounded handoff explanation; route details remain in that workspace’s history. Short follow-ups such as “why?” or “give an example” stay with the previous Auto model when the topic matches; explicit topic changes reset that preference. History is still session-scoped, bounded and stored locally; it is not model training. Manual model choices remain unchanged.
 
 Cluster models are excluded unless you separately enable **Allow configured cluster models** and explicitly allow them in the list. A cluster-selected request can fall back only to another explicitly allowed cluster model, never silently to local inference. When selected, cluster models receive the current question and bounded history; do not enable this for conversations you cannot share with those workers. Shared preview disables Auto settings and inference. Settings are stored locally in `grove-data/chat-routing.json`, separate from owner `settings.json` and workspace backups; upgrades retain that data. Route labels are local history metadata and are not exported in workspace backups.
 
@@ -1411,10 +1423,15 @@ use Python's default 28-digit context and are not exact for repeating results.
 This is not a general natural-language tool-calling agent.
 
 `/coach evidence car service` searches configured document indexes with a small,
-transparent synonym expansion and returns quoted excerpts labeled `[S1]`, etc.
-It reports no matches rather than generating an unsupported answer. Simple
-`subject is number unit` disagreements are flagged as possible disagreements;
+transparent synonym/plural expansion and returns up to five quoted excerpts
+labeled `[S1]`, etc. It uses up to 16 meaningful query terms, looks for
+multi-term matches before broad fallback and
+ranks by query-term coverage, phrase, direct wording and filename. It identifies
+which terms the top excerpt matched and explicitly reports partial evidence;
+no matches yields no answer rather than a guess. Simple `subject is number unit`
+disagreements are flagged as possible disagreements with their source labels;
 this heuristic cannot detect all conflicts and context can explain differences.
+Equivalent numeric spellings such as `5` and `5.0` are not flagged as conflicts.
 Sources are not instructions. Excerpt labels identify retrieved text, not proof
 of every claim. No page numbers or sources are invented. These are the configured
 shared document indexes, not a search across other workspaces' conversation data.
@@ -1496,8 +1513,9 @@ unit tests cover workflow approval, expiry, isolation and optional review bounds
 This is a functional regression suite, **not a general intelligence benchmark**.
 
 `/coach models` offers conservative starting advice from effective available
-memory: built-in tools below 1200 MiB, compact chat from 1200 MiB, and a possible
-standard-model trial from 3000 MiB. These thresholds are **heuristics**, not
+memory: built-in tools below 1200 MiB, compact chat from 1200 MiB, standard
+from 3000 MiB, capable (3B) from 5000 MiB, advanced (7B) from 8000 MiB, and
+large (14B) from 16000 MiB. These thresholds are **heuristics**, not
 measured device capacity or quality guarantees. It neither changes settings nor
 downloads models. Validate actual latency, memory and answer quality before
 choosing a larger model. No Pi model benchmark was possible in this environment.
@@ -1922,14 +1940,19 @@ of private internal reasoning. Shared preview does not expose local reports.
 
 The Activity workspace also shows **What Grove is doing and why**: a concise
 progress explanation with evidence, uncertainty and next steps, plus expandable
-summaries for previous events. These describe recorded execution facts; they are
-not private model thoughts and do not add model inference calls.
+summaries for previous events. It shows the selected model and distinguishes
+setup errors, failed launches, retry cooldowns and interrupted prior work. These
+describe recorded execution facts; they are not private model thoughts and do
+not add model inference calls.
 
 Activity now includes persistent owner controls to pause/allow autonomous
 experiments and set direction for the next model step. Pause is checked by host
 code, not merely requested in a model prompt, and takes effect between steps.
-It does not instantly kill operations already running. Allow does not start a
-run or deploy changes. See the daily improvement guide for CLI controls and limits.
+It does not instantly kill operations already running. Activity distinguishes an
+owner pause from automatic idle yields (dashboard activity, disabled idle work,
+or unconfirmed inactivity); yields retain evidence and are not model failures.
+Allow does not start a run or deploy changes. See the daily improvement guide for
+CLI controls and limits.
 
 ### Registered cluster workers
 
@@ -1972,7 +1995,12 @@ for persistent scoped goals, acceptance criteria, dependencies, priorities, and
 resource admission budgets. The development workflow includes separate
 reproductions, fresh-context review, repeated measurements, durable worker
 receipts, artifact caching and release review bundles. A configured coding model
-and isolated runner are required; deployment remains manual. See
+and isolated runner are required; routing checks each task's model and memory
+requirements before launch, and an older unresolved candidate is not cleared by
+a later failed attempt. Failed launches use one budget slot and retry only after
+the cooldown; invalid configuration or an unavailable test runner does not burn
+the day's budget. Deployment
+remains manual. See
 [idle autonomy: all 20 capabilities and operating limits](docs/AUTONOMY.md)
 for setup, evidence commands, exact-scope maintenance and validation boundaries.
 

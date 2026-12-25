@@ -1,5 +1,6 @@
 """Activity reports are read-only, bounded and never exposed in shared preview."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -15,6 +16,11 @@ class Activity(unittest.TestCase):
             for value in ('[]','broken', 'x'*(1024*1024+1)):
                 (root/'improvement/latest.json').write_text(value)
                 self.assertEqual(snapshot(root)['state'],'unavailable')
+            if os.name != 'nt':
+                (root/'improvement/latest.json').unlink()
+                (root/'outside').write_text(json.dumps(dict(state='running')))
+                (root/'improvement/latest.json').symlink_to(root/'outside')
+                self.assertEqual(snapshot(root)['state'],'unavailable')
 
     def test_display_fields_and_event_bound(self):
         with TemporaryDirectory() as folder:
@@ -24,6 +30,21 @@ class Activity(unittest.TestCase):
             self.assertNotIn('secret',result)
             self.assertEqual(len(result['events']),80)
             self.assertEqual(result['events'][0]['title'],'10')
+
+    def test_model_recovery_and_scheduler_messages_are_explicit(self):
+        from cluster_setup import private_json
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement';state.mkdir()
+            private_json(state/'latest.json',dict(state='interrupted',model='configured',task_kind='research',
+                recovered_at='2026-12-23T01:00:00Z',message='Evidence retained.',source_changed_during_run=False))
+            private_json(state/'idle-scheduler.json',dict(state='launch_failed',runs=1,message='Could not start',retry_after=123))
+            result=snapshot(root)
+            self.assertEqual(result['model'],'configured')
+            self.assertEqual(result['task_kind'],'research')
+            self.assertEqual(result['recovered_at'],'2026-12-23T01:00:00Z')
+            self.assertEqual(result['message'],'Evidence retained.')
+            self.assertFalse(result['source_changed_during_run'])
+            self.assertEqual(result['scheduler']['message'],'Could not start')
 
     def test_growth_and_proposal_are_bounded_and_read_only(self):
         from autonomy_store import Store
@@ -40,6 +61,71 @@ class Activity(unittest.TestCase):
             self.assertNotIn('secret',result['proposal'])
             self.assertEqual(result['growth']['deterministic']['passed'],17)
             self.assertNotIn('cases',result['growth']['deterministic'])
+
+    def test_scheduler_and_stale_running_report_are_visible_without_modifying_evidence(self):
+        import file_locks as fcntl
+        from cluster_setup import private_json
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement';state.mkdir()
+            report=dict(state='running',events=[])
+            private_json(state/'latest.json',report)
+            private_json(state/'idle-scheduler.json',dict(state='waiting_for_idle',runs=1,last_exit_state='failed',last_exit_code=2))
+            with (state/'active.lock').open('a') as lock:
+                fcntl.flock(lock,fcntl.LOCK_EX)
+                result=snapshot(root)
+                self.assertEqual(result['state'],'running')
+                self.assertEqual(result['scheduler']['last_exit_code'],2)
+            result=snapshot(root)
+            self.assertEqual(result['state'],'interrupted')
+            self.assertIn('evidence is retained',result['message'])
+            self.assertEqual(json.loads((state/'latest.json').read_text()),report)
+
+    def test_yield_reasons_are_exposed_without_claiming_an_owner_pause(self):
+        from cluster_setup import private_json
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement'
+            report=dict(state='yielded',stop_reason='disabled',message='Idle work was disabled.',events=[])
+            private_json(state/'latest.json',report)
+            result=snapshot(root)
+            self.assertEqual(result['state'],'yielded');self.assertEqual(result['stop_reason'],'disabled')
+            self.assertEqual(result['message'],'Idle work was disabled.')
+            private_json(state/'latest.json',dict(state='yielded',stop_reason='x'*100,events=[]))
+            self.assertEqual(len(snapshot(root)['stop_reason']),60)
+
+    def test_legacy_idle_pause_is_corrected_for_display_without_rewriting_evidence(self):
+        from cluster_setup import private_json
+        messages=('Idle work yielded to user activity or disabled settings.',
+                  'Idle work yielded because inactivity could not be confirmed.')
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement'
+            for message in messages:
+                report=dict(state='paused',error=message,current_step='Experiment: paused',
+                            current_summary={'action':'Experiment: paused','evidence':'The owner paused autonomous work.'},
+                            events=[{'stage':'complete','title':'Experiment: paused','detail':message,
+                                     'summary':{'action':'Experiment: paused','evidence':'The owner paused autonomous work.'}}])
+                private_json(state/'latest.json',report)
+                result=snapshot(root)
+                self.assertEqual(result['state'],'yielded');self.assertEqual(result['stop_reason'],'idle_conditions')
+                self.assertEqual(result['current_step'],'Experiment: yielded')
+                self.assertIn('older report',result['current_summary']['evidence'])
+                self.assertNotIn('owner paused',result['events'][0]['summary']['evidence'])
+                self.assertEqual(result['events'][0]['title'],'Experiment: yielded')
+                self.assertEqual(json.loads((state/'latest.json').read_text()),report)
+            private_json(state/'latest.json',dict(state='paused',error='Paused by owner; no further autonomous step was started.',events=[]))
+            self.assertEqual(snapshot(root)['state'],'paused')
+
+    def test_autonomous_decisions_are_bounded_and_safe_for_display(self):
+        from cluster_setup import private_json
+        with TemporaryDirectory() as folder:
+            root=Path(folder);state=root/'improvement'
+            private_json(state/'latest.json',dict(state='runner_error',decision=dict(action='stop',reason='candidate_runner_error',
+                guidance='Inspect Docker.',baseline={'kind':'passed','status':0},
+                candidate={'kind':'runner_error','status':125,'evidence':['x'*1000],'secret':'omit'},secret='omit')))
+            result=snapshot(root)
+            self.assertEqual(result['decision']['action'],'stop')
+            self.assertEqual(result['decision']['candidate']['kind'],'runner_error')
+            self.assertEqual(len(result['decision']['candidate']['evidence'][0]),240)
+            self.assertNotIn('secret',result['decision']);self.assertNotIn('secret',result['decision']['candidate'])
 
     def test_preview_never_reads_local_reports(self):
         with patch('activity_view.Path.open',side_effect=AssertionError('must not read')):

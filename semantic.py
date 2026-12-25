@@ -41,7 +41,9 @@ def build(db):
     db.executemany('INSERT INTO concepts VALUES(?,?)',((w,unit(v).astype('<f4').tobytes()) for w,v in contexts.items()))
 
 
-def rank(db, query):
+def rank(db, query, limit=3):
+    if type(limit) is not int or not 1 <= limit <= 30:
+        raise ValueError('Semantic search limit must be 1–30.')
     vectors = []
     for term in sorted(terms(query))[:32]:
         row = db.execute('SELECT vec FROM concepts WHERE term=?',(term,)).fetchone()
@@ -53,4 +55,4 @@ def rank(db, query):
     import heapq
     candidates = ((float(target @ np.frombuffer(blob,'<f4')),idx) for idx,blob in db.execute('SELECT id,vec FROM passages'))
     return [db.execute('SELECT source,body FROM docs WHERE rowid=?',(idx,)).fetchone()
-            for score,idx in heapq.nlargest(3,candidates) if score>.20]
+            for score,idx in heapq.nlargest(limit,candidates) if score>.20]

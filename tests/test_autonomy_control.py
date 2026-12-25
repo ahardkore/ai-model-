@@ -25,19 +25,24 @@ class OwnerControls(unittest.TestCase):
     def test_pause_prevents_any_model_or_test_call(self):
         update_control(self.root,paused=True)
         draft,test=Mock(),Mock()
-        self.assertEqual(self.run_experiment(draft,test)['state'],'paused')
+        report=self.run_experiment(draft,test)
+        self.assertEqual(report['state'],'paused');self.assertEqual(report['stop_reason'],'owner_paused')
         draft.assert_not_called();test.assert_not_called()
 
     def test_pause_during_model_prevents_application_and_tests(self):
+        from autonomy_store import Store
         def draft(*args):
             update_control(self.root,paused=True)
             return {'app.py':'x = 2\n'}
+        drafter=Mock(side_effect=draft);drafter.model='configured'
         test=Mock(return_value={'status':0})
-        report=self.run_experiment(draft,test)
-        self.assertEqual(report['state'],'paused')
+        report=self.run_experiment(drafter,test)
+        self.assertEqual(report['state'],'paused');self.assertEqual(report['stop_reason'],'owner_paused')
+        self.assertIn('owner paused',report['current_summary']['evidence'])
         self.assertEqual(test.call_count,1)
         self.assertEqual((Path(report['workspace'])/'app.py').read_text(),'x = 1\n')
         self.assertEqual((self.source/'app.py').read_text(),'x = 1\n')
+        self.assertEqual(Store(self.root,readonly=True).rows('model-measurement'),[])
 
     def test_resume_allows_fresh_same_day_attempt(self):
         def draft(*args):
@@ -59,6 +64,9 @@ class OwnerControls(unittest.TestCase):
     def test_corrupt_control_pauses_until_explicit_resume(self):
         self.root.mkdir();(self.root/'owner-control.json').write_text('broken')
         self.assertTrue(read_control(self.root)['paused'])
+        report=self.run_experiment(Mock(),Mock())
+        self.assertEqual(report['state'],'paused');self.assertEqual(report['stop_reason'],'owner_control_unavailable')
+        self.assertIn('explicitly',report['message'])
         update_control(self.root,paused=False)
         self.assertFalse(read_control(self.root)['paused'])
 

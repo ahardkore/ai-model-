@@ -24,6 +24,12 @@ def archive(entries):
 
 
 class GroveRuntime(unittest.TestCase):
+    def setUp(self):
+        import os
+        environment = dict(os.environ); environment.pop('GROVE_OLLAMA_ROOT', None)
+        self.environment = patch.dict(os.environ, environment, clear=True)
+        self.environment.start(); self.addCleanup(self.environment.stop)
+
     def test_download_verified_then_published_and_reused(self):
         payload = archive([('bin/ollama', 'file', b'fake executable'), ('lib/link', 'link', '../bin/ollama')])
         digest = hashlib.sha256(payload).hexdigest()
@@ -85,6 +91,7 @@ class GroveRuntime(unittest.TestCase):
         with TemporaryDirectory() as folder:
             result = Path(folder)/'result.json'
             with patch('sys.argv', ['worker', str(result), folder, 'compact']), \
+                 patch.object(chat_model_worker.grove_ollama, 'healthy', return_value=False), \
                  patch.object(chat_model_worker.grove_ollama, 'install') as install, \
                  patch.object(chat_model_worker.grove_ollama, 'ensure') as ensure, \
                  patch.object(chat_model_worker.grove_ollama, 'stop') as stop, \
@@ -92,12 +99,14 @@ class GroveRuntime(unittest.TestCase):
                 chat_model_worker.main()
                 self.assertEqual(install.call_args.args[0], folder)
                 self.assertTrue(callable(install.call_args.args[1]))
+                self.assertEqual(install.call_args.kwargs, {'model_gib':1})
                 ensure.assert_called_once_with(folder)
                 self.assertEqual(pull.call_args.args[:2], ('compact', folder))
                 self.assertTrue(callable(pull.call_args.args[2]))
                 stop.assert_called_once()
                 self.assertIn('compact', result.read_text())
             with patch('sys.argv', ['worker', str(result), folder, 'compact']), \
+                 patch.object(chat_model_worker.grove_ollama, 'healthy', return_value=False), \
                  patch.object(chat_model_worker.grove_ollama, 'install', side_effect=ValueError('bad archive')), \
                  patch.object(chat_model_worker.grove_ollama, 'stop') as stop, \
                  patch.object(chat_model_worker, 'pull') as pull:
@@ -129,6 +138,58 @@ class GroveRuntime(unittest.TestCase):
                 finally:
                     runtime.stop()
                 process.terminate.assert_called_once()
+
+    def test_external_storage_is_explicit_and_runtime_and_models_share_it(self):
+        import os
+        with TemporaryDirectory() as folder, TemporaryDirectory() as external:
+            root, drive = Path(folder), Path(external)
+            with patch.dict(os.environ, {'GROVE_OLLAMA_ROOT':external}):
+                self.assertEqual(runtime.storage_root(root), drive)
+                self.assertEqual(runtime.binary(root), drive/'ollama-runtime'/runtime.VERSION/'bin'/'ollama')
+                self.assertEqual(runtime.model_directory(root), drive/'ollama-models')
+                exe = runtime.binary(root); exe.parent.mkdir(parents=True); exe.write_text('fake'); exe.chmod(0o700)
+                process = Mock(); process.poll.return_value = None
+                with patch.object(runtime, 'healthy', side_effect=[False, True]), patch.object(runtime.subprocess, 'Popen', return_value=process) as spawn:
+                    try:
+                        runtime.ensure(root)
+                        self.assertEqual(spawn.call_args.kwargs['env']['OLLAMA_MODELS'], str(drive/'ollama-models'))
+                        self.assertTrue((drive/'ollama-models').is_dir())
+                        self.assertTrue((root/'.ollama-start.lock').exists())
+                    finally:
+                        runtime.stop()
+            for value in ('', 'relative/path', str(drive/'missing'), str(drive/'file')):
+                (drive/'file').touch()
+                with self.subTest(value=value), patch.dict(os.environ, {'GROVE_OLLAMA_ROOT':value}), self.assertRaisesRegex(ValueError, 'GROVE_OLLAMA_ROOT'):
+                    runtime.storage_root(root)
+            with patch.dict(os.environ, {'GROVE_OLLAMA_ROOT':external}), patch.object(runtime.os, 'access', return_value=False), self.assertRaisesRegex(ValueError, 'not writable'):
+                runtime.storage_root(root)
+
+    def test_disk_allowance_applies_to_new_runtime_and_existing_runtime(self):
+        import os
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=True), \
+             patch.object(runtime.platform, 'system', return_value='Linux'), patch.object(runtime.platform, 'machine', return_value='x86_64'), \
+             patch.object(runtime.shutil, 'disk_usage', return_value=Mock(free=20*1024**3)):
+            with self.assertRaisesRegex(ValueError, '24 GiB'):
+                runtime.install(folder, model_gib=11)
+            target = runtime.binary(folder); target.parent.mkdir(parents=True); target.write_text('fake'); target.chmod(0o700)
+            self.assertEqual(runtime.install(folder, model_gib=11), target)
+            with patch.object(runtime.shutil, 'disk_usage', return_value=Mock(free=10*1024**3)), self.assertRaisesRegex(ValueError, '11 GiB'):
+                runtime.install(folder, model_gib=11)
+
+    def test_existing_service_skips_managed_install_and_external_path_validation(self):
+        import chat_model_worker
+        import os
+        with TemporaryDirectory() as folder:
+            result = Path(folder)/'result.json'
+            with patch.dict(os.environ, {'GROVE_OLLAMA_ROOT':'/missing/grove-volume'}), \
+                 patch('sys.argv', ['worker', str(result), folder, 'large']), \
+                 patch.object(chat_model_worker.grove_ollama, 'healthy', return_value=True), \
+                 patch.object(chat_model_worker.grove_ollama, 'install') as install, \
+                 patch.object(chat_model_worker.grove_ollama, 'ensure') as ensure, \
+                 patch.object(chat_model_worker.grove_ollama, 'stop') as stop, \
+                 patch.object(chat_model_worker, 'pull', return_value={'model':'large'}) as pull:
+                chat_model_worker.main()
+            install.assert_not_called(); ensure.assert_called_once_with(folder); pull.assert_called_once(); stop.assert_called_once()
 
 
 if __name__ == '__main__':

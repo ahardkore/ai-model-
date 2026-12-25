@@ -25,9 +25,13 @@ The shipped plan enables `evidence_workflow` with three repeated measurements, b
 
 The local dashboard must remain running. The scheduler checks every 15 seconds. Dashboard pointer/key/visibility activity and foreground API requests update an activity timestamp; no typed text, key identity, or mouse coordinates are collected. Active assistant operations, training, imports, evaluations, model setup and analysis jobs keep the dashboard busy. History/job-status polling alone does not prevent idle work.
 
-This is **dashboard activity**, not an OS-wide keyboard/mouse detector. A different application or standalone CLI can be busy without Grove knowing it.
+This is **dashboard activity**, not an OS-wide keyboard/mouse detector. A different application or standalone CLI can be busy without Grove knowing it. The explicit `daily_improvement.py --idle` CLI initializes default idle settings when missing; it still needs a dashboard activity marker to confirm inactivity. It does not enable the daily timer or start a model just to inspect priorities.
 
-Idle jobs yield at existing owner checkpoints when activity returns, idle work is disabled, or autonomy is paused. Every isolated test invocation, including each repeated benchmark sample and separate reproduction run, rechecks owner/idle state before reserving resources or starting. An already-accepted remote job or in-flight inference/test may finish first. Pause is cooperative, not a remote emergency kill. Each idle child has a 30-minute limit measured with a monotonic clock, and is terminated/reaped on dashboard shutdown. Child supervision continues while foreground work is busy, so returning to the dashboard cannot disable the timeout watchdog. Logs rotate between launches at approximately 1 MiB. Daily launch accounting and cooldowns persist; failed launches consume budget. Invalid scheduler state/configuration fails closed for the day.
+Idle jobs yield at existing owner checkpoints when activity returns, idle work is disabled, or dashboard inactivity can no longer be confirmed. An explicit owner pause is separate: it stops new autonomous steps until resumed. Every isolated test invocation, including each repeated benchmark sample and separate reproduction run, rechecks owner/idle state before reserving resources or starting. An already-accepted remote job or in-flight inference/test may finish first. Pause is cooperative, not a remote emergency kill. Activity reports automatic yields as `yielded` with the reason (`waiting_for_idle`, `disabled`, or `activity_unavailable`), and owner stops as `paused`; unreadable owner controls are separately identified and require an explicit Pause/Resume to recover. Older idle-yield reports may show `idle_conditions` because their original message did not reliably distinguish the cause. Yields retain recorded evidence, do not count as model failures, and a later invocation starts fresh. Each idle child has a 30-minute limit measured with a monotonic clock, and is terminated/reaped on dashboard shutdown. Child supervision continues while foreground work is busy, so returning to the dashboard cannot disable the timeout watchdog. Activity shows the scheduler state, explicit setup/launch errors and the last observed process exit, even when foreground work is busy. Logs rotate between launches at approximately 1 MiB. On platforms without process groups, shutdown terminates only the directly owned child; already-started external operations are not guaranteed to stop.
+
+Daily launch accounting and cooldowns persist. A failed process launch consumes **one** attempted launch and retries no earlier than five minutes later, subject to the daily budget. Invalid plan/settings, unavailable model configuration and a missing local test runner/image do not consume a launch; correcting them allows admission again. Before launch, the scheduler checks the owner-configured local Docker image read-only, or validates the explicit inventory when tests use registered workers. It does not pull images or contact workers for this check; an unavailable runner is rechecked after about 60 seconds. Missing/corrupt activity markers fail closed until dashboard activity restores them. Corrupt scheduler state or an invalid launch budget is different: it fails closed for that UTC day and is shown as unavailable rather than 24 actual launches; owner inspection/repair is required. After a coordinator restart, an unknown reservation is not retried within 30 minutes; once that window passes and the experiment lock is free, Activity records that prior process status is unknown before a new admission.
+
+When the autonomous planner is enabled, idle work skips unchanged candidates that still need owner review; if every enabled goal is held, it does not start a child or consume a launch. A later failed or manual attempt does not clear an earlier unresolved candidate for the same source; if several candidates match, any unresolved or accepted one keeps the hold. Owner rejection releases that candidate for retry; an accepted unchanged candidate remains held until source changes or the owner explicitly runs a manual experiment on a later UTC day. Goals can still be marked complete in Settings. A new source digest releases the hold; reverting to an earlier digest restores its matching hold. An interrupted experiment from a prior UTC day is recorded as interrupted before a new experiment starts; its separate evidence is retained.
 
 The existing explicitly installed daily timer is separate: it runs its configured tasks, not Settings' idle goals. This update does not install or enable that timer.
 
@@ -36,7 +40,7 @@ The existing explicitly installed daily timer is separate: it runs its configure
 | # | Capability | Delivered implementation |
 |---|---|---|
 | 1 | Persistent goals | Settings-managed text, priority, criteria, scope, dependencies, enablement, owner completion, and historical attempt counts. |
-| 2 | Regression intake | Baseline/candidate failures and runner errors create deduplicated proposed regression records. Deterministic evaluation CLI failures and dashboard evaluation-job errors also create metadata-only proposals. No prompts, user text or test output is copied into the intake ledger. Scoped failures increase planner priority. Unscoped evaluation proposals require owner mapping before becoming executable work. |
+| 2 | Regression intake | Ordinary baseline/candidate failures and raised runner exceptions create deduplicated proposed regression records. Returned runner faults (timeouts, Docker errors, no tests or invalid evidence) are recorded separately and do not become code regressions or model failures. Deterministic evaluation CLI failures and dashboard evaluation-job errors also create metadata-only proposals. No prompts, user text or test output is copied into the intake ledger. Scoped failures increase planner priority. Unscoped evaluation proposals require owner mapping before becoming executable work. |
 | 3 | Dependency planning | Validated acyclic goal graph; eligibility waits for owner-completed prerequisites. |
 | 4 | Idle scheduling | Persistent activity timestamps, foreground/background job awareness, cooperative yield, cooldown, launch budget, and overlap prevention. |
 | 5 | Resource budgets | Atomic daily model-call and operation-time reservations before work; per-child time bound, storage admission scans, and a fixed one-operation worker concurrency limit. |
@@ -63,9 +67,9 @@ With `evidence_workflow: true` (the shipped default):
 1. Copy only scoped targets/references into a separate development workspace.
 2. Run original reference tests and repeated baseline measurements.
 3. Propose a minimal regression and run it separately against the baseline.
-4. If it does not produce an ordinary failure, stop as `no_reproduction`; do not manufacture a repair.
-5. Draft/repair only scoped target files through the existing structured drafting path.
-6. Run reference tests, candidate reproduction, and repeated measurements on the same worker.
+4. If it does not produce an ordinary failure, stop as `no_reproduction`; import/setup errors, no tests and runner faults are not ordinary reproduction evidence. Do not manufacture a repair.
+5. Draft/repair only scoped target files through the existing structured drafting path. The model receives bounded prior failure markers and a public, evidence-oriented plan; repeated recognized failures or unchanged import failures stop further repairs.
+6. Run reference tests, candidate reproduction, and repeated measurements on the same worker. A known runner fault stops further samples or review; it does not count as a model failure.
 7. Request fresh-context advisory review and retain a release review package.
 8. Leave deployment to the owner.
 
@@ -88,13 +92,16 @@ publication (`proposal_pr.enabled: true` plus an explicit repository) requires
 approval, and no changed test files. The full repository CI is separate from
 selected experiment tests. See [daily improvement documentation](DAILY_IMPROVEMENT.md#candidate-proposals) for commands and exact controls.
 
-Run `python growth_benchmark.py --no-save` for 17 fixed offline capability
-checks. `--set-baseline` explicitly records a passing owner baseline; ordinary
-runs persist latest results and compare against it. Optional `--model "Configured
-model"` runs four fixed probes against an explicitly configured Ollama, cluster
-or GGUF model; it never downloads or trains. The Activity workspace and daily
-briefing expose counts/regressions, not raw model answers. This is not a general
-intelligence score and does not replace held-out evaluation or full CI.
+Run `python growth_benchmark.py --no-save` for 20 fixed offline capability
+checks, including multi-term evidence ranking, cited numeric disagreement and
+partial/no-evidence abstention. `--set-baseline` explicitly records a passing
+owner baseline; ordinary runs persist latest results and compare against it.
+Earlier baselines from the same suite report the three new checks as added.
+Optional `--model "Configured model"` runs four fixed probes against an explicitly
+configured Ollama, cluster or GGUF model; it never downloads or trains. The
+Activity workspace and daily briefing expose counts/regressions, not raw model
+answers. This is not a general intelligence score and does not replace held-out
+evaluation or full CI.
 
 ## Budgets and measurements: exact interpretation
 
@@ -102,7 +109,7 @@ Model calls reserve one call and 240 operation-time units before starting; isola
 
 Storage is scanned between operations, with a bounded file count. It is **not** a filesystem quota: one bounded operation can increase storage beyond the admission limit before the next check. Experiments stop rather than deleting evidence. Owner-approved cache eviction does not delete experiment originals, reports, model files, or arbitrary paths. Worker receipt archives have a 1,000-record admission cap and 32 pending-job cap; retention beyond that is an explicit owner task, not automatic deletion.
 
-Repeated samples measure isolated test wall time, not model throughput or a statistically established application-wide speedup. Host load/cache effects remain. Routing records task-level success and elapsed time; sparse history is not a reliable model-quality benchmark. Static dependency inventory is an import inventory, not a resolved dependency lockfile.
+Repeated samples measure isolated test wall time, not model throughput or a statistically established application-wide speedup. Host load/cache effects remain. Known unusable runner samples stop further repetitions and retain a bounded signal; ordinary nonzero samples remain visible. Routing records task-level success and elapsed time; a smoothed success estimate lets untried models compete after failures and repeated successes outrank a single lucky result, with median elapsed time breaking ties. Cooperative stops, budget exhaustion and unusable runner evidence do not count as model failures. Malformed measurements are ignored and unavailable configured models are skipped. Sparse history is not a reliable model-quality benchmark. Static dependency inventory is an import inventory, not a resolved dependency lockfile.
 
 New coordinators require workers advertising durable-receipt support. Update older agents with the current worker bundle and restart them manually before routing jobs to them; enrollment credentials do not need to be disclosed. There is no fallback that blindly submits work to a legacy endpoint.
 
@@ -158,7 +165,7 @@ This is an audit assertion by the owner, not a cancellation operation. Per-worke
 }
 ```
 
-Names must already be in `settings.json`. A routing-only configuration can start idle work without a separate fixed `model` value. Per-task `task_kind` defaults to `coding`. Per-task `requirements` can specify `architecture`, `min_memory_bytes`, `min_disk_bytes`, `test_image_id`, and `dependencies` capability labels. These are explicit constraints, not permission to install dependencies. Remote model configuration remains explicit through the cluster configuration.
+Names must already be in `settings.json`. A routing-only configuration can start idle work without a separate fixed `model` value, including task kinds other than `coding`. Routing is checked against the selected task's `task_kind` and memory requirements before an idle child starts; if another eligible goal has a configured model, the planner can select it instead. This is a read-only configuration check, not a network probe or download. A fixed `model` is a fallback only when no routing entry declares that task kind; it is not silently used when an explicitly declared route is unavailable. An explicit `cluster.model` remains remote and never falls back to local inference. Per-task `task_kind` defaults to `coding`. Per-task `requirements` can specify `architecture`, `min_memory_bytes`, `min_disk_bytes`, `test_image_id`, and `dependencies` capability labels. These are explicit constraints, not permission to install dependencies. Remote model configuration remains explicit through the cluster configuration.
 
 ## Exact maintenance approval
 

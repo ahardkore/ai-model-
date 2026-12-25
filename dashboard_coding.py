@@ -20,8 +20,9 @@ def handle_coding(req, *, code_workspace, bot, preview):
         raise ValueError('Coding workspace is disabled. An administrator must configure GROVE_PROJECT_ROOT on the local dashboard.')
     if action == 'codeInfo':
         from code_runner import available
+        from coding_skills import catalog
         ready, detail = available()
-        return dict(root=str(code_workspace.root), test_ready=ready, test_detail=detail if not ready else 'Configured; image and Docker will be checked when run.')
+        return dict(root=str(code_workspace.root), test_ready=ready, test_detail=detail if not ready else 'Configured; image and Docker will be checked when run.', coding_skills=catalog())
     if action == 'codeFiles':
         return code_workspace.list_files()
     if action == 'codeRecover':

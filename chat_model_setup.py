@@ -8,7 +8,18 @@ import tempfile
 MODELS = {
     'compact': ('Grove Chat · compact', 'qwen2.5:0.5b'),
     'standard': ('Grove Chat · standard', 'qwen2.5:1.5b'),
+    'capable': ('Grove Chat · capable', 'qwen2.5:3b'),
+    'advanced': ('Grove Chat · advanced', 'qwen2.5:7b'),
+    'large': ('Grove Chat · large', 'qwen2.5:14b'),
 }
+# Conservative extra GiB for managed setup (download plus working headroom),
+# not a RAM requirement or an exact Ollama blob size. Runtime needs 13 GiB.
+MODEL_DISK = {'compact': 1, 'standard': 2, 'capable': 3, 'advanced': 6, 'large': 11}
+
+
+def managed(name, location):
+    return isinstance(name, str) and isinstance(location, str) and any(
+        name == entry[0] and location == 'ollama:' + entry[1] for entry in MODELS.values())
 
 
 def register(cfg, root):
@@ -78,4 +89,4 @@ def pull(key, root, progress=None):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-    return {'message':name + ' is ready. Select it in Conversation settings.', 'model':key}
+    return {'message':name + ' is ready. Select it in Conversation settings.', 'model':key, 'model_name':name}

@@ -66,6 +66,43 @@ class ChatRouting(unittest.TestCase):
         aliased = dict(self.config['models'],Alias='ollama:general')
         self.assertEqual(candidates(self.settings(models=['General','Alias']),aliased,'hello')[1],['General'])
 
+    def test_task_intent_and_short_followups_are_distinguished_from_topic_changes(self):
+        cases = {'Rewrite the error message in this email':'writing', 'Find primary sources for climate policy':'research',
+                 'Fix the source code':'coding', 'What is a postal code?':'general', 'What is the Java island climate?':'general',
+                 'Explain Python functions':'coding', 'Proofread the article':'writing'}
+        for text, expected in cases.items():
+            with self.subTest(text=text): self.assertEqual(category(text), expected)
+        for text in ('why?', 'how?', 'how so?', 'yes', 'go on please', 'give me an example', 'make it shorter', 'Can you elaborate?'):
+            with self.subTest(text=text):
+                self.assertTrue(__import__('chat_routing').followup(text))
+                self.assertEqual(category(text, [('Write a Python function','answer')]), 'coding')
+        for text in ('new topic: climate', 'What about climate?', 'let’s talk about travel', 'forget that; write an email'):
+            with self.subTest(text=text): self.assertFalse(__import__('chat_routing').followup(text))
+        self.assertEqual(category('continue', [('new topic: climate','answer'),('Write a Python function','old')]), 'general')
+        self.assertEqual(category('Reference that earlier message', [('Write a Python function','answer')]), 'coding')
+        last = dict(category='writing',selected='Writer',state='done')
+        self.assertEqual(candidates(self.settings(),self.config['models'],'continue', [('Find sources and citations','answer')],last)[1][0],'General')
+        self.assertEqual(candidates(self.settings(),self.config['models'],'why?', [('Draft an email','answer')],last)[1][0],'Writer')
+
+    def test_invalid_configured_entries_are_hidden_and_do_not_block_valid_fallback(self):
+        configured = dict(self.config['models'], Broken='', Empty=None)
+        self.enable(models=['General','Coder'],routes={'coding':'Coder'})
+        self.assertNotIn('Broken', [row['name'] for row in snapshot(self.bot.routing_root(),configured)['models']])
+        self.assertNotIn('Empty', [row['name'] for row in snapshot(self.bot.routing_root(),configured)['models']])
+        self.assertTrue(snapshot(self.bot.routing_root(),configured)['available'])
+        self.assertEqual(candidates(self.settings(models=['General','Broken','Coder']),configured,'hello')[1],['General','Coder'])
+
+    def test_marker_ignores_closed_examples_but_keeps_explicit_partial_handoffs(self):
+        from chat_routing import marker
+        example = 'Example:\n```text\nGROVE_HANDOFF: literal example\n```\nFinal answer.'
+        self.assertIsNone(marker(example)); self.assertEqual(declined(example),(None,''))
+        self.assertIsNotNone(marker(example+'\nGROVE_HANDOFF: actual limitation'))
+        self.assertIsNotNone(marker('```python\nprint(1)\nGROVE_HANDOFF: cannot finish'))
+        with self.assertRaises(Handoff) as caught:
+            observe('Partial\nGROVE_HANDOFF: outside capability\nignored')
+        self.assertEqual(caught.exception.partial,'Partial')
+        self.assertEqual(caught.exception.reason,'outside capability')
+
     def test_remote_fallback_is_explicit_and_never_silently_local(self):
         config = dict(self.config['models'],Remote2='cluster:second')
         settings = self.settings(default='Remote',models=['Remote','Remote2','General'],routes={'coding':''},allow_remote=True)
@@ -102,6 +139,8 @@ class ChatRouting(unittest.TestCase):
         metadata=history_page(self.bot.db,'owner')['turn_routes']
         self.assertIsNone(metadata[0]); self.assertEqual(metadata[1]['attempts'],[dict(model='Coder',status='declined',reason='model requested a capability handoff'),dict(model='General',status='answered')])
         self.assertEqual(last_routing(self.bot.db,'owner'),metadata[1])
+        self.assertEqual(metadata[1]['selection_reason'],'configured coding route')
+        self.assertEqual(metadata[1]['handoff_reason'],'outside capability')
         self.assertIsNone(last_routing(self.bot.db,'other'))
         self.assertEqual(self.bot.routing_progress('owner','request-1')['state'],'done')
         self.assertIsNone(self.bot.routing_progress('other','request-1'))
@@ -236,7 +275,7 @@ class StreamingHandoff(unittest.TestCase):
         output.seek(0)
         frames=[]
         while header:=output.read(4): frames.append(json.loads(output.read(struct.unpack('<I',header)[0])))
-        self.assertEqual(frames,[{'ready':True},{'handoff':'Partial'}]);self.assertEqual(seen,['Partial\n','GROVE_HANDOFF: outside'])
+        self.assertEqual(frames,[{'ready':True},{'handoff':'Partial','reason':'outside'}]);self.assertEqual(seen,['Partial\n','GROVE_HANDOFF: outside'])
         self.assertTrue(engine.kwargs['stream']);self.assertNotIn('grove_handoff',engine.kwargs)
 
 

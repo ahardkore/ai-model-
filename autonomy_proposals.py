@@ -126,10 +126,6 @@ def _lock(root, identifier):
         yield
 
 
-def _status(value):
-    return value.get('status') if isinstance(value, dict) and type(value.get('status')) is int else None
-
-
 def _names(value, label):
     if (not isinstance(value, list) or not 1 <= len(value) <= 8
             or any(not isinstance(name, str) for name in value) or len(set(value)) != len(value)):
@@ -140,9 +136,10 @@ def _names(value, label):
 
 
 def candidate(source, root, identifier, *, require_evidence=False):
+    from autonomy_skills import ordinary_failure, test_signal
     folder = _folder(root, identifier)
     report = _json(folder/'report.json')
-    if report.get('state') != 'awaiting_review' or _status(report.get('candidate')) != 0:
+    if report.get('state') != 'awaiting_review' or test_signal(report.get('candidate'))['kind'] != 'passed':
         raise ValueError('Only a passing candidate awaiting review can be proposed.')
     if report.get('source_changed_during_run'):
         raise ValueError('Source changed during the experiment; rerun before proposing it.')
@@ -155,8 +152,8 @@ def candidate(source, root, identifier, *, require_evidence=False):
                               any(isinstance(name, str) and Path(name).name.startswith('test') for name in report['changed']))):
         raise ValueError('Automatic publication cannot change test files; review them manually.')
     if reproduction is not None:
-        if (not isinstance(reproduction, dict) or _status(reproduction.get('baseline')) != 1
-                or _status(reproduction.get('candidate')) != 0):
+        if (not isinstance(reproduction, dict) or not ordinary_failure(reproduction.get('baseline'))
+                or test_signal(reproduction.get('candidate'))['kind'] != 'passed'):
             raise ValueError('The reproduction must fail on the baseline and pass on the candidate.')
     if review is not None:
         if (not isinstance(review, dict) or review.get('verdict') != 'approve'
@@ -347,14 +344,15 @@ def _git_base(commands, checkout, commit, name):
 
 
 def _body(item, base, slug):
+    from autonomy_skills import ordinary_failure, test_signal
     report = item.report
-    selected = _status(report.get('candidate'))
+    selected = test_signal(report.get('candidate'))['kind'] == 'passed'
     reproduction = report.get('reproduction') or {}
     review = report.get('review') or {}
     lines = ['## Grove development proposal', '', 'This is a draft for owner review. Grove does not merge or deploy it.', '',
              '- Experiment: `'+item.identifier+'`', '- Base: `'+base+'`', '- Repository: `'+slug+'`',
-             '- Candidate fingerprint: `'+item.fingerprint+'`', '- Selected tests: '+('passed' if selected == 0 else 'not verified'),
-             '- Reproduction: '+('baseline failed; candidate passed' if _status(reproduction.get('baseline')) == 1 and _status(reproduction.get('candidate')) == 0 else 'not recorded'),
+             '- Candidate fingerprint: `'+item.fingerprint+'`', '- Selected tests: '+('passed' if selected else 'not verified'),
+             '- Reproduction: '+('baseline failed; candidate passed' if ordinary_failure(reproduction.get('baseline')) and test_signal(reproduction.get('candidate'))['kind']=='passed' else 'not recorded'),
              '- Independent model review: '+('advisory approval' if review.get('verdict') == 'approve' else 'not recorded'),
              '', 'The complete repository CI runs independently on this pull request. Review the diff and CI before merging.',
              'No private prompts, model reasoning or local paths are included in this description.']

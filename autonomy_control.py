@@ -12,7 +12,23 @@ import tempfile
 
 
 class OwnerPaused(ValueError):
-    pass
+    def __init__(self, message='Paused by owner; no further autonomous step was started.', reason='owner_paused'):
+        super().__init__(message)
+        self.reason = reason
+
+
+class IdleYielded(OwnerPaused):
+    """A cooperative idle yield; not an owner pause or a failed experiment."""
+    messages = {
+        'waiting_for_idle': 'Idle work yielded to dashboard activity; no further autonomous step was started.',
+        'disabled': 'Idle work was disabled; no further autonomous step was started.',
+        'activity_unavailable': 'Idle work yielded because dashboard inactivity could not be confirmed; interact with Grove to restore its activity marker.',
+    }
+
+    def __init__(self, reason):
+        if reason not in self.messages:
+            raise ValueError('Unknown idle yield reason')
+        super().__init__(self.messages[reason], reason)
 
 
 def read_control(root):
@@ -63,7 +79,9 @@ def update_control(root, *, paused=None, instruction=None):
 def checkpoint(root):
     data=read_control(root)
     if data['paused']:
-        raise OwnerPaused('Paused by owner; no further autonomous step was started.')
+        if data.get('error'):
+            raise OwnerPaused(data['error'], 'owner_control_unavailable')
+        raise OwnerPaused()
     from idle_autonomy import idle_checkpoint
     idle_checkpoint(root)
     return data

@@ -44,6 +44,29 @@ class DailyImprovement(unittest.TestCase):
         self.assertNotEqual(first['workspace'],second['workspace'])
         self.assertEqual(self.draft.call_args.args[1],{'module.py':'x = 1\n'})
 
+    def test_interrupted_report_from_previous_day_is_recovered_without_reusing_its_workspace(self):
+        from cluster_setup import private_json
+        folder=self.root/('2026-12-21-'+'a'*12)
+        folder.mkdir(parents=True)
+        report=dict(day='2026-12-21',experiment_id=folder.name,state='running',workspace=str(folder/'workspace'))
+        private_json(folder/'report.json',report);private_json(self.root/'latest.json',report)
+        result=self.run_experiment()
+        self.assertEqual(result['state'],'awaiting_review')
+        recovered=json.loads((folder/'report.json').read_text())
+        self.assertEqual(recovered['state'],'interrupted')
+        self.assertIn('recovered_at',recovered)
+        self.assertNotEqual(result['workspace'],report['workspace'])
+
+    def test_source_conflict_is_not_awaiting_review_without_enhanced_evidence(self):
+        def draft(*args):
+            (self.source/'module.py').write_text('external edit\n')
+            return {'module.py':'x = 2\n'}
+        self.draft.side_effect=draft
+        result=self.run_experiment()
+        self.assertEqual(result['state'],'source_conflict')
+        self.assertTrue(result['source_changed_during_run'])
+        self.assertEqual((self.source/'module.py').read_text(),'external edit\n')
+
     def test_failures_are_reported_not_deployed(self):
         self.test.side_effect=[{'status':0},{'status':1,'output':'failed'}]
         report=self.run_experiment()
@@ -87,6 +110,114 @@ class DailyImprovement(unittest.TestCase):
                 validate_plan({'tasks':[{'goal':'test','targets':[name]}]})
         with self.assertRaises(ValueError):
             experiment(self.source,self.source,self.plan,self.draft,self.test)
+
+    def test_routing_plan_rejects_duplicate_models_and_tasks_before_launch(self):
+        for models in ([{'name':'same'},{'name':'same'}], [{'name':'x','tasks':['coding','coding']}], [{'name':'x','tasks':['']} ]):
+            with self.subTest(models=models), self.assertRaises(ValueError):
+                validate_plan(dict(self.plan,routing_models=models))
+
+    def test_runner_preflight_checks_local_image_without_downloading(self):
+        from autonomy_runtime import RunnerSetupError
+        from daily_improvement import runner_admission
+        image='sha256:'+'a'*64
+        with patch('code_runner.available',return_value=(True,'trusted')), patch('code_runner.pin_image',return_value=image) as pin:
+            self.assertEqual(runner_admission(self.plan,self.source),image)
+            pin.assert_called_once()
+        with patch('code_runner.available',return_value=(False,'Docker unavailable')), patch('code_runner.pin_image') as pin:
+            with self.assertRaisesRegex(RunnerSetupError,'Docker unavailable'):runner_admission(self.plan,self.source)
+            pin.assert_not_called()
+
+    def test_remote_test_runner_only_validates_explicit_local_inventory(self):
+        from autonomy_runtime import RunnerSetupError
+        from daily_improvement import runner_admission
+        plan=dict(self.plan,cluster={'inventory':'cluster.json','tests':True})
+        with patch('cluster_client.load_inventory',return_value=[{'id':'worker'}]) as load, \
+             patch('code_runner.available',side_effect=AssertionError('must not use local Docker')):
+            self.assertIsNone(runner_admission(plan,self.source))
+            load.assert_called_once_with(self.source/'cluster.json')
+        with patch('cluster_client.load_inventory',side_effect=ValueError('invalid')):
+            with self.assertRaisesRegex(RunnerSetupError,'inventory'):runner_admission(plan,self.source)
+
+    def test_model_admission_skips_ineligible_tasks_before_creating_evidence(self):
+        (self.source/'other.py').write_text('y = 1\n')
+        self.plan['tasks']=[dict(goal='Unsupported',targets=['module.py'],task_kind='coding'),
+                            dict(goal='Supported',targets=['other.py'],task_kind='research')]
+        self.draft.return_value={'other.py':'y = 2\n'}
+        def choose(task):
+            if task['task_kind']=='coding':raise ValueError('No model for coding')
+            return 'specialist'
+        report=experiment(self.source,self.root,self.plan,self.draft,self.test,now=self.now,model_for_task=choose)
+        self.assertEqual(report['state'],'awaiting_review')
+        self.assertEqual(report['goal'],'Supported')
+        self.assertEqual(report['changed'],['other.py'])
+        self.assertEqual((self.source/'other.py').read_text(),'y = 1\n')
+
+    def test_idle_cli_reports_empty_goals_without_model_or_runner_setup(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from autonomy_settings import defaults, save
+        from daily_improvement import main
+        import os
+        data=self.root/'data';state=data/'improvement'
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        settings=defaults(self.plan);settings['goals'][0]['enabled']=False
+        save(data,settings,self.plan)
+        output=StringIO()
+        with patch('daily_improvement.HERE',self.source), patch('daily_improvement.model_admission',side_effect=AssertionError('must not call')), \
+             patch('sys.argv',['daily_improvement.py','--idle','--state',str(state)]), patch.dict(os.environ), redirect_stdout(output):
+            main()
+        self.assertEqual(json.loads(output.getvalue())['state'],'no_eligible_goals')
+
+    def test_idle_cli_initializes_missing_policy_for_checkpoints_and_reports_invalid_policy(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from daily_improvement import main
+        from idle_autonomy import idle_checkpoint, note_activity
+        import os
+        data=self.root/'data';state=data/'improvement'
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        output=StringIO()
+        with patch('daily_improvement.HERE',self.source), \
+             patch('sys.argv',['daily_improvement.py','--idle','--plan','--state',str(state)]), \
+             patch.dict(os.environ), redirect_stdout(output):
+            main()
+            self.assertTrue((data/'autonomy-settings.json').exists())
+            note_activity(data,100)
+            with patch('idle_autonomy.time.time',return_value=401):
+                idle_checkpoint(state)
+        self.assertEqual(len(json.loads(output.getvalue())['backlog']),1)
+        (data/'autonomy-settings.json').write_text('invalid')
+        output=StringIO()
+        with patch('daily_improvement.HERE',self.source), \
+             patch('sys.argv',['daily_improvement.py','--idle','--plan','--state',str(state)]), \
+             patch.dict(os.environ), redirect_stdout(output), self.assertRaises(SystemExit) as caught:
+            main()
+        self.assertEqual(caught.exception.code,1)
+        self.assertEqual(json.loads(output.getvalue())['state'],'configuration_error')
+
+    def test_cli_routing_only_accepts_a_non_coding_task_model_before_runner_setup(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from daily_improvement import main
+        plan=dict(model=None,routing_models=[{'name':'specialist','tasks':['research']}],
+                  tasks=[dict(goal='Research scope',targets=['module.py'],task_kind='research')])
+        (self.source/'improvement.json').write_text(json.dumps(plan))
+        (self.source/'settings.json').write_text(json.dumps({'models':{'specialist':'ollama:specialist'}}))
+        class FakeAssistant:
+            def __init__(self,cfg,db):self.cfg=cfg
+            def release_engine(self):pass
+            def _code_completion(self,*args,**kwargs):return ''
+        output=StringIO();draft=Mock();run=Mock(return_value={'state':'no_change'})
+        with patch('daily_improvement.HERE',self.source), patch('daily_improvement.os.chdir'), \
+             patch('sys.argv',['daily_improvement.py','--state',str(self.root)]), redirect_stdout(output), \
+             patch('cpu_policy.configure_cpu_threads'), patch('cpu_policy.lower_background_priority'), \
+             patch('code_runner.available',return_value=(True,'ready')), patch('code_runner.pin_image',return_value='sha256:'+'a'*64), \
+             patch('assistant.Assistant',FakeAssistant), patch('coding_strategy.PlanningDrafter',return_value=draft) as make_draft, \
+             patch('daily_improvement.experiment',run), patch('grove_ollama.stop'):
+            main()
+        self.assertEqual(make_draft.call_args.args[1],'specialist')
+        self.assertEqual(run.call_args.kwargs['model_for_task'](plan['tasks'][0]),'specialist')
+        self.assertEqual(json.loads(output.getvalue())['state'],'no_change')
 
     def test_timer_installer_enables_daily_user_timer_only(self):
         with patch('daily_improvement.Path.home',return_value=Path(self.temp.name)),patch('daily_improvement.subprocess.run') as run:

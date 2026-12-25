@@ -13,8 +13,8 @@ MAX_MODELS = 8
 MAX_REVISION = 2**53-1
 HANDOFF = 'GROVE_HANDOFF'
 HANDOFF_POLICY = ('If this request is outside your capability, stop and put GROVE_HANDOFF on a new line followed by a brief reason. '
-                  'If you already wrote a partial answer, put the marker after it on a new line. Do not select or name another model. '
-                  'Do not use this marker for ordinary uncertainty; ask a focused question instead.')
+                  'If you already wrote a partial answer, close any open Markdown code fence and put the marker after it on a new line. '
+                  'Do not select or name another model. Do not use this marker for ordinary uncertainty; ask a focused question instead.')
 
 
 class RoutingConflict(ValueError):
@@ -22,9 +22,10 @@ class RoutingConflict(ValueError):
 
 
 class Handoff(ValueError):
-    def __init__(self, partial=''):
+    def __init__(self, partial='', reason=''):
         super().__init__('Model requested a handoff')
-        self.partial = partial
+        self.partial = partial if isinstance(partial, str) else ''
+        self.reason = ''.join(char for char in reason if not (ord(char) < 32 or 127 <= ord(char) <= 159))[:160] if isinstance(reason, str) else ''
 
 
 def defaults():
@@ -143,70 +144,106 @@ def save(root, data, configured):
     return clean
 
 
+def _configured(name, configured):
+    return (isinstance(configured, dict) and isinstance(name, str) and _name(name)
+            and isinstance(configured.get(name), str) and bool(configured[name].strip()))
+
+
 def snapshot(root, configured):
     settings = load(root)
     if not isinstance(configured, dict):
         raise ValueError('Configured models are unavailable.')
     return dict(settings=settings, models=[dict(name=name, remote=remote(name, configured))
-                for name in configured if _name(name)],
-                available=bool(settings['enabled'] and settings['default'] in configured
+                for name in configured if _name(name) and _configured(name, configured)],
+                available=bool(settings['enabled'] and _configured(settings['default'], configured)
                                and (not remote(settings['default'], configured) or settings['allow_remote'])))
 
 
 def _category(text):
     value = text.casefold()
-    if ('```' in value or re.search(r'\b(?:python|javascript|typescript|java|rust|golang|c\+\+|sql|html|css|regex|git|docker|api|traceback|stack trace|unit test|pytest|unittest|refactor|debug|compile|function|class|script|code|coding|programming|repository|pull request|bug|error message)\b', value)
-            or re.search(r'\b[\w-]+\.(?:py|js|ts|tsx|jsx|json|sh|sql|html|css)\b', value)):
-        return 'coding'
-    if re.search(r'\b(?:research|sources?|citations?|evidence|studies|study|paper|papers|peer.reviewed|compare sources|latest|current events|verify|fact.check)\b', value):
+    # An explicit writing or research action takes precedence over technical
+    # nouns in its subject (for example, a prose edit of an error message).
+    if re.search(r'\b(?:rewrite|revise|proofread|rephrase|polish|reword|shorten|simplify)\b.{0,65}\b(?:email|letter|message|paragraph|prose|article|essay|story|draft|text|tone|sentence|wording)\b', value):
+        return 'writing'
+    if re.search(r'\b(?:research|investigate|find|look for|compare|verify|fact.check|provide|give|list|show)\b.{0,45}\b(?:sources?|citations?|studies|paper|papers|peer.reviewed|evidence|primary documents|references?)\b', value):
         return 'research'
-    if re.search(r'\b(?:write|draft|rewrite|edit|story|essay|email|poem|article|prose|tone|paragraph|chapter|letter|summary|summarize)\b', value):
+    geographic_java = bool(re.search(r'\b(?:java island|island of java|java,? indonesia|(?:visit|travel to|trip to) java)\b', value))
+    if ('```' in value or re.search(r'\b(?:python|javascript|typescript|rust|golang|c\+\+|sql|html|css|regex|git|docker|api|traceback|stack trace|unit test|pytest|unittest|refactor|debug|compile|function|class|script|coding|programming|repository|pull request|bug|error message)\b', value)
+            or (not geographic_java and re.search(r'\bjava\b', value))
+            or re.search(r'\b[\w-]+\.(?:py|js|ts|tsx|jsx|json|sh|sql|html|css)\b', value)
+            or re.search(r'\b(?:write|fix|review|implement|explain|generate|run|test|debug|refactor|show|read|change|edit|analyze|analyse)\s+(?:(?:some|the|this|my|a|an|existing|following)\s+){0,2}code\b', value)
+            or re.search(r'\b(?:source code|code snippet|code block|program code|error in (?:the |my )?code)\b', value)):
+        return 'coding'
+    if re.search(r'\b(?:research|sources?|citations?|evidence|studies|study|paper|papers|peer.reviewed|compare sources|latest|current events|verify|fact.check|scholarly|bibliography)\b', value):
+        return 'research'
+    if re.search(r'\b(?:write|draft|rewrite|edit|story|essay|email|poem|article|prose|tone|paragraph|chapter|letter|summary|summarize|proofread|rephrase|wording|blog post|cover letter|shorten|polish)\b', value):
         return 'writing'
     return 'general'
 
 
+def _topic_change(text):
+    return bool(re.search(r'\b(?:different|new|another|unrelated|separate) (?:topic|subject|question|task)\b|'
+                          r'\b(?:switch|change|move) (?:the )?(?:topic|subject)\b|'
+                          r'\b(?:let[’\']?s|let us) (?:talk|discuss|start) (?:about|with)\b|'
+                          r'\b(?:instead|forget (?:that|this|it))\b', text.casefold()))
+
+
+def followup(text):
+    value = text.casefold().strip().strip('?.!')
+    if not value or len(value) > 120 or _topic_change(value):
+        return False
+    if value in {'yes', 'no', 'sure', 'ok', 'okay', 'thanks', 'thank you', 'why', 'how', 'how so', 'what next', 'go on', 'continue', 'please continue', 'tell me more', 'more', 'shorter', 'longer', 'simpler', 'try again', 'another example', 'give an example', 'show an example'}:
+        return True
+    if re.search(r'\b(?:it|that|this|same|continue|more|again|previous|above|earlier|follow.up|fix it|explain it)\b', value):
+        return True
+    if re.search(r'^(?:(?:can|could|would) you |please )?(?:go on|(?:give|show)(?: me)? (?:an?|another|one) example|(?:make|keep) (?:it|that|this) (?:shorter|longer|simpler|clearer)|what do you mean|how so)(?: please)?$', value):
+        return True
+    return bool(re.search(r'^(?:(?:can|could|would) you |please )?(?:explain|elaborate|clarify|expand|summarize|make (?:it|that|this))\b', value))
+
+
 def category(text, recent=()):
     current = _category(text)
-    if current != 'general':
+    if current != 'general' or _topic_change(text):
         return current
-    if len(text) <= 120 and re.search(r'\b(?:it|that|this|same|continue|more|again|previous|above|earlier|follow.up|fix it|explain it)\b', text.casefold()):
+    if followup(text):
         for row in recent[:3]:
             if isinstance(row, (list, tuple)) and len(row) == 2 and isinstance(row[0], str):
+                if _topic_change(row[0]):
+                    break
                 previous = _category(row[0])
                 if previous != 'general':
                     return previous
     return 'general'
 
 
-def followup(text):
-    return len(text) <= 120 and bool(re.search(r'\b(?:it|that|this|same|continue|more|again|previous|above|earlier|follow.up|fix it|explain it)\b', text.casefold()))
-
-
-def candidates(settings, configured, text, recent=(), last=None):
+def _selection(settings, configured, text, recent=(), last=None):
     if not isinstance(configured, dict):
         raise ValueError('Configured models are unavailable.')
     if not settings.get('enabled'):
         raise ValueError('Auto chat is off. Enable it in Conversation settings and choose allowed models.')
     default = settings.get('default')
-    if not isinstance(default, str) or default not in configured or not isinstance(configured[default], str) or not configured[default].strip():
+    if not _configured(default, configured):
         raise ValueError('The Auto chat default model is no longer configured. Update Auto settings.')
     if remote(default, configured) and not settings.get('allow_remote'):
         raise ValueError('The Auto chat default is a cluster model; enable cluster models explicitly.')
     kind = category(text, recent)
-    primary = settings.get('routes', {}).get(kind) or default
-    if (primary not in configured or not isinstance(configured[primary], str) or not configured[primary].strip()
-            or (remote(primary, configured) and not settings.get('allow_remote'))):
+    configured_route = settings.get('routes', {}).get(kind)
+    primary = configured_route or default
+    reason = 'configured '+kind+' route' if kind != 'general' and configured_route else 'configured default'
+    if not _configured(primary, configured) or (remote(primary, configured) and not settings.get('allow_remote')):
         primary = default
-    if isinstance(last, dict) and followup(text) and (last.get('category') == kind or _category(text) == 'general'):
+        reason = 'configured default (category model unavailable)'
+    if isinstance(last, dict) and followup(text) and last.get('state') not in ('error', 'failed') and last.get('category') == kind:
         preferred = last.get('selected')
-        if (isinstance(preferred, str) and preferred in settings.get('models', []) and preferred in configured and isinstance(configured[preferred], str)
-                and configured[preferred].strip() and (not remote(preferred, configured) or settings.get('allow_remote'))):
+        if (preferred in settings.get('models', []) and _configured(preferred, configured)
+                and (not remote(preferred, configured) or settings.get('allow_remote'))):
             primary = preferred
+            reason = 'continued with the previous Auto model'
     ordered = [primary]
     if settings.get('handoff'):
         alternatives = [default, *settings.get('models', [])]
-        alternatives = list(dict.fromkeys(name for name in alternatives if name in configured and name != primary
-                                          and isinstance(configured[name], str) and configured[name].strip()))
+        alternatives = list(dict.fromkeys(name for name in alternatives if name != primary and _configured(name, configured)
+                                          and name in settings.get('models', [])))
         locations = {configured[primary]}
         if remote(primary, configured):
             # A configured cluster chat never silently falls back to local inference.
@@ -219,23 +256,46 @@ def candidates(settings, configured, text, recent=(), last=None):
                 ordered.append(name)
                 locations.add(configured[name])
                 break
+    return kind, ordered, reason
+
+
+def candidates(settings, configured, text, recent=(), last=None):
+    kind, ordered, _ = _selection(settings, configured, text, recent, last)
     return kind, ordered
 
 
 def marker(text):
     if not isinstance(text, str):
         return None
-    return re.search(r'(?im)^[ \t]*'+HANDOFF+r'(?=[ \t:;.!?\-–—\r\n]|$)', text)
+    ranges = []
+    opening = None
+    for line in re.finditer(r'(?m)^[ \t]{0,3}(`{3,}|~{3,})([^\r\n]*)', text):
+        fence, rest = line.group(1), line.group(2)
+        if opening is None:
+            if fence[0] != '`' or '`' not in rest:
+                opening = (line.start(), fence[0], len(fence))
+        elif fence[0] == opening[1] and len(fence) >= opening[2] and not rest.strip():
+            ranges.append((opening[0], line.end()))
+            opening = None
+    for match in re.finditer(r'(?im)^[ \t]*'+HANDOFF+r'(?=[ \t:;.!?\-–—\r\n]|$)', text):
+        if not any(start <= match.start() < end for start, end in ranges):
+            return match
+    return None
 
 
 def partial(text, match):
     return text[:match.start()].strip()[-1000:]
 
 
+def marker_reason(text, match):
+    tail = text[match.end():].split('\n', 1)[0].strip(' \t\r:;.!?–—-')
+    return ''.join(char for char in tail if not (ord(char) < 32 or 127 <= ord(char) <= 159))[:160].strip()
+
+
 def observe(text):
     match = marker(text)
     if match:
-        raise Handoff(partial(text, match))
+        raise Handoff(partial(text, match), marker_reason(text, match))
 
 
 def declined(answer):
@@ -282,11 +342,12 @@ def label(kind, attempts, base_route=''):
 class Run:
     def __init__(self, settings, configured, text, recent=(), last=None, request_id=None):
         self.settings = settings
-        self.category, self.names = candidates(settings, configured, text, recent, last)
+        self.category, self.names, self.selection_reason = _selection(settings, configured, text, recent, last)
         self.request_id = request_id
         self.attempts = []
         self.state = 'new'
         self.selected = None
+        self.handoff_reason = ''
 
     def start(self, name):
         self.state = 'running'
@@ -299,5 +360,8 @@ class Run:
             self.attempts[-1]['reason'] = reason
 
     def data(self):
-        return dict(category=self.category, selected=self.selected, attempts=[dict(row) for row in self.attempts],
-                    switched=len(self.attempts)>1, state=self.state)
+        data = dict(category=self.category, selected=self.selected, attempts=[dict(row) for row in self.attempts],
+                    switched=len(self.attempts)>1, state=self.state, selection_reason=self.selection_reason)
+        if self.handoff_reason:
+            data['handoff_reason'] = self.handoff_reason
+        return data

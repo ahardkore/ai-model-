@@ -63,7 +63,7 @@ class GGUFWorker(Worker):
                 raise ValueError('GGUF inference failed or timed out; retry to reload the model') from None
             if 'handoff' in result:
                 from chat_routing import Handoff
-                raise Handoff(result['handoff'])
+                raise Handoff(result['handoff'], result.get('reason', ''))
             if 'error' in result:
                 raise ValueError(result['error'])
             return result['value']
@@ -178,7 +178,10 @@ def serve(engine, source, output):
         except Exception as error:
             from chat_routing import Handoff
             if isinstance(error, Handoff):
-                send({'handoff': error.partial})
+                data = {'handoff': error.partial}
+                if error.reason:
+                    data['reason'] = error.reason
+                send(data)
             else:
                 send({'error': str(error)[:1000]})
 

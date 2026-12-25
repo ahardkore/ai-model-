@@ -79,10 +79,54 @@ class ReasoningTools(unittest.TestCase):
         conflict=self.call('evidence battery voltage')
         self.assertIn('5 V',conflict); self.assertIn('12 V',conflict)
         self.assertIn('Possible disagreement',conflict)
+    def test_evidence_ranks_coverage_and_explains_partial_matches(self):
+        from knowledge import rebuild
+        folder=Path(self.temp.name)/'docs'; folder.mkdir()
+        (folder/'distractor.md').write_text('The car is blue. The car is old. The car is parked. The car is quiet.')
+        (folder/'reference.md').write_text('The automobile has four wheels.')
+        index=Path(self.temp.name)/'index.db'; rebuild(folder,index)
+        self.bot.cfg['index']=str(index)
+        result=self.call('evidence car wheels')
+        self.assertIn('[S1] reference.md',result); self.assertIn('Top excerpt matches: car, wheels',result)
+        result=self.call('evidence wheels quantumunicorn')
+        self.assertIn('No excerpt matched every query term',result); self.assertIn('Top excerpt matches: wheels',result)
+        self.assertIn('No matching',self.call('evidence the and what'))
+        self.assertIn('No matching',self.call('evidence quantumunicorn'))
+        with self.assertRaisesRegex(ValueError,'2,000'): self.call('evidence '+'x'*2001)
+
+    def test_evidence_numeric_disagreements_are_cited_and_ignore_equivalent_values(self):
+        from evidence_retrieval import disagreements
+        hits=[('one','The battery voltage is 5.0 V.'),('two','Battery voltage is 5 V.'),
+              ('three','Battery voltage is 12 V.'),('four','Motor speed is 5 V.')]
+        result=disagreements(hits)
+        self.assertEqual(len(result),1)
+        self.assertEqual(result[0][0],'battery voltage')
+        self.assertEqual(result[0][1],[('5.0','V',[1,2]),('12','V',[3])])
+        from knowledge import rebuild
+        folder=Path(self.temp.name)/'docs'; folder.mkdir()
+        (folder/'voltage.md').write_text('Battery voltage is 5 V.\n\nThe battery voltage is 12 V.')
+        index=Path(self.temp.name)/'index.db'; rebuild(folder,index); self.bot.cfg['index']=str(index)
+        report=self.call('evidence battery voltage')
+        self.assertIn('5 V [S1]',report); self.assertIn('12 V [S2]',report)
+
+    def test_evidence_deduplicates_indexes_and_keeps_strict_candidates(self):
+        from knowledge import rebuild, search
+        folder=Path(self.temp.name)/'docs'; folder.mkdir()
+        for i in range(18):
+            (folder/f'noise{i:02}.md').write_text('Battery battery battery battery battery battery battery battery battery battery.')
+        (folder/'signal.md').write_text('Battery voltage is 12 V.')
+        index=Path(self.temp.name)/'index.db'; rebuild(folder,index)
+        self.bot.cfg.update(index=str(index),studio_index=str(index))
+        self.assertEqual(search(index,'battery voltage',all_terms=True,limit=12),[('signal.md','Battery voltage is 12 V.')])
+        report=self.call('evidence battery voltage')
+        self.assertIn('[S1] signal.md',report); self.assertEqual(report.count('signal.md'),1)
+        with self.assertRaisesRegex(ValueError,'1–30'): search(index,'battery',limit=31)
+
     def test_model_advice_never_installs(self):
-        for amount,expected in [(500,'built-in'),(1800,'compact'),(4000,'standard')]:
+        for amount,expected in [(500,'built-in'),(1800,'compact'),(4000,'standard'),(6000,'capable'),(10000,'advanced'),(18000,'large')]:
             with patch('hardware.report',return_value={'memory_mib':{'MemAvailable':amount}}):
-                self.assertIn(expected,self.call('models'))
+                result=self.call('models')
+                self.assertIn(expected,result); self.assertIn('disk space is not RAM',result)
         self.bot._code_completion.assert_not_called()
     def test_stored_records_follow_workspace_backup_and_clear(self):
         from workspace import project

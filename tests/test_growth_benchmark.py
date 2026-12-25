@@ -17,8 +17,8 @@ class GrowthBenchmark(unittest.TestCase):
         with patch('urllib.request.urlopen',side_effect=AssertionError('network disabled')):
             report=run()
         self.assertEqual(report['suite'],DETERMINISTIC)
-        self.assertEqual(report['passed'],17);self.assertEqual(report['failed'],0)
-        self.assertEqual(len({row['id'] for row in report['cases']}),17)
+        self.assertEqual(report['passed'],20);self.assertEqual(report['failed'],0)
+        self.assertEqual(len({row['id'] for row in report['cases']}),20)
         self.assertTrue({'tools','logic','retrieval','chat','memory','coding'} <= {row['category'] for row in report['cases']})
         self.assertIn('no model quality score',report['scope'])
 
@@ -64,8 +64,8 @@ class GrowthBenchmark(unittest.TestCase):
             current=json.loads(json.dumps(baseline));current['cases'][0]['status']='fail';current['passed']-=1;current['failed']+=1
             result=record(root,current)
             self.assertEqual(result['regressions'],['arithmetic']);self.assertEqual(result['passed_delta'],-1)
-            self.assertEqual(Store(root,readonly=True).get('growth-baseline',DETERMINISTIC)['passed'],17)
-            self.assertEqual(Store(root,readonly=True).get('growth-latest',DETERMINISTIC)['passed'],16)
+            self.assertEqual(Store(root,readonly=True).get('growth-baseline',DETERMINISTIC)['passed'],20)
+            self.assertEqual(Store(root,readonly=True).get('growth-latest',DETERMINISTIC)['passed'],19)
             with self.assertRaisesRegex(ValueError,'cannot replace'):record(root,current,baseline=True)
             summary=status(root)
             self.assertEqual(summary['deterministic']['comparison']['regressions'],['arithmetic'])

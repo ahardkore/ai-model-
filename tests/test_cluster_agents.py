@@ -327,6 +327,16 @@ class PublicCodingPlan(unittest.TestCase):
         self.assertIn('Public implementation plan',bot.propose_code_batch.call_args.args[1])
         self.assertTrue(any(event[1]=='Public coding plan' for event in events))
 
+    def test_task_routing_uses_the_selected_kind_and_explicit_fixed_fallback(self):
+        bot=Mock();bot.cfg={'models':{'fixed':'ollama:fixed','specialist':'ollama:specialist'}}
+        store=Mock();store.rows.return_value=[]
+        drafter=PlanningDrafter(bot,'fixed')
+        drafter.routing_config={'models':[{'name':'specialist','tasks':['research']}],'store':store,'memory':None,'fallback':'fixed'}
+        drafter.set_task({'task_kind':'research'})
+        self.assertEqual(drafter.model,'specialist')
+        drafter.set_task({'task_kind':'writing'})
+        self.assertEqual(drafter.model,'fixed')
+
     def test_malformed_plan_falls_back_without_fabricating_facts(self):
         bot=Mock();bot.cfg={'models':{'coding':'ollama:local'}};bot._code_completion.return_value='not json'
         drafter=PlanningDrafter(bot,'coding')
@@ -334,6 +344,17 @@ class PublicCodingPlan(unittest.TestCase):
         bot.propose_code_batch.assert_called_once()
         self.assertIn('No valid public coding plan',drafter.plan['limitations'][0])
         with self.assertRaises(ValueError):parse_plan('{"changes":"not an array"}')
+
+    def test_owner_and_idle_stops_during_planning_never_fall_back_to_drafting(self):
+        from autonomy_control import IdleYielded, OwnerPaused
+        for error in (OwnerPaused(),IdleYielded('waiting_for_idle')):
+            with self.subTest(error=type(error).__name__):
+                bot=Mock();bot.cfg={'models':{'coding':'ollama:local'}};bot._code_completion.side_effect=error
+                drafter=PlanningDrafter(bot,'coding')
+                with self.assertRaises(type(error)) as caught:
+                    drafter('request',{'a.py':'x'},{})
+                self.assertIs(caught.exception,error);self.assertIsNone(drafter.plan)
+                bot.propose_code_batch.assert_not_called()
 
 
 class HarmReview(unittest.TestCase):

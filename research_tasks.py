@@ -24,29 +24,55 @@ def run(library,objective,bot,model,config):
     for field,maximum in (('missing_information',5),('queries',2)):
         values=plan.get(field)
         if not isinstance(values,list) or not 1<=len(values)<=maximum or not all(isinstance(item,str) and item.strip() and len(item)<=300 for item in values):raise ValueError('Research model returned an invalid bounded plan')
-    searches=[];failures=[];candidates=[]
-    for query in plan['queries']:
-        try:
-            result=search(query,config);searches.append(result)
-            for row in result['results']:
-                if row['url'] not in candidates:candidates.append(row['url'])
-        except ValueError:failures.append(dict(stage='search',query=query,message='Configured search could not complete'))
-    evidence=[]
-    # Up to four candidates may be tried, retaining at most two documents.
-    for url in candidates[:4]:
-        try:
-            item=read_page(url)
-            value=item['text'].strip().lower()
-            if not value or (len(value)<500 and any(marker in value for marker in ('enable javascript','javascript is required','requires javascript'))):
-                from internet_research import fetch_source
-                item=fetch_source(dict(kind='browser',url=url))
-            if not item['text'].strip():raise ValueError('No readable text was returned')
-            if item['url'] not in {row['url'] for row in evidence}:evidence.append(item)
-        except ValueError:failures.append(dict(stage='read',url=url,message='Source could not be read within supported types/limits'))
-        if len(evidence)==2:break
+    searches=[];failures=[];evidence=[];attempted=set()
+    def discover(queries):
+        candidates=[]
+        for query in queries:
+            try:
+                result=search(query,config);searches.append(result)
+                for row in result['results']:
+                    if row['url'] not in candidates:candidates.append(row['url'])
+            except ValueError:failures.append(dict(stage='search',query=query,message='Configured search could not complete'))
+        return candidates
+    def read(candidates):
+        # Four distinct URLs per pass; never reread a failed URL in the follow-up.
+        for url in candidates:
+            if url in attempted:continue
+            if len(attempted)>=8:break
+            attempted.add(url)
+            try:
+                item=read_page(url)
+                value=item['text'].strip().lower()
+                if not value or (len(value)<500 and any(marker in value for marker in ('enable javascript','javascript is required','requires javascript'))):
+                    from internet_research import fetch_source
+                    item=fetch_source(dict(kind='browser',url=url))
+                if not item['text'].strip():raise ValueError('No readable text was returned')
+                if item['url'] not in {row['url'] for row in evidence}:evidence.append(item)
+            except ValueError:failures.append(dict(stage='read',url=url,message='Source could not be read within supported types/limits'))
+            if len(evidence)==2:break
+    read(discover(plan['queries'])[:4])
+    followup=None
+    if not evidence and searches:
+        # A bounded deterministic refinement, not another model call or a blind
+        # retry of a failed provider. Only distinct URLs from the new search are read.
+        prior={query.casefold() for query in plan['queries']}
+        objective_query=' '.join(objective.split())
+        if len(objective_query)>300:
+            objective_query=objective_query[:300].rsplit(' ',1)[0] or objective_query[:300]
+        alternatives=[objective_query, *plan['missing_information']]
+        for alternative in alternatives:
+            if alternative and alternative.casefold() not in prior:
+                followup=dict(query=alternative,reason='initial search/read produced no evidence')
+                break
+        if followup:
+            candidates=[url for url in discover([followup['query']]) if url not in attempted]
+            read(candidates[:4])
+            followup['readable_sources']=len(evidence)
     result=dict(objective=objective,plan={key:plan[key] for key in ('missing_information','queries')},searches=searches,failures=failures,
                 status='no_readable_evidence',note=None,assessment=None,
                 limitation='Bounded source retrieval and model interpretation, not independent truth verification. Search ranking is not source authority.')
+    if followup:
+        result['followup']=followup
     if evidence:
         note=library.record(objective,evidence);result.update(note=note,status='evidence_collected')
         try:result['assessment']=library.assess(note['id'],bot,model,config)['assessment']

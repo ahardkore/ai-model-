@@ -148,6 +148,36 @@ class BrowserAndTasks(unittest.TestCase):
             self.assertIsNone(result['note'])
             self.assertEqual(bot._code_completion.call_count,1)
 
+    def test_task_refines_once_after_unreadable_results_without_repeating_urls(self):
+        from research_tasks import run
+        with TemporaryDirectory() as folder:
+            bot=Mock(cfg={'models':{'model':'ollama:installed'}})
+            bot._code_completion.side_effect=[json.dumps(dict(missing_information=['API behavior'],queries=['API docs'])),
+                json.dumps(dict(verdict='supported',explanation='The excerpt states support.',citations=[dict(source=1,quote='supports Unicode')]))]
+            def search_result(query,config):
+                urls=['https://example.org/unreadable'] if query=='API docs' else ['https://example.org/unreadable','https://example.org/working']
+                return {'query':query,'results':[{'url':url} for url in urls]}
+            def read_result(url):
+                if url.endswith('unreadable'):raise ValueError('unavailable')
+                return dict(document(),url=url)
+            with patch('web_access.search',side_effect=search_result) as search_mock, patch('web_access.read_page',side_effect=read_result) as read:
+                result=run(ResearchLibrary(folder,'owner'),'Check Unicode support',bot,'model',ENABLED)
+            self.assertEqual(search_mock.call_count,2);self.assertEqual(read.call_count,2)
+            self.assertEqual([call.args[0] for call in read.call_args_list],['https://example.org/unreadable','https://example.org/working'])
+            self.assertEqual(result['followup'],dict(query='Check Unicode support',reason='initial search/read produced no evidence',readable_sources=1))
+            self.assertEqual(result['status'],'partial');self.assertEqual(result['assessment']['verdict'],'supported')
+            self.assertEqual(bot._code_completion.call_count,2)
+
+    def test_task_does_not_retry_failed_search_provider(self):
+        from research_tasks import run
+        with TemporaryDirectory() as folder:
+            bot=Mock(cfg={'models':{'model':'ollama:installed'}})
+            bot._code_completion.return_value=json.dumps(dict(missing_information=['API behavior'],queries=['API docs']))
+            with patch('web_access.search',side_effect=ValueError('offline')) as search_mock, patch('web_access.read_page') as read:
+                result=run(ResearchLibrary(folder,'owner'),'Check behavior',bot,'model',ENABLED)
+            self.assertEqual(search_mock.call_count,1);read.assert_not_called()
+            self.assertNotIn('followup',result);self.assertEqual(result['status'],'no_readable_evidence')
+
     def test_application_research_continues_generation_only_with_real_retained_note(self):
         from application_projects import ApplicationProjects
         from dashboard_applications import handle

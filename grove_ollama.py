@@ -27,17 +27,52 @@ MAX_ENTRIES = 30000
 _proc = None
 
 
+def storage_root(root):
+    """Managed runtime and model files only; an explicit external path must already exist."""
+    value = os.environ.get('GROVE_OLLAMA_ROOT')
+    if value is None:
+        return Path(root).resolve()
+    if not value.strip() or '\x00' in value:
+        raise ValueError('GROVE_OLLAMA_ROOT must be an absolute path to an existing writable directory.')
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        raise ValueError('GROVE_OLLAMA_ROOT must be an absolute path to an existing writable directory.')
+    try:
+        path = path.resolve()
+        if path == Path(path.anchor) or not path.is_dir():
+            raise ValueError('GROVE_OLLAMA_ROOT must point to an existing writable directory, not a filesystem root; mount it before setup.')
+        if not os.access(path, os.W_OK | os.X_OK):
+            raise ValueError('GROVE_OLLAMA_ROOT is not writable by Grove; check the mount permissions.')
+    except OSError as error:
+        raise ValueError('Cannot access GROVE_OLLAMA_ROOT; check that the external storage is mounted.') from error
+    return path
+
+
 def binary(root):
-    return Path(root) / 'ollama-runtime' / VERSION / 'bin' / 'ollama'
+    return storage_root(root) / 'ollama-runtime' / VERSION / 'bin' / 'ollama'
 
 
-def install(root, progress=None):
+def model_directory(root):
+    return storage_root(root) / 'ollama-models'
+
+
+def _free_space(path, minimum, purpose):
+    available = shutil.disk_usage(path).free
+    if available < minimum * 1024**3:
+        raise ValueError(f'{purpose} needs at least {minimum} GiB free disk space in the managed Ollama storage.')
+
+
+def install(root, progress=None, model_gib=0):
     progress = progress or (lambda *args: None)
+    if type(model_gib) is not int or not 0 <= model_gib <= 50:
+        raise ValueError('Invalid managed model disk allowance.')
     if platform.system() != 'Linux' or platform.machine() not in ASSETS:
         raise ValueError('Automatic Ollama installation supports Linux x86-64 and ARM64 only.')
-    root = Path(root).resolve()
+    root = storage_root(root)
     target = binary(root)
     if target.is_file() and os.access(target, os.X_OK):
+        if model_gib:
+            _free_space(root, model_gib, 'The selected model')
         progress('runtime_ready')
         return target
     arch, expected_size, checksum = ASSETS[platform.machine()]
@@ -47,8 +82,7 @@ def install(root, progress=None):
     for old in base.glob('.install-*'):
         if old.is_dir() and not old.is_symlink():
             shutil.rmtree(old)
-    if shutil.disk_usage(base).free < 13 * 1024**3:
-        raise ValueError('Automatic runtime installation needs at least 13 GiB free disk space.')
+    _free_space(base, 13 + model_gib, 'Automatic runtime and model installation')
     with tempfile.TemporaryDirectory(prefix='.install-', dir=base) as tmp:
         work = Path(tmp)
         archive = work / 'runtime.tgz'
@@ -148,10 +182,12 @@ def ensure(root):
         exe = binary(root)
         if not exe.is_file() or not os.access(exe, os.X_OK):
             raise ValueError('Grove Ollama runtime is missing; run chat model setup again.')
+        models = model_directory(root)
+        models.mkdir(mode=0o700, parents=True, exist_ok=True)
         env = os.environ.copy()
         env.setdefault('OLLAMA_NUM_PARALLEL', '1')
         env.setdefault('OLLAMA_MAX_LOADED_MODELS', '1')
-        env.update(OLLAMA_HOST='127.0.0.1:11434', OLLAMA_MODELS=str(root / 'ollama-models'))
+        env.update(OLLAMA_HOST='127.0.0.1:11434', OLLAMA_MODELS=str(models))
         # The dashboard owns and stops its process on exit. A setup worker will
         # also stop its own process after the pull completes.
         launcher = Path(__file__).with_name('ollama_launcher.py')

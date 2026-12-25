@@ -49,12 +49,26 @@ A failed/no-change run also counts for that day; next attempt is tomorrow.
 
 - Selects a task from the configured backlog using host capacity and previous
   experiment evidence (or UTC-date rotation with the autonomous planner disabled).
+  Explicit routing models are checked for the selected task kind and memory
+  requirements; an unavailable declared route does not silently use a fixed
+  local model. The planner can choose another eligible goal instead. Idle work
+  also checks the configured local image or explicit worker inventory read-only
+  before consuming a launch; it never downloads an image or contacts workers
+  during that check.
 - Copies only selected target/reference files from the current source into a
   fresh private `grove-data/improvement/DATE-ID/workspace` directory. It includes
   current uncommitted content; it does not change Git state.
-- Tests the copied baseline using the existing isolated Docker runner.
-- Sends the task goal, selected file contents and a short baseline report to the
-  configured local model, using Grove's existing structured code-drafting API.
+- Tests the copied baseline using the existing isolated Docker runner. It
+  distinguishes ordinary test failures from no discovered tests, runner errors,
+  timeouts and invalid exit evidence; unusable baseline evidence stops before
+  drafting. No model failure is recorded for a runner or resource failure.
+- Sends the task goal, selected file contents and bounded baseline/prior evidence
+  to the configured local model, using Grove's existing structured code-drafting
+  API. It asks for a public implementation plan that separates hypotheses from
+  observed results; no hidden model reasoning is collected. The fixed
+  [Grove coding skills](CODING_SKILLS.md#grove-native-coding-skills) provide
+  advisory scope, debugging, test-first and verification guidance; they do not
+  grant tools or override owner controls.
 - Validates the returned files, applies changes in that development copy only,
   then runs the same test discovery again. Host-side code never executes model
   output. Existing container restrictions remain in effect.
@@ -68,9 +82,13 @@ needed by them** in those selected files. The existing 16 KiB drafting-context
 and container snapshot limits apply. This is not a full checkout test runner:
 Grove has more files than the existing bounded Docker runner supports.
 
-Results: `awaiting_review`, `tests_failed`, `no_change`, or `error`. Passing tests
-are not evidence of general improvement: the model may change selected tests,
-coverage may be incomplete, and performance/accuracy can regress elsewhere.
+Results include `awaiting_review`, `tests_failed`, `no_change`, `error`,
+`no_tests`, `runner_error`, and `incomplete_evidence`. A runner failure is not
+reported as a code regression or a failed model evaluation; explicit
+`no_reproduction` means the proposed regression did not provide an ordinary
+baseline failure. Passing tests are not evidence of general improvement: the
+model may change selected tests, coverage may be incomplete, and
+performance/accuracy can regress elsewhere.
 Always inspect the entire diff and run the complete supported suites before
 approving deployment. New experiments start from current source, not yesterday's
 unapproved candidate. Reports flag selected source files that changed during a
@@ -131,7 +149,7 @@ python growth_benchmark.py --set-baseline
 python growth_benchmark.py
 ```
 
-It currently covers 17 fixed tools, chat routing, history isolation, coding
+It currently covers 20 fixed tools, chat routing, history isolation, coding
 boundaries, logic and retrieval cases. The suite is versioned `grove-growth-v1`;
 passing it is not a model-quality score. The first command is read-only. The
 second explicitly sets a passing owner baseline; the third records latest
@@ -191,9 +209,11 @@ reduced CPU priority, bounded existing runner and service timeout still apply.
 It does not pause interactively running requests or reserve RAM for them.
 
 Each report records task identity, source digest, host snapshot, selection
-reasons and bounded lessons from prior attempts. Previous errors and candidate
-test output are supplied to drafting as data, helping avoid repeated mistakes.
-Optional per-task `feedback` (up to 1500 characters) supplies owner observations
+reasons and bounded lessons from prior attempts. Previous errors, candidate
+failure markers and approach fingerprints are supplied to drafting as data,
+helping avoid repeated mistakes. Older reports can contribute classified test
+signals when their raw exit status is available. Optional per-task `feedback`
+(up to 1500 characters) supplies owner observations
 and raises the priority of that task. Changing a task/feedback creates a fresh
 task identity; experiment files are retained for human review, not erased.
 
@@ -237,9 +257,15 @@ daily schedule or deployment approval. Passing candidates stop immediately.
 Unchanged repairs stop without rerunning identical tests. Repair errors and
 exhausted attempts are reported, not deployed or described as improvements.
 
-Repair drafting receives the current candidate and its failing test output,
-while the baseline and selected reference files stay unchanged. Each completed
-attempt's result and elapsed time are persisted to the experiment report.
+Repair drafting receives the current candidate, its failing test output and
+bounded failure markers from earlier attempts, while the baseline and selected
+reference files stay unchanged. If two candidate attempts produce the same
+recognized failure, or the same import failure remains from the baseline, Grove
+stops rather than spending another repair on that approach. Generic failures
+without recognizable markers can still receive bounded repairs. Runner faults,
+no discovered tests and invalid statuses never trigger model repair. Each
+completed attempt's result and elapsed time are persisted to the experiment
+report.
 `changes.diff` always compares the final development contents with the original
 copied source, not merely the previous repair. Reverting entirely to the
 baseline is `no_change`. The final comparison uses the last tested candidate;
@@ -250,10 +276,13 @@ A stale `running` latest report can now recover on the same UTC day after the
 exclusive experiment lock becomes available. The old workspace is retained and
 its matching report marked `interrupted`; a fresh experiment starts from current
 source. A malformed latest summary no longer permanently blocks the runner.
-Normal completed/error/no-change daily runs still count for that day. If a run
-was killed during an external tool operation, inspect logs as well as the
-experiment report; recovering the scheduler is not proof that every external
-operation completed.
+Normal completed/error/no-change daily runs still count for that day. An idle
+run that yielded to dashboard activity, disabled settings or unconfirmed
+inactivity is `yielded`, not an owner pause or a failed model evaluation. It
+retains its evidence and does not block a fresh manual invocation on that same
+UTC day. If a run was killed during an external tool operation, inspect logs as
+well as the experiment report; recovering the scheduler is not proof that every
+external operation completed.
 
 Memory capacity now incorporates readable cgroup v2 (`memory.max/current`) or
 v1 limits/usage in addition to host `/proc/meminfo`. The lower available value
@@ -295,8 +324,12 @@ require additional model calls. A running model call shows the recorded drafting
 phase; token-by-token generation and internal reasoning are not streamed.
 
 Nonzero test exits explicitly allow for environment/runner errors rather than
-inventing a code diagnosis. Passing selected tests is not presented as proof of
-improvement. Reports saved before summaries were added show a clear unavailable
+inventing a code diagnosis. The Evaluation section also shows the recorded
+next-action decision and baseline/candidate signal when available (for example,
+`stop · candidate runner error`). A known runner fault is not a code diagnosis;
+passing selected tests is not presented as proof of improvement. Reports saved
+before decisions were added do not fabricate a historical decision. Reports
+saved before summaries were added show a clear unavailable
 message rather than fabricated explanations. Existing authenticated local-only
 activity access, bounded text rendering and preview restrictions are unchanged.
 
@@ -326,7 +359,10 @@ pause mechanism controls arbitrary software outside Grove.
 Allow/resume does not itself invoke a model or start a run. A paused experiment
 can start fresh on that same UTC day after explicit resume. The next invocation
 still uses existing task scope, runner restrictions and manual deployment.
-Unreadable owner-control state pauses new autonomous work until explicitly reset.
+Unreadable owner-control state pauses new autonomous work until explicitly reset;
+Activity identifies it separately from an owner pause. Automatic idle yields are
+also distinct: their reports include the reason, and older ambiguous reports are
+labelled `idle_conditions` in views without rewriting their original evidence.
 Owner directions are supplied to the next drafting/repair request; they are not
 shell commands, are not executed on the host, and do not grant new permissions.
 Existing model requests cannot be retroactively changed by a later direction.

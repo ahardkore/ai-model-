@@ -3,6 +3,38 @@
   let timer = null, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false;
   const dialog = $("activityDialog"), timeline = $("activityTimeline");
   const text = (value) => typeof value === "string" ? value : "";
+  const stopReasons = {waiting_for_idle:"dashboard activity returned", disabled:"idle work disabled", activity_unavailable:"dashboard inactivity could not be confirmed", idle_conditions:"idle conditions (older report)", owner_control_unavailable:"owner controls unavailable"};
+  function experimentState(data) {
+    const state = text(data.state) || "Unknown";
+    if (data.state === "yielded" || data.state === "paused") {
+      const reason = text(data.stop_reason);
+      if (typeof stopReasons[reason] === "string") return state + " · " + stopReasons[reason];
+    }
+    return state;
+  }
+  function notice(data) {
+    if (text(data.message)) return data.message;
+    if (text(data.error)) return data.error;
+    if (data.state === "yielded") return "Idle work yielded at a checkpoint; no additional step was started. Recorded evidence is retained.";
+    if (data.state === "interrupted" && text(data.recovered_at)) return "The previous experiment was marked interrupted; its recorded evidence is retained.";
+    return "Showing the latest host-wide autonomous experiment. Other chat and tool activity is not included.";
+  }
+  function schedulerStatus(data) {
+    if (!data || typeof data !== "object") return "Idle scheduler status is unavailable here.";
+    const states = {not_started:"not started", running:"running", completed:"completed", failed:"failed", timed_out:"timed out", interrupted:"interrupted; process status unknown",
+      disabled:"disabled", owner_paused:"paused by owner", owner_control_unavailable:"owner controls unavailable; set Pause or Resume explicitly", waiting_for_idle:"waiting for inactivity", daily_budget_used:"daily launch budget used",
+      no_eligible_goals:"no enabled goals", needs_model_setup:"a coding model is not available for the selected work", needs_runner_setup:"isolated test runner is not ready", pending_review:"waiting for owner review; unchanged candidates will not rerun",
+      configuration_error:"configuration error; inspect local settings and the improvement plan", launch_failed:"launch failed; retry is limited by the cooldown",
+      activity_unavailable:"dashboard inactivity could not be confirmed", unavailable:"status unavailable; inspect local state"};
+    const state = ((typeof states[data.state] === "string" ? states[data.state] : text(data.state)) || "unknown") +
+      (data.state === data.last_exit_state && ["failed", "timed_out"].includes(data.state) && Number.isInteger(data.last_exit_code) ? ` (exit ${data.last_exit_code})` : "");
+    const runs = data.budget_invalid === true ? " · launch budget unavailable; no new launches today" : Number.isInteger(data.runs) && data.runs >= 0 ? ` · ${data.runs} launch${data.runs === 1 ? "" : "es"} today` : "";
+    const last = data.last_exit_state && data.last_exit_state !== data.state ? ` · Last idle process: ${typeof states[data.last_exit_state] === "string" ? states[data.last_exit_state] : text(data.last_exit_state)}` +
+      (Number.isInteger(data.last_exit_code) ? ` (exit ${data.last_exit_code})` : "") : "";
+    const failure = data.state !== "launch_failed" && text(data.last_launch_error) ? ` · Last launch failure: ${text(data.last_launch_error)}` : "";
+    const retry = ["launch_failed", "needs_runner_setup"].includes(data.state) && Number.isFinite(data.retry_after) ? ` · ${data.state === "needs_runner_setup" ? "Recheck" : "Retry"} no earlier than ${new Date(data.retry_after * 1000).toLocaleTimeString()}` : "";
+    return "Idle scheduler: " + state + runs + last + failure + retry + "." + (text(data.message) ? " " + text(data.message) : "");
+  }
   function explanation(summary) {
     const list = make("dl", undefined, "activity-summary-fields");
     for (const [field, label] of [["action", "Doing"], ["why", "Why"], ["evidence", "Evidence"], ["uncertainty", "Uncertainty"], ["next", "Next"]]) {
@@ -14,6 +46,7 @@
     if (ownerBusy) return;
     $("clusterSetupControls").disabled = data.state === "disabled";
     $("networkControls").disabled = data.state === "disabled";
+    $("activityScheduler").textContent = data.state === "disabled" ? "Idle scheduler is unavailable in shared preview." : schedulerStatus(data.scheduler);
     const monitor = data.monitor;
     $("workerMonitorStatus").textContent = monitor && typeof monitor === "object" ?
       `Worker monitoring: ${text(monitor.state) || "unknown"}. ${text(monitor.message)}${Number.isFinite(monitor.last_attempt) ? " Last check: " + new Date(monitor.last_attempt * 1000).toLocaleString() : ""}` :
@@ -21,9 +54,9 @@
     const control = data.owner_control;
     $("autonomyControls").disabled = !control || data.state === "disabled";
     if (control) {
-      $("autonomyControlState").textContent = control.paused ?
+      $("autonomyControlState").textContent = text(control.error) || (control.paused ?
         "Owner pause is active. No further autonomous step should start after the current operation finishes." :
-        "Autonomous experiments are allowed. Deployment still requires approval.";
+        "Autonomous experiments are allowed. Deployment still requires approval.");
       if (!instructionInitialized) {
         $("autonomyInstruction").value = text(control.instruction);
         instructionInitialized = true;
@@ -31,20 +64,28 @@
     } else $("autonomyControlState").textContent = "Owner controls are unavailable here.";
     const next = JSON.stringify(data);
     if (next === signature) {
-      $("activityNotice").textContent = text(data.message) || text(data.error) ||
-        "Showing the latest host-wide autonomous experiment. Other chat and tool activity is not included.";
+      $("activityNotice").textContent = notice(data);
       return;
     }
     signature = next;
-    $("activityState").textContent = text(data.state) || "Unknown";
+    $("activityState").textContent = experimentState(data);
     $("activityStep").textContent = text(data.current_step) || "No recorded step";
     $("activityGoal").textContent = text(data.goal);
+    $("activityModel").textContent = text(data.model) ? `Model: ${text(data.model)}` + (text(data.task_kind) ? ` · Task: ${text(data.task_kind)}` : "") : "";
     const summary = data.current_summary;
     $("activitySummary").replaceChildren(
       summary && typeof summary === "object" && text(summary.action) ? explanation(summary) :
       make("p", "No progress summary has been recorded for this run. Older reports remain available in the timeline."));
     $("activityFiles").textContent = Array.isArray(data.changed) ? data.changed.filter(x => typeof x === "string").join("\n") : "No file changes recorded yet";
     $("activityEvaluation").textContent = text(data.comparison?.outcome) || "No completed comparison";
+    const decision = data.decision && typeof data.decision === "object" ? data.decision : null;
+    if (decision && (text(decision.action) || text(decision.guidance))) {
+      const action = text(decision.action), reason = text(decision.reason).replace(/_/g, " ");
+      const baseline = text(decision.baseline?.kind).replace(/_/g, " "), candidate = text(decision.candidate?.kind).replace(/_/g, " ");
+      $("activityDecision").textContent = [action ? `Decision: ${action}${reason ? " · " + reason : ""}` : "Decision recorded",
+        text(decision.guidance), baseline ? `Baseline: ${baseline}${candidate ? " · Candidate: " + candidate : ""}` : ""]
+        .filter(Boolean).map(value => /[.!?]$/.test(value) ? value : value + ".").join(" ");
+    } else $("activityDecision").textContent = "";
     const proposal = data.proposal && typeof data.proposal === "object" ? data.proposal : null;
     $("activityProposal").replaceChildren();
     if (proposal) {
@@ -68,8 +109,7 @@
     } else $("activityBenchmark").textContent = data.state === "disabled" ? "Growth benchmarks are unavailable in shared preview." :
       growth?.unavailable ? "Benchmark history unavailable; inspect local storage." :
       "No benchmark recorded. Run python growth_benchmark.py to measure fixed capabilities.";
-    $("activityNotice").textContent = text(data.message) || text(data.error) ||
-      "Showing the latest host-wide autonomous experiment. Other chat and tool activity is not included.";
+    $("activityNotice").textContent = notice(data);
     const open = new Set([...timeline.querySelectorAll("details[open]")].map(el => el.dataset.event));
     const nearEnd = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 60;
     const scroll = timeline.scrollTop;

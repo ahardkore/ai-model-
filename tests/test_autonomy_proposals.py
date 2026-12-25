@@ -109,6 +109,17 @@ class Proposals(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'permission'):candidate(self.source,self.state,identifier)
         with self.assertRaisesRegex(ValueError,'exact experiment'):prepare_candidate(self.source,self.state,'../escape')
 
+    def test_setup_failures_and_runner_faults_are_not_reproduction_evidence(self):
+        identifier=self.identifier();folder=self.state/identifier
+        path=folder/'report.json';report=json.loads(path.read_text())
+        report['reproduction']['baseline']=dict(status=1,output='ERROR: test_setup\nModuleNotFoundError: No module named missing')
+        path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError,'reproduction'):candidate(self.source,self.state,identifier)
+        report['reproduction']['baseline']=dict(status=1,output='synthetic')
+        report['candidate']=dict(status=0,message='Output limit reached.')
+        path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError,'passing candidate'):candidate(self.source,self.state,identifier)
+
     def test_new_file_patch_is_git_applicable(self):
         plan=dict(tasks=[dict(goal='Add a file',targets=['new file.py'])])
         draft=Mock(return_value={'new file.py':'value = 2\n'})

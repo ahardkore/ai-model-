@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 
 
 def memory_capacity(total, available, cgroup=Path('/sys/fs/cgroup')):
@@ -75,17 +76,34 @@ def source_digest(source, task):
 
 def read_history(root, limit=100):
     """Read bounded summaries; preserve corrupt originals and skip them."""
+    root = Path(root)
     reports = []
-    paths = sorted(Path(root).glob('????-??-??-*/report.json'), reverse=True)
+    reviews = {}
+    try:
+        from autonomy_store import Store
+        reviews = {row.get('id'):row.get('decision') for row in Store(root, readonly=True).rows('owner-review', 100)
+                   if row.get('decision') in ('accepted', 'rejected')}
+    except (OSError, ValueError, sqlite3.DatabaseError):
+        pass  # Missing/unreadable reviews never clear pending owner work.
+    paths = sorted(root.glob('????-??-??-*/report.json'), reverse=True)
     for path in paths[:limit]:
         try:
-            if path.stat().st_size > 1024*1024:
+            if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 1024*1024:
                 continue
-            data = json.loads(path.read_text())
+            with path.open('rb') as stream:
+                data = json.loads(stream.read(1024*1024+1))
             if isinstance(data, dict) and isinstance(data.get('day'), str):
+                from progress_summary import normalize_yield
+                data = normalize_yield(data)
                 for field in ('baseline', 'candidate'):
                     if not isinstance(data.get(field), dict):
                         data[field] = {}
+                identifier = data.get('experiment_id')
+                if not isinstance(identifier, str) or not identifier:
+                    identifier = path.parent.name
+                    data['experiment_id'] = identifier
+                if identifier in reviews:
+                    data['owner_review'] = reviews[identifier]
                 reports.append(data)
         except (OSError, ValueError):
             continue
@@ -93,9 +111,14 @@ def read_history(root, limit=100):
     return reports
 
 
-def select_task(source, tasks, history, host):
+PENDING_REVIEW = frozenset(('awaiting_review', 'needs_permission', 'review_changes_requested'))
+
+
+def select_task(source, tasks, history, host, *, exclude_pending=False, model_for_task=None):
     """Prioritize new evidence, failures and smaller tasks on a constrained host."""
     ranked = []
+    history = sorted((row for row in history if isinstance(row, dict)),
+                     key=lambda row: str(row.get('started') or row.get('day') or ''), reverse=True)
     for order, task in enumerate(tasks):
         identifier = task_id(task)
         digest = source_digest(source, task)
@@ -104,21 +127,45 @@ def select_task(source, tasks, history, host):
         reasons = ['not previously evaluated'] if not prior else []
         latest = prior[0] if prior else None
         unchanged = latest is not None and latest.get('source_digest') == digest
+        blocked = None
+        model_error = None
         if latest and not unchanged:
             score += 80
             reasons.append('selected source changed since the previous experiment')
-        if latest and latest.get('baseline', {}).get('status', 0) != 0:
-            score += 50
-            reasons.append('previous baseline failed')
+        baseline = latest.get('baseline') if latest else None
+        if isinstance(baseline, dict) and type(baseline.get('status')) is int and baseline['status'] != 0:
+            from autonomy_skills import test_signal
+            if test_signal(baseline)['repairable']:
+                score += 50
+                reasons.append('previous baseline failed')
         if unchanged:
             score -= 15 * min(len(prior), 6)
             reasons.append('same source previously investigated')
-            if latest.get('state') in ('no_change', 'error', 'tests_failed'):
+            if latest.get('state') in ('no_change', 'error', 'tests_failed', 'no_reproduction'):
                 score -= 40
                 reasons.append('avoid repeating an unsuccessful approach without new source evidence')
-            if latest.get('state') == 'awaiting_review':
-                score -= 100
-                reasons.append('an existing candidate already awaits human review')
+        # A later failed/manual attempt must not erase an earlier owner decision
+        # or an unresolved candidate for the same source. Reverting source to a
+        # previous digest also restores that candidate's hold.
+        pending = [row for row in prior if row.get('source_digest') == digest and row.get('state') in PENDING_REVIEW]
+        unresolved = [row for row in pending if row.get('owner_review') not in ('accepted', 'rejected')]
+        accepted = [row for row in pending if row.get('owner_review') == 'accepted']
+        if unresolved or accepted:
+            score -= 100
+            blocked = 'pending_review'
+            reasons.append('an existing candidate needs owner review' if unresolved else
+                           'owner accepted the unchanged candidate; no automatic rerun')
+        elif pending:
+            reasons.append('owner rejected the previous candidate; an explicit retry is eligible')
+        if model_for_task is not None:
+            try:
+                if not model_for_task(task):
+                    raise ValueError('No configured model is available for this task')
+            except ValueError as error:
+                if not blocked:
+                    blocked = 'needs_model_setup'
+                model_error = str(error)[:300]
+                reasons.append(model_error)
         feedback = task.get('feedback', '')
         if any(row.get('regression_task') and row.get('task_id')==identifier for row in history):
             score+=35
@@ -132,32 +179,78 @@ def select_task(source, tasks, history, host):
         if available is not None and available < 2*1024**3:
             score -= cost * 3
             reasons.append('prefer smaller file sets on this memory-constrained host')
-        ranked.append(dict(task_id=identifier, source_digest=digest, score=score,
-                           reasons=reasons, goal=task['goal'], order=order,
-                           prior_attempts=len(prior), task=task))
+        item = dict(task_id=identifier, source_digest=digest, score=score,
+                    reasons=reasons, goal=task['goal'], order=order,
+                    prior_attempts=len(prior), task=task)
+        if blocked:
+            item['blocked'] = blocked
+        if model_error:
+            item['model_error'] = model_error
+        ranked.append(item)
     # Oldest previous attempt breaks ties; untried tasks retain configured order.
     ranked.sort(key=lambda item: (-item['score'],
-                next((row['day'] for row in history if row.get('task_id') == item['task_id']), ''), item['order']))
-    return ranked[0], ranked
+                next((str(row.get('day') or '') for row in history if row.get('task_id') == item['task_id']), ''), item['order']))
+    eligible = [item for item in ranked if not item.get('model_error') and
+                (not exclude_pending or item.get('blocked') != 'pending_review')]
+    return (eligible[0] if eligible else None), ranked
 
 
 def lessons(history, identifier):
-    rows = [row for row in history if row.get('task_id') == identifier][:3]
-    return [dict(day=row['day'], state=row.get('state'), error=str(row.get('error', ''))[:300],
-                 comparison=row.get('comparison'), implementation_plan=row.get('implementation_plan'),
-                 approach_digest=row.get('approach_digest'),
-                 test_output=str(row.get('candidate', {}).get('output', ''))[-700:]) for row in rows]
+    from autonomy_skills import decision as evidence_decision, prompt_attempts, public_decision, short_signal
+    rows = sorted((row for row in history if isinstance(row,dict) and row.get('task_id') == identifier),
+                  key=lambda row: str(row.get('started') or row.get('day') or ''), reverse=True)[:3]
+    result = []
+    for row in rows:
+        item = dict(day=str(row.get('day',''))[:10], state=str(row.get('state',''))[:60], error=str(row.get('error', ''))[:240])
+        comparison = row.get('comparison')
+        if isinstance(comparison,dict) and isinstance(comparison.get('outcome'),str):
+            item['comparison'] = dict(outcome=comparison['outcome'][:100])
+        plan = row.get('implementation_plan')
+        if isinstance(plan,dict):
+            item['implementation_plan'] = {key:[value[:140] for value in plan[key][:1] if isinstance(value,str)]
+                                          for key in ('changes','verification','limitations') if isinstance(plan.get(key),list)}
+        if isinstance(row.get('approach_digest'),str):
+            item['approach_digest'] = row['approach_digest'][:64]
+        candidate = row.get('candidate')
+        if isinstance(candidate,dict) and isinstance(candidate.get('output'),str):
+            item['test_output'] = candidate['output'][-300:]
+        decision = public_decision(row.get('decision'))
+        if not decision and isinstance(row.get('baseline'),dict) and type(row['baseline'].get('status')) is int:
+            if isinstance(candidate,dict) and type(candidate.get('status')) is int:
+                decision=public_decision(evidence_decision(row['baseline'],candidate))
+            else:
+                decision=public_decision(evidence_decision(row['baseline']))
+        if decision:
+            item['decision'] = {key:decision[key] for key in ('action','reason') if key in decision}
+            for key in ('baseline','candidate'):
+                signal=short_signal(decision.get(key))
+                if signal:
+                    item['decision'][key] = signal
+        attempts = prompt_attempts(row.get('attempts'))
+        if attempts:
+            item['attempts'] = attempts[-2:]
+        if row.get('stop_reason') in ('owner_paused','owner_control_unavailable','waiting_for_idle','disabled','activity_unavailable','idle_conditions'):
+            item['stop_reason'] = row['stop_reason']
+        if row.get('state') == 'yielded' and isinstance(row.get('message'), str):
+            item['message'] = row['message'][:240]
+        result.append(item)
+    return result
 
 
 def comparison(baseline, candidate, baseline_seconds, candidate_seconds):
-    before, after = baseline.get('status'), candidate.get('status')
-    if type(before) is not int or type(after) is not int:
+    from autonomy_skills import UNUSABLE, test_signal
+    before, after = test_signal(baseline), test_signal(candidate)
+    if before['kind'] in UNUSABLE or after['kind'] in UNUSABLE:
         outcome = 'incomplete_test_evidence'
-    elif before != 0 and after == 0:
+        if before['kind'] == 'no_tests' or after['kind'] == 'no_tests':
+            outcome = 'no_tests_discovered'
+        elif before['kind'] in ('runner_timeout','runner_error') or after['kind'] in ('runner_timeout','runner_error'):
+            outcome = 'runner_evidence_unavailable'
+    elif before['kind'] != 'passed' and after['kind'] == 'passed':
         outcome = 'baseline_failure_resolved_on_selected_tests'
-    elif before == 0 and after != 0:
+    elif before['kind'] == 'passed' and after['kind'] != 'passed':
         outcome = 'regression_on_selected_tests'
-    elif before == 0 and after == 0:
+    elif before['kind'] == after['kind'] == 'passed':
         outcome = 'both_pass_no_correctness_improvement_established'
     else:
         outcome = 'neither_passes'

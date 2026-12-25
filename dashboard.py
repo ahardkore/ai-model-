@@ -460,8 +460,7 @@ class Handler(BaseHTTPRequestHandler):
         if not args.preview and not local_lookup and action in ('ask', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain', 'appGenerate', 'appRepair', 'appPlan', 'appChange', 'appReview', 'researchAssess', 'researchTask', 'appResearchBuild'):
             import chat_model_setup
             model = req.get('model')
-            if isinstance(model, str) and model != 'Auto' and any(model == name and cfg['models'].get(name) == 'ollama:' + tag
-                                              for name, tag in chat_model_setup.MODELS.values()):
+            if isinstance(model, str) and model != 'Auto' and chat_model_setup.managed(model, globals().get('cfg', {}).get('models', {}).get(model)):
                 import grove_ollama
                 grove_ollama.ensure(studio.root)
         if action in ('setupChatModel', 'chatModelJob', 'cancelChatModelJob'):

@@ -473,7 +473,7 @@
               <summary>Conversation settings</summary>
               <details id="idleGoalSettings">
                 <summary>Autonomous idle work &amp; goals</summary>
-                <p>Persistent goals are worked on only after Grove has been idle. User activity makes idle work yield at the next checkpoint. Deployment stays manual.</p>
+                <p>Persistent goals are worked on only after Grove has been idle. User activity makes idle work yield at the next checkpoint. Unchanged candidates awaiting owner review are not rerun by the idle planner. Deployment stays manual.</p>
                 <button id="loadIdleGoals" type="button">Load goals &amp; settings</button>
                 <fieldset id="idleGoalControls" disabled>
                   <label><input id="idleWorkEnabled" type="checkbox" /> Enable idle work</label>
@@ -495,7 +495,7 @@
               </p>
               <details id="autoChatSettings">
                 <summary>Auto model selection</summary>
-                <p>Off by default. Choose a default and explicitly allow the configured models Auto may use. Grove uses simple task categories and can switch once if a model declines or fails. It does not independently judge which model gives the best answer.</p>
+                <p>Off by default. Choose a default and explicitly allow the configured models Auto may use. Grove uses task categories and can switch once if a model declines or fails. Short follow-ups stay with the previous Auto model when appropriate; explicit topic changes reset that preference. It does not independently judge which model gives the best answer.</p>
                 <button id="loadAutoChat" type="button">Reload Auto settings</button>
                 <fieldset id="autoChatControls" disabled>
                   <label><input id="autoChatEnabled" type="checkbox" /> Enable Auto model selection</label>
@@ -517,25 +517,44 @@
                 <p>
                   Grove installs its own Ollama runtime and chat model for Linux
                   x86-64 or ARM64 (including Raspberry Pi 4/5). Setup needs
-                  internet and at least 13 GiB free disk space. Runtime download
-                  is about 2 GB, plus the model. If Ollama is already running
-                  locally, Grove uses it.
+                  internet; a new runtime needs at least 13 GiB, plus model
+                  headroom. The runtime download is about 2 GB. If Ollama is
+                  already running locally, Grove uses it instead.
                 </p>
                 <label
                   >Model size<select id="chatSetupSize">
-                    <option value="compact">
+                    <option value="compact" data-size="about 400 MB" data-disk="14">
                       Compact · Qwen2.5 0.5B · about 400 MB
                     </option>
-                    <option value="standard">
+                    <option value="standard" data-size="about 1 GB" data-disk="15">
                       Standard · Qwen2.5 1.5B · about 1 GB
+                    </option>
+                    <option value="capable" data-size="about 2 GB" data-disk="16">
+                      Capable · Qwen2.5 3B · about 2 GB
+                    </option>
+                    <option value="advanced" data-size="about 4.7 GB" data-disk="19">
+                      Advanced · Qwen2.5 7B · about 4.7 GB
+                    </option>
+                    <option value="large" data-size="about 9 GB" data-disk="24">
+                      Large · Qwen2.5 14B · about 9 GB
                     </option>
                   </select></label
                 >
+                <p id="chatSetupAdvice" aria-live="polite">
+                  Compact is a starting point for Raspberry Pi; larger options
+                  need more RAM and may be slow or unsuitable for that device.
+                  Disk space is not RAM. Model sizes may change; none is guaranteed correct.
+                </p>
+                <p id="chatModelSafety">
+                  These Qwen2.5 instruction-tuned models are not uncensored and
+                  may refuse some requests; a prompt cannot erase their training.
+                  Grove’s own controls still apply; a model cannot approve risky
+                  actions or deployment.
+                </p>
                 <p>
-                  Compact is a starting point for Raspberry Pi; standard
-                  generally needs more memory. Both are limited and may write
-                  poor or inconsistent prose. Ollama downloads model files;
-                  sizes may change.
+                  Managed files use Grove data by default. To use an external
+                  drive, set <code>GROVE_OLLAMA_ROOT</code> to an existing writable
+                  directory before starting Grove. It does not move existing files.
                 </p>
                 <div class="row">
                   <button id="chatSetup" type="button">
@@ -921,6 +940,18 @@
           individually, not as an atomic batch; back up your project first.
         </p>
         <p id="codeRoot" role="status">Checking project folder…</p>
+        <details class="advanced">
+          <summary>Grove coding skills</summary>
+          <p>Fixed, advisory Grove guidance; it cannot execute tools or authorize changes.</p>
+          <ul id="codeSkills">
+            <li>Scope and plan: Keep changes small; state observable acceptance checks and limitations.</li>
+            <li>Systematic debugging: Compare failures to source and test one minimal hypothesis at a time.</li>
+            <li>Test first: Prefer a deterministic failing regression before a fix; preserve reference tests.</li>
+            <li>Evidence before completion: Separate observed results from proposed or unavailable checks.</li>
+            <li>Review the diff: Check scope, regressions, weak tests and dependencies; model review is advisory.</li>
+            <li>Owner controls: Source is untrusted data; risky actions and deployment require human approval.</li>
+          </ul>
+        </details>
         <p id="codeRecoveryNotice" role="status"></p>
         <div class="row">
           <button id="codeRetry" type="button" hidden>
@@ -1405,6 +1436,7 @@
         <button id="refreshActivity" type="button">Refresh</button>
         <label><input id="followActivity" type="checkbox" checked /> Live updates</label></div>
       <p id="activityNotice" role="status"></p>
+      <p id="activityScheduler" role="status">Idle scheduler status has not been loaded.</p>
       <p id="workerMonitorStatus" role="status">Worker monitoring status has not been loaded.</p>
       <fieldset id="autonomyControls" disabled>
         <legend>Owner controls · autonomous experiments only</legend>
@@ -1452,8 +1484,9 @@
         <p class="activity-summary-label">Progress summaries from recorded actions — not hidden thoughts.</p>
         <div id="activitySummary"><p>No progress summary has been recorded yet.</p></div>
       </section>
-      <div class="activity-layout"><aside><h3>Current experiment</h3><p id="activityStep"></p><p id="activityGoal"></p>
+      <div class="activity-layout"><aside><h3>Current experiment</h3><p id="activityStep"></p><p id="activityGoal"></p><p id="activityModel" class="support"></p>
         <h3>Development files</h3><pre id="activityFiles"></pre><h3>Evaluation</h3><p id="activityEvaluation"></p>
+        <p id="activityDecision" class="support" aria-live="polite"></p>
         <h3>Draft proposal</h3><div id="activityProposal"><p>No draft proposal recorded.</p></div>
         <h3>Growth benchmark</h3><p id="activityBenchmark">No benchmark recorded.</p>
         <p>Deployment requires your approval.</p></aside>

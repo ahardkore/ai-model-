@@ -148,12 +148,14 @@ quality, performance and target-device memory use still need integration testing
 ### Opt-in live-chat Auto routing
 
 `chat_routing.py` owns owner settings, keyword category selection, allowed-model
-ordering and a single safe handoff. It never discovers models or chooses model
+ordering and a single safe handoff. It records why the initial model was selected,
+keeps short follow-ups with the previous Auto model only when the inferred topic
+matches, and resets that preference for explicit topic changes. It never discovers models or chooses model
 names from model output. `Assistant.ask` keeps the existing explicit-model path;
 only `Auto` loads the private `grove-data/chat-routing.json` configuration. The
 default is off, cluster models require separate consent, and fallback aliases
 pointing to the same backend are not retried. The model can request a capability
-handoff via a standalone marker; generic safety refusals are not rerouted.
+handoff via a standalone marker; closed Markdown code examples are ignored and generic safety refusals are not rerouted. An explicit marker explanation, when available, is bounded and shown as untrusted model output.
 Ollama streams internally to detect the marker early. The GGUF worker also
 streams internally and returns a framed handoff with bounded partial text; it
 still enforces the existing resident-process/RPC limits. Cluster jobs are not
@@ -325,7 +327,14 @@ process imports to avoid false results from the test runner's module cache.
 
 Dashboard startup only registers managed chat models. The existing serialized
 inference-request path starts Ollama when required, keeping runtime readiness
-waits off the server's startup path.
+waits off the server's startup path. Known managed chat names are also started
+on demand from the terminal and shared completion path when a runtime root is
+configured. The optional `GROVE_OLLAMA_ROOT` overrides only managed runtime and
+model storage; the explicit absolute directory must already exist and be writable.
+An already-running Ollama service remains authoritative for its own model files.
+Managed setup checks model headroom plus runtime headroom when it must install;
+shared-service disk usage is not inferred. The registration marker remains in
+Grove data and does not move when external storage changes.
 
 `StaticPage` retains identity/gzip page and asset representations behind a lock, rebuilding
 on file device/inode/size/mtime/ctime changes. Gzip uses level 1 to bound the
@@ -496,7 +505,11 @@ before model routing, records its result in normal session history, and requires
 explicit JSON approval for new preference/plan/correction records. Deterministic
 natural-language calculator/conversion routes do not execute model-generated
 requests. The HTTP dispatcher bypasses managed-runtime startup for these pure
-routes; optional model review retains normal model startup behavior.
+routes; optional model review retains normal model startup behavior. `/coach evidence`
+uses `evidence_retrieval.py` for transparent synonym/plural expansion and bounded
+strict-plus-fallback FTS5 candidates. It prioritizes term coverage, phrase and
+filename, discloses partial matches and cites possible numeric disagreements.
+It never promotes retrieval to verified truth or indexes other workspaces.
 
 Persistence uses existing `notes(session,title,body)` under `grove-coach/` rather
 than separate unmanaged files. SQLite transactions preserve atomic updates and

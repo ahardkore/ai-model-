@@ -61,7 +61,17 @@
       $("idleStorageBudget").value = Math.floor(budgets.storage_bytes / 1048576);
       renderGoals(); $("idleGoalControls").disabled = false;
       $("idleGoalStatus").textContent = "Settings loaded. Goals persist in the background; only enabled goals are considered during idle time.";
-      if (data.scheduler) $("idleGoalStatus").textContent += ` Scheduler: ${data.scheduler.state}; ${data.scheduler.runs || 0} launches today.`;
+      if (data.scheduler) {
+        const scheduler = data.scheduler;
+        const states = {pending_review:"waiting for owner review; unchanged candidates will not rerun", needs_model_setup:"a coding model is not available for the selected work", needs_runner_setup:"isolated test runner is not ready", waiting_for_idle:"waiting for inactivity", daily_budget_used:"daily launch budget used", owner_paused:"paused by owner", owner_control_unavailable:"owner controls unavailable; set Pause or Resume explicitly", disabled:"idle work disabled", no_eligible_goals:"no enabled goals", configuration_error:"configuration error; inspect local settings and the improvement plan", launch_failed:"launch failed; retry is limited by the cooldown", activity_unavailable:"dashboard inactivity could not be confirmed", interrupted:"interrupted; process status unknown", unavailable:"status unavailable; inspect local state"};
+        const runs = scheduler.budget_invalid === true ? "launch budget unavailable; no new launches today" : `${scheduler.runs || 0} launch${scheduler.runs === 1 ? "" : "es"} today`;
+        const currentExit = scheduler.state === scheduler.last_exit_state && ["failed", "timed_out"].includes(scheduler.state) && Number.isInteger(scheduler.last_exit_code) ? ` (exit ${scheduler.last_exit_code})` : "";
+        $("idleGoalStatus").textContent += ` Scheduler: ${typeof states[scheduler.state] === "string" ? states[scheduler.state] : scheduler.state}${currentExit}; ${runs}.`;
+        if (scheduler.last_exit_state && scheduler.last_exit_state !== scheduler.state) $("idleGoalStatus").textContent += ` Last idle process: ${typeof states[scheduler.last_exit_state] === "string" ? states[scheduler.last_exit_state] : scheduler.last_exit_state}` + (Number.isInteger(scheduler.last_exit_code) ? ` (exit ${scheduler.last_exit_code})` : "") + ".";
+        if (scheduler.state !== "launch_failed" && typeof scheduler.last_launch_error === "string") $("idleGoalStatus").textContent += ` Last launch failure: ${scheduler.last_launch_error}`;
+        if (["launch_failed", "needs_runner_setup"].includes(scheduler.state) && Number.isFinite(scheduler.retry_after)) $("idleGoalStatus").textContent += ` ${scheduler.state === "needs_runner_setup" ? "Recheck" : "Retry"} no earlier than ${new Date(scheduler.retry_after * 1000).toLocaleTimeString()}.`;
+        if (typeof scheduler.message === "string" && scheduler.message) $("idleGoalStatus").textContent += ` ${scheduler.message}`;
+      }
     } catch (error) { $("idleGoalStatus").textContent = error.message; }
     finally { $("loadIdleGoals").disabled = false; }
   };

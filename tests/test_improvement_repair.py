@@ -56,6 +56,7 @@ class Repairs(unittest.TestCase):
         test=Mock(return_value={'status':1})
         report=self.run_experiment(draft,test)
         self.assertIn('unchanged',report['repair_note'])
+        self.assertEqual(report['decision']['reason'],'unchanged_repair')
         self.assertEqual(test.call_count,2)
 
     def test_reverting_to_baseline_is_no_change(self):

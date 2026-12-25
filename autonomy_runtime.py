@@ -1,6 +1,7 @@
 """Resource accounting, repeat measurements, routing and scoped maintenance."""
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -17,6 +18,14 @@ class BudgetExhausted(ValueError):
     pass
 
 
+class ModelSetupError(ValueError):
+    pass
+
+
+class RunnerSetupError(ValueError):
+    pass
+
+
 class Resources:
     def __init__(self, root, limits=None):
         self.root = Path(root)
@@ -30,17 +39,25 @@ class Resources:
         self.started = time.monotonic()
 
     def storage(self):
+        import stat
         size = 0
         count = 0
-        for directory, folders, files in os.walk(self.root, followlinks=False):
+        def failed(error):
+            if not isinstance(error, FileNotFoundError):
+                raise error
+        for directory, folders, files in os.walk(self.root, followlinks=False, onerror=failed):
             folders[:] = [name for name in folders if not (Path(directory)/name).is_symlink()]
             for name in files:
                 count += 1
                 if count > 20000:
                     raise BudgetExhausted('Autonomy storage scan limit reached; owner retention required')
                 path = Path(directory)/name
-                if not path.is_symlink():
-                    size += path.stat().st_size
+                try:
+                    info = path.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    continue  # Concurrent log rotation or exact owner-approved eviction.
+                if stat.S_ISREG(info.st_mode):
+                    size += info.st_size
                 if size > self.limits['storage_bytes']:
                     raise BudgetExhausted('Autonomy storage budget exhausted; owner retention required')
         return size
@@ -77,40 +94,116 @@ def guarded_tests(test, resources, state, image_id=None):
 
 
 def repeated(test, workspace, repetitions=3):
+    from autonomy_skills import UNUSABLE, public_signal, test_result, test_signal
     if type(repetitions) is not int or not 2 <= repetitions <= 5:
         raise ValueError('Benchmark repetitions must be 2–5')
     samples = []
     worker = None
     for _ in range(repetitions):
         start = time.monotonic()
-        result = test(workspace)
+        result = test_result(test(workspace))
         identity = result.get('worker', 'local:'+platform.node())
         if worker is not None and identity != worker:
             raise ValueError('Benchmark worker changed; samples cannot be compared')
         worker = identity
-        samples.append(dict(seconds=time.monotonic()-start, status=result['status']))
+        signal=test_signal(result)
+        sample=dict(seconds=time.monotonic()-start, status=result['status'])
+        if signal['kind'] != 'passed':
+            sample['signal']=public_signal(signal)
+        samples.append(sample)
+        if signal['kind'] in UNUSABLE:
+            break  # Do not consume more samples on a known infrastructure failure.
     return dict(worker=worker, samples=samples, median_seconds=statistics.median(row['seconds'] for row in samples),
                 range_seconds=[min(row['seconds'] for row in samples),max(row['seconds'] for row in samples)],
                 note='Repeated isolated test wall time, not model throughput; host load and warm caches may affect results.')
 
 
-def route(models, history, task_kind, available_memory=None):
-    """Only owner-configured models; measured success/latency wins after eligibility."""
+def coding_model(name, configured):
+    if not isinstance(configured, dict) or not isinstance(name, str):
+        return False
+    location = configured.get(name)
+    return (isinstance(location, str) and bool(location.strip())
+            and ((location.startswith('ollama:') and bool(location[7:].strip()))
+                 or (location.startswith('cluster:') and bool(location[8:].strip())) or location.endswith('.gguf')))
+
+
+def model_settings(source, data_root):
+    """Read owner configuration and explicitly installed managed names; no network."""
+    path = Path(source)/'settings.json'
+    try:
+        with path.open('rb') as stream:
+            raw = stream.read(1024*1024+1)
+        if len(raw) > 1024*1024:
+            raise ValueError('settings.json is too large')
+        settings = json.loads(raw)
+    except (OSError, ValueError) as error:
+        raise ModelSetupError('settings.json is unavailable or invalid; configure an installed coding model.') from error
+    if not isinstance(settings, dict) or not isinstance(settings.get('models'), dict):
+        raise ModelSetupError('settings.json must contain a models object.')
+    from chat_model_setup import register
+    register(settings, data_root)
+    return settings
+
+
+def model_for_task(plan, task, configured, history=(), available_memory=None):
+    """Resolve explicit routing/fixed/cluster models for the actual selected task."""
+    cluster = plan.get('cluster') or {}
+    if not isinstance(cluster, dict):
+        raise ModelSetupError('cluster must be an object with an explicit inventory')
+    if cluster.get('model') is not None:
+        if not isinstance(cluster['model'], str) or not cluster['model'].strip():
+            raise ModelSetupError('cluster model must be an installed worker model tag')
+        return 'Cluster coding'  # Explicit remote; never silently fall back to local.
+    kind = task.get('task_kind', 'coding')
+    routing = plan.get('routing_models')
+    if routing and any(kind in item.get('tasks', ['coding']) for item in routing):
+        try:
+            return route(routing, history, kind, available_memory, configured=configured)
+        except ValueError:
+            raise ModelSetupError('No explicitly configured routing model meets task kind '+str(kind)[:60]+' and its memory requirements.') from None
+    fixed = plan.get('model')
+    if not fixed:
+        raise ModelSetupError('Configure a coding model for this task in improvement.json and settings.json.')
+    if not coding_model(fixed, configured):
+        raise ModelSetupError('Set improvement.json model to an installed coding-capable model name in settings.json.')
+    return fixed
+
+
+def route(models, history, task_kind, available_memory=None, configured=None):
+    """Owner-scoped routing: smoothed success, then median elapsed time and order."""
+    if not isinstance(models, (list, tuple)):
+        raise ValueError('Routing models must be an explicit list')
     eligible = []
+    seen = set()
+    history = history if isinstance(history, (list, tuple)) else ()
     for index, model in enumerate(models):
-        if not isinstance(model, dict) or not isinstance(model.get('name'), str):
+        if not isinstance(model, dict) or not isinstance(model.get('name'), str) or not model['name'].strip():
             raise ValueError('Routing models need configured names')
+        name = model['name']
+        if name in seen:
+            raise ValueError('Routing model names must be distinct')
+        seen.add(name)
         memory = model.get('min_memory_bytes', 0)
         if type(memory) is not int or memory < 0:
             raise ValueError('Model memory requirement must be a nonnegative integer')
-        if memory and (available_memory is None or available_memory < memory):
+        if configured is not None and not coding_model(name, configured):
             continue
-        if task_kind not in model.get('tasks', ['coding']):
+        if memory and (type(available_memory) not in (int, float) or not math.isfinite(available_memory) or available_memory < memory):
             continue
-        rows = [row for row in history if row.get('model') == model['name'] and row.get('task_kind') == task_kind]
-        rate = sum(row.get('passed') is True for row in rows)/len(rows) if rows else -1
+        tasks = model.get('tasks', ['coding'])
+        if not isinstance(tasks, (list, tuple)) or not all(isinstance(kind, str) for kind in tasks):
+            raise ValueError('Routing tasks must be a list of labels')
+        if task_kind not in tasks:
+            continue
+        rows = [row for row in history if isinstance(row, dict) and row.get('model') == name and row.get('task_kind') == task_kind
+                and type(row.get('passed')) is bool and type(row.get('seconds')) in (int, float)
+                and math.isfinite(row['seconds']) and row['seconds'] >= 0]
+        # An untried model starts at 0.5: it can be tried after failures, while
+        # repeated successes outrank a single lucky sample. Never infer quality.
+        successes = sum(row['passed'] for row in rows)
+        score = (successes+1)/(len(rows)+2)
         latency = statistics.median(row['seconds'] for row in rows) if rows else float('inf')
-        eligible.append((rate, -latency, -index, model['name']))
+        eligible.append((score, -latency, -index, name))
     if not eligible:
         raise ValueError('No configured model meets task/resource requirements')
     return max(eligible)[3]

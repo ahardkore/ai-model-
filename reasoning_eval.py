@@ -39,10 +39,21 @@ def run():
     with TemporaryDirectory() as folder:
         root=Path(folder); docs=root/'docs'; docs.mkdir()
         (docs/'reference.md').write_text('The automobile has four wheels.',encoding='utf8')
+        (docs/'distractor.md').write_text('A car is parked outside. The car is blue. The car is old.',encoding='utf8')
+        (docs/'voltage.md').write_text('Battery voltage is 5 V.\n\nThe battery voltage is 12 V.',encoding='utf8')
         index=root/'index.db'; rebuild(docs,index)
         actual=evidence_report({'index':str(index)},'car wheels')
         status='pass' if '[S1] reference.md' in actual and 'automobile has four wheels' in actual else 'fail'
         results.append(dict(id='document-paraphrase-citation',status=status,actual=actual,expected='Quoted source and citation'))
+        actual=evidence_report({'index':str(index)},'battery voltage')
+        status='pass' if 'Possible disagreement' in actual and '5 V [S1]' in actual and '12 V [S2]' in actual else 'fail'
+        results.append(dict(id='document-conflict-sources',status=status,actual=actual,expected='Conflict with source labels'))
+        actual=evidence_report({'index':str(index)},'voltage quantumunicorn')
+        status='pass' if 'No excerpt matched every query term' in actual and 'not a verified answer' in actual else 'fail'
+        results.append(dict(id='document-partial-evidence',status=status,actual=actual,expected='Partial evidence explicitly disclosed'))
+        actual=evidence_report({'index':str(index)},'quantumunicorn')
+        status='pass' if 'No matching indexed passages' in actual and 'no answer is established' in actual else 'fail'
+        results.append(dict(id='document-abstention',status=status,actual=actual,expected='No unsupported answer'))
     return dict(scope='Deterministic tools, logic and indexed retrieval; no model quality score',
                 passed=sum(row['status']=='pass' for row in results),total=len(results),results=results)
 

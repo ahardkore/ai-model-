@@ -259,10 +259,15 @@ Screenshots and arbitrary file uploads/downloads are not implemented.
 **Research this question with selected model** asks the model to identify missing
 information and produce at most two search queries. The runner searches, tries
 up to four returned URLs, retains at most two readable distinct documents, saves
-evidence, and requests a cited advisory assessment. It can try the optional
-browser when a page is empty or explicitly asks for JavaScript. No readable
-sources means no invented evidence or successful assessment. Individual search,
-read and assessment failures are exposed, with partial evidence retained.
+evidence, and requests a cited advisory assessment. If an initial search succeeded
+but no URL was readable, it may make **one** deterministic follow-up search from
+the objective or missing-information text and try up to four previously untried
+URLs (eight distinct URLs total). It does not repeat failed URLs or retry an
+unavailable provider, and uses no extra model call for this refinement. The
+result identifies the follow-up query and readable-source count. It can try the
+optional browser when a page is empty or explicitly asks for JavaScript. No
+readable sources means no invented evidence or successful assessment. Individual
+search, read and assessment failures are exposed, with partial evidence retained.
 
 In **Create application**, **Research and regenerate implementation** performs
 that research, attaches the resulting note and continues generation into a new

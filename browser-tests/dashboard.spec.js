@@ -651,6 +651,22 @@ test('optional editor assets load only on first use and are reused on reopening'
   expect(loaded.filter(path=>path==='/assets/coding.js')).toHaveLength(1);
 });
 
+test('coding workspace shows the native skills and safely renders catalog descriptions',async({page})=>{
+  await setup(page,async(data,route)=>{
+    if(data.action==='codeInfo'){
+      await route.fulfill({json:{root:'/test-project',test_ready:false,test_detail:'Disabled',coding_skills:[
+        {id:'scope-and-plan',title:'Scope and plan',description:'<b>plain text</b>'},
+        {id:'owner-controls',title:'Owner controls',description:'Human approval'}]}});return true;
+    }
+  });await ready(page);await page.locator('#openCode').click();
+  await expect(page.locator('#codeRoot')).toContainText('/test-project');
+  await page.getByText('Grove coding skills',{exact:true}).click();
+  await expect(page.locator('#codeSkills')).toContainText('Scope and plan');
+  await expect(page.locator('#codeSkills')).toContainText('<b>plain text</b>');
+  await expect(page.locator('#codeSkills b')).toHaveCount(0);
+  await expect(page.locator('#codeSkills')).toContainText('Human approval');
+});
+
 test('a failed editor asset can be retried without breaking chat',async({page})=>{
   await setup(page);let loads=0;
   await page.route('**/assets/coding.js',async route=>{
@@ -906,6 +922,86 @@ test('activity explains actions with evidence and uncertainty without rendering 
   await expect(page.locator('.activity-summary-label')).toContainText('not hidden thoughts');
 });
 
+test('activity shows evidence-based decisions safely and clears older decisions',async({page})=>{
+  await setup(page);
+  let data={state:'runner_error',events:[],decision:{action:'stop',reason:'candidate_runner_error',guidance:'Inspect Docker before retrying.',
+    baseline:{kind:'passed'},candidate:{kind:'runner_error'}}};
+  await page.route('**/activity',route=>route.fulfill({json:data}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityDecision')).toContainText('Decision: stop · candidate runner error');
+  await expect(page.locator('#activityDecision')).toContainText('Inspect Docker before retrying.');
+  await expect(page.locator('#activityDecision')).toContainText('Baseline: passed · Candidate: runner error');
+  data={state:'not_started',events:[],decision:{action:'draft',guidance:'<img src=x onerror="window.decisionInjected=true">'}};
+  await page.locator('#refreshActivity').click();
+  await expect(page.locator('#activityDecision')).toContainText('<img src=x');
+  expect(await page.evaluate(()=>window.decisionInjected)).toBeUndefined();
+  data={state:'not_started',events:[]};await page.locator('#refreshActivity').click();
+  await expect(page.locator('#activityDecision')).toBeEmpty();
+});
+
+test('activity shows idle review holds and last process failure without implying a new run',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'awaiting_review',events:[],scheduler:{state:'pending_review',runs:1,last_exit_state:'failed',last_exit_code:2}}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityScheduler')).toContainText('waiting for owner review');
+  await expect(page.locator('#activityScheduler')).toContainText('unchanged candidates will not rerun');
+  await expect(page.locator('#activityScheduler')).toContainText('Last idle process: failed (exit 2)');
+});
+
+test('activity explains runner setup without implying a launch',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],scheduler:{state:'needs_runner_setup',runs:0,message:'Configured local test image is unavailable',retry_after:1800000060}}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityScheduler')).toContainText('isolated test runner is not ready');
+  await expect(page.locator('#activityScheduler')).toContainText('0 launches today');
+  await expect(page.locator('#activityScheduler')).toContainText('Configured local test image is unavailable');
+  await expect(page.locator('#activityScheduler')).toContainText('Recheck no earlier than');
+});
+
+test('activity shows the exit code for a current failed idle process',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],scheduler:{state:'failed',runs:1,last_exit_state:'failed',last_exit_code:2}}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityScheduler')).toContainText('failed (exit 2)');
+});
+
+test('activity distinguishes idle yields from owner pauses and unreadable controls',async({page})=>{
+  await setup(page);
+  let data={state:'yielded',stop_reason:'waiting_for_idle',message:'Idle work yielded to dashboard activity.',events:[],
+    owner_control:{paused:false,instruction:''},scheduler:{state:'waiting_for_idle',runs:1},
+    current_summary:{action:'Experiment: yielded',evidence:'Dashboard activity returned; idle work yielded at a checkpoint.',next:'A later idle launch starts fresh.'}};
+  await page.route('**/activity',route=>route.fulfill({json:data}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityState')).toHaveText('yielded · dashboard activity returned');
+  await expect(page.locator('#activityNotice')).toContainText('dashboard activity');
+  await expect(page.locator('#activitySummary')).toContainText('A later idle launch starts fresh');
+  await expect(page.locator('#activitySummary')).not.toContainText('owner paused');
+  data={state:'paused',stop_reason:'owner_paused',message:'Paused by owner.',events:[],owner_control:{paused:true,instruction:''},scheduler:{state:'owner_paused',runs:1}};
+  await page.locator('#refreshActivity').click();
+  await expect(page.locator('#activityState')).toHaveText('paused');
+  await expect(page.locator('#activityNotice')).toContainText('Paused by owner');
+  await expect(page.locator('#activityScheduler')).toContainText('paused by owner');
+  data={state:'paused',stop_reason:'owner_control_unavailable',message:'Owner control is unreadable.',events:[],
+    owner_control:{paused:true,instruction:'',error:'Set Pause or Resume explicitly to recover.'},scheduler:{state:'owner_control_unavailable',runs:0}};
+  await page.locator('#refreshActivity').click();
+  await expect(page.locator('#activityState')).toHaveText('paused · owner controls unavailable');
+  await expect(page.locator('#autonomyControlState')).toContainText('Set Pause or Resume explicitly');
+  await expect(page.locator('#activityScheduler')).toContainText('owner controls unavailable');
+});
+
+test('activity distinguishes launch failures, retry timing and the selected model',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',model:'Configured specialist',task_kind:'research',events:[],
+    scheduler:{state:'launch_failed',runs:1,message:'Idle process could not start: unavailable',retry_after:1800000300}}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#activityScheduler')).toContainText('launch failed');
+  await expect(page.locator('#activityScheduler')).toContainText('1 launch today');
+  await expect(page.locator('#activityScheduler')).toContainText('Retry no earlier than');
+  await expect(page.locator('#activityScheduler')).toContainText('unavailable');
+  await expect(page.locator('#activityModel')).toContainText('Configured specialist');
+  await expect(page.locator('#activityModel')).toContainText('research');
+});
+
 test('activity owner pause and direction use explicit control actions',async({page})=>{
   const calls=await setup(page);
   await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],owner_control:{paused:false,instruction:''}}}));
@@ -987,6 +1083,25 @@ test('idle goals load and save scoped persistent settings without starting a run
   expect(saved.settings.goals[0].task_id).toBe('scope-one');
   expect(calls.some(call=>call.action==='userActivity')).toBe(true);
   expect(calls.some(call=>call.action==='codeDraftBatch')).toBe(false);
+});
+
+test('idle settings expose model setup and corrupt-budget guidance without inventing launches',async({page})=>{
+  await setup(page);
+  let scheduler={state:'needs_model_setup',runs:0,message:'Configure an installed coding model.'};
+  await page.route('**/autonomy/settings',route=>route.fulfill({json:{settings:{enabled:true,idle_seconds:300,daily_runs:3,goals:[
+    {id:'one',text:'Investigate',task_id:'scope',priority:3,enabled:true}]},tasks:[{id:'scope',label:'a.py'}],scheduler}}));
+  await ready(page);await page.locator('details.settings > summary').click();await page.locator('#idleGoalSettings > summary').click();
+  await page.locator('#loadIdleGoals').click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('coding model is not available');
+  await expect(page.locator('#idleGoalStatus')).toContainText('Configure an installed coding model');
+  scheduler={state:'needs_runner_setup',runs:0,message:'Local Docker is unavailable.',retry_after:1800000060};
+  await page.locator('#loadIdleGoals').click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('isolated test runner is not ready');
+  await expect(page.locator('#idleGoalStatus')).toContainText('Local Docker is unavailable');
+  scheduler={state:'configuration_error',runs:24,budget_invalid:true,message:'Inspect and repair local scheduler state.'};
+  await page.locator('#loadIdleGoals').click();
+  await expect(page.locator('#idleGoalStatus')).toContainText('launch budget unavailable');
+  await expect(page.locator('#idleGoalStatus')).not.toContainText('24 launches today');
 });
 
 test('idle settings unavailable in preview remain disabled', async ({page}) => {
@@ -1326,7 +1441,7 @@ test('Auto settings are opt-in, explicit and preserve edits on conflict',async({
 });
 
 test('Auto shows a live model switch and retains the route in chat history',async({page})=>{
-  const routing={category:'coding',selected:'Coder',attempts:[{model:'General',status:'declined',reason:'model requested a capability handoff'},{model:'Coder',status:'answered'}],switched:true,state:'done'};
+  const routing={category:'coding',selected:'Coder',selection_reason:'configured coding route',handoff_reason:'outside capability',attempts:[{model:'General',status:'declined',reason:'model requested a capability handoff'},{model:'Coder',status:'answered'}],switched:true,state:'done'};
   let release;const gate=new Promise(resolve=>release=resolve);let polled=false;
   const calls=await setup(page,async(data,route)=>{
     if(data.action==='chatRoutingProgress'){
@@ -1339,7 +1454,9 @@ test('Auto shows a live model switch and retains the route in chat history',asyn
   await ready(page);await page.locator('details.settings > summary').click();await page.locator('#model').selectOption('Auto');
   await page.locator('#text').fill('Write a Python function');await page.locator('#send').click();
   await expect(page.locator('#autoProgress')).toContainText('General → Coder');await expect.poll(()=>polled).toBeTruthy();
+  await expect(page.locator('#autoProgress')).toContainText('configured coding route');await expect(page.locator('#autoProgress')).toContainText('outside capability');
   release();await expect(page.locator('#feed')).toContainText('Final answer');await expect(page.locator('.routing-note')).toContainText('General → Coder');
+  await expect(page.locator('.routing-note')).toContainText('configured coding route');await expect(page.locator('.routing-note')).toContainText('outside capability');
   await expect(page.locator('#routeDetail')).toContainText('Auto · coding · General → Coder');
   const ask=calls.find(call=>call.action==='ask');expect(ask.model).toBe('Auto');expect(ask.routing_id).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
   expect(calls.some(call=>call.action==='chatRoutingProgress'&&call.routing_id===ask.routing_id)).toBe(true);
@@ -1352,6 +1469,32 @@ test('Auto disabled errors are actionable and never leave a misleading progress 
   await ready(page);await page.locator('details.settings > summary').click();await page.locator('#model').selectOption('Auto');
   await page.locator('#text').fill('hello');await page.locator('#send').click();
   await expect(page.locator('#err')).toContainText('Auto chat is off');await expect(page.locator('#autoProgress')).toBeHidden();await expect(page.locator('#send')).toBeEnabled();
+});
+
+test('larger chat models require approval and show RAM and external-storage guidance',async({page})=>{
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='setupChatModel'){await route.fulfill({json:{job:'model-job'}});return true;}
+    if(data.action==='chatModelJob'){await route.fulfill({json:{state:'done',model:'advanced',model_name:'Grove Chat · advanced',message:'Ready'}});return true;}
+  });
+  await page.route('**/status*',route=>route.fulfill({json:{...status,models:['Local tools','Auto','Grove Chat · advanced']}}));
+  await ready(page);await page.locator('details.settings > summary').click();
+  await page.getByText('Install a chat model',{exact:true}).click();
+  await expect(page.locator('#chatSetupSize option')).toHaveCount(5);
+  await page.locator('#chatSetupSize').selectOption('large');
+  await expect(page.locator('#chatSetupAdvice')).toContainText('16–24 GiB available RAM');
+  await expect(page.locator('#chatSetupAdvice')).toContainText('24 GiB free');
+  await expect(page.getByText('GROVE_OLLAMA_ROOT',{exact:true})).toBeVisible();
+  await expect(page.locator('#chatModelSafety')).toContainText('not uncensored');
+  await expect(page.locator('#chatModelSafety')).toContainText('Grove’s own controls');
+  let dialogText='';page.once('dialog',async dialog=>{dialogText=dialog.message();await dialog.dismiss();});
+  await page.locator('#chatSetup').click();expect(dialogText).toContain('14B');expect(dialogText).toContain('24 GiB');
+  expect(calls.some(call=>call.action==='setupChatModel')).toBeFalsy();
+  await page.locator('#chatSetupSize').selectOption('advanced');
+  page.once('dialog',async dialog=>{expect(dialog.message()).toContain('7B');await dialog.accept();});
+  await page.locator('#chatSetup').click();
+  await expect(page.locator('#chatSetupStatus')).toContainText('Ready',{timeout:10000});
+  await expect(page.locator('#model')).toHaveValue('Grove Chat · advanced');
+  expect(calls.find(call=>call.action==='setupChatModel').model_size).toBe('advanced');
 });
 
 test('general web tools expose search, document reading, browser assertions and research tasks',async({page})=>{

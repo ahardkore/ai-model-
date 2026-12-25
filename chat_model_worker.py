@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import os
 import time
-from chat_model_setup import pull
+from chat_model_setup import MODEL_DISK, pull
 import grove_ollama
 
 
@@ -35,8 +35,13 @@ def main():
     result, root, model = sys.argv[1:]
     progress = Progress(Path(result).with_name('progress.json'))
     try:
-        grove_ollama.install(root, progress)
-        progress('starting_runtime')
+        if model not in MODEL_DISK:
+            raise ValueError('Choose a supported model size.')
+        if grove_ollama.healthy():
+            progress('runtime_ready')
+        else:
+            grove_ollama.install(root, progress, model_gib=MODEL_DISK[model])
+            progress('starting_runtime')
         grove_ollama.ensure(root)
         data = pull(model, root, progress)
     except Exception as error:

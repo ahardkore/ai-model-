@@ -85,6 +85,7 @@ def validate(data,plan):
 
 def load(root,plan):
     path=Path(root)/'autonomy-settings.json'
+    if path.is_symlink():raise ValueError('Autonomy settings must not be a symlink')
     if not path.exists():return defaults(plan)
     with path.open('rb') as stream:raw=stream.read(65537)
     if len(raw)>65536:raise ValueError('Autonomy settings too large')

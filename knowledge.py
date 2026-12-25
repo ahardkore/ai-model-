@@ -32,21 +32,27 @@ def rebuild(folder, database, semantic=False):
     return count
 
 
-def search(database, query):
+def search(database, query, *, limit=3, all_terms=False, semantic=True):
+    if type(limit) is not int or not 1 <= limit <= 30:
+        raise ValueError('Index search limit must be 1–30.')
+    if type(all_terms) is not bool or type(semantic) is not bool:
+        raise ValueError('all_terms and semantic must be true or false.')
     terms = list(dict.fromkeys(re.findall(r'\w+', query.casefold())))[:16]
     if not terms or not Path(database).is_file():
         return []
-    expr = ' OR '.join(f'"{term}"' for term in terms)
+    expr = (' AND ' if all_terms else ' OR ').join(f'"{term}"' for term in terms)
     with closing(sqlite3.connect(database)) as db:
-        lexical = db.execute('SELECT source,body FROM docs WHERE docs MATCH ? ORDER BY rank LIMIT 3', (expr,)).fetchall()
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name='concepts'").fetchone():
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='docs'").fetchone():
+            return []
+        lexical = db.execute('SELECT source,body FROM docs WHERE docs MATCH ? ORDER BY rank LIMIT ?', (expr,limit)).fetchall()
+        if semantic and db.execute("SELECT 1 FROM sqlite_master WHERE name='concepts'").fetchone():
             from semantic import rank
-            related = rank(db,query)
+            related = rank(db,query,limit=limit)
             scores = {}
             for hits in (lexical,related):
                 for i,row in enumerate(hits):
                     scores[row] = scores.get(row,0)+1/(i+1)
-            return sorted(scores,key=scores.get,reverse=True)[:3]
+            return sorted(scores,key=scores.get,reverse=True)[:limit]
         return lexical
 
 

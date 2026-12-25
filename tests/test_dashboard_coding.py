@@ -33,8 +33,9 @@ class DashboardCoding(unittest.TestCase):
         self.assertEqual(self.workspace.mock_calls, [])
 
     def test_information_and_read_actions_do_not_generate(self):
+        from coding_skills import catalog
         with patch('code_runner.available', return_value=(False, 'Disabled')):
-            self.assertEqual(self.call('codeInfo'), dict(root='/project', test_ready=False, test_detail='Disabled'))
+            self.assertEqual(self.call('codeInfo'), dict(root='/project', test_ready=False, test_detail='Disabled', coding_skills=catalog()))
         self.workspace.read.return_value = None
         self.assertEqual(self.call('codeRead', path='new.py'), dict(exists=False, content=None))
         self.workspace.read.assert_called_once_with('new.py')

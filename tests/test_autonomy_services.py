@@ -89,6 +89,37 @@ class Services(unittest.TestCase):
         with self.assertRaises(ValueError):route(models,history,'coding',0)
         with self.assertRaises(ValueError):route(models,history,'unsupported',200)
 
+    def test_model_routing_explores_after_failures_and_ignores_malformed_measurements(self):
+        models=[{'name':'failed'},{'name':'untried'},{'name':'proven'}]
+        history=[{'model':'failed','task_kind':'coding','passed':False,'seconds':1},
+                 {'model':'proven','task_kind':'coding','passed':True,'seconds':3},
+                 {'model':'proven','task_kind':'coding','passed':True,'seconds':4},
+                 {'model':'proven','task_kind':'coding','passed':True,'seconds':float('nan')},
+                 {'model':'untried','task_kind':'coding','passed':'yes','seconds':0}]
+        self.assertEqual(route(models,history,'coding'),'proven')
+        self.assertEqual(route(models[:2],history,'coding'),'untried')
+        self.assertEqual(route(models,history,'coding',configured={'failed':'ollama:failed','untried':'ollama:untried'}),'untried')
+        with self.assertRaisesRegex(ValueError,'distinct'):route([models[0],models[0]],[],'coding')
+        with self.assertRaisesRegex(ValueError,'No configured model'):route(models,history,'coding',configured={'failed':'ollama:'})
+
+    def test_task_model_selection_honors_labels_and_explicit_fallbacks(self):
+        from autonomy_runtime import ModelSetupError, model_for_task
+        configured={'fixed':'ollama:fixed','specialist':'ollama:specialist','large':'ollama:large'}
+        plan={'model':'fixed','routing_models':[{'name':'specialist','tasks':['research']},
+                                                {'name':'large','tasks':['coding'],'min_memory_bytes':100}]}
+        self.assertEqual(model_for_task(plan,{'task_kind':'research'},configured),'specialist')
+        self.assertEqual(model_for_task(plan,{'task_kind':'writing'},configured),'fixed')
+        with self.assertRaises(ModelSetupError):model_for_task(plan,{'task_kind':'coding'},configured,available_memory=50)
+        self.assertEqual(model_for_task({'routing_models':[{'name':'specialist','tasks':['research']}]},
+                                        {'task_kind':'research'},configured),'specialist')
+        with self.assertRaises(ModelSetupError):model_for_task({'model':'missing'},{},configured)
+
+    def test_explicit_cluster_model_never_falls_back_to_local(self):
+        from autonomy_runtime import model_for_task
+        plan={'model':'fixed','routing_models':[{'name':'fixed'}],
+              'cluster':{'inventory':'cluster.json','model':'remote-tag'}}
+        self.assertEqual(model_for_task(plan,{'task_kind':'coding'},{'fixed':'ollama:fixed'}),'Cluster coding')
+
     def test_guarded_repeats_yield_before_next_sample_when_owner_returns(self):
         from autonomy_control import OwnerPaused
         from autonomy_runtime import guarded_tests

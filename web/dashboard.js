@@ -100,12 +100,20 @@ function routingLabel(routing) {
   const names = routing.attempts.map(row => row?.model).filter(Boolean);
   return "Auto · " + (routing.category || "general") + " · " + names.join(" → ");
 }
+function routingNote(routing) {
+  const label = routingLabel(routing);
+  if (!label) return "";
+  return label + (typeof routing.selection_reason === "string" && routing.selection_reason ? " · " + routing.selection_reason : "") +
+    (routing.switched && typeof routing.handoff_reason === "string" && routing.handoff_reason ? " · Switched; model reported: " + routing.handoff_reason : "");
+}
 function renderAutoProgress(routing) {
   const label = routingLabel(routing);
   if (!label) return;
   const reason = routing.attempts.find(row => row && ["declined","error","empty"].includes(row.status))?.reason;
+  const detail = typeof routing.handoff_reason === "string" && routing.handoff_reason ? "model reported: " + routing.handoff_reason : reason;
+  const selection = typeof routing.selection_reason === "string" && routing.selection_reason ? " · " + routing.selection_reason : "";
   $("autoProgress").hidden = false;
-  $("autoProgress").textContent = label + (routing.switched && reason ? " · Switched: " + reason : routing.state === "running" ? " · Working…" : "") + (routing.state === "error" ? " · Failed" : "");
+  $("autoProgress").textContent = label + selection + (routing.switched && detail ? " · Switched: " + detail : routing.state === "running" ? " · Working…" : "") + (routing.state === "error" ? " · Failed" : "");
 }
 let routingTimer = null, routingController = null;
 function stopRoutingPoll() {
@@ -1040,6 +1048,24 @@ async function submitStudio(action) {
     }
   }
 }
+const chatModelNames = {
+  compact: "Grove Chat · compact", standard: "Grove Chat · standard",
+  capable: "Grove Chat · capable", advanced: "Grove Chat · advanced", large: "Grove Chat · large",
+};
+const chatModelAdvice = {
+  compact: "A starting point for low-memory devices, including Raspberry Pi. Limited reasoning and writing quality.",
+  standard: "A step up from compact; needs more RAM and may be slow on Raspberry Pi.",
+  capable: "A stronger starting point for general reasoning and coding; allow roughly 4–6 GiB available RAM, depending on context and runtime.",
+  advanced: "A stronger option for complex requests; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
+  large: "The largest option offered here; allow roughly 16–24 GiB available RAM. It may be very slow without a suitable GPU or CPU; unsuitable for a typical Raspberry Pi.",
+};
+function showChatModelAdvice() {
+  const key = value("chatSetupSize"), option = $("chatSetupSize").selectedOptions[0];
+  $("chatSetupAdvice").textContent = (chatModelAdvice[key] || "") + " Disk space is not RAM. Model sizes may change; none is guaranteed correct. " +
+    (option?.dataset.disk ? "If Grove installs its runtime too, allow at least " + option.dataset.disk + " GiB free in managed storage." : "");
+}
+$("chatSetupSize").onchange = showChatModelAdvice;
+showChatModelAdvice();
 let currentChatSetup = null,
   reconnectChatSetup = null;
 function showChatSetupProgress(result) {
@@ -1101,11 +1127,8 @@ async function watchChatSetup(job, startupReady = null) {
     if (result.error) throw Error(result.error);
     $("chatSetupStatus").textContent = result.message;
     await refresh();
-    const name =
-      result.model === "compact"
-        ? "Grove Chat · compact"
-        : "Grove Chat · standard";
-    if ([...$("model").options].some((o) => o.value === name)) {
+    const name = typeof result.model_name === "string" ? result.model_name : chatModelNames[result.model];
+    if (name && [...$("model").options].some((o) => o.value === name)) {
       $("model").value = name;
       updateChatBadge();
     }
@@ -1126,14 +1149,13 @@ async function watchChatSetup(job, startupReady = null) {
 $("chatSetup").onclick = async () => {
   if (currentChatSetup || $("chatSetup").disabled) return;
   const model_size = value("chatSetupSize"),
-    session = value("session") || "default";
+    session = value("session") || "default",
+    option = $("chatSetupSize").selectedOptions[0];
   if (
     !confirm(
-      "Download " +
-        (model_size === "compact"
-          ? "Qwen2.5 0.5B (about 400 MB)"
-          : "Qwen2.5 1.5B (about 1 GB)") +
-        " and the Grove Ollama runtime (about 2 GB)? This needs at least 13 GiB free space. If Ollama is already running locally, Grove will use it and may update the same tag.",
+      "Download " + (option ? option.textContent.trim() : model_size) +
+        " and, if needed, the Grove Ollama runtime (about 2 GB)? If Grove installs the runtime too, allow at least " +
+        (option?.dataset.disk || "13") + " GiB free in managed storage. An already running local Ollama service manages its own files and may update the same tag. Disk space does not increase RAM.",
     )
   )
     return;
@@ -1490,7 +1512,7 @@ function historyBubbles(turns, routing = []) {
       bubble.className = "bubble " + (index ? "" : "user");
       bubble.textContent = text;
       fragment.append(bubble);
-      if (index && routing?.[turn] && routingLabel(routing[turn])) fragment.append(make("div", routingLabel(routing[turn]), "routing-note"));
+      if (index && routing?.[turn] && routingLabel(routing[turn])) fragment.append(make("div", routingNote(routing[turn]), "routing-note"));
     });
   });
   return fragment;
@@ -1574,9 +1596,11 @@ async function run(action, text = "") {
     else if (action === "history" && latest) renderAutoProgress(latest);
     else if (auto) $("autoProgress").hidden = true;
     const route = d.route || (action === "history" && latest ? routingLabel(latest) : "");
+    const selection = (d.routing || (action === "history" ? latest : null))?.selection_reason;
     $("routeDetail").textContent = route
       ? "How Grove answered: " +
         route +
+        (typeof selection === "string" && selection ? " · " + selection : "") +
         (d.token_probability == null
           ? ""
           : `. Word-prediction score: ${(100 * d.token_probability).toFixed(1)}%. This does not measure whether an answer is correct.`)
@@ -1594,6 +1618,7 @@ async function run(action, text = "") {
     $("send").disabled = false;
     $("feed").setAttribute("aria-busy", "false");
     $("session").disabled = false;
+    updateChatBadge();
   }
 }
 $("releaseResident").onclick = async () => {

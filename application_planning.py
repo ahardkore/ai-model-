@@ -2,6 +2,8 @@
 import json
 import re
 
+from coding_skills import guidance as coding_guidance
+
 
 def validate_plan(data):
     from application_projects import validate_files
@@ -43,7 +45,7 @@ def propose(bot,model,kind,description):
             'Plan a small complete application, not implementation code. Use 1-16 unique portable relative file paths, '
             'each purpose <=240 characters, summary <=600 characters, 1-5 acceptance and limitation statements each <=300 characters. '
             'Include a README with launch instructions, dependency manifest if needed, and meaningful Python unittest tests. '
-            'Prefer Python standard-library CLI, utility or local-web projects. Do not select shell commands, install software or deploy.')
+            'Prefer Python standard-library CLI, utility or local-web projects. Do not select shell commands, install software or deploy. ' + coding_guidance('plan'))
     answer=bot._code_completion(model,location,policy,json.dumps(dict(kind=kind,description=description)),max_tokens=2048)
     if not isinstance(answer,str) or len(answer)>20000:raise ValueError('Model returned an oversized or invalid application plan')
     fenced=re.fullmatch(r'\s*```(?:json)?\s*\n(.*?)\n```\s*',answer,re.S|re.I)

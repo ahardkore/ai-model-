@@ -382,6 +382,16 @@ async function openCodingEditor() {
     const d = await apiRequest("codeInfo");
     $("codeRoot").textContent = "Project folder: " + d.root;
     $("codeTestInfo").textContent = d.test_detail;
+    if (Array.isArray(d.coding_skills) && d.coding_skills.length) {
+      const list = $("codeSkills");
+      list.replaceChildren();
+      for (const skill of d.coding_skills.slice(0, 12)) {
+        if (!skill || typeof skill.title !== "string" || typeof skill.description !== "string") continue;
+        const item = document.createElement("li");
+        item.textContent = skill.title + ": " + skill.description;
+        list.appendChild(item);
+      }
+    }
     codeTestReady = !!d.test_ready;
     codeEnabled = true;
     if (!codeProposals.length) await recoverCodeDrafts();

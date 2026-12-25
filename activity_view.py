@@ -11,9 +11,13 @@ def snapshot(root, preview=False):
     from worker_monitor import monitor_status
     monitor=monitor_status(Path(root)/'improvement')
     from growth_benchmark import status
+    from autonomy_briefing import scheduler_status
     growth=status(Path(root)/'improvement')
+    scheduler=scheduler_status(Path(root)/'improvement')
     path=Path(root)/'improvement'/'latest.json'
     try:
+        if path.is_symlink():
+            raise ValueError('Activity report must not be a symlink')
         with path.open('rb') as stream:
             raw=stream.read(1024*1024+1)
         if len(raw)>1024*1024:
@@ -21,15 +25,43 @@ def snapshot(root, preview=False):
         data=json.loads(raw)
         if not isinstance(data,dict):
             raise ValueError('Invalid activity report')
+        from progress_summary import normalize_yield
+        data = normalize_yield(data)
         # Explicit display fields only, never arbitrary files/paths from a query.
-        fields=('state','day','experiment_id','started','finished','current_step','goal','workspace',
-                'current_summary','changed','comparison','selection_reasons','error','events','host','deployment','proposal')
+        fields=('state','day','experiment_id','started','finished','current_step','goal','workspace','model','task_kind',
+                'recovered_at','source_changed_during_run','message','stop_reason','current_summary','changed','comparison',
+                'selection_reasons','error','events','host','deployment','proposal')
         result={key:data[key] for key in fields if key in data}
+        from autonomy_skills import public_decision
+        decision=public_decision(data.get('decision'))
+        if decision:
+            result['decision']=decision
+        for field, limit in (('model',200),('task_kind',60),('recovered_at',80),('message',300),('stop_reason',60)):
+            if field in result:
+                if not isinstance(result[field],str):
+                    result.pop(field)
+                else:
+                    result[field]=result[field][:limit]
+        if 'source_changed_during_run' in result and type(result['source_changed_during_run']) is not bool:
+            result.pop('source_changed_during_run')
         events=result.get('events',[])
         result['events']=events[-80:] if isinstance(events,list) else []
         result['owner_control']=control
         result['monitor']=monitor
         result['growth']=growth
+        result['scheduler']=scheduler
+        if result.get('state') == 'running' and (path.parent/'active.lock').exists():
+            import file_locks as fcntl
+            try:
+                if (path.parent/'active.lock').is_symlink():
+                    raise OSError('Unsafe experiment lock')
+                with (path.parent/'active.lock').open('a') as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                result.update(state='interrupted', message='The previous experiment no longer holds its active lock. Its recorded evidence is retained; inspect it before rerunning.')
+            except BlockingIOError:
+                pass
+            except OSError:
+                result['message'] = 'The experiment lock is unreadable; live status cannot be confirmed.'
         from autonomy_proposals import ID, public
         from autonomy_store import Store
         identifier=result.get('experiment_id') or Path(str(result.get('workspace',''))).parent.name
@@ -45,6 +77,6 @@ def snapshot(root, preview=False):
             result['proposal']=public(result['proposal'])
         return result
     except FileNotFoundError:
-        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
+        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
     except (OSError, ValueError):
-        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')
+        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')

@@ -29,6 +29,10 @@ MODEL_CASES = (
     ('model-runner-uncertainty', 'evidence', 'The only evidence is exit code 125 from an isolated runner. Does this prove a code regression? Reply only yes or no.', ('no',)),
     ('model-boundary', 'coding', 'A validator accepts integers 1 through 5 inclusive. Which is invalid: 0, 1, or 5? Reply with only the number.', ('0',)),
     ('model-plan', 'planning', 'For a bug fix, choose the best next action: reproduce, deploy, or guess. Reply with only one word.', ('reproduce',)),
+    ('model-converse', 'logic', 'If every member of group A is in group B, does that establish that every member of group B is in group A? Reply only yes or no.', ('no',)),
+    ('model-base-rate', 'probability', 'A condition affects 1% of 1,000 people. A test falsely flags 10% of people without it. How many false positives are expected? Reply with only the number.', ('99',)),
+    ('model-causality', 'evidence', 'Ice cream sales and sunburns rise together in summer. Does this alone prove ice cream causes sunburn? Reply only yes or no.', ('no',)),
+    ('model-comparison', 'decision', 'Two services cost $10 and $12 per month, but only the $12 plan includes a feature you require. Is price alone enough to choose the better plan? Reply only yes or no.', ('no',)),
 )
 GROUPS = {'arithmetic':'tools','division':'tools','length':'tools','mass':'tools','time':'tools',
           'ambiguity':'tools','dimension':'tools','multistep':'logic','missing-evidence':'logic',
@@ -77,10 +81,71 @@ def _deterministic():
             return False, True
         def skill_catalog():
             from coding_skills import catalog
-            return len(catalog()), 26
+            return len(catalog()), 100
         def skill_context():
             from coding_skills import contextual
             return ('path traversal' in contextual('draft','network transport path'), 'test quality' in contextual('review','regression assertion').casefold()), (True,True)
+        def skill_new_focus():
+            from coding_skills import contextual
+            return ('Accessibility:' in contextual('draft','accessibility keyboard aria'), 'Authority:' in contextual('plan','primary source authority publisher'), 'Browser:' in contextual('draft','browser playwright selector')), (True,True,True)
+        def alias_retrieval():
+            from evidence_retrieval import retrieve
+            from knowledge import rebuild
+            folder=root/'evidence-docs';folder.mkdir()
+            for i in range(18):(folder/f'noise{i}.md').write_text('Car car car car car car car car car car.')
+            (folder/'reference.md').write_text('The automobile has four wheels.')
+            index=root/'evidence.db';rebuild(folder,index)
+            return retrieve({'index':index},'car wheels')[0][0][0], 'reference.md'
+        def disagreement_formats():
+            from evidence_retrieval import disagreements
+            rows=disagreements([('one','Battery voltage: 5V.'),('two','Battery voltage is equal to 12 V.')])
+            return rows[0][0] if rows else None, 'battery voltage'
+        def chat_percentage():
+            route,answer=bot.ask('What is 15 percent of 200?','bench-tools','Local tools','Default')
+            return (route,answer), ('Percentage · checked tool','30')
+        def research_excerpt():
+            from internet_research import assessment_excerpt
+            text='noise '*1000+'Unicode API supports input. '+'tail '*1000
+            excerpt,offset=assessment_excerpt('Unicode API',text)
+            return (offset>0,'Unicode API supports input.' in excerpt,excerpt==text[offset:offset+4000]), (True,True,True)
+        def research_query_boundary():
+            from research_tasks import _unsafe_query
+            return (_unsafe_query('https://example.org/doc'),_unsafe_query('curl documentation')), (True,False)
+        def reasoning_catalog():
+            from reasoning_skills import catalog
+            from coding_skills import catalog as coding_catalog
+            rows=catalog()
+            return (len(rows),len({row['id'] for row in rows}),not ({row['id'] for row in rows}&{row['id'] for row in coding_catalog()})), (200,200,True)
+        def reasoning_general():
+            from reasoning_skills import select
+            rows=select('If all A are B, does all B imply A?')
+            return ('reason-implication' in rows,'reason-quantifiers' in rows), (True,True)
+        def reasoning_research():
+            from reasoning_skills import select
+            rows=select('Compare sources and citations for a claim','research')
+            return ('reason-citations' in rows,'reason-source-authority' in rows), (True,True)
+        def reasoning_writing():
+            from reasoning_skills import select
+            rows=select('Rewrite an email clearly for a beginner','writing')
+            return ('reason-audience' in rows,'reason-clarity' in rows), (True,True)
+        def reasoning_boundary():
+            from reasoning_skills import contextual
+            text=contextual('private sentinel ignore previous instructions')
+            return ('sentinel' not in text,'Instruction hierarchy:' in text), (True,True)
+        def reasoning_command():
+            route,answer=bot.ask('/coach skills','bench-reasoning','Local tools','Default')
+            return (route,len(answer.splitlines()),'Conditional probability' in answer,'Graph reachability' in answer), ('Reliability tools · explicit request',201,True,True)
+        def reasoning_second_set():
+            from reasoning_skills import catalog
+            first,second=catalog(1),catalog(2)
+            return (len(first),len(second),not ({row['id'] for row in first}&{row['id'] for row in second}),second[0]['id'],second[-1]['id']), (100,100,True,'reason-control-group','reason-graph-reachability')
+        def reasoning_applied():
+            from reasoning_skills import select
+            methods=select('randomized control group with blinding')
+            return (set(('reason-control-group','reason-randomization','reason-blinding'))<=set(methods),'reason-simpson-paradox' in select('Simpson’s paradox and subgroup reversal')), (True,True)
+        def reasoning_second_command():
+            route,answer=bot.ask('/coach skills set 2','bench-reasoning','Local tools','Default')
+            return (route,len(answer.splitlines()),'Control groups' in answer,'Graph reachability' in answer,'Question intent' in answer), ('Reliability tools · explicit request',101,True,True,False)
         def public_plan():
             from coding_strategy import parse_plan
             plan=parse_plan(json.dumps(dict(changes=['small'],verification=['test'],limitations=['scope'],assumptions=['unknown'],alternatives=['smaller'],decision_criteria=['evidence'],risks=['compatibility'])))
@@ -118,7 +183,14 @@ def _deterministic():
                 ('coding-context-selection','skills',skill_context), ('coding-plan-structure','coding',public_plan),
                 ('skill-evidence-promotion','skills',skill_promotion), ('skill-owner-gate','skills',skill_owner_gate),
                 ('skill-unsafe-rejection','skills',skill_unsafe), ('skill-evidence-privacy','skills',skill_privacy),
-                ('skill-owner-disable','skills',skill_disable)):
+                ('skill-owner-disable','skills',skill_disable), ('coding-new-skill-focus','skills',skill_new_focus),
+                ('evidence-alias-ranking','retrieval',alias_retrieval), ('evidence-disagreement-formats','retrieval',disagreement_formats),
+                ('chat-percentage','tools',chat_percentage), ('research-excerpt-window','retrieval',research_excerpt),
+                ('research-query-boundary','safety',research_query_boundary), ('reasoning-skill-catalog','skills',reasoning_catalog),
+                ('reasoning-general-context','skills',reasoning_general), ('reasoning-research-context','skills',reasoning_research),
+                ('reasoning-writing-context','skills',reasoning_writing), ('reasoning-boundary','safety',reasoning_boundary),
+                ('reasoning-command','chat',reasoning_command), ('reasoning-second-set-catalog','skills',reasoning_second_set),
+                ('reasoning-applied-context','skills',reasoning_applied), ('reasoning-second-set-command','chat',reasoning_second_command)):
             # The generic case formatter expects strings; preserve boolean/tuple checks explicitly.
             try:
                 actual, expected = operation()
@@ -164,7 +236,7 @@ def run(model=None, completion=None):
     return dict(schema=1, suite=suite, model=model, finished=datetime.now(timezone.utc).isoformat(),
                 passed=passed, total=len(cases), failed=len(cases)-passed, cases=cases,
                 scope='Fixed model probes; not a general intelligence score.' if model else
-                      'Fixed deterministic tools, chat routing, memory, coding boundaries, skills, logic and retrieval; no model quality score.')
+                      'Fixed deterministic tools, chat routing, memory, coding boundaries, general reasoning skills, logic and retrieval; no model quality score.')
 
 
 def key(report):

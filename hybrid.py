@@ -24,16 +24,22 @@ def direct(phrase,numbers):
 
 
 def evidence(hits,question,limit=320):
-    """Prefer the shortest sentence with the most matching content words."""
+    """Prefer covered content words, then direct wording and shorter sentences."""
+    from evidence_retrieval import matches, terms as evidence_terms
     terms=set(re.findall(r'\w+',question.casefold()))-set('a the how is it in what does where why are on of to for i my'.split())
+    meaningful=evidence_terms(question) if question and len(question)<=2000 else []
     ranked=[]
     for source,body in hits:
         for sentence in re.split(r'(?<=[.!?])\s+|\n+',body):
             if sentence.strip():
                 overlap=terms.intersection(re.findall(r'\w+',sentence.casefold()))
-                ranked.append((-len(overlap),len(sentence),source,sentence))
+                matched=matches(meaningful,sentence)[0]
+                ranked.append((-len(matched),-len(overlap),len(sentence),source,sentence))
+    ranked.sort()
+    if meaningful and any(-row[0]==len(meaningful) for row in ranked):
+        ranked=[row for row in ranked if -row[0]==len(meaningful)]
     lines=[]
-    for _,_,source,sentence in sorted(ranked):
+    for _,_,_,source,sentence in ranked:
         item=f'[{source}] {sentence[:limit]}'
         if item not in lines:
             lines.append(item)

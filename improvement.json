@@ -34,6 +34,9 @@
   "max_attempts": 2,
   "evidence_workflow": true,
   "benchmark_repetitions": 3,
+  "resume_checkpoints": true,
+  "retry_transient": true,
+  "preflight_budgets": true,
   "skill_growth": true,
   "skill_suggestions": true,
   "proposal_pr": {"enabled": false}

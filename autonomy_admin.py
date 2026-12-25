@@ -84,8 +84,9 @@ def main():
             result=Store(args.state).rows('regression')
         elif args.command=='skills':
             from coding_skills import catalog
+            from reasoning_skills import catalog as reasoning_catalog
             from skill_growth import snapshot
-            result=dict(snapshot(args.state),catalog=catalog())
+            result=dict(snapshot(args.state),catalog=catalog(),reasoning_catalog=reasoning_catalog())
         elif args.command=='review-skill':
             from skill_growth import review as review_skill
             result=review_skill(args.state,args.skill_id,args.decision)

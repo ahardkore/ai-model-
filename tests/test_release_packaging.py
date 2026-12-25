@@ -23,6 +23,8 @@ class ReleasePackaging(unittest.TestCase):
         names={name for _,name in BUILDER.release_files(ROOT)}
         for required in ('research_runtime_setup.py','web_access.py','web_documents.py','web_document_worker.py','browser_access.py','browser_worker.py','research_tasks.py','internet_research.py','dashboard_research.py','web/research.js','application_cli.py','application_planning.py','project_dependencies.py','web/applications.js','dashboard.py','grove_update.py','web/activity.js','web/autonomy_settings.js',
                          'web/dashboard.css','web/chat_routing.js','chat_routing.py','improvement.json','geo32.py','releases/v0.32/atlas.json',
+                         'autonomy_checkpoint.py','autonomy_diagnostics.py','autonomy_evidence.py','autonomy_policy.py','autonomy_workflows.py',
+                         'docs/BOUNDED_AUTONOMY.md','reasoning_skills.py','reasoning_skills_applied.py',
                          'file_locks.py','autonomy_admin.py','autonomy_proposals.py','growth_benchmark.py','cluster_worker.py','cluster_history.py','book_job_worker.py',
                          'training_data_worker.py','index_job_worker.py','analysis_job_worker.py','evaluation_job_worker.py','chat_model_worker.py',
                          'studio_train.py','peripheral_process.py','worker_queue.py','countries.json','evaluation.jsonl','example.txt','conversations.jsonl',

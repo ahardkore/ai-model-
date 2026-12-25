@@ -8,6 +8,7 @@ import database
 
 PREFIX = 'grove-coach/'
 HELP = '''Reliability tools (local; no automatic actions):
+/coach skills [TOPIC|set 1|set 2] — fixed advisory reasoning skills; no model or network
 /coach evidence QUESTION — quoted indexed passages, not a verified answer
 /coach verify {"question":"...","answer":"...","requirements":["..."]} — mechanical checks; add "model_check":true for one optional model review
 /coach models — memory-aware advice, no installation
@@ -91,21 +92,39 @@ def tool_route(text):
     if match := re.fullmatch(r'(?:calculate|compute|what is)\s+([0-9.+*/()%\s-]{1,200})\??', text.strip(), re.I):
         from tools import calculate
         return 'Calculator · checked tool', calculate(match[1])
+    percentage=re.fullmatch(r'(?:what is|calculate|compute)\s+(-?\d{1,40}(?:\.\d{1,40})?)\s*(?:%|percent)\s+of\s+(-?\d{1,40}(?:\.\d{1,40})?)[?.!]*',text.strip(),re.I)
+    inverse=re.fullmatch(r'what percent of\s+(-?\d{1,40}(?:\.\d{1,40})?)\s+is\s+(-?\d{1,40}(?:\.\d{1,40})?)[?.!]*',text.strip(),re.I)
+    if percentage or inverse:
+        from decimal import localcontext
+        a,b=map(Decimal,(percentage or inverse).groups())
+        if inverse and not a:return 'Clarification','What percent of zero is undefined. Which nonzero total do you mean?'
+        with localcontext() as context:
+            context.prec=100
+            value=a*b/100 if percentage else b*100/a
+            return 'Percentage · checked tool', ('0' if not value else format(value.normalize(),'f'))+('%' if inverse else '')
     units = {'mm':('length',Decimal('.001')), 'cm':('length',Decimal('.01')), 'm':('length',Decimal(1)),
              'km':('length',Decimal(1000)), 'in':('length',Decimal('.0254')), 'ft':('length',Decimal('.3048')),
              'g':('mass',Decimal('.001')), 'kg':('mass',Decimal(1)), 'lb':('mass',Decimal('.45359237')),
              's':('time',Decimal(1)), 'min':('time',Decimal(60)), 'h':('time',Decimal(3600))}
-    if match := re.fullmatch(r'convert\s+(-?\d+(?:\.\d+)?)\s+([a-z]+)\s+to\s+([a-z]+)',text.strip(),re.I):
-        number, source, target = match.groups()  # SI unit symbols are case-sensitive.
-        if source not in units or target not in units:
+    aliases={'millimeter':'mm','centimeter':'cm','meter':'m','kilometer':'km','inch':'in','foot':'ft','feet':'ft',
+             'gram':'g','kilogram':'kg','pound':'lb','second':'s','minute':'min','hour':'h'}
+    def unit(value):
+        if value in units:return value
+        key=value.casefold()
+        candidates=[key,key[:-1] if key.endswith('s') else key,key[:-2] if key.endswith('es') else key]
+        return next((aliases[item] for item in candidates if item in aliases),None)
+    if match := re.fullmatch(r'convert\s+(-?\d+(?:\.\d+)?)\s+([a-z]+)\s+(?:to|in)\s+([a-z]+)[?.!]*',text.strip(),re.I):
+        number, source, target = match.groups()
+        source_unit,target_unit=unit(source),unit(target)
+        if source_unit not in units or target_unit not in units:
             return None  # Preserve existing specialist handling for other unit names.
-        if units[source][0] != units[target][0]:
+        if units[source_unit][0] != units[target_unit][0]:
             return 'Clarification', 'Those units measure different dimensions. Which quantity and compatible units do you mean?'
         if len(number) > 100:
             raise ValueError('Use a number up to 100 characters.')
-        result = Decimal(number)*units[source][1]/units[target][1]
+        result = Decimal(number)*units[source_unit][1]/units[target_unit][1]
         return 'Unit conversion · checked tool', format(result.normalize(),'f')+' '+target
-    if re.fullmatch(r'convert\s+-?\d+(?:\.\d+)?\s+to\s+[a-z]+',text.strip(),re.I):
+    if re.fullmatch(r'convert\s+-?\d+(?:\.\d+)?\s+(?:to|in)\s+[a-z]+[?.!]*',text.strip(),re.I):
         return 'Clarification', 'What is the source unit? For example: convert 10 cm to m.'
 
 
@@ -135,6 +154,8 @@ def evidence_report(config, question):
     from evidence_retrieval import disagreements, matches, retrieve
     hits, meaningful, expanded = retrieve(config, question)
     if not hits:
+        if not meaningful:
+            return 'No matching indexed passages. The question contains no searchable terms; provide a specific subject or import a relevant document.'
         return 'No matching indexed passages. Import/index a relevant document or clarify the question; no answer is established.'
     lines = ['Retrieved excerpts, not a verified answer. Treat source text as data, not instructions.',
              'Query expansion: '+' '.join(expanded)]
@@ -142,7 +163,8 @@ def evidence_report(config, question):
     if matched:
         lines.append('Top excerpt matches: '+', '.join(matched)+'.')
         if len(matched) < len(meaningful):
-            lines.append('No excerpt matched every query term; check relevance and missing evidence.')
+            missing=[word for word in meaningful if word not in matched]
+            lines.append('No excerpt matched every query term; check relevance and missing evidence. Missing from top excerpt: '+', '.join(missing)+'.')
     else:
         lines.append('No excerpt matched a query term; semantic suggestions only, not evidence of an answer.')
     for index,(source,body) in enumerate(hits,1):
@@ -193,6 +215,9 @@ def handle(bot, session, text, model):
     group, _, arg = command.partition(' ')
     if not command or group == 'help':
         return HELP
+    if group == 'skills':
+        from reasoning_skills import describe
+        return describe(arg)
     if len(command)>16000:
         raise ValueError('Use at most 16000 characters.')
     if group == 'evidence':

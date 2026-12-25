@@ -102,8 +102,12 @@ def summarize(stage, title, detail='', result=None, state=None, stop_reason=None
     if stage == 'complete':
         endings = {
             'needs_permission': ('The proposed impact needs owner review; drafting stopped without granting permission.', 'Review or narrow the task. Destructive host administration is not available through cluster jobs.'),
-            'paused': ('The owner paused autonomous work; no additional step was started after the pause checkpoint.', 'Wait for the owner to allow autonomous work, then start a fresh experiment.'),
-            'yielded': ('Idle work yielded at a checkpoint; no additional step was started.', 'A later invocation starts fresh, subject to idle settings and the daily launch budget.'),
+            'paused': ('The owner paused autonomous work; no additional step was started after the pause checkpoint.', 'Allow work, then use --resume-experiment to continue matching evidence or start fresh explicitly.'),
+            'yielded': ('Idle work yielded at a checkpoint; no additional step was started.', 'A later idle invocation resumes matching checkpoints by default; a manual invocation starts fresh unless explicitly resumed.'),
+            'flaky_tests': ('Mixed ordinary outcomes were observed; this is not stable evidence.', 'Inspect the flaky tests and runner before relying on this comparison.'),
+            'heldout_failed': ('The candidate did not pass the owner-selected held-out suite.', 'Inspect the isolated held-out evidence; do not treat this as an improvement.'),
+            'acceptance_failed': ('Owner-selected acceptance or workflow checks did not pass.', 'Inspect the recorded requirements and static issues.'),
+            'reference_conflict': ('Selected reference files changed in the development workspace.', 'Do not trust this candidate; restore immutable references and rerun.'),
             'no_change': ('No net source change is being proposed.', 'Keep the baseline and consult the next scheduled task.'),
             'error': ('The experiment reported an error; no automatic deployment occurred.', 'Inspect the error and retained workspace before retrying.'),
             'no_tests': ('No Python unittest tests were discovered; this is not a passing result or a code regression.', 'Select an explicit test scope and rerun; inspect the saved runner output.'),
@@ -115,13 +119,13 @@ def summarize(stage, title, detail='', result=None, state=None, stop_reason=None
             'awaiting_review': ('A development candidate passed the selected tests and awaits review.', 'Review the diff and run broader tests; deployment still requires your approval.'),
         }
         if state == 'paused' and stop_reason == 'owner_control_unavailable':
-            endings['paused'] = ('Owner controls could not be read; autonomous work stopped rather than assuming it was allowed.', 'Set Pause or Resume explicitly to restore owner controls; then start a fresh experiment.')
+            endings['paused'] = ('Owner controls could not be read; autonomous work stopped rather than assuming it was allowed.', 'Set Pause or Resume explicitly to restore owner controls; then inspect and resume matching evidence or start fresh.')
         if state == 'yielded':
             reasons = {
-                'waiting_for_idle': ('Dashboard activity returned; idle work yielded at a checkpoint. No additional step was started.', 'Wait for dashboard inactivity; a later idle launch starts fresh within the daily budget.'),
-                'disabled': ('Idle work was disabled; no additional step was started after the checkpoint.', 'Re-enable idle work in Settings if desired; a later launch starts fresh.'),
-                'activity_unavailable': ('Dashboard inactivity could not be confirmed; idle work yielded at a checkpoint.', 'Interact with Grove to restore its activity marker; inspect local state if it remains unavailable. A later launch starts fresh.'),
-                'idle_conditions': ('An older report records an idle yield, but does not reliably distinguish user activity, disabled settings and unconfirmed inactivity.', 'Check current idle settings and dashboard activity; a later invocation starts fresh.'),
+                'waiting_for_idle': ('Dashboard activity returned; idle work yielded at a checkpoint. No additional step was started.', 'Wait for dashboard inactivity; a later idle launch resumes matching evidence within the daily budget.'),
+                'disabled': ('Idle work was disabled; no additional step was started after the checkpoint.', 'Re-enable idle work in Settings if desired; a later launch resumes matching evidence.'),
+                'activity_unavailable': ('Dashboard inactivity could not be confirmed; idle work yielded at a checkpoint.', 'Interact with Grove to restore its activity marker; inspect local state if it remains unavailable. A later launch resumes matching evidence.'),
+                'idle_conditions': ('An older report records an idle yield, but does not reliably distinguish user activity, disabled settings and unconfirmed inactivity.', 'Check current idle settings and dashboard activity; older reports without checkpoints start fresh.'),
             }
             if stop_reason in reasons:
                 endings['yielded'] = reasons[stop_reason]

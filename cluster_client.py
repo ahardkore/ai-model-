@@ -293,6 +293,15 @@ class RemoteTests:
     def set_requirements(self,requirements):
         self.requirements=requirements
 
+    def restore_environment(self,identity):
+        if not isinstance(identity,dict):return
+        if identity.get('worker'):
+            self.worker=next((row for row in self.cluster.workers if row.get('id')==identity['worker']),None)
+            if self.worker is None:raise ValueError('Previous test worker is no longer registered; start a fresh experiment.')
+        if identity.get('image_id'):
+            if not re.fullmatch(r'sha256:[a-f0-9]{64}',identity['image_id']):raise ValueError('Previous worker test image identity is invalid.')
+            self.image_id=identity['image_id']
+
     def __call__(self,workspace):
         checkpoint(self.cluster.state)
         if self.worker is None:self.worker=self.cluster.choose('tests',requirements=self.requirements)

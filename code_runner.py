@@ -204,8 +204,12 @@ def run_tests(workspace, drafts=None, *, image_id=None):
                 status = process.wait(timeout=5)
             finally:
                 process.stdout.close()
-        return {'command': invocation, 'status': status, 'output': output.decode('utf-8', errors='replace'),
+        output_text=output.decode('utf-8',errors='replace')
+        result={'command': invocation, 'status': status, 'output': output_text,
                 'draft_files': sorted(drafts),
                 'environment': {'image_id':image if image.startswith('sha256:') else None,
                                 'image':image,'network':'none','runner':'grove-isolated-unittest-v1'},
                 'message': reason or ('Tests finished successfully.' if status == 0 else 'Tests failed or the container could not start.')}
+        if status==125 and 'cannot connect to the docker daemon' in output_text.casefold() and not reason:
+            result['retryable']=True
+        return result

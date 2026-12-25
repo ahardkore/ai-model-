@@ -92,27 +92,52 @@ def read_bytes(url,*,headers=None,redirects=3):
 
 class Article(HTMLParser):
     def __init__(self):
-        super().__init__(convert_charrefs=True);self.skip=0;self.title=False;self.titles=[];self.parts=[];self.links=[]
+        super().__init__(convert_charrefs=True);self.skip=0;self.title=False;self.titles=[];self.headings=[];self.heading=False
+        self.parts=[];self.main=[];self.article=[];self.main_depth=0;self.article_depth=0
+        self.links=[];self.main_links=[];self.article_links=[]
     def handle_starttag(self,tag,attributes):
         if tag in ('script','style','noscript','template'):self.skip+=1
+        if self.skip:return
         if tag=='title':self.title=True
-        if tag=='a' and len(self.links)<30:
+        if tag=='main':self.main_depth+=1
+        if tag=='article':self.article_depth+=1
+        if tag=='h1' and len(self.headings)<3:self.heading=True
+        if tag=='a':
             href=dict(attributes).get('href')
-            if href:self.links.append(href)
-        if tag in ('p','div','br','li','h1','h2','h3','pre','tr'):self.parts.append('\n')
+            if href:
+                if len(self.links)<60:self.links.append(href)
+                if self.main_depth and len(self.main_links)<30:self.main_links.append(href)
+                if self.article_depth and len(self.article_links)<30:self.article_links.append(href)
+        if tag in ('p','div','br','li','h1','h2','h3','pre','tr','section','article','main'):
+            self.parts.append('\n')
+            if self.main_depth:self.main.append('\n')
+            if self.article_depth:self.article.append('\n')
     def handle_endtag(self,tag):
-        if tag in ('script','style','noscript','template'):self.skip=max(0,self.skip-1)
+        if tag in ('script','style','noscript','template'):self.skip=max(0,self.skip-1);return
+        if self.skip:return
         if tag=='title':self.title=False
+        if tag=='h1':self.heading=False
+        if tag=='main':self.main_depth=max(0,self.main_depth-1)
+        if tag=='article':self.article_depth=max(0,self.article_depth-1)
     def handle_data(self,data):
-        if not self.skip:
-            self.parts.append(data)
-            if self.title:self.titles.append(data)
+        if self.skip:return
+        self.parts.append(data)
+        if self.main_depth:self.main.append(data)
+        if self.article_depth:self.article.append(data)
+        if self.title and len(self.titles)<3:self.titles.append(data[:300])
+        if self.heading and len(self.headings)<3:self.headings.append(data[:300])
+    def content(self):
+        def clean(parts):return re.sub(r'\n{3,}','\n\n',''.join(parts)).strip()
+        main,article,all_text=clean(self.main),clean(self.article),clean(self.parts)
+        return main if len(main)>=80 else article if len(article)>=80 else all_text
+    def preferred_links(self):
+        return list(dict.fromkeys(self.main_links+self.article_links+self.links))[:30]
 
 
 def read_page(url):
     result=read_bytes(url)
     mime=result['content_type'].split(';')[0].strip().lower()
-    raw=result.pop('body')
+    raw=result.pop('body');javascript_hint=False
     if mime in ('application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document'):
         from web_documents import extract
         parsed=extract(raw,'pdf' if mime=='application/pdf' else 'docx')
@@ -126,41 +151,45 @@ def read_page(url):
         title=result['url'];links=[];document=None
         if mime in ('text/html','application/xhtml+xml'):
             parser=Article();parser.feed(text)
-            text=re.sub(r'\n{3,}','\n\n',''.join(parser.parts)).strip();title=' '.join(parser.titles)[:300] or title
-            for href in parser.links:
+            javascript_hint=any(re.search(r'\b(?:enable javascript|javascript is required|requires javascript)\b',part,re.I) for part in re.findall(r'<noscript\b[^>]*>(.*?)</noscript>',text,re.I|re.S))
+            text=parser.content();title=' '.join(parser.titles)[:300] or ' '.join(parser.headings)[:300] or title
+            for href in parser.preferred_links():
                 try:target=public_url(urljoin(result['url'],href))
                 except ValueError:continue
                 if target not in links:links.append(target)
     else:raise ValueError('Unsupported document type; use HTML, text, PDF or DOCX')
-    return dict(kind='web',title=title,url=result['url'],version=hashlib.sha256(raw).hexdigest(),
-                text=text[:MAX_TEXT],truncated=len(text)>MAX_TEXT or bool(document and document['limited']),
-                source_role='public web document; authority and freshness require assessment',links=links,
-                document=document,etag=result['etag'],last_modified=result['last_modified'])
+    data=dict(kind='web',title=title,url=result['url'],version=hashlib.sha256(raw).hexdigest(),
+              text=text[:MAX_TEXT],truncated=len(text)>MAX_TEXT or bool(document and document['limited']),
+              source_role='public web document; authority and freshness require assessment',links=links,
+              document=document,etag=result['etag'],last_modified=result['last_modified'])
+    if javascript_hint:data['javascript_required']=True
+    return data
 
 
 class SearchResults(HTMLParser):
     """Parse the keyless engine's result anchors, never execute returned markup."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.rows=[];self.current=None;self.in_title=False;self.in_snippet=False
+        self.rows=[];self.current=None;self.title_tag=None;self.snippet_tag=None
     def handle_starttag(self,tag,attrs):
         attrs=dict(attrs);classes=attrs.get('class','').split()
-        if tag=='a' and 'result__a' in classes:
+        if tag=='a' and {'result__a','result-link'}.intersection(classes):
             href=urljoin('https://html.duckduckgo.com',attrs.get('href',''))
             parts=urlsplit(href)
-            if parts.hostname in ('duckduckgo.com','html.duckduckgo.com'):
+            if parts.hostname in ('duckduckgo.com','html.duckduckgo.com','www.duckduckgo.com','links.duckduckgo.com'):
                 href=parse_qs(parts.query).get('uddg',[''])[0]
             try:href=public_url(href)
-            except ValueError:self.current=None;return
-            self.current=dict(title='',url=href,snippet='');self.rows.append(self.current);self.in_title=True
-        if 'result__snippet' in classes:self.in_snippet=True
+            except ValueError:self.current=None;self.title_tag=None;return
+            self.current=dict(title='',url=href,snippet='');self.rows.append(self.current);self.title_tag=tag;self.snippet_tag=None
+        elif self.current is not None and {'result__snippet','result-snippet'}.intersection(classes):
+            self.snippet_tag=tag
     def handle_endtag(self,tag):
-        if tag=='a':self.in_title=False;self.in_snippet=False
-        if tag=='div':self.in_snippet=False
+        if tag==self.title_tag:self.title_tag=None
+        if tag==self.snippet_tag:self.snippet_tag=None
     def handle_data(self,data):
         if self.current is not None:
-            if self.in_title:self.current['title']=(self.current['title']+data)[:300]
-            elif self.in_snippet:self.current['snippet']=(self.current['snippet']+data)[:1000]
+            if self.title_tag:self.current['title']=(self.current['title']+data)[:300]
+            elif self.snippet_tag:self.current['snippet']=(self.current['snippet']+data)[:1000]
 
 
 def builtin_search(query):
@@ -169,7 +198,7 @@ def builtin_search(query):
     rows=[];seen=set()
     for row in parser.rows:
         if row['url'] not in seen:
-            seen.add(row['url']);rows.append(row)
+            seen.add(row['url']);rows.append(dict(title=' '.join(row['title'].split()),url=row['url'],snippet=' '.join(row['snippet'].split())))
         if len(rows)==5:break
     if not rows:
         raise ValueError('Built-in search returned no readable results (no matches, rate limit or challenge). Try another query or configure Brave/SearXNG.')
@@ -181,6 +210,7 @@ def search(query,config):
     from internet_research import enabled
     enabled(config)
     if not isinstance(query,str) or not query.strip() or len(query)>400:raise ValueError('Enter a search query up to 400 characters')
+    query=' '.join(query.split())
     options=config['internet'].get('search',{})
     if not isinstance(options,dict):raise ValueError('Configure an internet.search provider')
     provider=options.get('provider') or 'duckduckgo'
@@ -202,12 +232,16 @@ def search(query,config):
     web=data.get('web',{})
     rows=web.get('results',[]) if provider=='brave' and isinstance(web,dict) else data.get('results',[]) if provider=='searxng' else []
     if not isinstance(rows,list):raise ValueError('Search provider returned invalid results')
-    results=[]
+    results=[];seen=set()
     for row in rows[:20]:
         if not isinstance(row,dict):continue
         try:target=public_url(row.get('url'))
         except ValueError:continue
-        results.append(dict(title=str(row.get('title',''))[:300],url=target,snippet=str(row.get('description',row.get('content','')))[:1000]))
+        if target in seen:continue
+        seen.add(target)
+        title=row.get('title');snippet=row.get('description') or row.get('content')
+        results.append(dict(title=' '.join(title.split())[:300] if isinstance(title,str) else '',url=target,
+                            snippet=' '.join(snippet.split())[:1000] if isinstance(snippet,str) else ''))
         if len(results)==5:break
     return dict(query=query,provider=provider,results=results,status='search_results_not_verified',
                 limitation='Search snippets are discovery aids, not independent verification; open the underlying sources.')

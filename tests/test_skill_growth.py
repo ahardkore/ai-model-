@@ -30,7 +30,7 @@ class SkillGrowth(unittest.TestCase):
         self.root=Path(self.temp.name)/'state'
 
     def test_absent_state_is_read_only_and_catalog_is_bounded(self):
-        self.assertEqual(snapshot(self.root),dict(fixed=26,active=0,proposed=0,skills=[]))
+        self.assertEqual(snapshot(self.root),dict(fixed=300,coding_fixed=100,reasoning_fixed=200,active=0,proposed=0,skills=[]))
         self.assertEqual(active(self.root),[])
         self.assertFalse((self.root/'autonomy.sqlite3').exists())
 

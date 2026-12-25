@@ -10,7 +10,10 @@ def handle_skills(req, root, bot, preview=False):
     if preview:
         raise ValueError('Skill growth and owner review are local-only in shared preview.')
     action=req['action']
-    if action=='skillInfo':return snapshot(root)
+    if action=='skillInfo':
+        from coding_skills import catalog
+        from reasoning_skills import catalog as reasoning_catalog
+        return dict(snapshot(root),catalog=catalog(),reasoning_catalog=reasoning_catalog())
     if action=='skillReview':return dict(skill=review(root,req['skill'],req['decision']))
     if action!='skillSuggest':raise ValueError('Unknown skill action.')
     path=Path(root)/'latest.json'

@@ -35,6 +35,8 @@ def snapshot(root, preview=False):
                 'recovered_at','source_changed_during_run','message','stop_reason','current_summary','changed','comparison',
                 'selection_reasons','error','events','host','deployment','proposal')
         result={key:data[key] for key in fields if key in data}
+        from autonomy_evidence import public_fields
+        result.update(public_fields(data))
         from autonomy_skills import public_decision
         decision=public_decision(data.get('decision'))
         if decision:

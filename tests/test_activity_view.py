@@ -80,7 +80,7 @@ class Activity(unittest.TestCase):
             root=Path(folder);state=root/'improvement'
             learn(state,dict(experiment_id='2026-12-20-'+'a'*12,day='2026-12-20',state='no_reproduction',error='private output'))
             data=snapshot(root)
-            self.assertEqual(data['skills']['fixed'],26);self.assertEqual(data['skills']['proposed'],1)
+            self.assertEqual(data['skills']['fixed'],300);self.assertEqual(data['skills']['coding_fixed'],100);self.assertEqual(data['skills']['reasoning_fixed'],200);self.assertEqual(data['skills']['proposed'],1)
             self.assertEqual(data['skills']['skills'][0]['id'],'learned-reproduction-first')
             self.assertNotIn('private output',json.dumps(data))
 

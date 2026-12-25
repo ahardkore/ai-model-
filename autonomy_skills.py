@@ -123,8 +123,8 @@ def test_signal(result):
     if type(status) is int:
         signal['status'] = status
     if kind in ('assertion_failure','test_failure','test_error','dependency_or_import') and recognized and evidence:
-        identity = kind+'\n'+'\n'.join(evidence[:2])
-        signal['signature'] = hashlib.sha256(identity.encode('utf8')).hexdigest()[:20]
+        from autonomy_evidence import failure_signature
+        signal['signature'] = failure_signature(kind,evidence)
     return signal
 
 
@@ -176,6 +176,12 @@ def decision_state(value):
     reason = value.get('reason')
     if not isinstance(reason, str):
         return None
+    if reason.startswith('flaky_') or reason == 'flaky_tests':
+        return 'flaky_tests'
+    if reason == 'heldout_failed':
+        return 'heldout_failed'
+    if reason == 'acceptance_failed':
+        return 'acceptance_failed'
     if reason.endswith('_no_tests'):
         return 'no_tests'
     if reason.endswith(('_runner_timeout','_runner_error')):
@@ -283,11 +289,15 @@ def final_decision(value, state, stop_reason=None):
         'error': 'The experiment reported an error; inspect the retained evidence before retrying.',
         'budget_exhausted': 'The resource budget was exhausted; this is not evidence of a model or code failure.',
         'no_reproduction': 'No ordinary baseline regression was observed; no correction was drafted.',
+        'flaky_tests': 'Mixed ordinary outcomes were observed; inspect flaky tests before relying on this evidence.',
+        'heldout_failed': 'The candidate did not pass the owner-selected held-out suite; inspect the isolated evidence.',
+        'acceptance_failed': 'Owner acceptance checks did not pass; inspect the explicit requirements.',
         'no_tests': 'No Python unittest tests were discovered; restore an explicit test scope before relying on this result.',
         'runner_error': 'The isolated runner could not produce usable evidence; inspect Docker or the registered worker before retrying.',
         'incomplete_evidence': 'The runner did not return usable evidence; inspect the recorded output before retrying.',
         'needs_permission': 'Possible consequential impact needs owner review; no permission was granted.',
         'source_conflict': 'Selected source changed during the experiment; rerun against current source before reviewing it.',
+        'reference_conflict': 'Selected reference files changed in the development workspace; do not trust this candidate.',
         'review_changes_requested': 'Independent review or reproduction did not approve the candidate; inspect the recorded evidence.',
         'paused': 'The owner paused or controls were unavailable; no additional step was started after the checkpoint.',
         'yielded': 'Idle work yielded at a checkpoint; no additional step was started and evidence is retained.',

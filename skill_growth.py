@@ -85,7 +85,8 @@ def candidate(value):
     if re.search(r'\b(?:run|execute|invoke|start|open|contact|send|upload|download|install|deploy|merge|push|delete|erase|remove|grant)\s+(?:(?:a|the|any|all|arbitrary|remote|host|external|owner)\s+){0,3}(?:shell|commands?|network|services?|production|dependencies|packages|credentials|secrets|files|data|permissions|controls|approval)\b',text):
         raise ValueError('Skills cannot direct commands, network access or deployment.')
     from coding_skills import _SKILLS
-    if any(result['guidance'].casefold()==value[2].casefold() or result['title'].casefold()==value[0].casefold() for value in _SKILLS.values()):
+    from reasoning_skills import _SKILLS as _REASONING
+    if any(result['guidance'].casefold()==value[2].casefold() or result['title'].casefold()==value[0].casefold() for value in (*_SKILLS.values(),*_REASONING.values())):
         raise ValueError('This duplicates an existing fixed skill; use a distinct lesson.')
     return result
 
@@ -217,10 +218,12 @@ def active(root, stage=None):
 
 def snapshot(root):
     from coding_skills import catalog
+    from reasoning_skills import catalog as reasoning_catalog
+    coding,reasoning=len(catalog()),len(reasoning_catalog())
     rows=_store(root,readonly=True).rows(CATEGORY,1000)
     public=[_public(row) for row in rows if isinstance(row,dict) and isinstance(row.get('id'),str)]
     public.sort(key=lambda row:row['id'])
-    return dict(fixed=len(catalog()),active=sum(row.get('status')=='active' for row in public),
+    return dict(fixed=coding+reasoning,coding_fixed=coding,reasoning_fixed=reasoning,active=sum(row.get('status')=='active' for row in public),
                 proposed=sum(row.get('status')=='proposed' for row in public),skills=public[:LIMIT])
 
 

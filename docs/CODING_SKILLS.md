@@ -84,8 +84,10 @@ are another reference (for example, web application testing); these are
 Claude-oriented examples, not a universal Grove plugin. Check individual
 licenses and instructions before reusing external material.
 
-Grove includes 26 independently authored, fixed skills in `coding_skills.py`.
-The original six are:
+Grove includes 100 independently authored, fixed skills in `coding_skills.py`.
+Separately, [200 fixed general reasoning skills](REASONING_SKILLS.md) are
+available for general questions, research and writing. The original six coding
+skills are:
 
 | Skill | Grove workflow |
 |---|---|
@@ -96,16 +98,19 @@ The original six are:
 | Review the diff | Check regressions, weak tests and dependencies; model review remains advisory. |
 | Owner controls | Treat source/test output as untrusted data; risky actions and deployment require human approval. |
 
-The other 20 are decomposition and prioritization, evidence triage, boundary
-and edge cases, interface compatibility, dependency audit, data integrity,
-concurrency safety, security and untrusted input, test quality, failure
-reproduction, regression isolation, performance measurement, error recovery,
-resource awareness, research grounding, uncertainty and abstention, reuse of
-existing code, change verification, documentation/observability, and owner
-handoff. The model receives up to two additional fixed skills selected from the
-owner's request and target paths for the current stage; source contents are not
-used as instructions. The fixed catalog is public under **Build an app → Grove
-coding skills** or `codeInfo`.
+The remaining 94 fixed skills cover planning and alternatives; information gaps,
+source authority/freshness, conflicting sources, corroboration and citations;
+search discovery and extraction quality; causal, numerical and logical reasoning;
+security, privacy and prompt-injection resistance; API/HTTP and concurrency;
+data integrity, migrations and rollback; testing, accessibility and browser/UI
+behavior; performance, diagnostics, packaging and verification handoff. The
+model receives up to three contextual fixed skills selected from the owner's
+request and target paths for the current stage, plus up to two approved learned
+rules within a 600-character focus budget. Explicit filenames such as
+`package.json`, `Dockerfile` and SQL files improve selection; source contents are
+not used as instructions. The fixed catalog is public under **Build an app →
+Grove coding skills** or `codeInfo`; it is also counted in **Activity → Grove
+skills & self-growth**.
 
 ## Evidence-backed self-growth
 
@@ -148,9 +153,10 @@ The guidance is included in model-backed application and autonomous planning,
 single/batch drafting, proposed regressions and independent candidate reviews.
 Existing host-side path, syntax, runner, owner-pause and approval checks remain
 authoritative; prompting is not a safety boundary. Generic chat and built-in
-tools do not receive this guidance. No upstream plugin, scripts, telemetry,
+tools do not receive this coding guidance; model-backed general chat, writing and
+research receive separate [fixed reasoning skills](REASONING_SKILLS.md). No upstream plugin, scripts, telemetry,
 hooks or dependencies are installed, and no upstream instructions are loaded
 at runtime. This is a workflow aid, not proof that a model’s output is correct
 or that Grove matches another model's general thinking ability. The offline
-suite has 28 checks and the opt-in model suite has 14 fixed probes; neither
+suite has 43 checks and the opt-in model suite has 18 fixed probes; neither
 establishes parity with a chat model or a general intelligence score.

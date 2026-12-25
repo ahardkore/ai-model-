@@ -68,7 +68,7 @@ def source_digest(source, task):
     from code_workspace import CodeWorkspace
     workspace = CodeWorkspace(str(Path(source).resolve()))
     try:
-        values = {name: workspace.read(name) for name in task['targets']+task.get('references', [])}
+        values = {name: workspace.read(name) for name in task['targets']+task.get('references', [])+task.get('heldout', [])}
     finally:
         workspace.close()
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
@@ -112,9 +112,28 @@ def read_history(root, limit=100):
 
 
 PENDING_REVIEW = frozenset(('awaiting_review', 'needs_permission', 'review_changes_requested'))
+FAILURES = frozenset(('error','tests_failed','no_reproduction','flaky_tests','heldout_failed','acceptance_failed','reference_conflict','runner_error','no_tests','incomplete_evidence'))
 
 
-def select_task(source, tasks, history, host, *, exclude_pending=False, model_for_task=None):
+def failure_cooldown(task, latest, seconds, now=None):
+    from datetime import datetime, timezone
+    if not isinstance(latest,dict) or latest.get('state') not in FAILURES:
+        return None
+    value=task.get('failure_cooldown_seconds',seconds)
+    if type(value) is not int or value<=0:
+        return None
+    try:
+        when=datetime.fromisoformat(latest.get('finished') or latest.get('started') or latest['day'])
+        if when.tzinfo is None:when=when.replace(tzinfo=timezone.utc)
+        current=now or datetime.now(timezone.utc)
+        if current.tzinfo is None:current=current.replace(tzinfo=timezone.utc)
+        retry=when.timestamp()+value
+        return retry if current.timestamp()<retry else None
+    except (KeyError,ValueError,TypeError):
+        return None
+
+
+def select_task(source, tasks, history, host, *, exclude_pending=False, model_for_task=None, cooldown=0, now=None):
     """Prioritize new evidence, failures and smaller tasks on a constrained host."""
     ranked = []
     history = sorted((row for row in history if isinstance(row, dict)),
@@ -158,6 +177,10 @@ def select_task(source, tasks, history, host, *, exclude_pending=False, model_fo
                            'owner accepted the unchanged candidate; no automatic rerun')
         elif pending:
             reasons.append('owner rejected the previous candidate; an explicit retry is eligible')
+        retry_after=failure_cooldown(task,latest,cooldown,now) if unchanged else None
+        if retry_after and not blocked:
+            blocked='cooldown'
+            reasons.append('owner-configured failure cooldown is active for unchanged source')
         if model_for_task is not None:
             try:
                 selected_model = model_for_task(task)
@@ -182,7 +205,7 @@ def select_task(source, tasks, history, host, *, exclude_pending=False, model_fo
             score -= cost * 3
             reasons.append('prefer smaller file sets on this memory-constrained host')
         item = dict(task_id=identifier, source_digest=digest, score=score,
-                    reasons=reasons, goal=task['goal'], task_kind=task.get('task_kind','coding'), order=order,
+                    reasons=reasons, goal=task['goal'], task_kind=task.get('task_kind',task.get('task_type','coding')), order=order,
                     prior_attempts=len(prior), task=task)
         if isinstance(selected_model,str):
             item['model'] = selected_model
@@ -190,11 +213,13 @@ def select_task(source, tasks, history, host, *, exclude_pending=False, model_fo
             item['blocked'] = blocked
         if model_error:
             item['model_error'] = model_error
+        if retry_after:
+            item['retry_after']=retry_after
         ranked.append(item)
     # Oldest previous attempt breaks ties; untried tasks retain configured order.
     ranked.sort(key=lambda item: (-item['score'],
                 next((str(row.get('day') or '') for row in history if row.get('task_id') == item['task_id']), ''), item['order']))
-    eligible = [item for item in ranked if not item.get('model_error') and
+    eligible = [item for item in ranked if not item.get('model_error') and item.get('blocked')!='cooldown' and
                 (not exclude_pending or item.get('blocked') != 'pending_review')]
     return (eligible[0] if eligible else None), ranked
 

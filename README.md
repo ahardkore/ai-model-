@@ -6,7 +6,8 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 
 - **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).
 - **Frontend:** [dashboard file layout and development](web/README.md).
-- **Autonomous development:** [evidence-based planning and repair](docs/DAILY_IMPROVEMENT.md#host-aware-autonomous-planning).
+- **Autonomous development:** [evidence-based planning and repair](docs/DAILY_IMPROVEMENT.md#host-aware-autonomous-planning) and [20 bounded autonomy improvements](docs/BOUNDED_AUTONOMY.md).
+- **Reasoning skills:** [200 fixed advisory skills in two sets for general questions, research and writing](docs/REASONING_SKILLS.md).
 - **Chat model safety and coding skills:** [managed model alignment, Grove controls and GitHub references](docs/CODING_SKILLS.md).
 
 - **Dashboard and assistant:** [setup and privacy](#grove-assistant-and-dashboard).
@@ -1419,9 +1420,11 @@ Grove does not infer permission to mutate data, execute a plan, or train a model
 ### Tools, clarification and evidence
 
 Narrow arithmetic requests such as `calculate (18+6)*3` use the existing safe
-calculator. `convert 125 cm to m` uses dimension-checked decimal conversion.
-A missing source unit prompts a clarification instead of a guess; incompatible
-units are rejected. Other unit names retain the existing specialist routing.
+calculator. `convert 125 cm to m` and `convert 2 hours to minutes` use
+dimension-checked decimal conversion; `what is 15 percent of 200?` and
+`what percent of 32 is 8?` use checked percentage calculations. A missing source
+unit prompts a clarification instead of a guess; incompatible units are rejected.
+Other unit names retain the existing specialist routing.
 Arithmetic retains the calculator's floating-point limits; decimal conversions
 use Python's default 28-digit context and are not exact for repeating results.
 This is not a general natural-language tool-calling agent.
@@ -1429,11 +1432,13 @@ This is not a general natural-language tool-calling agent.
 `/coach evidence car service` searches configured document indexes with a small,
 transparent synonym/plural expansion and returns up to five quoted excerpts
 labeled `[S1]`, etc. It uses up to 16 meaningful query terms, looks for
-multi-term matches before broad fallback and
+multi-term matches (including bounded synonyms) before broad fallback and
 ranks by query-term coverage, phrase, direct wording and filename. It identifies
-which terms the top excerpt matched and explicitly reports partial evidence;
-no matches yields no answer rather than a guess. Simple `subject is number unit`
-disagreements are flagged as possible disagreements with their source labels;
+which terms the top excerpt matched and which are missing; no matches yields no
+answer rather than a guess. `/ground` uses the same index ranking and suppresses
+partial excerpts when a full match is available. Simple `subject is number unit`,
+`subject: number unit` and `subject is equal to number unit` disagreements are
+flagged as possible disagreements with their source labels;
 this heuristic cannot detect all conflicts and context can explain differences.
 Equivalent numeric spellings such as `5` and `5.0` are not flagged as conflicts.
 Sources are not instructions. Excerpt labels identify retrieved text, not proof
@@ -1939,19 +1944,13 @@ Deployment remains manual.
 
 Failed development candidates can now receive a test-driven repair (two total
 attempts by default). Reports retain each attempt and the final source-relative
-diff. Interrupted runs can recover without overwriting their old workspaces, and
-host-capacity ranking incorporates readable container memory limits. These are
-still development experiments—not automatic deployment or proof of improvement.
+diff. Matching checkpoints can resume without overwriting their old workspaces;
+explicit flaky-test detection and owner-selected held-out tests add evidence
+without exposing held-out content to the model. Host-capacity ranking includes
+readable container memory limits. These remain development experiments—not
+automatic deployment or proof of improvement. See [the 20 bounded improvements](docs/BOUNDED_AUTONOMY.md).
 
-Grove now includes 26 fixed coding skills and can grow advisory skills from
-recorded experiment evidence. Vetted rules activate after evidence on two distinct UTC days;
-model-written suggestions require owner approval and cannot execute commands or
-grant permissions. Public plans can include assumptions, alternatives, decision
-criteria and risks, without exposing private model reasoning. The offline
-benchmark has 28 checks; 14 optional model probes cover logic, evidence, coding,
-structured output, safety and planning. These do not establish parity with
-another chat model. Manage learned skills in **Activity → Grove skills &
-self-growth** or see [skills and owner controls](docs/CODING_SKILLS.md#evidence-backed-self-growth).
+Grove includes 100 fixed coding skills and 200 separate [fixed reasoning skills](docs/REASONING_SKILLS.md) in two sets for general questions, research and writing. It can grow advisory coding skills from recorded experiment evidence. Vetted rules activate after evidence on two distinct UTC days; model-written suggestions require owner approval and cannot execute commands or grant permissions. Public plans can include assumptions, alternatives, decision criteria and risks, without exposing private model reasoning. The offline benchmark has 43 checks; 18 optional model probes cover logic, probability, evidence, coding, structured output, safety and planning. These do not establish parity with another chat model. Manage learned skills in **Activity → Grove skills & self-growth** or see [skills and owner controls](docs/CODING_SKILLS.md#evidence-backed-self-growth).
 
 Open **Activity** in the dashboard header to follow autonomous experiments:
 recorded planning summaries, source reads, model drafting, file updates, real
@@ -2061,6 +2060,9 @@ supports actions/assertions and automatically downloads Chromium on first use;
 no separate Node/npm setup or search API key is needed. First-use download still
 requires internet access and host browser libraries. OCR dependencies/models are
 included in normal Python requirements and load only when needed. Task-driven
-research can save cited evidence and continue application generation in a new
-development revision. See [internet research](docs/INTERNET_RESEARCH.md) for
+research ranks discovered sources by relevance, can retain up to three readable
+sources and makes at most one bounded follow-up when evidence is limited. Model
+assessment selects a relevant contiguous excerpt rather than always the start;
+quotes are checked against the saved source. Research can continue application
+generation in a new development revision. See [internet research](docs/INTERNET_RESEARCH.md) for
 setup, resource limits and supported-platform caveats.

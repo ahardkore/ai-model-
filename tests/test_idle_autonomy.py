@@ -321,6 +321,28 @@ class IdleAutonomy(unittest.TestCase):
         self.spawn.assert_called_once()
         self.assertEqual(self.state()['runs'],1)
 
+    def test_static_selected_checkpoint_skips_docker_even_with_a_mixed_backlog(self):
+        from autonomy_control import update_control
+        from cluster_setup import private_json
+        from autonomy_checkpoint import Checkpoint, fingerprint
+        from autonomy_settings import goal_plan
+        (self.source/'README.md').write_text('# README\n')
+        self.plan['autonomous_planner']=True
+        self.plan['tasks'].append(dict(goal='Review documentation',targets=['README.md'],task_type='documentation'))
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        self.settings=save(self.root,dict(self.settings,goals=defaults(self.plan)['goals']),self.plan)
+        scoped=goal_plan(self.plan,self.settings)
+        task=scoped['tasks'][1]
+        day=datetime.fromtimestamp(self.now,timezone.utc).date().isoformat();identifier=day+'-'+'a'*12
+        folder=self.root/'improvement'/identifier;folder.mkdir(parents=True)
+        journal=Checkpoint(folder,identifier,fingerprint(self.source,task,scoped));journal.run('baseline',lambda:{'status':0})
+        report=dict(day=day,experiment_id=identifier,state='paused',task_id=task_id(task),configured_task_id=task['configured_task_id'],
+                    owner_goal=task['owner_goal'],goal=task['goal'])
+        private_json(folder/'report.json',report);private_json(self.root/'improvement'/'latest.json',report)
+        update_control(self.root/'improvement',paused=False)
+        self.scheduler.tick(self.now)
+        self.spawn.assert_called_once();self.runner_check.assert_not_called()
+
     def test_runner_is_not_checked_when_owner_or_model_setup_blocks_work(self):
         self.settings['enabled']=False
         self.settings=save(self.root,self.settings,self.plan)

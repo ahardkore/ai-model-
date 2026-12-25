@@ -17,10 +17,12 @@ class CodingSkills(unittest.TestCase):
         self.assertEqual([item['id'] for item in skills[:6]], [
             'scope-and-plan', 'systematic-debugging', 'test-first',
             'evidence-before-completion', 'review-diff', 'owner-controls'])
-        self.assertEqual(len(skills),26)
-        self.assertEqual(len({item['id'] for item in skills}),26)
+        self.assertEqual(len(skills),100)
+        self.assertEqual(len({item['id'] for item in skills}),100)
         self.assertTrue(all(set(item) == {'id', 'title', 'description'} for item in skills))
         self.assertTrue(all(item['title'] and item['description'] for item in skills))
+        self.assertEqual(len({item['title'] for item in skills}),100)
+        self.assertEqual(len({item['description'] for item in skills}),100)
         skills[0]['title'] = 'changed'
         self.assertNotEqual(catalog()[0]['title'], 'changed')
         for stage in ('plan', 'draft', 'reproduction', 'review'):
@@ -49,6 +51,11 @@ class CodingSkills(unittest.TestCase):
         self.assertIn('atomic writes',contextual('plan','sqlite database persistence'))
         self.assertIn('locks',contextual('review','thread queue retry'))
         self.assertIn('cited evidence',contextual('plan','research citations and document sources'))
+        self.assertIn('Accessibility:',contextual('draft','accessibility keyboard aria'))
+        self.assertIn('Authority:',contextual('plan','primary source authority publisher'))
+        self.assertIn('Browser:',contextual('draft','browser playwright selector'))
+        self.assertIn('Migrations:',contextual('plan','update migrations/schema.sql'))
+        self.assertIn('Versions:',contextual('draft','update package.json'))
         learned=[dict(stage='plan',guidance='Owner-approved rule.'),dict(stage='review',guidance='Review-only rule.'),
                  dict(stage='all',guidance='Universal rule.'),dict(stage='plan',guidance='Third rule.')]
         text=contextual('plan','',learned)

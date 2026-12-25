@@ -123,6 +123,6 @@ def goal_plan(plan,settings):
         task=tasks.get(goal['task_id'])
         if task:
             selected.append(dict(task,goal=goal['text']+('\nOwner acceptance criteria: '+goal['criteria'] if goal.get('criteria') else ''),
-                                 owner_goal=goal['id'],owner_priority=goal['priority'],
+                                 owner_goal=goal['id'],owner_priority=goal['priority'],configured_task_id=task_id(task),
                                  acceptance_criteria=goal.get('criteria','')))
     return dict(plan,tasks=selected,_policy=settings['budgets'])

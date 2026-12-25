@@ -152,6 +152,8 @@ class IdleScheduler:
     def _runner(self, plan, now):
         from autonomy_runtime import RunnerSetupError
         from daily_improvement import runner_admission
+        from autonomy_workflows import static_only
+        if static_only(plan):return None,None
         cluster = plan.get('cluster') or {}
         key = ('cluster', cluster.get('inventory')) if cluster.get('tests') else ('local', os.environ.get('GROVE_CODE_TEST_IMAGE', ''))
         if self.runner_cache and self.runner_cache[0] == key and 0 <= now-self.runner_cache[1] < 60:
@@ -315,6 +317,12 @@ class IdleScheduler:
                     reason = 'daily_budget_used'
                 if not reason and not scoped['tasks']:
                     reason = 'no_eligible_goals'
+                chosen=None
+                resume_task=None
+                if not reason and plan.get('resume_checkpoints',True):
+                    from autonomy_checkpoint import resumable
+                    match=resumable(self.state.parent,self.source,scoped['tasks'],scoped)
+                    if match:resume_task=match[3]
                 if not reason:
                     cluster = plan.get('cluster') or {}
                     if not (plan.get('model') or plan.get('routing_models') or cluster.get('model')):
@@ -327,12 +335,21 @@ class IdleScheduler:
                     except ModelSetupError as error:
                         reason, message = 'needs_model_setup', str(error)
                     else:
-                        if plan.get('autonomous_planner'):
+                        if resume_task:
+                            try:
+                                if not choose(resume_task):raise ModelSetupError('The checkpoint task has no explicitly configured model.')
+                                chosen={'task':resume_task}
+                            except ModelSetupError as error:
+                                reason, message = 'needs_model_setup', str(error)
+                        elif plan.get('autonomous_planner'):
                             from improvement_planner import host_profile, read_history, select_task
                             chosen, backlog = select_task(self.source, scoped['tasks'], read_history(self.state.parent),
-                                                          host_profile(self.source), exclude_pending=True, model_for_task=choose)
+                                                          host_profile(self.source), exclude_pending=True, model_for_task=choose,
+                                                          cooldown=plan.get('failure_cooldown_seconds',0),now=datetime.fromtimestamp(now,timezone.utc))
                             if chosen is None:
-                                if backlog and all(row.get('blocked') == 'pending_review' for row in backlog):
+                                if backlog and all(row.get('blocked') == 'cooldown' for row in backlog):
+                                    reason='cooldown';message='Owner-configured failure cooldown is active; inspect prior evidence.'
+                                elif backlog and all(row.get('blocked') == 'pending_review' for row in backlog):
                                     reason = 'pending_review'
                                 else:
                                     reason = 'needs_model_setup'
@@ -355,7 +372,8 @@ class IdleScheduler:
                         self._status(day, runs, 'launch_failed', launched, previous,
                                      message=previous['last_launch_error'], retry_after=launched+300)
                     return
-                runner_error, runner_retry = self._runner(plan, now)
+                runner_plan=dict(plan,tasks=[chosen['task']]) if chosen else scoped
+                runner_error, runner_retry = self._runner(runner_plan, now)
                 if runner_error:
                     self._status(day, runs, 'needs_runner_setup', launched, previous,
                                  message=runner_error, retry_after=runner_retry)

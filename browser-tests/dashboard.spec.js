@@ -648,6 +648,7 @@ test('optional editor assets load only on first use and are reused on reopening'
   await expect(page.locator('#writingDialog')).toBeVisible();expect(loaded).toHaveLength(2);
   await page.keyboard.press('Escape');await page.locator('#openCode').click();
   await expect(page.locator('#codeRoot')).toContainText('/test-project');
+  await expect(page.locator('#codeSkills li')).toHaveCount(100);
   expect(loaded.filter(path=>path==='/assets/coding.js')).toHaveLength(1);
 });
 
@@ -657,8 +658,9 @@ test('coding workspace shows the native skills and safely renders catalog descri
       await route.fulfill({json:{root:'/test-project',test_ready:false,test_detail:'Disabled',coding_skills:[
         {id:'scope-and-plan',title:'Scope and plan',description:'<b>plain text</b>'},
         {id:'owner-controls',title:'Owner controls',description:'Human approval'},
-        ...Array.from({length:10},(_,index)=>({id:'skill-'+index,title:'Skill '+index,description:'Bounded guidance'})),
-        {id:'extra-skill',title:'Additional skill',description:'Visible beyond the original catalog'}]}});return true;
+        ...Array.from({length:97},(_,index)=>({id:'skill-'+index,title:'Skill '+index,description:'Bounded guidance'})),
+        {id:'extra-skill',title:'Additional skill',description:'Visible at the fixed catalog limit'},
+        {id:'overflow',title:'Overflow skill',description:'Must not be displayed'}]}});return true;
     }
   });await ready(page);await page.locator('#openCode').click();
   await expect(page.locator('#codeRoot')).toContainText('/test-project');
@@ -668,6 +670,25 @@ test('coding workspace shows the native skills and safely renders catalog descri
   await expect(page.locator('#codeSkills b')).toHaveCount(0);
   await expect(page.locator('#codeSkills')).toContainText('Human approval');
   await expect(page.locator('#codeSkills')).toContainText('Additional skill');
+  await expect(page.locator('#codeSkills li')).toHaveCount(100);
+  await expect(page.locator('#codeSkills')).not.toContainText('Overflow skill');
+});
+
+test('chat exposes all fixed reasoning skills without opening a coding workspace',async({page})=>{
+  const calls=await setup(page);await ready(page);
+  await expect(page.locator('#reasoningSkillsPanel')).toHaveJSProperty('open',false);
+  await page.locator('#reasoningSkillsPanel > summary').click();
+  await expect(page.getByRole('heading',{name:'Set 1: Foundations'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Set 2: Applied reasoning methods'})).toBeVisible();
+  await expect(page.locator('#reasoningSkills li')).toHaveCount(100);
+  await expect(page.locator('#reasoningSkillsApplied li')).toHaveCount(100);
+  await expect(page.locator('#reasoningSkills')).toContainText('Causality versus correlation');
+  await expect(page.locator('#reasoningSkills')).toContainText('Conditional probability');
+  await expect(page.locator('#reasoningSkills')).toContainText('Professional boundaries');
+  await expect(page.locator('#reasoningSkillsApplied')).toContainText('Control groups');
+  await expect(page.locator('#reasoningSkillsApplied')).toContainText('Simpson’s paradox');
+  await expect(page.locator('#reasoningSkillsApplied')).toContainText('Graph reachability');
+  expect(calls.some(call=>call.action==='codeInfo')).toBeFalsy();
 });
 
 test('a failed editor asset can be retried without breaking chat',async({page})=>{
@@ -900,9 +921,9 @@ test('activity skill growth shows evidence and requires explicit owner review',a
     if(data.action==='skillReview') { skill={...skill,status:data.decision==='approve'?'active':'rejected'};await route.fulfill({json:{skill}});return true; }
     if(data.action==='skillSuggest') { await route.fulfill({json:{skill}});return true; }
   });
-  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],skills:{fixed:26,active:skill.status==='active'?1:0,proposed:skill.status==='proposed'?1:0,skills:[skill]}}}));
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],skills:{fixed:300,coding_fixed:100,reasoning_fixed:200,active:skill.status==='active'?1:0,proposed:skill.status==='proposed'?1:0,skills:[skill]}}}));
   await ready(page);await page.locator('#openActivity').click();await page.locator('#skillPanel > summary').click();
-  await expect(page.locator('#skillStatus')).toContainText('26 fixed skills');
+  await expect(page.locator('#skillStatus')).toContainText('300 fixed skills (100 coding · 200 reasoning)');
   await expect(page.locator('#skillList')).toContainText('<img src=x');
   expect(await page.evaluate(()=>window.skillInjected)).toBeUndefined();
   await expect(page.locator('#suggestSkill')).toBeDisabled();await page.locator('#skillModel').selectOption('Chat');
@@ -1027,6 +1048,22 @@ test('activity distinguishes launch failures, retry timing and the selected mode
   await expect(page.locator('#activityModel')).toContainText('RAM floor: 8 GiB');
   await expect(page.locator('#activityModel')).toContainText('context: 32,768 tokens');
   await expect(page.locator('#activityDialog')).toContainText('not a fit or quality guarantee');
+});
+
+test('activity shows bounded checkpoint and held-out policy evidence without raw output',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'paused',events:[],task_type:'coding',test_mode:'isolated',
+    checkpoint:{completed:['baseline','draft'],reused:['baseline'],resumable:true},heldout:{state:'not_verified'},
+    flakiness:{baseline:{state:'stable_pass'}},diff_stats:{total:4},safety:{requires_owner_permission:false},
+    reference_integrity:{checked:true,changed:[]},acceptance_checks:[{state:'met'},{state:'not_verified'}]}}));
+  await ready(page);await page.locator('#openActivity').click();await page.locator('#activityPolicyPanel > summary').click();
+  await expect(page.locator('#activityPolicy')).toContainText('Workflow: coding · isolated');
+  await expect(page.locator('#activityPolicy')).toContainText('Checkpoint stages: baseline, draft');
+  await expect(page.locator('#activityPolicy')).toContainText('Reused: baseline');
+  await expect(page.locator('#activityPolicy')).toContainText('Held-out: not verified');
+  await expect(page.locator('#activityPolicy')).toContainText('Diff: 4 changed lines');
+  await expect(page.locator('#activityPolicy')).toContainText('Acceptance: 1/2 met');
+  await expect(page.locator('#activityPolicy')).not.toContainText('private');
 });
 
 test('activity owner pause and direction use explicit control actions',async({page})=>{
@@ -1593,5 +1630,6 @@ test('general web tools expose search, document reading, browser assertions and 
   await expect(page.locator('#researchEvidence')).toContainText('assert_text');
   await page.locator('#taskResearch').click();
   await expect(page.locator('#researchEvidence')).toContainText('insufficient_evidence');
+  await expect(page.locator('#researchStatus')).toContainText('1 readable source saved');
   expect(calls.some(call=>call.action==='researchTask')).toBe(true);
 });

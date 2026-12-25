@@ -419,6 +419,11 @@ main {
   font-size: 12px;
   margin-top: 5px;
 }
+#reasoningSkillsPanel h3 {
+  margin-top: 14px;
+  color: var(--ink);
+  font-size: 14px;
+}
 .sidebar {
   display: grid;
   gap: 16px;

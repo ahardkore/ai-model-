@@ -59,7 +59,8 @@
     if (!skills || skills.unavailable) { $("skillStatus").textContent = "Skill history is unavailable; inspect local storage."; return; }
     const fixed = Number.isInteger(skills.fixed) ? skills.fixed : 0, active = Number.isInteger(skills.active) ? skills.active : 0,
       proposed = Number.isInteger(skills.proposed) ? skills.proposed : 0;
-    $("skillStatus").textContent = `${fixed} fixed skills · ${active} active learned · ${proposed} proposed.`;
+    const detail = Number.isInteger(skills.coding_fixed) && Number.isInteger(skills.reasoning_fixed) ? ` (${skills.coding_fixed} coding · ${skills.reasoning_fixed} reasoning)` : "";
+    $("skillStatus").textContent = `${fixed} fixed skills${detail} · ${active} active learned · ${proposed} proposed.`;
     const key = JSON.stringify(skills.skills || []);
     if (key === skillsSignature || skillBusy) return;
     skillsSignature = key;
@@ -146,6 +147,26 @@
         text(decision.guidance), baseline ? `Baseline: ${baseline}${candidate ? " · Candidate: " + candidate : ""}` : ""]
         .filter(Boolean).map(value => /[.!?]$/.test(value) ? value : value + ".").join(" ");
     } else $("activityDecision").textContent = "";
+    const policy = [];
+    if (text(data.task_type)) policy.push(`Workflow: ${data.task_type.replace(/_/g, " ")}${text(data.test_mode) ? " · " + data.test_mode : ""}.`);
+    const checkpoint = data.checkpoint;
+    if (checkpoint && typeof checkpoint === "object") {
+      if (Array.isArray(checkpoint.completed) && checkpoint.completed.length) policy.push(`Checkpoint stages: ${checkpoint.completed.filter(x => typeof x === "string").join(", ")}.`);
+      if (Array.isArray(checkpoint.reused) && checkpoint.reused.length) policy.push(`Reused: ${checkpoint.reused.filter(x => typeof x === "string").join(", ")}.`);
+      if (checkpoint.inflight && text(checkpoint.inflight.stage)) policy.push(`In flight: ${checkpoint.inflight.stage}; inspect before replay.`);
+      else if (checkpoint.resumable === true) policy.push("Safe checkpoint available when source and test environment match and no process is active.");
+    }
+    for (const phase of ["baseline", "candidate"]) {
+      const state = text(data.flakiness?.[phase]?.state);
+      if (state) policy.push(`${phase[0].toUpperCase() + phase.slice(1)} stability: ${state.replace(/_/g, " ")}.`);
+    }
+    if (text(data.heldout?.state)) policy.push(`Held-out: ${data.heldout.state.replace(/_/g, " ")}; model-visible context excludes these tests.`);
+    if (Number.isInteger(data.diff_stats?.total)) policy.push(`Diff: ${data.diff_stats.total} changed lines.`);
+    if (data.safety?.requires_owner_permission === true) policy.push("New risky Python calls require owner review.");
+    if (data.reference_integrity?.checked === true) policy.push(data.reference_integrity.changed?.length ? "Reference integrity: changed; do not trust this candidate." : "Reference integrity: unchanged.");
+    if (Array.isArray(data.acceptance_checks) && data.acceptance_checks.length) policy.push(`Acceptance: ${data.acceptance_checks.filter(row => row.state === "met").length}/${data.acceptance_checks.length} met.`);
+    if (Array.isArray(data.workflow_checks?.issues) && data.workflow_checks.issues.length) policy.push(`Workflow issues: ${data.workflow_checks.issues.length}.`);
+    $("activityPolicy").textContent = policy.length ? policy.join(" ") : "No bounded policy details recorded.";
     const proposal = data.proposal && typeof data.proposal === "object" ? data.proposal : null;
     $("activityProposal").replaceChildren();
     if (proposal) {

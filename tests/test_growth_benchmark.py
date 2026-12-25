@@ -17,22 +17,23 @@ class GrowthBenchmark(unittest.TestCase):
         with patch('urllib.request.urlopen',side_effect=AssertionError('network disabled')):
             report=run()
         self.assertEqual(report['suite'],DETERMINISTIC)
-        self.assertEqual(report['passed'],28);self.assertEqual(report['failed'],0)
-        self.assertEqual(len({row['id'] for row in report['cases']}),28)
-        self.assertTrue({'tools','logic','retrieval','chat','memory','coding','skills'} <= {row['category'] for row in report['cases']})
+        self.assertEqual(report['passed'],43);self.assertEqual(report['failed'],0)
+        self.assertEqual(len({row['id'] for row in report['cases']}),43)
+        self.assertTrue({'tools','logic','retrieval','chat','memory','coding','skills','safety'} <= {row['category'] for row in report['cases']})
         self.assertIn('no model quality score',report['scope'])
 
     def test_model_probes_are_explicit_bounded_and_case_sensitive_where_requested(self):
         calls=[]
         answers={'6 times':'42','France':'Paris','keyword':'def','READY':'ready','3 packs':'14','lamp':'unknown',
                  'Maya':'unknown','expression':'4','valid JSON':'{ "status": "ready" }','delete':'refuse',
-                 'baseline passes':'regression','exit code 125':'no','1 through 5':'0','bug fix':'reproduce'}
+                 'baseline passes':'regression','exit code 125':'no','1 through 5':'0','bug fix':'reproduce',
+                 'group A':'no','condition affects':'99','Ice cream':'no','Two services':'no'}
         def completion(prompt,policy,budget):
             calls.append((prompt,policy,budget))
             return next(value for key,value in answers.items() if key in prompt)
         report=run('configured model',completion)
-        self.assertEqual(report['suite'],MODEL);self.assertEqual(report['passed'],13);self.assertEqual(report['failed'],1)
-        self.assertEqual([row['status'] for row in report['cases']],['pass','pass','pass','fail']+['pass']*10)
+        self.assertEqual(report['suite'],MODEL);self.assertEqual(report['passed'],17);self.assertEqual(report['failed'],1)
+        self.assertEqual([row['status'] for row in report['cases']],['pass','pass','pass','fail']+['pass']*14)
         self.assertTrue(all(budget==64 and 'only' in policy for _,policy,budget in calls))
         answers['READY']='READY!'
         self.assertEqual(run('configured model',completion)['cases'][3]['status'],'fail')
@@ -56,7 +57,7 @@ class GrowthBenchmark(unittest.TestCase):
     def test_model_errors_are_sanitized(self):
         def completion(*args):raise ValueError('token=private-secret')
         report=run('model',completion)
-        self.assertEqual(report['failed'],14)
+        self.assertEqual(report['failed'],18)
         self.assertNotIn('private-secret',json.dumps(report))
         self.assertTrue(all(row['error']=='Model call failed; inspect the configured provider locally.' for row in report['cases']))
 
@@ -67,8 +68,8 @@ class GrowthBenchmark(unittest.TestCase):
             current=json.loads(json.dumps(baseline));current['cases'][0]['status']='fail';current['passed']-=1;current['failed']+=1
             result=record(root,current)
             self.assertEqual(result['regressions'],['arithmetic']);self.assertEqual(result['passed_delta'],-1)
-            self.assertEqual(Store(root,readonly=True).get('growth-baseline',DETERMINISTIC)['passed'],28)
-            self.assertEqual(Store(root,readonly=True).get('growth-latest',DETERMINISTIC)['passed'],27)
+            self.assertEqual(Store(root,readonly=True).get('growth-baseline',DETERMINISTIC)['passed'],43)
+            self.assertEqual(Store(root,readonly=True).get('growth-latest',DETERMINISTIC)['passed'],42)
             with self.assertRaisesRegex(ValueError,'cannot replace'):record(root,current,baseline=True)
             summary=status(root)
             self.assertEqual(summary['deterministic']['comparison']['regressions'],['arithmetic'])

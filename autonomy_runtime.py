@@ -90,24 +90,31 @@ def guarded_tests(test, resources, state, image_id=None):
         return test(workspace, image_id=image_id) if image_id else test(workspace)
     if hasattr(test, 'set_requirements'):
         run.set_requirements = test.set_requirements
+    if hasattr(type(test), 'restore_environment') or 'restore_environment' in getattr(test,'__dict__',{}):
+        run.restore_environment = test.restore_environment
+    run.image_id = image_id
     return run
 
 
-def repeated(test, workspace, repetitions=3):
+def repeated(test, workspace, repetitions=3, *, checkpoint=None, stage_prefix=None):
     from autonomy_skills import UNUSABLE, public_signal, test_result, test_signal
     if type(repetitions) is not int or not 2 <= repetitions <= 5:
         raise ValueError('Benchmark repetitions must be 2–5')
     samples = []
     worker = None
-    for _ in range(repetitions):
+    for index in range(repetitions):
         start = time.monotonic()
-        result = test_result(test(workspace))
+        operation = lambda: test_result(test(workspace))
+        result = checkpoint.run(stage_prefix+'-'+str(index+1), operation) if checkpoint and stage_prefix else operation()
         identity = result.get('worker', 'local:'+platform.node())
         if worker is not None and identity != worker:
             raise ValueError('Benchmark worker changed; samples cannot be compared')
         worker = identity
         signal=test_signal(result)
-        sample=dict(seconds=time.monotonic()-start, status=result['status'])
+        duration=time.monotonic()-start
+        if checkpoint and stage_prefix:
+            duration=checkpoint.data['stages'][stage_prefix+'-'+str(index+1)].get('duration_seconds',duration)
+        sample=dict(seconds=duration, status=result['status'])
         if signal['kind'] != 'passed':
             sample['signal']=public_signal(signal)
         samples.append(sample)
@@ -195,7 +202,7 @@ def model_for_task(plan, task, configured, history=(), available_memory=None, co
         if not isinstance(cluster['model'], str) or not cluster['model'].strip():
             raise ModelSetupError('cluster model must be an installed worker model tag')
         return 'Cluster coding'  # Explicit remote; never silently fall back to local.
-    kind = task.get('task_kind', 'coding')
+    kind = task.get('task_kind', task.get('task_type', 'coding'))
     routing = plan.get('routing_models')
     if routing and (not isinstance(routing,(list,tuple)) or any(not isinstance(item,dict) or kind in item.get('tasks',['coding']) for item in routing)):
         try:

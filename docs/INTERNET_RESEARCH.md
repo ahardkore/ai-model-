@@ -73,8 +73,10 @@ Collection status always remains `evidence_collected_not_verified`. A saved mode
 assessment is separate and labeled `model-assisted assessment; not a verified
 fact`. The response parser checks citation IDs, quote length and literal presence
 in the excerpt actually supplied to the model. A substantive verdict requires at
-least one valid quote; insufficient evidence may have no citation. Unsupported
-quotes or malformed results are rejected without replacing a previous assessment.
+least one valid quote; insufficient evidence may have no citation. A mixed
+verdict needs two distinct exact quotes, which may come from the same source.
+Duplicate quotes, unsupported quotes and malformed results are rejected without
+replacing a previous assessment.
 
 These checks **do not establish logical entailment**. A model may misread a quote,
 overgeneralize, miss a contradiction, or choose an unreliable source. Publisher
@@ -103,8 +105,11 @@ question and excerpts explicitly selected for that assessment.
   GitHub files and PyPI metadata retain at most 12,000 characters; Wikipedia
   retains at most 10,000 introduction characters. Large source API responses can
   exceed the transport's 512 KiB limit even when a short excerpt was wanted.
-- Model assessment receives at most 4,000 characters per source, with truncation
-  indicated. The full note is retained but was not necessarily assessed in full.
+- Model assessment receives at most 4,000 contiguous characters per source. It
+  selects the window most relevant to the question rather than always using the
+  beginning; the offset and truncation are indicated. Quotes must occur exactly
+  in that window and the saved source. The full note is retained but was not
+  necessarily assessed in full.
 - General and coding research are local-dashboard features, unavailable in shared
   preview. Chat research also requires enabled internet before touching storage.
 - This environment permits live access to GitHub and PyPI, but not Wikipedia;
@@ -257,17 +262,20 @@ Screenshots and arbitrary file uploads/downloads are not implemented.
 ### 5. Task-driven research and continuing application work
 
 **Research this question with selected model** asks the model to identify missing
-information and produce at most two search queries. The runner searches, tries
-up to four returned URLs, retains at most two readable distinct documents, saves
-evidence, and requests a cited advisory assessment. If an initial search succeeded
-but no URL was readable, it may make **one** deterministic follow-up search from
-the objective or missing-information text and try up to four previously untried
-URLs (eight distinct URLs total). It does not repeat failed URLs or retry an
-unavailable provider, and uses no extra model call for this refinement. The
-result identifies the follow-up query and readable-source count. It can try the
-optional browser when a page is empty or explicitly asks for JavaScript. No
-readable sources means no invented evidence or successful assessment. Individual
-search, read and assessment failures are exposed, with partial evidence retained.
+information and produce at most two search queries. The runner ranks returned
+URLs by objective/query relevance and documentation hints, tries up to four per
+pass, and retains up to three readable distinct documents. It saves evidence and
+requests a cited advisory assessment. If an initial search succeeded but fewer
+than two URLs were readable, it may make **one** deterministic follow-up search
+from the objective or missing-information text and try up to four previously
+untried URLs (eight distinct URLs total). It does not repeat failed URLs or retry
+an unavailable provider, and uses no extra model call for this refinement. The
+result identifies the follow-up query, readable-source count and distinct hosts;
+distinct hosts do not establish independent authorship. Model-generated queries
+cannot contain URLs or command-like text. It can try the optional browser when
+a page is empty or explicitly asks for JavaScript. No readable sources means no
+invented evidence or successful assessment. Search/read/assessment failures are
+exposed with safe reason codes, and partial evidence is retained.
 
 In **Create application**, **Research and regenerate implementation** performs
 that research, attaches the resulting note and continues generation into a new

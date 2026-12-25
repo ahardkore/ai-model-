@@ -22,6 +22,14 @@ class ReasoningTools(unittest.TestCase):
         self.assertEqual(tool_route('convert 1 m to kg')[0],'Clarification')
         self.assertIsNone(tool_route('delete all my files'))
         self.assertIsNone(tool_route('calculate __import__("os")'))
+    def test_percentage_and_named_units_are_checked_without_model(self):
+        self.assertEqual(tool_route('What is 15 percent of 200?'),('Percentage · checked tool','30'))
+        self.assertEqual(tool_route('Calculate 12.5% of 80'),('Percentage · checked tool','10'))
+        self.assertEqual(tool_route('What percent of 32 is 8?'),('Percentage · checked tool','25%'))
+        self.assertEqual(tool_route('What percent of 0 is 8?')[0],'Clarification')
+        self.assertEqual(tool_route('convert 2 hours to minutes?'),('Unit conversion · checked tool','120 minutes'))
+        self.assertEqual(tool_route('convert 3 feet to inches'),('Unit conversion · checked tool','36 inches'))
+        self.assertEqual(tool_route('convert 1 m to kg')[0],'Clarification')
     def test_approved_memory_expiry_isolation_and_deletion(self):
         with self.assertRaises(ValueError): self.data('memory set',dict(id='units',text='Metric'))
         self.data('memory set',dict(id='units',text='Metric',days=1,approved=True))

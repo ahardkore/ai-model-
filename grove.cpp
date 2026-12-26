@@ -62,6 +62,9 @@ struct Matrix {
     const int8_t* weights; // borrows the immutable mapping owned by Reader
     Vec scales;
     Matrix(Reader& r,size_t i,size_t o,bool compact):scale(0),in(i),out(o){
+        // Validate dimensions in 64-bit arithmetic so 32-bit ARMv6 (Pi Zero W)
+        // can load small models without silently overflowing size_t products.
+        if(uint64_t(i)*o>uint64_t(SIZE_MAX)/sizeof(float)) throw runtime_error("Matrix too large for this runtime");
         if(compact){
             if(i%32) throw runtime_error("Bad INT4 width");
             scales=r.array<float>(i*o/32);
@@ -132,15 +135,17 @@ int main(int argc,char** argv) try {
     if(!bytes && version!="GROVE001") throw runtime_error("Wrong model format");
     size_t vocab=r.number(), d=r.number(), heads=r.number(), kv=r.number(), layers=r.number();
     size_t context=r.number(), modern=r.number(), rope=r.number(), merges=r.number();
-    if(sizeof(size_t)<8 || !d || d>65535 || !heads || d%heads || !kv || heads%kv || !context || !layers ||
-       merges>=vocab || vocab>r.remaining/4 || (rope && (d/heads)%2)) throw runtime_error("Invalid model dimensions or non-64-bit runtime");
+    if(!d || d>65535 || !heads || d%heads || !kv || heads%kv || !context || !layers ||
+       merges>=vocab || vocab>r.remaining/4 || (rope && (d/heads)%2)) throw runtime_error("Invalid model dimensions");
     if(bytes && vocab-merges!=(chat?259u:256u)) throw runtime_error("Invalid byte alphabet");
     const char* rolling_mode=getenv("GROVE_ROLLING");
     const bool rolling=rope && rolling_mode && string(rolling_mode)=="1";
     size_t dim=d/heads, kd=kv*dim;
     // Reject multiplication overflow before any allocation or file slicing.
-    const size_t maximum=SIZE_MAX/sizeof(float);
-    if(context>maximum/d || context>maximum/kd || vocab>maximum/d ||
+    // All checks use 64-bit arithmetic so the same model is accepted or
+    // rejected identically on 32-bit ARMv6 (Pi Zero W) and 64-bit hosts.
+    const uint64_t maximum=uint64_t(SIZE_MAX)/sizeof(float);
+    if(context>maximum/d || uint64_t(context)*kd>maximum || vocab>maximum/d ||
        layers>r.remaining) throw runtime_error("Model allocation dimensions overflow or exceed file contents");
     unordered_map<string,size_t> index;
     vector<string> tokens;

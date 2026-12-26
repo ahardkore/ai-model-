@@ -1,0 +1,282 @@
+#!/bin/sh
+# Grove on a Raspberry Pi Zero W — inference-only, no venv, no PyPI wheels.
+#
+#   sh install-zero-w.sh                 # check, build the native decoder, install a user service
+#   sh install-zero-w.sh --lan           # also accept the dashboard from your LAN (no password: trusted networks only)
+#   sh install-zero-w.sh --no-service    # build only; start Grove by hand
+#   sh install-zero-w.sh --dry-run       # print the plan, change nothing
+#   options: --force (skip the board check)  --unit-dir DIR (default ~/.config/systemd/user;
+#            only pass this for packaging or tests: systemd looks in the default place)
+#
+# Grove runs from this checkout: WorkingDirectory is the checkout, so models/,
+# settings.json and the grove-data/ folder sit next to the code (both are
+# git-ignored). Keep the checkout on the SD card or an attached USB drive.
+#
+# What it does, all inside the checkout you run it from:
+#   ./grove                     native decoder rebuilt for ARMv6 (32-bit) with -march=armv6
+#   ~/.config/systemd/user/grove.service   one unit with the Zero W limits baked in
+# It never installs packages with pip, never enables swap or zram for you, and
+# never touches files outside the checkout and the unit directory.
+#
+# Why no venv and no requirements.txt: see docs/PI_ZERO_W.md.
+
+set -eu
+
+unit_dir="$HOME/.config/systemd/user"
+lan=0
+service=1
+dry_run=0
+force=0
+
+fail() { printf 'install-zero-w: %s\n' "$1" >&2; exit 1; }
+say() { printf '%s\n' "$1"; }
+plan() { if [ "$dry_run" -eq 1 ]; then printf 'plan: %s\n' "$1"; fi; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --unit-dir) [ $# -ge 2 ] && [ -n "$2" ] || fail '--unit-dir needs a directory'; unit_dir="$2"; shift 2 ;;
+    --lan) lan=1; shift ;;
+    --no-service) service=0; shift ;;
+    --dry-run) dry_run=1; shift ;;
+    --force) force=1; shift ;;
+    -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
+    *) fail "unknown option: $1" ;;
+  esac
+done
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$here"
+
+# ---- hardware checks -------------------------------------------------------
+board=''
+if [ -r /proc/device-tree/model ]; then
+  board=$(tr -d '\0' < /proc/device-tree/model)
+fi
+[ -n "${board:-}" ] || board=$(sed -n 's/^Model[[:space:]]*: //p' /proc/cpuinfo 2>/dev/null || true)
+arch=$(uname -m)
+machine=$(printf '%s' "$arch" | tr 'A-Z' 'a-z')
+
+say "Grove — Pi Zero W edition"
+say "  board:  ${board:-unknown}"
+say "  kernel: $arch"
+
+if [ "$force" -eq 0 ]; then
+  case "$board" in
+    *"Zero 2 W"*|*"zero 2 w"*)
+      fail 'this looks like a Pi Zero 2 W (64-bit quad-core). Use ./install.sh with 64-bit Raspberry Pi OS instead; this edition is for the original Zero W.' ;;
+  esac
+  case "$board" in
+    *"Zero W"*|*"zero w"*) ;;
+    *) fail "no Pi Zero W detected (board: ${board:-unknown}). Use --force only for testing on other hardware." ;;
+  esac
+  case "$machine" in
+    armv6l|armv7l|armhf) ;;
+    aarch64|arm64) fail 'a 64-bit kernel on a Zero W is impossible; flash 32-bit Raspberry Pi OS (Legacy/Lite) and retry' ;;
+    *) fail "this build targets 32-bit ARM (armv6l); this is $arch. Use --force only for testing." ;;
+  esac
+fi
+
+command -v python3 >/dev/null 2>&1 || fail 'python3 is missing; use Raspberry Pi OS Lite (Bullseye or Bookworm)'
+python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)' ||
+  fail 'Python 3.9 or newer is required (Bullseye ships 3.9, Bookworm ships 3.11)'
+python3 - <<'PY' || fail 'the Python standard library cannot run Grove here (check disk space and the interpreter)'
+import dashboard, assistant, pi_zero, worker
+print('  python:  stdlib import check passed (%s)' % pi_zero.profile()['name'])
+PY
+
+mem=$(awk '/MemTotal/{printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)
+say "  memory: ${mem} MiB total"
+if [ "${mem:-0}" -gt 0 ] && [ "$mem" -lt 400 ] && [ "$force" -eq 0 ]; then
+  say '  warning: less than 400 MiB usable; close other services or lower gpu_mem in /boot/config.txt'
+fi
+
+# ---- pick a model that fits -------------------------------------------------
+# Smallest model first: it is the fastest answer this board can give. The
+# 1 MiB ceiling matches pi_zero.MAX_MODEL_BYTES.
+max_model=1048576
+small_models() {
+  for candidate in $(ls -rS models/*.grove 2>/dev/null || true); do
+    size=$(wc -c < "$candidate" 2>/dev/null || echo 0)
+    if [ "$size" -gt 0 ] && [ "$size" -le "$max_model" ]; then
+      printf '%s\n' "$candidate"
+    fi
+  done
+}
+
+default_model=$(small_models | head -n 1)
+if [ -z "$default_model" ]; then
+  # Distinguish "nothing here" from "the wrong thing here": copying Grove-Plus
+  # or Grove-Standard is the easy mistake once an archive ships without models.
+  oversized=$(ls models/*.grove 2>/dev/null | wc -l | tr -d ' ')
+  if [ "${oversized:-0}" -gt 0 ]; then
+    fail "models/ holds $oversized .grove file(s) but none is 1 MiB or less, and a Zero W cannot load the bigger ones. Use Grove-Nano, Grove-Micro or Grove-Lite-Q4 (see docs/PI_ZERO_W.md)"
+  fi
+  fail 'no .grove model of 1 MiB or less in models/. Release archives leave models/ out: copy Grove-Nano, Micro or Lite-Q4 there from a checkout (see docs/PI_ZERO_W.md)'
+fi
+default_model_label="Native · $(basename "$default_model" .grove)"
+
+# ---- native decoder --------------------------------------------------------
+command -v g++ >/dev/null 2>&1 || fail 'g++ is missing: run "sudo apt install -y build-essential" (the native decoder is what makes this board usable)'
+
+case "$machine" in
+  armv7l) flags='-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard' ;;
+  armv6l) flags='-march=armv6 -mfpu=vfp -mfloat-abi=hard' ;;
+  *) flags='' ;;  # --force on x86: build for the host so the test still runs
+esac
+# No -fopenmp: the Zero W has one core, so the parallel-for is pure overhead.
+# The decoder now validates model dimensions in 64-bit arithmetic, which is
+# what lets a 32-bit size_t build load the same files as the 64-bit one.
+
+plan "g++ $flags -O3 -std=c++17 grove.cpp native.cpp -o grove"
+if [ "$dry_run" -eq 0 ]; then
+  say '  building the native decoder (a few minutes on ARMv6)'
+  g++ $flags -O3 -std=c++17 grove.cpp native.cpp -o grove.new || fail 'the native decoder did not build'
+  mv grove.new grove
+  chmod 755 grove
+fi
+
+if [ "$dry_run" -eq 0 ]; then
+  say '  smoke test: decoding with the smallest models'
+  start=$(date +%s)
+  tested=''
+  problem=''
+  for candidate in $(small_models); do
+    if ./grove "$candidate" 'hello' 8 0 >/dev/null 2>/dev/null; then
+      tested="$candidate"
+      break
+    fi
+    problem=$(./grove "$candidate" 'hello' 8 0 2>&1 | head -n 1 || true)
+  done
+  [ -n "$tested" ] || fail "the native decoder could not run any small model: ${problem:-no diagnostic output}"
+  say "  smoke test passed: $tested in $(( $(date +%s) - start ))s"
+fi
+
+# ---- settings ---------------------------------------------------------------
+# Release archives exclude settings.json (it is the owner's file and can hold
+# personal data) and settings.json is required at start-up. Create the same
+# minimal document the 64-bit installer writes, and never touch an existing one.
+if [ ! -f settings.json ]; then
+  plan 'create settings.json (release archives do not ship one)'
+  if [ "$dry_run" -eq 0 ]; then
+    cat > settings.json <<'JSON'
+{
+  "packs_db": "packs.db",
+  "web_library": "grove-data",
+  "updates": {"manifest_url": ""},
+  "models": {},
+  "profiles": {"Default": ""},
+  "knowledge": {},
+  "vosk": ""
+}
+JSON
+    say '  created settings.json (grove-data/ and assistant.db are created on first start)'
+  fi
+else
+  plan 'keep the existing settings.json'
+fi
+
+# ---- service ---------------------------------------------------------------
+bind_host=127.0.0.1
+allowed='localhost:8080,127.0.0.1:8080,[::1]:8080'
+if [ "$lan" -eq 1 ]; then
+  bind_host=0.0.0.0
+  # Loopback stays listed; the Pi's own names and addresses are added. There is
+  # deliberately no wildcard, so stray Host headers are still rejected.
+  name=$(hostname)
+  allowed="$allowed,$name:8080"
+  case "$name" in
+    *.local) ;;
+    *) allowed="$allowed,$name.local:8080" ;;
+  esac
+  for address in $(hostname -I 2>/dev/null || true); do
+    case "$address" in
+      *:*) ;;                                  # skip IPv6 for the Host header
+      *) allowed="$allowed,$address:8080" ;;
+    esac
+  done
+fi
+
+# One entry per host, so a repeated name cannot grow the header for no reason.
+allowed=$(printf '%s' "$allowed" | tr ',' '\n' | awk 'NF && !seen[$0]++' | paste -sd, -)
+
+unit="$unit_dir/grove.service"
+if [ "$service" -eq 1 ]; then
+  plan "write $unit (WorkingDirectory=$here, ExecStart=$here/dashboard.py)"
+  if [ "$dry_run" -eq 0 ]; then
+    mkdir -p "$unit_dir"
+    cat > "$unit.new" <<UNIT
+[Unit]
+Description=Grove assistant dashboard (Pi Zero W profile)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=$here
+Environment=PYTHONPATH=$here
+Environment=PYTHONUNBUFFERED=1
+Environment=GROVE_PROFILE=zero
+Environment=GROVE_INFERENCE_THREADS=1
+Environment=OMP_NUM_THREADS=1
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=GROVE_MODEL_IDLE_SECONDS=60
+Environment=GROVE_SPEECH_CACHE=0
+Environment=GROVE_BIND_HOST=$bind_host
+Environment=GROVE_ALLOWED_HOSTS=$allowed
+ExecStart=/usr/bin/python3 $here/dashboard.py
+Restart=on-failure
+RestartSec=5
+# Leave headroom for the kernel, SSH and the SD card; the dashboard reports
+# this limit as "available memory" and keeps its own model budget under it.
+MemoryHigh=320M
+MemoryMax=384M
+Nice=5
+
+[Install]
+WantedBy=default.target
+UNIT
+    mv "$unit.new" "$unit"
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable grove.service 2>/dev/null || true
+  fi
+fi
+
+# ---- what to do next -------------------------------------------------------
+if [ "$dry_run" -eq 1 ]; then
+  say ''
+  say 'dry run complete; nothing was changed.'
+  exit 0
+fi
+
+say ''
+say 'Done. Suggested next steps on this board:'
+say "  sudo raspi-config            # Advanced > Memory Split: set gpu_mem to 16"
+say '  sudo apt install -y zram-tools   # keeps SD-card swap writes down on 512 MB'
+say '  sudo loginctl enable-linger "$USER"   # keeps the user service alive without a login'
+say ''
+if [ "$service" -eq 1 ]; then
+  say '  systemctl --user start grove.service'
+  say '  systemctl --user status grove.service'
+else
+  say "  cd $here && GROVE_PROFILE=zero python3 dashboard.py"
+fi
+if [ "$lan" -eq 1 ]; then
+  say ''
+  say "  open http://$(hostname).local:8080 from a device on the same network"
+  say '  warning: the dashboard has no password. Anyone who can reach this'
+  say '  port can chat and read conversations. Use it on a trusted network'
+  say '  only, and re-run without --lan (or use an SSH tunnel) otherwise:'
+  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>'
+else
+  say ''
+  say '  the dashboard listens on 127.0.0.1 only. Reach it with an SSH tunnel:'
+  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>'
+  say '  then open http://localhost:8080'
+  say '  (re-run with --lan to serve it on the network instead)'
+fi
+say ''
+say '  chat from the terminal instead, no browser needed:'
+# Name the model the smoke test actually used, so the hint cannot go stale.
+say "    cd $here && python3 assistant.py --model '$default_model_label'"
+say ''
+say 'See docs/PI_ZERO_W.md for what runs, what does not, and why.'

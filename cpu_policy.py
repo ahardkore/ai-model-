@@ -1,12 +1,17 @@
 """Conservative CPU defaults for the dashboard and its background workers."""
 import os
 
+import pi_zero
+
 
 def configure_cpu_threads():
     """Limit small BLAS/OpenMP workloads unless the operator chose otherwise.
 
-    Call before importing NumPy or launching an OpenMP binary.
+    Call before importing NumPy or launching an OpenMP binary. The Pi Zero W
+    profile is applied here too, so every entrypoint that already calls this
+    (dashboard, voice service, job workers) gets its limits without new code.
     """
+    pi_zero.configure()
     os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
     os.environ.setdefault('OMP_NUM_THREADS', '1')
     os.environ.setdefault('MKL_NUM_THREADS', '1')

@@ -39,6 +39,10 @@ def make_pdf(path, count=5, encrypted=False, blank=False):
 
 class DocumentPreparation(unittest.TestCase):
     def setUp(self):
+        # Preparation uploads and OCR are part of the desktop API; the Pi Zero W
+        # profile refuses OCR, so pin the profile off here.
+        profile=patch.dict(os.environ,{'GROVE_PROFILE':'off'})
+        profile.start();self.addCleanup(profile.stop)
         self.folder=tempfile.TemporaryDirectory();self.addCleanup(self.folder.cleanup)
         self.root=Path(self.folder.name)
 

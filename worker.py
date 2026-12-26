@@ -7,8 +7,11 @@ import select
 import time
 import subprocess
 
+import pi_zero
+
 
 def discover(config, directory=Path('models')):
+    """Register every usable local model, filtered by the active profile."""
     if directory==Path('models'):
         from qwen09 import register
         register(config)
@@ -17,13 +20,27 @@ def discover(config, directory=Path('models')):
         import equation41
         if equation41.MODEL.is_file():
             config["models"].setdefault(equation41.NAME, str(equation41.MODEL))
+    restrict = pi_zero.enabled()
     for path in sorted(directory.glob('*.grove')):
+        if restrict:
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue  # A broken link must not abort discovery.
+            if not pi_zero.model_allowed(path, size):
+                continue  # Too heavy for the Pi Zero W profile.
         config['models'].setdefault('Native · '+path.stem, str(path))
 
 
 class Worker:
     def __init__(self, model, count=64, executable=None, stats=False, timeout=120):
         binary = executable or Path(__file__).resolve().with_name('grove')
+        if not Path(binary).is_file():
+            # Without this the first chat request fails with "[Errno 2] No such
+            # file or directory: ...", which says nothing about what to do.
+            raise FileNotFoundError(
+                'The native decoder is missing (' + str(binary) + '). Build it with '
+                './install-zero-w.sh on a Pi Zero W, or ./install.sh on 64-bit Raspberry Pi OS.')
         self.count = count
         self.timeout = timeout
         self.closed = False

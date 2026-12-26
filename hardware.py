@@ -5,6 +5,7 @@ from memory_policy import effective_memory
 import platform
 from functools import lru_cache
 from pathlib import Path
+import pi_zero
 
 
 def report():
@@ -22,7 +23,8 @@ def report():
     available = memory.get('MemAvailable', 0)
     size = 32 if available < 1024 else 64 if available < 3072 else 128
     return dict(board=board, architecture=architecture, cores=cores, available_cores=available_cpus(), inference_threads=inference_threads(),
-                memory_mib=memory, host_memory_mib=host_memory, suggested_training_flags=f'--width {size} --context {size} --heads 2')
+                memory_mib=memory, host_memory_mib=host_memory, suggested_training_flags=f'--width {size} --context {size} --heads 2',
+                profile=pi_zero.profile())
 
 
 @lru_cache(maxsize=1)

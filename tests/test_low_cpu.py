@@ -39,6 +39,9 @@ class LowCpu(unittest.TestCase):
                         self.assertEqual(cpu_policy.inference_threads(),min(2,max(1,cores-1)))
 
     def test_speech_model_is_reused_but_recognition_state_is_not(self):
+        # The Pi Zero W profile sets GROVE_SPEECH_CACHE=0; this case tests the
+        # caching path, so request it explicitly rather than assuming a default.
+        cache=patch.dict(os.environ,{'GROVE_SPEECH_CACHE':'1'});cache.start();self.addCleanup(cache.stop)
         devices.release_speech_model();self.addCleanup(devices.release_speech_model)
         model=Mock(side_effect=lambda path:object())
         recognizer=Mock(side_effect=lambda *args:SimpleNamespace(AcceptWaveform=lambda data:None,FinalResult=lambda:'{"text":"hello"}'))

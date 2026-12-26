@@ -6,6 +6,7 @@ from time import monotonic
 from datetime import datetime
 from pathlib import Path
 from deferred_module import DeferredModule
+import pi_zero
 
 # Numerical specialists load on first use, not before the console/server opens.
 planner99 = DeferredModule("planner99")
@@ -54,6 +55,20 @@ def ensure_default_profiles(config):
     profiles.setdefault('Default', '')
     profiles.setdefault('Evidence reader', '')
     return profiles
+
+
+def _optional(module, name, *args, **kwargs):
+    """Call an optional NumPy specialist, treating "not installed" as no answer.
+
+    These specialists (planner, library rerank, semantic transfer, ...) need
+    NumPy and their own data files. The Pi Zero W build installs neither, and
+    the answer chain already skips a falsy result, so a missing specialist must
+    read as "no answer" instead of ending the request with a traceback.
+    """
+    try:
+        return getattr(module, name)(*args, **kwargs)
+    except (ImportError, FileNotFoundError):
+        return None
 
 
 def _reference_passage(text):
@@ -156,6 +171,10 @@ class Assistant:
         path = self.cfg['models'][model]
         if path.startswith('cluster:'):
             raise ValueError('Cluster models use remote inference and do not load a local engine.')
+        # The Pi Zero W profile is inference-only: refuse the backends that
+        # cannot work there (NumPy weights, GGUF, Ollama) and models too slow to
+        # decode on a 1 GHz ARMv6 core, with a message that names one that fits.
+        pi_zero.check_model(path)
         gguf = path.endswith('.gguf')
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):
             self.release_engine()
@@ -163,7 +182,7 @@ class Assistant:
                 context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
                 self.engine = GGUFWorker(path, n_ctx=context)
             elif path.endswith('.grove'):
-                self.engine = Worker(path,stats=True)
+                self.engine = Worker(path, stats=True, timeout=pi_zero.worker_timeout())
             else:
                 from tiny import Engine
                 self.engine = Engine(path)
@@ -405,7 +424,7 @@ class Assistant:
                 import book_plan99
                 answer = book_plan99.answer(self.db,session,query[6:])
             else:
-                answer = planner99.answer(query)
+                answer = _optional(planner99, 'answer', query)
             answer = answer or 'No supported graph plan. Try /graph relations.'
             history(self.db, session, append=(text,answer))
             return 'Semantic planner', answer
@@ -602,7 +621,7 @@ class Assistant:
             history(self.db, session, append=(text, answer))
             return 'Table QA', answer
         if text == '/indexbooks':
-            answer = library93.build(self.db, session)
+            answer = _optional(library93, 'build', self.db, session)
             history(self.db, session, append=(text, answer))
             return 'Hybrid index', answer
         if text.partition(' ')[0] in ('/readbooks','/readbooks81','/readbooks93'):
@@ -610,7 +629,7 @@ class Assistant:
             cmd, _, query = text.partition(' ')
             answer = None
             if cmd != '/readbooks81':
-                answer = library93.answer(self.db, session, query, rerank=cmd == '/readbooks')
+                answer = _optional(library93, 'answer', self.db, session, query, rerank=cmd == '/readbooks')
             answer = answer or book81.respond(self.db, session, query)
             history(self.db, session, append=(text, answer))
             return 'Paragraph reader', answer
@@ -718,10 +737,10 @@ class Assistant:
                     return 'Evidence reader', extracted
             if not grounding and (bank := bank59.route(self.db, session, text)):
                 return bank
-            if not grounding and (number := numerals99.answer(text)):
+            if not grounding and (number := _optional(numerals99, 'answer', text)):
                 history(self.db, session, append=(text, number))
                 return "Numerals", number
-            if not grounding and key.startswith('convert ') and (travel := travel99.route(text)):
+            if not grounding and key.startswith('convert ') and (travel := _optional(travel99, 'route', text)):
                 history(self.db, session, append=(text, travel))
                 return 'Travel', travel
             natural_science = stem07.natural_science(text)
@@ -796,9 +815,9 @@ class Assistant:
                 route,answer='Knowledge packs','\n'.join(body+' '+src for src,body in refs[:2])
             elif not grounding and (linked := graph99.answer(text,self.packs)):
                 route, answer = 'Knowledge graph', linked
-            elif not grounding and (civic := civic99.answer(text)):
+            elif not grounding and (civic := _optional(civic99, 'answer', text)):
                 route, answer = "Congress", civic
-            elif not grounding and (travel := travel99.route(text)) and not (
+            elif not grounding and (travel := _optional(travel99, 'route', text)) and not (
                 travel.startswith("Which city?")
                 and model == 'Local tools'
                 and profile == 'Default'
@@ -809,25 +828,25 @@ class Assistant:
                 route, answer = 'Movie facts', movie_fact
             elif not grounding and model == 'Local tools' and profile == 'Default' and (fact := _kgconv_answer(text)):
                 route, answer = 'Wikidata facts', fact
-            elif not grounding and (day := calendar99.answer(text)):
+            elif not grounding and (day := _optional(calendar99, 'answer', text)):
                 route, answer = "Calendar", day
-            elif not grounding and (game := football99.answer(text)):
+            elif not grounding and (game := _optional(football99, 'answer', text)):
                 route, answer = "Football", game
-            elif not grounding and (office := history99.answer(text)):
+            elif not grounding and (office := _optional(history99, 'answer', text)):
                 route, answer = "History", office
-            elif not grounding and (date_answer := prizes99.answer(text)):
+            elif not grounding and (date_answer := _optional(prizes99, 'answer', text)):
                 route, answer = "Biography", date_answer
             elif not grounding and (lookup := natural87.route(text)) and (model == "Local tools" or lookup[0] != "Dictionary"):
                 route, answer = lookup
-            elif not grounding and model == 'Local tools' and (hit := library93.answer(self.db,session,text,automatic=True)):
+            elif not grounding and model == 'Local tools' and (hit := _optional(library93, 'answer', self.db, session, text, automatic=True)):
                 route, answer = 'Hybrid library', hit
-            elif not grounding and profile == 'Default' and (planned := planner99.answer(text)):
+            elif not grounding and profile == 'Default' and (planned := _optional(planner99, 'answer', text)):
                 route, answer = 'Semantic planner', planned
-            elif not grounding and model == 'Local tools' and profile == 'Default' and (atlas := rank_scale99.answer(text)):
+            elif not grounding and model == 'Local tools' and profile == 'Default' and (atlas := _optional(rank_scale99, 'answer', text)):
                 route, answer = 'Local atlas', atlas
             elif not grounding and model == 'Local tools' and profile == 'Default' and (fact := _infobox_answer(text)):
                 route, answer = 'Infobox facts', fact
-            elif not grounding and model == 'Local tools' and profile == 'Default' and (related := transfer100.answer(self.packs,text)):
+            elif not grounding and model == 'Local tools' and profile == 'Default' and (related := _optional(transfer100, 'answer', self.packs, text)):
                 route, answer = 'Semantic transfer', related
             elif not grounding and model == 'Local tools' and profile == 'Default' and not text.startswith('/') and (reference := _reference_passage(text)):
                 value, citation = reference[:2]

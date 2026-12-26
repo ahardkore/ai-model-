@@ -8,7 +8,8 @@ packs08 = DeferredModule("packs08")
 import json
 import os
 from cpu_policy import configure_cpu_threads
-configure_cpu_threads()  # Before assistant.py imports NumPy.
+configure_cpu_threads()  # Before assistant.py imports NumPy; also applies the Pi Zero W profile.
+import pi_zero
 import threading
 import socket
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -50,6 +51,38 @@ assistant_lock = threading.Lock()
 upload_slots = threading.BoundedSemaphore(2)
 
 
+LOOPBACK_HOSTS = frozenset({'localhost:8080', '127.0.0.1:8080', '[::1]:8080'})
+
+
+def allowed_hosts():
+    """Host headers this server accepts. Extra hosts are an explicit opt-in.
+
+    The default keeps the loopback-only behaviour of a desktop install. A
+    Pi Zero W reached over the LAN needs its own name/IP listed in
+    GROVE_ALLOWED_HOSTS (the Zero W installer does this for you); there is
+    deliberately no wildcard, so DNS-rebinding style Host headers stay out.
+    """
+    hosts = set(LOOPBACK_HOSTS)
+    allowed = 'abcdefghijklmnopqrstuvwxyz0123456789.-:[]'
+    for item in os.environ.get('GROVE_ALLOWED_HOSTS', '').split(','):
+        item = item.strip().lower()
+        if not item or any(char not in allowed for char in item):
+            continue  # Wildcards, spaces and schemes are not host headers.
+        if ':' not in item or (item.startswith('[') and item.endswith(']')):
+            item += ':8080'  # A bare hostname or bare [IPv6] implies the default port.
+        hosts.add(item)
+    return hosts
+
+
+def http_slots():
+    """Concurrent request ceiling; small boards must not fork many handlers."""
+    try:
+        value = int(os.environ.get('GROVE_HTTP_SLOTS', pi_zero.profile()['http_slots']))
+        return value if 1 <= value <= 64 else 8
+    except (TypeError, ValueError):
+        return pi_zero.profile()['http_slots']
+
+
 def status():
     data = report()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
@@ -82,7 +115,7 @@ class BoundedHTTPServer(ThreadingMixIn, HTTPServer):
     # Limit idle/slow connections; application state is serialized separately.
     daemon_threads = True
     def __init__(self, *args, **kwargs):
-        self.slots = threading.BoundedSemaphore(8)
+        self.slots = threading.BoundedSemaphore(http_slots())
         super().__init__(*args, **kwargs)
 
     def process_request(self, request, client_address):
@@ -149,8 +182,14 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.settimeout(10)
 
     def authorized(self):
-        host = self.headers.get('Host', '')
-        if not args.preview and host not in ('localhost:8080', '127.0.0.1:8080', '[::1]:8080'):
+        hosts = self.headers.get_all('Host') or []
+        if len(hosts) > 1:
+            # RFC 7230 5.4: a request with more than one Host is malformed, and
+            # a proxy that picks a different one than we do is a request split.
+            self.send_error(400, 'Duplicate Host header')
+            return False
+        host = (hosts[0] if hosts else '').strip().lower()
+        if not args.preview and host not in allowed_hosts():
             self.send_error(403, 'Invalid host')
             return False
         origin = self.headers.get('Origin')
@@ -304,7 +343,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ('/api','/book','/prepare-training') or self.headers.get('X-Pi') != '1':
             return self.send_error(403)
         try:
-            size = int(self.headers['Content-Length'])
+            # Missing headers come back as None from email.message, so name the
+            # real problem instead of letting int()/unquote() raise inside.
+            if self.headers.get('Content-Length') is None:
+                raise ValueError('Missing Content-Length header (chunked uploads are not supported)')
+            try:
+                size = int(self.headers['Content-Length'])
+            except ValueError:
+                raise ValueError('Content-Length must be a whole number of bytes') from None
+            if size <= 0:
+                raise ValueError('Content-Length must be greater than zero')
             if self.path in ('/book','/prepare-training'):
                 preparing = self.path == '/prepare-training'
                 if preparing and args.preview:
@@ -313,8 +361,12 @@ class Handler(BaseHTTPRequestHandler):
                 from urllib.parse import unquote
                 if not 0<size<=(4 if args.preview else 256)*1024*1024:
                     raise ValueError('Book size limit: 4 MiB preview, 256 MiB local dashboard. Use books.py for larger files.')
-                session=validate_session(unquote(self.headers['X-Session']))
+                session=validate_session(unquote(self.headers.get('X-Session') or ''))
+                if not self.headers.get('X-Book'):
+                    raise ValueError('Missing X-Book header: name the file being uploaded')
                 name=Path(unquote(self.headers['X-Book'])).name
+                if not name or name in ('.', '..'):
+                    raise ValueError('X-Book must be a file name')
                 from session_state import current
                 accepted_generation = current(bot.db, session)
                 if not upload_slots.acquire(blocking=False):
@@ -327,6 +379,9 @@ class Handler(BaseHTTPRequestHandler):
                         if preparing:
                             options = {key:self.headers.get(header) == '1' for key,header in
                                        [('layout','X-Layout'),('ocr','X-OCR'),('rejoin','X-Rejoin')]}
+                            if options['ocr'] and pi_zero.enabled():
+                                raise ValueError('OCR is not available on the Pi Zero W profile '
+                                                 '(no OpenCV/RapidOCR). Import text, EPUB or text-based PDF files instead.')
                             options['remove_headers'] = self.headers.get('X-Keep-Headers') != '1'
                             token = analysis_jobs.start_preparation(session, folder, name, options)
                         else:
@@ -337,8 +392,9 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     upload_slots.release()
                 return self.reply(dict(job=token), 202)
-            if not 0 < size <= (8192 if args.preview else 16777216):
-                raise ValueError('Request too large')
+            limit = 8192 if args.preview else 16777216
+            if size > limit:
+                raise ValueError(f'Request too large (limit {limit} bytes)')
             from io import BytesIO
             body = BytesIO()
             self.read_body(size, body)
@@ -348,6 +404,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise RequestValidationError('request', 'Expected valid JSON.') from error
             req = validate_request(payload, globals().get("cfg"))
             action = req.get('action')
+            unavailable = pi_zero.blocked_action(action)
+            if unavailable:
+                # Answer with a reason instead of importing NumPy/Chromium/
+                # Ollama, which are not installed (or do not fit) on a Zero W.
+                return self.reply(dict(error=unavailable), 501)
             if globals().get('idle_runtime_enabled') and action not in ('history','historyPage','due','bookJob','analysisJob','evaluationJob','chatModelJob','chatRoutingProgress'):
                 from idle_autonomy import note_activity
                 note_activity(studio.root)
@@ -649,7 +710,7 @@ if __name__ == '__main__':
     bot = Assistant(cfg, 'preview.db' if args.preview else 'assistant.db')
     from model_lifecycle import idle_seconds, start_reaper
     stop_reaper = start_reaper(bot, assistant_lock, idle_seconds())
-    idle_runtime_enabled = not args.preview
+    idle_runtime_enabled = not args.preview and not pi_zero.enabled()
     idle_stop = idle_thread = None
     if idle_runtime_enabled:
         from idle_autonomy import start
@@ -665,7 +726,14 @@ if __name__ == '__main__':
                 state_lock.release()
             return any(manager.busy() for manager in (book_jobs,evaluation_jobs,analysis_jobs,chat_jobs))
         idle_stop, idle_thread = start(Path(__file__).resolve().parent, root, busy=foreground_busy)
-    server = BoundedHTTPServer(('0.0.0.0' if args.preview else '127.0.0.1', 8080), Handler)
+    bind_host = '0.0.0.0' if args.preview else os.environ.get('GROVE_BIND_HOST', '127.0.0.1')
+    if not args.preview and bind_host not in ('127.0.0.1', 'localhost', '::1') \
+            and not (allowed_hosts() - LOOPBACK_HOSTS):
+        # Every non-loopback request would be refused with 403 Invalid host.
+        print('warning: GROVE_BIND_HOST is ' + bind_host + ' but GROVE_ALLOWED_HOSTS '
+              'names no extra hosts, so network requests will be refused. '
+              'List this Pi\'s names or use --lan in install-zero-w.sh.', flush=True)
+    server = BoundedHTTPServer((bind_host, 8080), Handler)
     try:
         server.serve_forever()
     finally:

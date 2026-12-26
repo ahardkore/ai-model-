@@ -26,6 +26,13 @@ sh install-zero-w.sh --dry-run    # show the plan, change nothing
   actually delivers 5 V: this board browns out under chat load with a weak
   charger.
 - `g++` for the one-time native build: `sudo apt install -y build-essential`.
+- A **`settings.json`**. A clone has one; the installer writes a minimal one
+  when you start from a release archive, and never overwrites an existing file.
+- A **small `.grove` model** in `models/`. Release archives deliberately leave
+  `models/` out (they are large and licensed separately), so if you installed
+  from a `.tar.gz` rather than a `git clone`, copy `Grove-Nano`, `Grove-Micro`
+  or `Grove-Lite-Q4` into `models/` first — the installer stops with that
+  message before it starts compiling.
 
 ## What works
 

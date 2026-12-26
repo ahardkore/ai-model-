@@ -90,6 +90,23 @@ if [ "${mem:-0}" -gt 0 ] && [ "$mem" -lt 400 ] && [ "$force" -eq 0 ]; then
   say '  warning: less than 400 MiB usable; close other services or lower gpu_mem in /boot/config.txt'
 fi
 
+# ---- pick a model that fits -------------------------------------------------
+# Smallest model first: it is the fastest answer this board can give. The
+# 1 MiB ceiling matches pi_zero.MAX_MODEL_BYTES.
+max_model=1048576
+small_models() {
+  for candidate in $(ls -rS models/*.grove 2>/dev/null || true); do
+    size=$(wc -c < "$candidate" 2>/dev/null || echo 0)
+    if [ "$size" -gt 0 ] && [ "$size" -le "$max_model" ]; then
+      printf '%s\n' "$candidate"
+    fi
+  done
+}
+
+default_model=$(small_models | head -n 1)
+[ -n "$default_model" ] || fail 'no .grove model of 1 MiB or less in models/. Release archives leave models/ out: copy Grove-Nano, Micro or Lite-Q4 there from a checkout (see docs/PI_ZERO_W.md)'
+default_model_label="Native · $(basename "$default_model" .grove)"
+
 # ---- native decoder --------------------------------------------------------
 command -v g++ >/dev/null 2>&1 || fail 'g++ is missing: run "sudo apt install -y build-essential" (the native decoder is what makes this board usable)'
 
@@ -110,22 +127,6 @@ if [ "$dry_run" -eq 0 ]; then
   chmod 755 grove
 fi
 
-# ---- pick a model that fits -------------------------------------------------
-# Smallest model first: it is the fastest answer this board can give. The
-# 1 MiB ceiling matches pi_zero.MAX_MODEL_BYTES.
-max_model=1048576
-small_models() {
-  for candidate in $(ls -rS models/*.grove 2>/dev/null || true); do
-    size=$(wc -c < "$candidate" 2>/dev/null || echo 0)
-    if [ "$size" -gt 0 ] && [ "$size" -le "$max_model" ]; then
-      printf '%s\n' "$candidate"
-    fi
-  done
-}
-
-default_model=$(small_models | head -n 1)
-[ -n "$default_model" ] || fail 'no .grove model of 1 MiB or less in models/; copy Grove-Nano, Micro or Lite-Q4 there'
-
 if [ "$dry_run" -eq 0 ]; then
   say '  smoke test: decoding with the smallest models'
   start=$(date +%s)
@@ -142,8 +143,29 @@ if [ "$dry_run" -eq 0 ]; then
   say "  smoke test passed: $tested in $(( $(date +%s) - start ))s"
 fi
 
-[ -f settings.json ] || fail 'settings.json is missing from the checkout'
-plan 'keep using the checkout settings.json (grove-data/ and assistant.db are created on first start)'
+# ---- settings ---------------------------------------------------------------
+# Release archives exclude settings.json (it is the owner's file and can hold
+# personal data) and settings.json is required at start-up. Create the same
+# minimal document the 64-bit installer writes, and never touch an existing one.
+if [ ! -f settings.json ]; then
+  plan 'create settings.json (release archives do not ship one)'
+  if [ "$dry_run" -eq 0 ]; then
+    cat > settings.json <<'JSON'
+{
+  "packs_db": "packs.db",
+  "web_library": "grove-data",
+  "updates": {"manifest_url": ""},
+  "models": {},
+  "profiles": {"Default": ""},
+  "knowledge": {},
+  "vosk": ""
+}
+JSON
+    say '  created settings.json (grove-data/ and assistant.db are created on first start)'
+  fi
+else
+  plan 'keep the existing settings.json'
+fi
 
 # ---- service ---------------------------------------------------------------
 bind_host=127.0.0.1
@@ -246,6 +268,7 @@ else
 fi
 say ''
 say '  chat from the terminal instead, no browser needed:'
-say "    cd $here && python3 assistant.py --model 'Native · Grove-Lite-Q4-v0.4'"
+# Name the model the smoke test actually used, so the hint cannot go stale.
+say "    cd $here && python3 assistant.py --model '$default_model_label'"
 say ''
 say 'See docs/PI_ZERO_W.md for what runs, what does not, and why.'

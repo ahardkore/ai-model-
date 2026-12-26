@@ -8,4 +8,4 @@
 # pypdf is pure Python, small, and lets Book import read text-based PDFs.
 # It does not do layout analysis and it cannot read scanned pages; OCR needs
 # OpenCV/RapidOCR, which has no ARMv6 build and is intentionally unsupported.
-pypdf>=5,<7
+pypdf>=6,<8

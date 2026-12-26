@@ -35,6 +35,12 @@ def discover(config, directory=Path('models')):
 class Worker:
     def __init__(self, model, count=64, executable=None, stats=False, timeout=120):
         binary = executable or Path(__file__).resolve().with_name('grove')
+        if not Path(binary).is_file():
+            # Without this the first chat request fails with "[Errno 2] No such
+            # file or directory: ...", which says nothing about what to do.
+            raise FileNotFoundError(
+                'The native decoder is missing (' + str(binary) + '). Build it with '
+                './install-zero-w.sh on a Pi Zero W, or ./install.sh on 64-bit Raspberry Pi OS.')
         self.count = count
         self.timeout = timeout
         self.closed = False

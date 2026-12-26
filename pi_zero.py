@@ -162,7 +162,12 @@ def profile():
         'max_model_bytes': MAX_MODEL_BYTES if active else None,
         'allowed_model_suffixes': list(ALLOWED_SUFFIXES) if active else None,
         'inference_threads': 1 if active else None,
-        'http_slots': 2 if active else 8,
+        # Deliberately NOT lowered: a browser opens ~6 parallel connections for
+        # the dashboard's CSS/JS, and a smaller ceiling makes the server drop
+        # those requests (measured: 2 slots lost 5-6 of 9 asset loads), which
+        # leaves the page half loaded. Each idle handler thread is tiny; the
+        # RAM budget is enforced per model, not per connection.
+        'http_slots': 8,
         'model_idle_seconds': 60 if active else None,
     }
 
@@ -232,7 +237,10 @@ def check_model(path):
         raise ValueError(
             'Only small native .grove models are allowed on the Pi Zero W '
             f'profile (at most {MAX_MODEL_BYTES // 1024} KiB): {name}')
-    size = Path(name).stat().st_size
+    try:
+        size = Path(name).stat().st_size
+    except ValueError as error:  # e.g. a NUL byte from a hand-edited settings file
+        raise ValueError('The configured model path is not a usable file path.') from error
     if size > MAX_MODEL_BYTES:
         raise ValueError(
             f'Model is {size} bytes, over the Pi Zero W limit of '

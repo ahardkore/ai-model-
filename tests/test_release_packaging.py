@@ -30,6 +30,10 @@ class ReleasePackaging(unittest.TestCase):
                          'studio_train.py','peripheral_process.py','worker_queue.py','countries.json','evaluation.jsonl','example.txt','conversations.jsonl',
                          'planner99.py','rank_scale99.py','transfer100.py','library93.py','travel99.py','civic99.py','prizes99.py','history99.py','football99.py','calendar99.py','numerals99.py','cluster.example.json'):
             self.assertIn(required,names)
+        # The Pi Zero W edition ships its own 32-bit installer and dependency
+        # notes; its profile module is reachable from dashboard.py and cpu_policy.py.
+        for required in ('install-zero-w.sh','requirements-zero.txt','requirements-zero-extras.txt','pi_zero.py','docs/PI_ZERO_W.md','grove.cpp','native.cpp'):
+            self.assertIn(required,names)
         self.assertNotIn('settings.json',names)
         self.assertNotIn('cluster.json',names)
         self.assertFalse(any(name.endswith(('.db','.sqlite3')) or name.startswith(('models/','grove-data/','installer-build/')) for name in names))

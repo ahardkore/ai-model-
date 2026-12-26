@@ -449,6 +449,12 @@ class ImportJobs(unittest.TestCase):
 
 class DashboardAccess(unittest.TestCase):
     def setUp(self):
+        # These exercise the desktop dashboard API. The Pi Zero W profile
+        # deliberately refuses training, indexing and evaluation, so pin it off
+        # to keep the assertions about the API itself valid on any machine.
+        profile = patch.dict(os.environ, {'GROVE_PROFILE': 'off'})
+        profile.start()
+        self.addCleanup(profile.stop)
         self.server = dashboard.BoundedHTTPServer(('127.0.0.1', 0), dashboard.Handler)
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()

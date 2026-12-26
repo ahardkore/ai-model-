@@ -171,9 +171,9 @@ class Assistant:
         path = self.cfg['models'][model]
         if path.startswith('cluster:'):
             raise ValueError('Cluster models use remote inference and do not load a local engine.')
-        # The Pi Zero W profile is inference-only and RAM-bounded: refuse the
-        # backends that cannot work there (NumPy weights, GGUF, Ollama) with a
-        # message that names a model which does fit, instead of failing later.
+        # The Pi Zero W profile is inference-only: refuse the backends that
+        # cannot work there (NumPy weights, GGUF, Ollama) and models too slow to
+        # decode on a 1 GHz ARMv6 core, with a message that names one that fits.
         pi_zero.check_model(path)
         gguf = path.endswith('.gguf')
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):

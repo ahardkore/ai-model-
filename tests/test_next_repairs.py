@@ -241,6 +241,10 @@ serve(Engine(),sys.stdin.buffer,sys.stdout.buffer)
         self.addCleanup(worker.close)
         return worker
 
+    # GGUF is a 64-bit backend; the Pi Zero W profile refuses to load it. These
+    # two tests cover the GGUF plumbing itself, so they pin the profile off and
+    # stay meaningful when the suite is run on a Zero W.
+    @patch.dict(os.environ, {'GROVE_PROFILE': 'off'})
     def test_gguf_rpc_and_no_native_load_in_dashboard(self):
         worker = self.fake_worker()
         self.assertEqual(worker.tokenize('café'.encode()), list('café'.encode()))
@@ -252,6 +256,7 @@ serve(Engine(),sys.stdin.buffer,sys.stdout.buffer)
             app.load_engine('test')
             self.assertIs(app.engine,worker)
 
+    @patch.dict(os.environ, {'GROVE_PROFILE': 'off'})
     def test_gguf_timeout_crash_and_reload(self):
         for behavior in ('hang','crash'):
             worker = self.fake_worker(behavior,timeout=.1)

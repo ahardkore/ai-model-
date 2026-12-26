@@ -442,6 +442,11 @@ class CodingRunnerTest(unittest.TestCase):
 
 class CodingHTTPTest(unittest.TestCase):
     def test_review_flow_and_preview_disabled(self):
+        # Desktop dashboard behaviour; the Pi Zero W profile disables chat-model
+        # drafting, so pin it off to keep this test about the API.
+        profile = patch.dict(os.environ, {'GROVE_PROFILE': 'off'})
+        profile.start()
+        self.addCleanup(profile.stop)
         with TemporaryDirectory() as folder:
             space = CodeWorkspace(folder)
             self.addCleanup(space.close)

@@ -75,8 +75,8 @@ imported before any numerical code:
 - **Model guard.** `assistant.load_engine` refuses anything over 1 MiB, plus
   every `.npz`, `.gguf` and `ollama:` model, with a message naming a model that
   does fit. `worker.discover` never advertises them in the first place.
-- **Dashboard limits.** Two concurrent request slots instead of eight, idle
-  autonomy disabled, OCR refused at upload time, and the systemd unit caps the
+- **Dashboard limits.** Idle autonomy disabled, OCR refused at upload time,
+  and the systemd unit caps the
   whole service at `MemoryHigh=320M`/`MemoryMax=384M` so the kernel, SSH and
   the SD card still have room. The dashboard reports that cap as its available
   memory and keeps its own budget under it.
@@ -87,6 +87,23 @@ imported before any numerical code:
   with identical output. `tests/test_pi_zero.py` compares both builds when the
   host has `gcc-multilib`. The build omits `-fopenmp`: there is one core, so
   the parallel loop is pure overhead.
+
+## Measured footprint
+
+Taken with the code in this repository, dashboard under `GROVE_PROFILE=zero`,
+models released after idle:
+
+| | |
+| --- | --- |
+| dashboard process | ~30 MB RSS at start, ~38 MB after 40 conversations, flat afterwards |
+| decoder process | 2–4 MB resident per allowed model (Standard would be ~7 MB) |
+| file descriptors | 7 idle, 9 while a model is resident, back to 7 after release |
+| threads | 2 when idle, one more per in-flight request (no growth over 40 requests) |
+| child decoders | exactly one while a model is loaded, none after the idle release |
+
+Those figures come from an x86-64 host running the same code paths; the
+allocations are the same arrays, so a Zero W lands in the same range. What it
+will *not* match is speed: measure decoding on the board itself.
 
 ## Knobs
 
@@ -99,7 +116,7 @@ install, so nothing here is Zero-W-specific magic:
 | `GROVE_PROFILE` | `zero` | force the profile (also how the tests and non-Pi boards opt in) |
 | `GROVE_BIND_HOST` | `127.0.0.1` | `0.0.0.0` serves the network; use `--lan` instead of editing this by hand |
 | `GROVE_ALLOWED_HOSTS` | loopback only | comma-separated `Host` headers to accept, e.g. `grove.lan:8080` |
-| `GROVE_HTTP_SLOTS` | `2` | concurrent request handlers |
+| `GROVE_HTTP_SLOTS` | `8` | concurrent request handlers; lowering this breaks the browser's parallel asset loads |
 | `GROVE_INFERENCE_THREADS` | `1` | inference threads (there is only one core) |
 | `GROVE_MODEL_IDLE_SECONDS` | `60` | drop the resident model after this long idle |
 | `GROVE_WORKER_TIMEOUT` | `300` | seconds allowed for one native response (the desktop default is 120; ARMv6 needs longer) |

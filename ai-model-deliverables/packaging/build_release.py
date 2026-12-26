@@ -22,7 +22,10 @@ from pathlib import Path
 ENTRY_POINTS = ['research_runtime_setup','browser_worker','web_document_worker','application_cli','dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'autonomy_proposals', 'growth_benchmark', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'index_job_worker', 'analysis_job_worker', 'evaluation_job_worker', 'chat_model_worker', 'studio_train', 'gguf_worker', 'peripheral_process']
 BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
 STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improvement.json', 'requirements.txt', 'README.md',
-          'countries.json', 'evaluation.jsonl', 'example.txt', 'conversations.jsonl', 'cluster.example.json']
+          'countries.json', 'evaluation.jsonl', 'example.txt', 'conversations.jsonl', 'cluster.example.json',
+          # The Raspberry Pi Zero W edition: its installer, stdlib-only
+          # requirements notes and docs must travel with the same archive.
+          'install-zero-w.sh', 'requirements-zero.txt', 'requirements-zero-extras.txt']
 # packs08 reads packs/catalog.json; fetch11 (imported by teacher11) reads releases/v0.11/coder.json.
 # geo32 reads releases/v0.32/atlas.json; web/ and docs/ are shipped as trees.
 STATIC_TREES = ['packs', 'releases/v0.11', 'releases/v0.32', 'web', 'docs']

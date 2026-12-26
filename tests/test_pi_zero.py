@@ -114,6 +114,10 @@ class Limits(unittest.TestCase):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, words):
                 pi_zero.check_model(path)
 
+    def test_a_malformed_model_path_is_rejected_cleanly(self):
+        with self.assertRaisesRegex(ValueError, 'not a usable file path'):
+            pi_zero.check_model('models/bad\x00name.grove')
+
     def test_a_model_that_fits_passes_and_missing_files_still_raise_oserror(self):
         nano = Path('models/Grove-Nano-v0.4.grove')
         self.assertEqual(pi_zero.check_model(nano), nano.stat().st_size)
@@ -158,6 +162,11 @@ class Limits(unittest.TestCase):
             with self.subTest(action=action):
                 self.assertIsNone(pi_zero.blocked_action(action))
 
+    def test_a_missing_native_decoder_says_what_to_do(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(FileNotFoundError, 'install-zero-w.sh'):
+                worker.Worker('models/Grove-Nano-v0.4.grove', executable=Path(folder) / 'grove')
+
     def test_worker_deadline_is_longer_here_but_always_bounded(self):
         os.environ.pop('GROVE_WORKER_TIMEOUT', None)
         self.assertEqual(pi_zero.worker_timeout(), 300)
@@ -195,15 +204,18 @@ class DashboardLimits(unittest.TestCase):
         self.assertNotIn('bad host:8080', hosts)
         self.assertEqual(len(hosts), 5)
 
-    def test_request_slots_drop_to_two_and_stay_overridable(self):
+    def test_request_slots_stay_browser_safe_and_overridable(self):
         import dashboard
         with patch.dict(os.environ, {'GROVE_PROFILE': 'zero'}, clear=False):
             os.environ.pop('GROVE_HTTP_SLOTS', None)
-            self.assertEqual(dashboard.http_slots(), 2)
+            # A browser opens ~6 parallel connections for the dashboard assets;
+            # a lower ceiling makes the server drop them and the page half-load.
+            self.assertGreaterEqual(dashboard.http_slots(), 6)
+            self.assertEqual(dashboard.http_slots(), pi_zero.profile()['http_slots'])
             os.environ['GROVE_HTTP_SLOTS'] = '4'
             self.assertEqual(dashboard.http_slots(), 4)
             os.environ['GROVE_HTTP_SLOTS'] = 'nonsense'
-            self.assertEqual(dashboard.http_slots(), 2)
+            self.assertEqual(dashboard.http_slots(), pi_zero.profile()['http_slots'])
 
 
 @unittest.skipUnless(shutil.which('g++'), 'requires g++')

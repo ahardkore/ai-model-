@@ -191,7 +191,6 @@ Environment=OMP_NUM_THREADS=1
 Environment=OPENBLAS_NUM_THREADS=1
 Environment=GROVE_MODEL_IDLE_SECONDS=60
 Environment=GROVE_SPEECH_CACHE=0
-Environment=GROVE_HTTP_SLOTS=2
 Environment=GROVE_BIND_HOST=$bind_host
 Environment=GROVE_ALLOWED_HOSTS=$allowed
 ExecStart=/usr/bin/python3 $here/dashboard.py

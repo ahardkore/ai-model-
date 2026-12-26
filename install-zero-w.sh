@@ -118,9 +118,13 @@ default_model_label="Native · $(basename "$default_model" .grove)"
 # ---- native decoder --------------------------------------------------------
 command -v g++ >/dev/null 2>&1 || fail 'g++ is missing: run "sudo apt install -y build-essential" (the native decoder is what makes this board usable)'
 
+# -marm is not optional: Debian/Ubuntu armhf g++ defaults to -mthumb, and
+# Thumb-1 (ARMv6) cannot carry the hard-float VFP ABI, so the build dies with
+# "sorry, unimplemented: Thumb-1 'hard-float' VFP ABI". Thumb-2 on ARMv7 can,
+# but ARM state is what the VFP pipeline wants and keeps both branches alike.
 case "$machine" in
-  armv7l) flags='-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard' ;;
-  armv6l) flags='-march=armv6 -mfpu=vfp -mfloat-abi=hard' ;;
+  armv7l) flags='-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -marm' ;;
+  armv6l) flags='-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm' ;;
   *) flags='' ;;  # --force on x86: build for the host so the test still runs
 esac
 # No -fopenmp: the Zero W has one core, so the parallel-for is pure overhead.

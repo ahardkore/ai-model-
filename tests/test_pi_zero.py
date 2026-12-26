@@ -260,5 +260,30 @@ class NativeWithoutMultilib(unittest.TestCase):
             self.assertEqual(outputs['64-bit'], outputs['32-bit'])
 
 
+class InstallerBuildLine(unittest.TestCase):
+    """The board's own compiler line, checked without a board."""
+
+    def installer(self):
+        return (Path(__file__).resolve().parents[1] / 'install-zero-w.sh').read_text(encoding='utf8')
+
+    def test_arm_targets_force_arm_state(self):
+        text = self.installer()
+        for machine, arch in (('armv6l', '-march=armv6'), ('armv7l', '-march=armv7-a')):
+            with self.subTest(machine=machine):
+                line = next(line for line in text.splitlines() if line.strip().startswith(machine + ')'))
+                self.assertIn(arch, line)
+                self.assertIn('-mfloat-abi=hard', line)
+                # Debian/Ubuntu armhf g++ defaults to -mthumb, and Thumb-1 cannot
+                # carry the hard-float VFP ABI: without -marm the Zero W build
+                # dies with "sorry, unimplemented: Thumb-1 'hard-float' VFP ABI".
+                self.assertIn('-marm', line)
+
+    def test_armv6_build_omits_openmp(self):
+        text = self.installer()
+        build = next(line for line in text.splitlines() if 'grove.cpp native.cpp' in line and 'g++' in line)
+        self.assertNotIn('-fopenmp', build)   # one core: the parallel loop is overhead
+        self.assertIn('-std=c++17', build)
+
+
 if __name__ == '__main__':
     unittest.main()

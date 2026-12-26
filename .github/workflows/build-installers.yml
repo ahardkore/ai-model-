@@ -150,7 +150,10 @@ jobs:
             arm-linux-gnueabihf-g++ --version > cross-gcc.txt || true
             grep -q 'arm-linux-gnueabihf' cross-gcc.txt
             echo '--- cross compiler ---'; uname -m; arm-linux-gnueabihf-g++ -dumpmachine
-            if ! arm-linux-gnueabihf-g++ -march=armv6 -mfpu=vfp -mfloat-abi=hard -O2 \
+            # Exactly the flags install-zero-w.sh uses for armv6l, -marm
+            # included: without it armhf g++ defaults to Thumb and refuses the
+            # hard-float VFP ABI, which is why the board build failed.
+            if ! arm-linux-gnueabihf-g++ -march=armv6 -mfpu=vfp -mfloat-abi=hard -marm -O2 \
                    -std=c++17 grove.cpp native.cpp -o grove-armv6 > cross-build.log 2>&1; then
               echo '--- cross-build failure ---'; tail -40 cross-build.log
               python ai-model-deliverables/packaging/report_failure.py cross-build.log || true

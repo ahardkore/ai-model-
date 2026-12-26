@@ -214,7 +214,7 @@ absolute positions in a ring: RoPE attention only depends on the offset
 between two positions, so the same attention comes out of O(1) work per token.
 `GROVE_ROLLING=0` brings the old path back.
 
-Measured on a x86-64 test host (one pinned core, `g++ -O3`), cost per generated
+Measured on an x86-64 test host (one pinned core, `g++ -O3`), cost per generated
 token once the window is full:
 
 | model | window | before | after | speed-up |
@@ -227,9 +227,9 @@ token once the window is full:
 | Lite | 256 | 35.3 ms | 0.242 ms | 146× |
 | Lite-Q4 | 256 | 86.8 ms | 0.388 ms | 224× |
 
-**These are host numbers, not board numbers.** ARM1176 is roughly 10–40×
-slower per token than this host for the same work, so treat the table as
-relative improvement only. The other two changes in the same commit are small
+**These are host numbers, not board numbers.** Earlier work here estimated an
+ARM1176 at roughly 10–40× slower per token than this host for the same work —
+an estimate, never measured — so treat the table as relative improvement only. The other two changes in the same commit are small
 and apply everywhere: INT4 weights (Lite-Q4 only) are decoded to bytes once at
 load instead of on every multiply (**31 %** fewer µs/token), and the RoPE
 frequency table is built once per model instead of once per token (**+1–4 %**
@@ -244,6 +244,7 @@ pick a different continuation at a near-tie. With `GROVE_ROLLING=0` the output
 is byte-identical to the previous decoder even past the window (verified at
 300 tokens on all 21 models).
 
+### Measuring instead of guessing
 
 Token rates depend heavily on the SD card, the model and the prompt, so
 measure on your own board rather than trusting a table:

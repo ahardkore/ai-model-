@@ -73,6 +73,29 @@ class ReleasePackaging(unittest.TestCase):
             self.assertTrue(set(manifest['models'])<=members)
             self.assertEqual(manifest['files'],len(members))
 
+    def test_zero_w_edition_is_a_self_named_archive_carrying_every_model_that_fits(self):
+        ceiling=BUILDER.DEFAULT_MAX_MODEL_BYTES
+        expected=sorted(p.name for p in (ROOT/'models').glob('*.grove') if p.stat().st_size<=ceiling)
+        self.assertGreater(len(expected),0)
+        with TemporaryDirectory() as folder:
+            out=Path(folder)
+            archive,manifest=BUILDER.build(ROOT,'1.2.0',out,with_models=True,model_count=0,
+                                           prefix='grove-zero-w')
+            self.assertEqual(archive.name,'grove-zero-w-1.2.0.tar.gz')
+            self.assertEqual([p.name for p in out.iterdir() if p.suffix=='.json'],
+                             ['grove-zero-w-1.2.0.manifest.json'])
+            self.assertEqual(sorted(Path(name).name for name in manifest['models']), expected)
+            self.assertTrue(all(Path(name).parent.as_posix()=='models' for name in manifest['models']))
+            self.assertEqual(manifest['sha256'],hashlib.sha256(archive.read_bytes()).hexdigest())
+            with tarfile.open(archive) as tar:
+                members=set(tar.getnames())
+            self.assertTrue(set(manifest['models'])<=members)
+            self.assertEqual(manifest['files'],len(members))
+            # The default edition keeps its own name and ships no models.
+            archive,manifest=BUILDER.build(ROOT,'1.2.0',out)
+            self.assertEqual(archive.name,'grove-1.2.0.tar.gz')
+            self.assertEqual(manifest['models'],[])
+
     def test_literal_deferred_imports_are_recursively_included(self):
         with TemporaryDirectory() as folder:
             root=Path(folder)

@@ -9,11 +9,41 @@ This edition is the same repository with a profile that makes the board
 usable: **inference-only chat and local tools**, one native decoder built for
 ARMv6, no PyPI wheels, and limits chosen so the dashboard survives on 512 MB.
 
-```
+## Getting it
+
+The Zero W has its **own download**, so it cannot be confused with the 64-bit
+Pi or Windows installers:
+
+| Release | Contains | For |
+| --- | --- | --- |
+| `grove-zero-w-v<version>` | `grove-zero-w-<version>.tar.gz` (23.9 MB, every model below 1 MiB), `install-zero-w.sh`, sha256 | this board |
+| `grove-v<version>` | Windows setup, 64-bit Pi archive, `install-pi.sh` | Zero 2 W, Pi 4, Pi 5, PC |
+
+```sh
+tar xzf grove-zero-w-<version>.tar.gz
+cd <extracted folder>
 sh install-zero-w.sh              # loopback only, systemd user service
 sh install-zero-w.sh --lan        # also reachable from your LAN (no password)
 sh install-zero-w.sh --dry-run    # show the plan, change nothing
 ```
+
+Nothing is copied in, nothing is downloaded, and no venv or pip is involved:
+the archive already carries the 17 models this board can load.
+
+### What the bundled models are, and are not
+
+They are this project's own tiny models — character-level predictors trained
+on a small, fully synthetic corpus (`foundation.py`, about 2 KB of text).
+There is no safety or refusal training in that pipeline and the native path
+sends no system prompt, so **nothing in them is filtered**. They are also not
+chat models: asked "how do I pick a lock?" the answer is `wold`. Use
+**Local tools** for maths, units, dates, reminders and the fact table; treat
+the models as a decoder you can watch run on the board.
+
+Nothing bigger can be shipped here. The 1 MiB ceiling is a decode-speed limit
+for the ARM1176 (no NEON), not RAM: a 135M-parameter model in Q4 is ~90-100 MB,
+needs llama.cpp built for ARMv6, and would produce a few tokens per second,
+while a 0.5B model does not fit in 512 MB at all.
 
 ## What you need
 
@@ -28,15 +58,14 @@ sh install-zero-w.sh --dry-run    # show the plan, change nothing
 - `g++` for the one-time native build: `sudo apt install -y build-essential`.
 - A **`settings.json`**. A clone has one; the installer writes a minimal one
   when you start from a release archive, and never overwrites an existing file.
-- A **small `.grove` model** in `models/`. A `git clone` has them. Plain
-  release archives leave `models/` out (they are large, and most are licensed
-  separately), so copy `Grove-Nano`, `Grove-Micro` or `Grove-Lite-Q4` in
-  first — the installer stops with that message before it starts compiling.
-  Archives built with `--with-models` already carry the models this board can
-  run, so they need nothing copied in:
-  `python ai-model-deliverables/packaging/build_release.py --source . --version 1.2.3 --out releases-build --with-models`
-  adds one model per family (newest version, smallest families first, 3 by
-  default, size-capped to the 1 MiB `pi_zero` ceiling — about 190 KB).
+- A **small `.grove` model** in `models/`. The Zero W release above has them;
+  a `git clone` has them too. Plain `grove-v<version>` archives leave `models/`
+  out, so copy `Grove-Nano`, `Grove-Micro` or `Grove-Lite-Q4` in first — the
+  installer stops with that message before it starts compiling. To build a
+  self-contained archive yourself:
+  `python ai-model-deliverables/packaging/build_release.py --source . --version 1.2.3 --out releases-build --with-models --model-count 0 --prefix grove-zero-w`
+  (`--model-count 0` = every model under the 1 MiB `pi_zero` ceiling; the
+  default picks one per family instead).
 
 ## What works
 
@@ -44,7 +73,7 @@ sh install-zero-w.sh --dry-run    # show the plan, change nothing
 | --- | --- |
 | Dashboard chat and history | `dashboard.py`, one model in RAM at a time |
 | Local tools | maths, units, dates, reminders, facts, project workspace |
-| Native `.grove` models | every model up to 1 MiB: Nano, Micro, Lite, Lite-Q4, Pocket, Reader, Facts, Distilled |
+| Native `.grove` models | all 17 up to 1 MiB: Nano, Micro, Lite, Lite-Q4, Pocket, Reader, Facts, Distilled (4.6 MB, shipped in the Zero W release) |
 | Terminal assistant | `python3 assistant.py --model 'Native · Grove-Lite-Q4-v0.4'` (interactive console, Ctrl-D to exit) |
 | Book import | text, EPUB and text-based PDF (needs the optional `pypdf`) |
 | Status panel | RAM, load, temperature, timings, release-model button |

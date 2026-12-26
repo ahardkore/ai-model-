@@ -86,9 +86,20 @@ jobs:
           assert data['version']==version and data['sha256']==checksum(archive) and data['size']==archive.stat().st_size, data
           assert (pi/'install-pi.sh').is_file()
           assert (pi/'install-zero-w.sh').is_file()
+          # The Zero W edition is a separately named archive in the same artifact.
+          zero=pi/'zero-w'
+          zarchive=zero/f'grove-zero-w-{version}.tar.gz'
+          verify(zarchive,zero/(zarchive.name+'.sha256'))
+          zdata=json.loads((zero/f'grove-zero-w-{version}.manifest.json').read_text(encoding='utf8'))
+          assert zdata['version']==version and zdata['sha256']==checksum(zarchive), zdata
+          assert zdata['size']==zarchive.stat().st_size, zdata
+          assert zdata['models'], 'the Zero W archive must carry models'
+          assert all(name.startswith('models/') and name.endswith('.grove') for name in zdata['models']), zdata
+          assert (zero/'install-zero-w.sh').is_file()
           PY
           sh -n artifacts/pi/install-pi.sh
           sh -n artifacts/pi/install-zero-w.sh
+          sh -n artifacts/pi/zero-w/install-zero-w.sh
       - name: Publish release assets after verification
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,4 +133,38 @@ jobs:
             "artifacts/pi/grove-$VERSION.manifest.json" \
             artifacts/pi/install-pi.sh \
             artifacts/pi/install-zero-w.sh
+          gh release edit "$tag" --draft=false
+      - name: Publish the Raspberry Pi Zero W edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tag="grove-zero-w-v$VERSION"
+          zero=artifacts/pi/zero-w
+          models=$(python -c "import json;print(len(json.load(open('$zero/grove-zero-w-$VERSION.manifest.json'))['models']))")
+          if gh release view "$tag" --json targetCommitish > existing-zero-w.json 2>/dev/null; then
+            python - <<'PY'
+          import json, os
+          data=json.load(open('existing-zero-w.json',encoding='utf8'))
+          assert data['targetCommitish']==os.environ['SOURCE_SHA'], data
+          PY
+          else
+            { printf '%s\n\n' "Grove $VERSION for the original Raspberry Pi Zero W (32-bit ARMv6, 512 MB)."
+              printf '%s\n' "Extract the archive and run: sh install-zero-w.sh"
+              printf '%s\n' "It needs no checkout, no venv and no pip: a stdlib-only Python install, an ARMv6-native decoder, and $models .grove models that fit the board's 1 MiB limit are all inside."
+              printf '%s\n' "The bundled models are this project's own tiny models — character-level predictors trained on a small synthetic corpus, with no refusal training and no system prompt. They are unfiltered, and they are not chat models: expect word salad from free-form text, and use Local tools for maths, units, dates and facts."
+              printf '%s\n' "Installers for 64-bit Raspberry Pi and Windows are in the grove-v$VERSION release."
+              printf '%s\n' "Build: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}  Source: ${SOURCE_SHA}"
+            } > zero-w-notes.md
+            gh release create "$tag" --draft --target "$SOURCE_SHA" --title "Grove $VERSION — Raspberry Pi Zero W (32-bit)" --notes-file zero-w-notes.md
+          fi
+          gh release upload "$tag" --clobber \
+            "$zero/grove-zero-w-$VERSION.tar.gz" \
+            "$zero/grove-zero-w-$VERSION.tar.gz.sha256" \
+            "$zero/grove-zero-w-$VERSION.manifest.json" \
+            "$zero/install-zero-w.sh"
           gh release edit "$tag" --draft=false

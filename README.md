@@ -14,7 +14,7 @@ sh install-zero-w.sh --lan       # also serve it on your network (no password)
 
 See [docs/PI_ZERO_W.md](docs/PI_ZERO_W.md) for what runs, what does not, and why. Pi Zero 2 W, Pi 4 and Pi 5 keep using `install.sh`.
 
-Release archives normally leave `models/` out. `build_release.py --with-models` bundles the handful a Zero W can actually load (≈190 KB), so a downloaded `.tar.gz` installs with nothing copied in.
+The Zero W has its own download, `grove-zero-w-v<version>`: a 23.9 MB archive that already carries all 17 models the board can load (4.6 MB), so it installs with nothing copied in and nothing downloaded. The 64-bit Pi and Windows installers stay in `grove-v<version>`. Release archives normally leave `models/` out; `build_release.py --with-models --model-count 0` builds the self-contained Zero W one.
 
 ## Quick navigation and development
 

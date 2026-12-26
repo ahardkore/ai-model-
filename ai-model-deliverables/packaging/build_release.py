@@ -125,13 +125,20 @@ def model_files(source, names=None, count=3, max_bytes=DEFAULT_MAX_MODEL_BYTES):
             if family not in families or version > families[family][0]:
                 families[family] = (version, path)
         fitting = [path for _, path in families.values() if path.stat().st_size <= max_bytes]
+        # count=0 means every model that fits, not one per family: the Zero W
+        # edition ships them all so the board can pick.
+        if count <= 0:
+            fitting = [path for path in folder.glob('*.grove')
+                       if path.is_file() and path.stat().st_size <= max_bytes]
         if not fitting:
             raise SystemExit(f'--with-models found no .grove model of {max_bytes} bytes or less in models/')
-        picked = sorted(fitting, key=lambda path: path.stat().st_size)[:max(count, 1)]
+        order = sorted(fitting, key=lambda path: path.stat().st_size)
+        picked = order if count <= 0 else order[:max(count, 1)]
     return [(path, f'models/{path.name}') for path in sorted(picked, key=lambda path: path.name)]
 
 
-def build(source, version, out, with_models=False, models=None, model_count=3, max_model_bytes=DEFAULT_MAX_MODEL_BYTES):
+def build(source, version, out, with_models=False, models=None, model_count=3,
+          max_model_bytes=DEFAULT_MAX_MODEL_BYTES, prefix='grove'):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise SystemExit('version must be MAJOR.MINOR.PATCH')
     source = Path(source).resolve()
@@ -140,7 +147,7 @@ def build(source, version, out, with_models=False, models=None, model_count=3, m
     files = release_files(source)
     bundled = model_files(source, names=models, count=model_count, max_bytes=max_model_bytes) if with_models else []
     files = sorted(set(files + bundled), key=lambda item: item[1])
-    archive = out / f'grove-{version}.tar.gz'
+    archive = out / f'{prefix}-{version}.tar.gz'
     names = [name for _, name in files]
     if len(names) != len(set(names)):
         raise SystemExit('duplicate archive names')
@@ -156,7 +163,7 @@ def build(source, version, out, with_models=False, models=None, model_count=3, m
     manifest = dict(version=version, url='', sha256=digest, size=archive.stat().st_size,
                     files=len(files) + 1, notes='',
                     models=[name for _, name in bundled])
-    (out / f'grove-{version}.manifest.json').write_text(json.dumps(manifest, indent=1), encoding='utf8')
+    (out / f'{prefix}-{version}.manifest.json').write_text(json.dumps(manifest, indent=1), encoding='utf8')
     return archive, manifest
 
 
@@ -177,11 +184,15 @@ if __name__ == '__main__':
                         help='bundle .grove models small enough for a Pi Zero W (off by default)')
     parser.add_argument('--models', default='',
                         help='comma-separated model names for --with-models (default: one per family)')
-    parser.add_argument('--model-count', type=int, default=3, help='how many models --with-models picks (default 3)')
+    parser.add_argument('--model-count', type=int, default=3,
+                        help='how many models --with-models picks (default 3; 0 = every model that fits)')
     parser.add_argument('--max-model-bytes', type=int, default=DEFAULT_MAX_MODEL_BYTES,
                         help='size ceiling for bundled models (default 1 MiB, the Zero W limit)')
+    parser.add_argument('--prefix', default='grove',
+                        help='archive name prefix, e.g. grove-zero-w (default grove)')
     args = parser.parse_args()
     archive, manifest = build(args.source, args.version, args.out, with_models=args.with_models,
                               models=[name.strip() for name in args.models.split(',') if name.strip()],
-                              model_count=args.model_count, max_model_bytes=args.max_model_bytes)
+                              model_count=args.model_count, max_model_bytes=args.max_model_bytes,
+                              prefix=args.prefix)
     print(json.dumps(dict(archive=str(archive), **manifest), indent=1))

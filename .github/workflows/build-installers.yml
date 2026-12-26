@@ -102,6 +102,20 @@ jobs:
           cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/
           cp ai-model-deliverables/packaging/pi/install-pi.sh installer-build/
           (cd installer-build && sha256sum "grove-$version.tar.gz" > "grove-$version.tar.gz.sha256")
+      # The 32-bit edition is its own download: one archive that already carries
+      # every model the board can load, so a Zero W needs nothing copied in.
+      - name: Build the Raspberry Pi Zero W edition archive
+        if: matrix.platform == 'pi'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version='${{ inputs.version }}'
+          python ai-model-deliverables/packaging/build_release.py --source . --version "$version" \
+            --out installer-build/zero-w --with-models --model-count 0 --prefix grove-zero-w
+          cd installer-build/zero-w
+          sha256sum "grove-zero-w-$version.tar.gz" > "grove-zero-w-$version.tar.gz.sha256"
+          cp ../../install-zero-w.sh .
+          sh -n install-zero-w.sh
       # The 32-bit Raspberry Pi Zero W edition keeps its own installer. Build it
       # for the host, then cross-build the ARMv6 decoder the board actually runs.
       - name: Build and check the Raspberry Pi Zero W installer
@@ -131,6 +145,15 @@ jobs:
           sh install-zero-w.sh --force --no-service
           test -x grove
           ./grove models/Grove-Pocket-v0.5.grove 'hello' 8 > zero-w-decode.txt
+          # Now the artifact a user actually downloads: extract it somewhere
+          # clean and run the installer there with nothing copied in.
+          version='${{ inputs.version }}'
+          rm -rf "$RUNNER_TEMP/zero-w-test" && mkdir -p "$RUNNER_TEMP/zero-w-test"
+          tar xzf "installer-build/zero-w/grove-zero-w-$version.tar.gz" -C "$RUNNER_TEMP/zero-w-test"
+          test "$(ls "$RUNNER_TEMP/zero-w-test/models"/*.grove | wc -l)" -gt 0
+          ( cd "$RUNNER_TEMP/zero-w-test" && sh install-zero-w.sh --force --no-service )
+          ( cd "$RUNNER_TEMP/zero-w-test" && ./grove models/Grove-Lite-Q4-v0.4.grove 'hello' 8 ) > zero-w-archive-decode.txt
+          test -f "$RUNNER_TEMP/zero-w-test/settings.json"
           # Re-running must keep owner settings, and should rebuild the same binary.
           settings_before=$(sha256sum settings.json)
           binary_before=$(sha256sum grove)

@@ -27,6 +27,25 @@ jobs:
       - run: python run_tests.py
         env:
           OPENBLAS_NUM_THREADS: '1'
+      # The 32-bit Zero W edition has its own installer; keep it compiling and
+      # decoding on both matrix legs (amd64 and the real ARM64 runner).
+      - name: Raspberry Pi Zero W edition
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sh -n install-zero-w.sh
+          sh install-zero-w.sh --help > zero-w-help.txt
+          grep -q 'Grove on a Raspberry Pi Zero W' zero-w-help.txt
+          # A plan must not build, and must not write settings or a binary.
+          sh install-zero-w.sh --force --dry-run | tee zero-w-plan.txt
+          grep -q 'grove.cpp native.cpp' zero-w-plan.txt
+          test ! -e grove
+          # Then the real thing: build the decoder for this architecture and
+          # decode with a model the board can load.
+          sh install-zero-w.sh --force --no-service
+          ./grove models/Grove-Pocket-v0.5.grove 'hello' 8
+          # And the profile module still reports the board it is meant for.
+          python -c "import pi_zero; assert pi_zero.parse_board('Raspberry Pi Zero W Rev 1.1') == 'zero-w'"
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

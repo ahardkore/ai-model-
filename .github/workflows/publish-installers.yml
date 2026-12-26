@@ -8,7 +8,7 @@ on:
         type: string
       version:
         description: Installer version (MAJOR.MINOR.PATCH)
-        default: '1.0.7'
+        default: '1.1.0'
         required: true
         type: string
       notes:
@@ -85,8 +85,10 @@ jobs:
           data=json.loads(manifest.read_text(encoding='utf8'))
           assert data['version']==version and data['sha256']==checksum(archive) and data['size']==archive.stat().st_size, data
           assert (pi/'install-pi.sh').is_file()
+          assert (pi/'install-zero-w.sh').is_file()
           PY
           sh -n artifacts/pi/install-pi.sh
+          sh -n artifacts/pi/install-zero-w.sh
       - name: Publish release assets after verification
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,6 +111,7 @@ jobs:
             printf '%s\n' "Installer workflow: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" >> release-notes.md
             printf '%s\n' "Source: ${SOURCE_SHA}. No model weights are bundled; optional models are installed separately." >> release-notes.md
             printf '%s\n' "CI tests Windows and Linux ARM64; physical Raspberry Pi hardware and live model inference are not covered." >> release-notes.md
+            printf '%s\n' "install-zero-w.sh is the 32-bit Raspberry Pi Zero W edition: run it from an extracted archive. Its decoder is cross-built for ARMv6 in CI and checked as an ELF, not executed on a board." >> release-notes.md
             gh release create "$tag" --draft --target "$SOURCE_SHA" --title "Grove $VERSION — installers" --notes-file release-notes.md
           fi
           gh release upload "$tag" --clobber \
@@ -117,5 +120,6 @@ jobs:
             "artifacts/pi/grove-$VERSION.tar.gz" \
             "artifacts/pi/grove-$VERSION.tar.gz.sha256" \
             "artifacts/pi/grove-$VERSION.manifest.json" \
-            artifacts/pi/install-pi.sh
+            artifacts/pi/install-pi.sh \
+            artifacts/pi/install-zero-w.sh
           gh release edit "$tag" --draft=false

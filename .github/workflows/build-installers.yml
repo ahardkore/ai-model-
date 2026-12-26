@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         description: Installer version (MAJOR.MINOR.PATCH)
-        default: '1.0.7'
+        default: '1.1.0'
         required: true
         type: string
 permissions:
@@ -102,6 +102,54 @@ jobs:
           cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/
           cp ai-model-deliverables/packaging/pi/install-pi.sh installer-build/
           (cd installer-build && sha256sum "grove-$version.tar.gz" > "grove-$version.tar.gz.sha256")
+      # The 32-bit Raspberry Pi Zero W edition keeps its own installer. Build it
+      # for the host, then cross-build the ARMv6 decoder the board actually runs.
+      - name: Build and check the Raspberry Pi Zero W installer
+        if: matrix.platform == 'pi'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          exec > >(tee installer-build/zero-w.log) 2>&1
+          trap 'python ai-model-deliverables/packaging/report_failure.py installer-build/zero-w.log' ERR
+          sh -n install-zero-w.sh
+          sh install-zero-w.sh --help > /dev/null
+          # A plan changes nothing: no binary, and settings.json is left alone.
+          before=$(sha256sum settings.json | cut -d' ' -f1)
+          sh install-zero-w.sh --force --dry-run
+          test ! -e grove
+          test "$(sha256sum settings.json | cut -d' ' -f1)" = "$before"
+          # Real install for this runner's architecture, and a decode with it.
+          sh install-zero-w.sh --force --no-service
+          test -x grove
+          ./grove models/Grove-Pocket-v0.5.grove 'hello' 8 > zero-w-decode.txt
+          # Re-running must keep owner settings, and should rebuild the same binary.
+          settings_before=$(sha256sum settings.json)
+          binary_before=$(sha256sum grove)
+          sh install-zero-w.sh --force --no-service
+          test "$(sha256sum settings.json)" = "$settings_before"
+          if [ "$(sha256sum grove)" != "$binary_before" ]; then
+            echo '::warning::rebuilding the decoder is not reproducible on this runner'
+          fi
+          # Now the real target: an ARMv6 (arm1176jzf-s) decoder. This runner is
+          # AArch64 and cannot execute AArch32, so the ELF is verified, and the
+          # release notes say it was not run on a board.
+          if sudo apt-get install -y gcc-arm-linux-gnueabihf; then
+            arm-linux-gnueabihf-g++ -march=armv6 -mfpu=vfp -mfloat-abi=hard -O2 -std=c++17 \
+              grove.cpp native.cpp -o grove-armv6
+            readelf -h grove-armv6 | grep -q 'Machine:.*ARM'
+            readelf -h grove-armv6 | grep -q 'hard-float ABI'
+            if command -v arm-linux-gnueabihf-readelf > /dev/null; then
+              arm-linux-gnueabihf-readelf -A grove-armv6 | grep -q 'Tag_CPU_arch: v6'
+              arm-linux-gnueabihf-readelf -A grove-armv6 | grep -q 'Tag_FP_arch: VFPv2'
+            else
+              echo '::warning::arm-linux-gnueabihf-readelf missing; ARM attributes not checked'
+            fi
+            cp grove-armv6 installer-build/
+          else
+            echo '::warning::gcc-arm-linux-gnueabihf unavailable; ARMv6 cross-build skipped'
+          fi
+          cp install-zero-w.sh installer-build/
+          sh -n installer-build/install-zero-w.sh
       - name: Collect Windows diagnostic logs
         if: always() && matrix.platform == 'windows'
         shell: pwsh

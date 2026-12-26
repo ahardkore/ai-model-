@@ -20,9 +20,15 @@ def discover(config, directory=Path('models')):
         import equation41
         if equation41.MODEL.is_file():
             config["models"].setdefault(equation41.NAME, str(equation41.MODEL))
+    restrict = pi_zero.enabled()
     for path in sorted(directory.glob('*.grove')):
-        if not pi_zero.model_allowed(path, path.stat().st_size):
-            continue  # Too heavy for the Pi Zero W profile.
+        if restrict:
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue  # A broken link must not abort discovery.
+            if not pi_zero.model_allowed(path, size):
+                continue  # Too heavy for the Pi Zero W profile.
         config['models'].setdefault('Native · '+path.stem, str(path))
 
 

@@ -102,6 +102,10 @@ install, so nothing here is Zero-W-specific magic:
 | `GROVE_HTTP_SLOTS` | `2` | concurrent request handlers |
 | `GROVE_INFERENCE_THREADS` | `1` | inference threads (there is only one core) |
 | `GROVE_MODEL_IDLE_SECONDS` | `60` | drop the resident model after this long idle |
+| `GROVE_WORKER_TIMEOUT` | `300` | seconds allowed for one native response (the desktop default is 120; ARMv6 needs longer) |
+
+`GROVE_PROFILE=off` (or `default`) turns the profile off even on a real Zero W,
+if you deliberately want the unrestricted behaviour.
 
 ## Starting and using it
 

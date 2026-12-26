@@ -12,8 +12,9 @@ build does not install at all) and provides:
 - ``parse_board`` / ``board_name`` / ``is_zero_w``: strict detection from
   the device-tree model string. A 512 MB RAM reading alone never enables
   the profile, so containers and small non-Pi hosts are unaffected.
-- ``enabled``: true when ``GROVE_PROFILE=zero`` is set explicitly or the
-  board is a Pi Zero W. The explicit override exists for testing and for
+- ``enabled``: true when ``GROVE_PROFILE`` is one of ``zero``/``zero-w``/
+  ``pi-zero-w`` or the board is a Pi Zero W; ``GROVE_PROFILE=off`` (or
+  ``default``) opts out. The explicit override exists for testing and for
   non-Pi 512 MB boards that want the same limits.
 - ``configure``: idempotently sets conservative environment defaults
   (single thread, idle model release, no speech cache). Operator values
@@ -27,10 +28,12 @@ for it. See docs/PI_ZERO_W.md.
 """
 import os
 import platform
+from functools import lru_cache
 from pathlib import Path
 
 PROFILE_ENV = 'GROVE_PROFILE'
 ZERO_VALUE = 'zero'
+ZERO_ALIASES = ('zero', 'zero-w', 'zero_w', 'pi-zero-w')
 
 # Native .grove models are mmap'd, so file size is not RAM, but CPU time
 # per token grows with model size and the ARM1176 has no NEON. 1 MiB keeps
@@ -76,8 +79,13 @@ def parse_board(text):
     return None
 
 
+@lru_cache(maxsize=1)
 def board_name():
-    """Best-effort board string from device-tree / cpuinfo, else None."""
+    """Best-effort board string from device-tree / cpuinfo, else None.
+
+    Cached: the device tree cannot change while the process runs, and this is
+    consulted on every request by enabled(). Tests patch it, not the files.
+    """
     for path in ('/proc/device-tree/model',
                  '/sys/firmware/devicetree/base/model'):
         try:
@@ -112,7 +120,10 @@ def is_zero_w(board=None, arch=None):
 
 def enabled():
     """True when the Zero W profile is active (explicit or detected)."""
-    if os.environ.get(PROFILE_ENV) == ZERO_VALUE:
+    value = os.environ.get(PROFILE_ENV, '').strip().lower()
+    if value == 'default' or value == 'off' or value == '0':
+        return False  # Explicit opt-out for a board that would otherwise match.
+    if value in ZERO_ALIASES:
         return True
     return is_zero_w()
 
@@ -154,6 +165,22 @@ def profile():
         'http_slots': 2 if active else 8,
         'model_idle_seconds': 60 if active else None,
     }
+
+
+def worker_timeout(default=120):
+    """Seconds allowed for one native response.
+
+    The desktop default assumes a fast core. A long prompt plus 64 tokens can
+    take minutes on ARMv6, and a timeout would kill a perfectly healthy worker
+    in the middle of an answer, so the profile allows more by default. Anyone
+    can pin it with GROVE_WORKER_TIMEOUT.
+    """
+    fallback = 300 if enabled() else default
+    try:
+        value = int(os.environ.get('GROVE_WORKER_TIMEOUT', fallback))
+    except ValueError:
+        return default
+    return value if 5 <= value <= 3600 else default
 
 
 def model_allowed(path, size=None):

@@ -51,6 +51,9 @@ assistant_lock = threading.Lock()
 upload_slots = threading.BoundedSemaphore(2)
 
 
+LOOPBACK_HOSTS = frozenset({'localhost:8080', '127.0.0.1:8080', '[::1]:8080'})
+
+
 def allowed_hosts():
     """Host headers this server accepts. Extra hosts are an explicit opt-in.
 
@@ -59,14 +62,14 @@ def allowed_hosts():
     GROVE_ALLOWED_HOSTS (the Zero W installer does this for you); there is
     deliberately no wildcard, so DNS-rebinding style Host headers stay out.
     """
-    hosts = {'localhost:8080', '127.0.0.1:8080', '[::1]:8080'}
+    hosts = set(LOOPBACK_HOSTS)
     allowed = 'abcdefghijklmnopqrstuvwxyz0123456789.-:[]'
     for item in os.environ.get('GROVE_ALLOWED_HOSTS', '').split(','):
         item = item.strip().lower()
         if not item or any(char not in allowed for char in item):
             continue  # Wildcards, spaces and schemes are not host headers.
-        if ':' not in item:
-            item += ':8080'  # A bare hostname implies the default port.
+        if ':' not in item or (item.startswith('[') and item.endswith(']')):
+            item += ':8080'  # A bare hostname or bare [IPv6] implies the default port.
         hosts.add(item)
     return hosts
 
@@ -704,6 +707,12 @@ if __name__ == '__main__':
             return any(manager.busy() for manager in (book_jobs,evaluation_jobs,analysis_jobs,chat_jobs))
         idle_stop, idle_thread = start(Path(__file__).resolve().parent, root, busy=foreground_busy)
     bind_host = '0.0.0.0' if args.preview else os.environ.get('GROVE_BIND_HOST', '127.0.0.1')
+    if not args.preview and bind_host not in ('127.0.0.1', 'localhost', '::1') \
+            and not (allowed_hosts() - LOOPBACK_HOSTS):
+        # Every non-loopback request would be refused with 403 Invalid host.
+        print('warning: GROVE_BIND_HOST is ' + bind_host + ' but GROVE_ALLOWED_HOSTS '
+              'names no extra hosts, so network requests will be refused. '
+              'List this Pi\'s names or use --lan in install-zero-w.sh.', flush=True)
     server = BoundedHTTPServer((bind_host, 8080), Handler)
     try:
         server.serve_forever()

@@ -5,7 +5,8 @@
 #   sh install-zero-w.sh --lan           # also accept the dashboard from your LAN (no password: trusted networks only)
 #   sh install-zero-w.sh --no-service    # build only; start Grove by hand
 #   sh install-zero-w.sh --dry-run       # print the plan, change nothing
-#   options: --force (skip the board check)  --unit-dir DIR (default ~/.config/systemd/user)
+#   options: --force (skip the board check)  --unit-dir DIR (default ~/.config/systemd/user;
+#            only pass this for packaging or tests: systemd looks in the default place)
 #
 # Grove runs from this checkout: WorkingDirectory is the checkout, so models/,
 # settings.json and the grove-data/ folder sit next to the code (both are
@@ -14,7 +15,6 @@
 # What it does, all inside the checkout you run it from:
 #   ./grove                     native decoder rebuilt for ARMv6 (32-bit) with -march=armv6
 #   ~/.config/systemd/user/grove.service   one unit with the Zero W limits baked in
-#   ~/.config/systemd/user/grove.service.d  (not created; add overrides there)
 # It never installs packages with pip, never enables swap or zram for you, and
 # never touches files outside the checkout and the unit directory.
 #
@@ -34,12 +34,12 @@ plan() { if [ "$dry_run" -eq 1 ]; then printf 'plan: %s\n' "$1"; fi; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --unit-dir) unit_dir="$2"; shift 2 ;;
+    --unit-dir) [ $# -ge 2 ] && [ -n "$2" ] || fail '--unit-dir needs a directory'; unit_dir="$2"; shift 2 ;;
     --lan) lan=1; shift ;;
     --no-service) service=0; shift ;;
     --dry-run) dry_run=1; shift ;;
     --force) force=1; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
     *) fail "unknown option: $1" ;;
   esac
 done
@@ -60,12 +60,11 @@ say "Grove — Pi Zero W edition"
 say "  board:  ${board:-unknown}"
 say "  kernel: $arch"
 
-case "$board" in
-  *"Zero 2 W"*|*"zero 2 w"*)
-    fail 'this looks like a Pi Zero 2 W (64-bit quad-core). Use ./install.sh with 64-bit Raspberry Pi OS instead; this edition is for the original Zero W.' ;;
-esac
-
 if [ "$force" -eq 0 ]; then
+  case "$board" in
+    *"Zero 2 W"*|*"zero 2 w"*)
+      fail 'this looks like a Pi Zero 2 W (64-bit quad-core). Use ./install.sh with 64-bit Raspberry Pi OS instead; this edition is for the original Zero W.' ;;
+  esac
   case "$board" in
     *"Zero W"*|*"zero w"*) ;;
     *) fail "no Pi Zero W detected (board: ${board:-unknown}). Use --force only for testing on other hardware." ;;
@@ -112,18 +111,35 @@ if [ "$dry_run" -eq 0 ]; then
 fi
 
 # ---- pick a model that fits -------------------------------------------------
-default_model=''
-for candidate in models/Grove-Lite-Q4-v0.4.grove models/Grove-Lite-v0.4.grove \
-                 models/Grove-Micro-v0.4.grove models/Grove-Nano-v0.4.grove; do
-  if [ -f "$candidate" ]; then default_model="$candidate"; break; fi
-done
-[ -n "$default_model" ] || fail 'no small .grove model found in models/; copy Grove-Lite-Q4 or Grove-Nano into models/'
+# Smallest model first: it is the fastest answer this board can give. The
+# 1 MiB ceiling matches pi_zero.MAX_MODEL_BYTES.
+max_model=1048576
+small_models() {
+  for candidate in $(ls -rS models/*.grove 2>/dev/null || true); do
+    size=$(wc -c < "$candidate" 2>/dev/null || echo 0)
+    if [ "$size" -gt 0 ] && [ "$size" -le "$max_model" ]; then
+      printf '%s\n' "$candidate"
+    fi
+  done
+}
+
+default_model=$(small_models | head -n 1)
+[ -n "$default_model" ] || fail 'no .grove model of 1 MiB or less in models/; copy Grove-Nano, Micro or Lite-Q4 there'
 
 if [ "$dry_run" -eq 0 ]; then
-  say "  smoke test: $default_model"
+  say '  smoke test: decoding with the smallest models'
   start=$(date +%s)
-  ./grove "$default_model" 'hello' 8 0 >/dev/null || fail 'the native decoder could not run that model'
-  say "  smoke test passed in $(( $(date +%s) - start ))s"
+  tested=''
+  problem=''
+  for candidate in $(small_models); do
+    if ./grove "$candidate" 'hello' 8 0 >/dev/null 2>/dev/null; then
+      tested="$candidate"
+      break
+    fi
+    problem=$(./grove "$candidate" 'hello' 8 0 2>&1 | head -n 1 || true)
+  done
+  [ -n "$tested" ] || fail "the native decoder could not run any small model: ${problem:-no diagnostic output}"
+  say "  smoke test passed: $tested in $(( $(date +%s) - start ))s"
 fi
 
 [ -f settings.json ] || fail 'settings.json is missing from the checkout'
@@ -149,6 +165,9 @@ if [ "$lan" -eq 1 ]; then
     esac
   done
 fi
+
+# One entry per host, so a repeated name cannot grow the header for no reason.
+allowed=$(printf '%s' "$allowed" | tr ',' '\n' | awk 'NF && !seen[$0]++' | paste -sd, -)
 
 unit="$unit_dir/grove.service"
 if [ "$service" -eq 1 ]; then

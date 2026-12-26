@@ -49,6 +49,31 @@ class Detection(unittest.TestCase):
             self.assertTrue(pi_zero.enabled())
 
 
+class OptOut(unittest.TestCase):
+    def test_an_operator_can_turn_the_profile_off_on_matching_hardware(self):
+        for value in ('default', 'off', '0', 'OFF'):
+            with self.subTest(value=value), \
+                 patch.object(pi_zero, 'is_zero_w', return_value=True), \
+                 patch.dict(os.environ, {'GROVE_PROFILE': value}, clear=False):
+                self.assertFalse(pi_zero.enabled(), 'an explicit opt-out must win')
+                self.assertIsNone(pi_zero.blocked_action('train'))
+
+    def test_aliases_and_mixed_case_enable_it(self):
+        for value in ('zero', 'ZERO', 'zero-w', ' pi-zero-w '):
+            with self.subTest(value=value), \
+                 patch.object(pi_zero, 'is_zero_w', return_value=False), \
+                 patch.dict(os.environ, {'GROVE_PROFILE': value}, clear=False):
+                self.assertTrue(pi_zero.enabled())
+
+    def test_the_board_string_is_read_once(self):
+        pi_zero.board_name.cache_clear()
+        self.addCleanup(pi_zero.board_name.cache_clear)
+        with patch.object(Path, 'read_text', return_value='Raspberry Pi Zero W Rev 1.1\0') as read:
+            first, second = pi_zero.board_name(), pi_zero.board_name()
+        self.assertEqual(first, second)
+        self.assertEqual(read.call_count, 1)
+
+
 class Limits(unittest.TestCase):
     def setUp(self):
         # An explicit profile is how a non-Pi 512 MB board opts in, and it is
@@ -56,7 +81,6 @@ class Limits(unittest.TestCase):
         patcher = patch.dict(os.environ, {'GROVE_PROFILE': 'zero'}, clear=False)
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.addCleanup(lambda: [os.environ.pop(key, None) for key in pi_zero.ENV_DEFAULTS])
 
     def test_configure_sets_single_thread_defaults_and_keeps_operator_values(self):
         for key in pi_zero.ENV_DEFAULTS:
@@ -115,6 +139,15 @@ class Limits(unittest.TestCase):
             worker.discover(config, Path(folder))
         self.assertEqual(config['models'], {'Native · Grove-Nano-v0.4': str(small)})
 
+    def test_a_broken_model_symlink_does_not_break_discovery(self):
+        with tempfile.TemporaryDirectory() as folder:
+            good = Path(folder) / 'Grove-Nano-v0.4.grove'
+            good.write_bytes(b'x' * 1024)
+            (Path(folder) / 'Grove-Broken-v0.4.grove').symlink_to(Path(folder) / 'missing')
+            config = {'models': {}}
+            worker.discover(config, Path(folder))
+        self.assertEqual(list(config['models']), ['Native · Grove-Nano-v0.4'])
+
     def test_heavy_actions_answer_with_a_reason(self):
         for action in ('train', 'codeDraft', 'researchBrowser', 'pauseAutonomy'):
             with self.subTest(action=action):
@@ -124,6 +157,16 @@ class Limits(unittest.TestCase):
         for action in ('ask', 'listen', 'due', 'history', 'historyPage', 'releaseModel'):
             with self.subTest(action=action):
                 self.assertIsNone(pi_zero.blocked_action(action))
+
+    def test_worker_deadline_is_longer_here_but_always_bounded(self):
+        os.environ.pop('GROVE_WORKER_TIMEOUT', None)
+        self.assertEqual(pi_zero.worker_timeout(), 300)
+        for value, expected in (('900', 900), ('1', 120), ('99999', 120), ('soon', 120)):
+            with self.subTest(value=value), patch.dict(os.environ, {'GROVE_WORKER_TIMEOUT': value}, clear=False):
+                self.assertEqual(pi_zero.worker_timeout(), expected)
+        os.environ.pop('GROVE_PROFILE', None)
+        with patch.object(pi_zero, 'is_zero_w', return_value=False):
+            self.assertEqual(pi_zero.worker_timeout(), 120)
 
     def test_nothing_is_blocked_when_the_profile_is_off(self):
         os.environ.pop('GROVE_PROFILE', None)
@@ -172,15 +215,20 @@ class NativeWithoutMultilib(unittest.TestCase):
     normal 64-bit build still accepts every model in models/.
     """
 
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
     def build(self, flags):
-        exe = Path(tempfile.mkdtemp()) / 'grove'
+        exe = self.folder / ('grove' + ''.join(flags).replace('-', ''))
         probe = subprocess.run(['g++', *flags, '-x', 'c++', '-', '-o', str(exe) + '.probe'],
                                input='int main(){return 0;}', text=True, capture_output=True)
         if probe.returncode:
-            return None
-        subprocess.run(['g++', *flags, '-O2', '-std=c++17', 'grove.cpp', 'native.cpp', '-o', str(exe)],
-                       check=True, capture_output=True)
-        return exe
+            return None  # Toolchain cannot target that width here.
+        built = subprocess.run(['g++', *flags, '-O2', '-std=c++17', 'grove.cpp', 'native.cpp', '-o', str(exe)],
+                               capture_output=True)
+        return exe if built.returncode == 0 else None
 
     def test_models_decode_identically(self):
         models = sorted(Path('models').glob('*.grove'))

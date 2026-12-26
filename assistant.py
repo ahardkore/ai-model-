@@ -182,7 +182,7 @@ class Assistant:
                 context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
                 self.engine = GGUFWorker(path, n_ctx=context)
             elif path.endswith('.grove'):
-                self.engine = Worker(path,stats=True)
+                self.engine = Worker(path, stats=True, timeout=pi_zero.worker_timeout())
             else:
                 from tiny import Engine
                 self.engine = Engine(path)

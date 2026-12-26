@@ -2,7 +2,7 @@
 
 Three independent offline CLI modes, not a newly trained multimodal network. Use 64-bit Raspberry Pi OS. Each invocation loads just one component and reports elapsed time on stderr. For sustained use, keep models resident rather than repeatedly launching the CLI.
 
-### Raspberry Pi Zero W (512 MB, single-core ARMv6)
+## Raspberry Pi Zero W (512 MB, single-core ARMv6)
 
 The original Zero W is 32-bit only and cannot run the 64-bit stack above. It has its own edition: a stdlib-only install, an ARMv6 build of the native decoder, small `.grove` models, and a profile that switches off training, NumPy models, GGUF/Ollama chat, browser research, OCR and background jobs while answering with a reason when something asks for them.
 

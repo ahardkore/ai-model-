@@ -133,20 +133,29 @@ jobs:
           # Now the real target: an ARMv6 (arm1176jzf-s) decoder. This runner is
           # AArch64 and cannot execute AArch32, so the ELF is verified, and the
           # release notes say it was not run on a board.
-          if sudo apt-get install -y gcc-arm-linux-gnueabihf; then
+          # gcc-arm-linux-gnueabihf is the C driver; the C++ driver is its own
+          # package, and without it the compile exits 127.
+          if sudo apt-get install -y g++-arm-linux-gnueabihf \
+             && command -v arm-linux-gnueabihf-g++ > /dev/null; then
+            # Redirect rather than piping into grep -q/head: under pipefail a
+            # reader that exits early turns a match into SIGPIPE and a failure.
+            arm-linux-gnueabihf-g++ --version > cross-gcc.txt
+            grep -q 'arm-linux-gnueabihf' cross-gcc.txt
             arm-linux-gnueabihf-g++ -march=armv6 -mfpu=vfp -mfloat-abi=hard -O2 -std=c++17 \
               grove.cpp native.cpp -o grove-armv6
-            readelf -h grove-armv6 | grep -q 'Machine:.*ARM'
-            readelf -h grove-armv6 | grep -q 'hard-float ABI'
+            readelf -h grove-armv6 > elf-header.txt
+            grep -q 'Machine:.*ARM' elf-header.txt
+            grep -q 'hard-float ABI' elf-header.txt
             if command -v arm-linux-gnueabihf-readelf > /dev/null; then
-              arm-linux-gnueabihf-readelf -A grove-armv6 | grep -q 'Tag_CPU_arch: v6'
-              arm-linux-gnueabihf-readelf -A grove-armv6 | grep -q 'Tag_FP_arch: VFPv2'
+              arm-linux-gnueabihf-readelf -A grove-armv6 > elf-attributes.txt
+              grep -q 'Tag_CPU_arch: v6' elf-attributes.txt
+              grep -q 'Tag_FP_arch: VFPv2' elf-attributes.txt
             else
               echo '::warning::arm-linux-gnueabihf-readelf missing; ARM attributes not checked'
             fi
             cp grove-armv6 installer-build/
           else
-            echo '::warning::gcc-arm-linux-gnueabihf unavailable; ARMv6 cross-build skipped'
+            echo '::warning::g++-arm-linux-gnueabihf unavailable; ARMv6 cross-build skipped'
           fi
           cp install-zero-w.sh installer-build/
           sh -n installer-build/install-zero-w.sh

@@ -8,7 +8,8 @@ packs08 = DeferredModule("packs08")
 import json
 import os
 from cpu_policy import configure_cpu_threads
-configure_cpu_threads()  # Before assistant.py imports NumPy.
+configure_cpu_threads()  # Before assistant.py imports NumPy; also applies the Pi Zero W profile.
+import pi_zero
 import threading
 import socket
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -50,6 +51,35 @@ assistant_lock = threading.Lock()
 upload_slots = threading.BoundedSemaphore(2)
 
 
+def allowed_hosts():
+    """Host headers this server accepts. Extra hosts are an explicit opt-in.
+
+    The default keeps the loopback-only behaviour of a desktop install. A
+    Pi Zero W reached over the LAN needs its own name/IP listed in
+    GROVE_ALLOWED_HOSTS (the Zero W installer does this for you); there is
+    deliberately no wildcard, so DNS-rebinding style Host headers stay out.
+    """
+    hosts = {'localhost:8080', '127.0.0.1:8080', '[::1]:8080'}
+    allowed = 'abcdefghijklmnopqrstuvwxyz0123456789.-:[]'
+    for item in os.environ.get('GROVE_ALLOWED_HOSTS', '').split(','):
+        item = item.strip().lower()
+        if not item or any(char not in allowed for char in item):
+            continue  # Wildcards, spaces and schemes are not host headers.
+        if ':' not in item:
+            item += ':8080'  # A bare hostname implies the default port.
+        hosts.add(item)
+    return hosts
+
+
+def http_slots():
+    """Concurrent request ceiling; small boards must not fork many handlers."""
+    try:
+        value = int(os.environ.get('GROVE_HTTP_SLOTS', pi_zero.profile()['http_slots']))
+        return value if 1 <= value <= 64 else 8
+    except (TypeError, ValueError):
+        return pi_zero.profile()['http_slots']
+
+
 def status():
     data = report()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
@@ -82,7 +112,7 @@ class BoundedHTTPServer(ThreadingMixIn, HTTPServer):
     # Limit idle/slow connections; application state is serialized separately.
     daemon_threads = True
     def __init__(self, *args, **kwargs):
-        self.slots = threading.BoundedSemaphore(8)
+        self.slots = threading.BoundedSemaphore(http_slots())
         super().__init__(*args, **kwargs)
 
     def process_request(self, request, client_address):
@@ -149,8 +179,8 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.settimeout(10)
 
     def authorized(self):
-        host = self.headers.get('Host', '')
-        if not args.preview and host not in ('localhost:8080', '127.0.0.1:8080', '[::1]:8080'):
+        host = self.headers.get('Host', '').strip().lower()
+        if not args.preview and host not in allowed_hosts():
             self.send_error(403, 'Invalid host')
             return False
         origin = self.headers.get('Origin')
@@ -327,6 +357,9 @@ class Handler(BaseHTTPRequestHandler):
                         if preparing:
                             options = {key:self.headers.get(header) == '1' for key,header in
                                        [('layout','X-Layout'),('ocr','X-OCR'),('rejoin','X-Rejoin')]}
+                            if options['ocr'] and pi_zero.enabled():
+                                raise ValueError('OCR is not available on the Pi Zero W profile '
+                                                 '(no OpenCV/RapidOCR). Import text, EPUB or text-based PDF files instead.')
                             options['remove_headers'] = self.headers.get('X-Keep-Headers') != '1'
                             token = analysis_jobs.start_preparation(session, folder, name, options)
                         else:
@@ -348,6 +381,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise RequestValidationError('request', 'Expected valid JSON.') from error
             req = validate_request(payload, globals().get("cfg"))
             action = req.get('action')
+            unavailable = pi_zero.blocked_action(action)
+            if unavailable:
+                # Answer with a reason instead of importing NumPy/Chromium/
+                # Ollama, which are not installed (or do not fit) on a Zero W.
+                return self.reply(dict(error=unavailable), 501)
             if globals().get('idle_runtime_enabled') and action not in ('history','historyPage','due','bookJob','analysisJob','evaluationJob','chatModelJob','chatRoutingProgress'):
                 from idle_autonomy import note_activity
                 note_activity(studio.root)
@@ -649,7 +687,7 @@ if __name__ == '__main__':
     bot = Assistant(cfg, 'preview.db' if args.preview else 'assistant.db')
     from model_lifecycle import idle_seconds, start_reaper
     stop_reaper = start_reaper(bot, assistant_lock, idle_seconds())
-    idle_runtime_enabled = not args.preview
+    idle_runtime_enabled = not args.preview and not pi_zero.enabled()
     idle_stop = idle_thread = None
     if idle_runtime_enabled:
         from idle_autonomy import start
@@ -665,7 +703,8 @@ if __name__ == '__main__':
                 state_lock.release()
             return any(manager.busy() for manager in (book_jobs,evaluation_jobs,analysis_jobs,chat_jobs))
         idle_stop, idle_thread = start(Path(__file__).resolve().parent, root, busy=foreground_busy)
-    server = BoundedHTTPServer(('0.0.0.0' if args.preview else '127.0.0.1', 8080), Handler)
+    bind_host = '0.0.0.0' if args.preview else os.environ.get('GROVE_BIND_HOST', '127.0.0.1')
+    server = BoundedHTTPServer((bind_host, 8080), Handler)
     try:
         server.serve_forever()
     finally:

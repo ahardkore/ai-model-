@@ -1,0 +1,179 @@
+# Grove on a Raspberry Pi Zero W
+
+The original Pi Zero W is a 2017 board: a single-core 1 GHz ARM1176 (ARMv6,
+**32-bit only**), 512 MB of RAM shared with the GPU, and SD-card storage. The
+standard Grove install targets 64-bit Raspberry Pi OS and expects a browser,
+OCR, NumPy training and a GGUF/Ollama chat model. None of that fits here.
+
+This edition is the same repository with a profile that makes the board
+usable: **inference-only chat and local tools**, one native decoder built for
+ARMv6, no PyPI wheels, and limits chosen so the dashboard survives on 512 MB.
+
+```
+sh install-zero-w.sh              # loopback only, systemd user service
+sh install-zero-w.sh --lan        # also reachable from your LAN (no password)
+sh install-zero-w.sh --dry-run    # show the plan, change nothing
+```
+
+## What you need
+
+- **Raspberry Pi Zero W** (not Zero 2 W, not Zero v1.3 without wireless —
+  both work with the normal installer instead).
+- **32-bit Raspberry Pi OS Lite**, Bullseye or Bookworm. The Zero W cannot run
+  a 64-bit kernel; `install.sh` will refuse and `install-zero-w.sh` checks for
+  `armv6l`.
+- A **4 GB or larger SD card** (A1 class if you can) and a power supply that
+  actually delivers 5 V: this board browns out under chat load with a weak
+  charger.
+- `g++` for the one-time native build: `sudo apt install -y build-essential`.
+
+## What works
+
+| Feature | Notes |
+| --- | --- |
+| Dashboard chat and history | `dashboard.py`, one model in RAM at a time |
+| Local tools | maths, units, dates, reminders, facts, project workspace |
+| Native `.grove` models | every model up to 1 MiB: Nano, Micro, Lite, Lite-Q4, Pocket, Reader, Facts, Distilled |
+| Terminal assistant | `python3 assistant.py --model 'Native · Grove-Lite-Q4-v0.4'` (interactive console, Ctrl-D to exit) |
+| Book import | text, EPUB and text-based PDF (needs the optional `pypdf`) |
+| Status panel | RAM, load, temperature, timings, release-model button |
+| Idle release | the resident model is dropped after 60 s idle |
+
+## What does not work, and why
+
+These answer with an explanation instead of failing obscurely
+(`pi_zero.blocked_action` and `pi_zero.check_model`):
+
+- **Training, evaluation, comparison, indexing** — needs NumPy; a single
+  training step at this size would also take hours on one ARMv6 core.
+- **NumPy `.npz` models** (Potion, Intent, School, Arithmetic, …) — no NumPy
+  in this build, and loading those weights is too much for 512 MB.
+- **GGUF and Ollama chat models** — llama.cpp and the managed Ollama runtime
+  have no ARMv6 build; a chat model would not fit in RAM anyway.
+- **Browser research** — the bundled Chromium plus Playwright has no ARMv6
+  support (and would not fit).
+- **OCR** — RapidOCR/OpenCV have no ARMv6 wheels.
+- **Background autonomy and idle improvement jobs** — they would compete with
+  chat for the only CPU core.
+- **Voice** — Vosk has no ARMv6 wheel and must be compiled from source; it is
+  not installed by this edition. Microphone dictation is expected to be far
+  too slow on this board to be pleasant.
+
+## How the profile actually changes behaviour
+
+Everything hangs off `pi_zero.py`, which is standard library only so it can be
+imported before any numerical code:
+
+- **Detection.** The board is matched from the device-tree model string and
+  must be the original "Zero W" with a non-`aarch64` kernel. A Pi Zero 2 W, a
+  Pi 4, or a 512 MB container is *not* matched by accident. `GROVE_PROFILE=zero`
+  forces the profile on (used by the service unit, the tests and non-Pi boards).
+- **Environment defaults** (`pi_zero.configure`, applied by
+  `cpu_policy.configure_cpu_threads`, which every entrypoint already called):
+  `GROVE_INFERENCE_THREADS=1`, `OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=1`,
+  `GROVE_MODEL_IDLE_SECONDS=60`, `GROVE_SPEECH_CACHE=0`. Your own values win.
+- **Model guard.** `assistant.load_engine` refuses anything over 1 MiB, plus
+  every `.npz`, `.gguf` and `ollama:` model, with a message naming a model that
+  does fit. `worker.discover` never advertises them in the first place.
+- **Dashboard limits.** Two concurrent request slots instead of eight, idle
+  autonomy disabled, OCR refused at upload time, and the systemd unit caps the
+  whole service at `MemoryHigh=320M`/`MemoryMax=384M` so the kernel, SSH and
+  the SD card still have room. The dashboard reports that cap as its available
+  memory and keeps its own budget under it.
+- **Native decoder.** `grove.cpp` used to reject any runtime where
+  `sizeof(size_t) < 8`, which made every 32-bit build fail. The dimension and
+  allocation products are now validated in 64-bit arithmetic and each matrix is
+  bounds-checked, so the same model file loads on ARMv6 and on a 64-bit host
+  with identical output. `tests/test_pi_zero.py` compares both builds when the
+  host has `gcc-multilib`. The build omits `-fopenmp`: there is one core, so
+  the parallel loop is pure overhead.
+
+## Knobs
+
+The installer writes these into the service unit; set them yourself if you
+start `dashboard.py` by hand. Every one of them also exists on a normal
+install, so nothing here is Zero-W-specific magic:
+
+| Variable | Zero W default | Meaning |
+| --- | --- | --- |
+| `GROVE_PROFILE` | `zero` | force the profile (also how the tests and non-Pi boards opt in) |
+| `GROVE_BIND_HOST` | `127.0.0.1` | `0.0.0.0` serves the network; use `--lan` instead of editing this by hand |
+| `GROVE_ALLOWED_HOSTS` | loopback only | comma-separated `Host` headers to accept, e.g. `grove.lan:8080` |
+| `GROVE_HTTP_SLOTS` | `2` | concurrent request handlers |
+| `GROVE_INFERENCE_THREADS` | `1` | inference threads (there is only one core) |
+| `GROVE_MODEL_IDLE_SECONDS` | `60` | drop the resident model after this long idle |
+
+## Starting and using it
+
+```sh
+sh install-zero-w.sh --lan
+systemctl --user start grove.service
+journalctl --user -u grove -f
+```
+
+Then open `http://<hostname>.local:8080` from another device on the network.
+Without `--lan` the dashboard only listens on `127.0.0.1`; reach it with
+
+```sh
+ssh -N -L 8080:127.0.0.1:8080 pi@<pi>
+```
+
+The user service needs `sudo loginctl enable-linger "$USER"` to stay up when
+nobody is logged in.
+
+**There is no password on the dashboard.** `--lan` only adds the Pi's own
+names and addresses to the accepted `Host` headers (no wildcard), so it does
+not protect anything: anyone who can reach the port can chat and read the
+conversation history in `assistant.db`. Use `--lan` on a trusted network only,
+or keep the default and tunnel over SSH.
+
+## Making it faster and more reliable
+
+- `sudo raspi-config` → **Advanced Options → Memory Split → 16 MB**. It frees
+  ~48 MB of the 512 MB for Python and the model.
+- `sudo apt install -y zram-tools` compresses swap in RAM; SD-card swap is the
+  usual cause of stalls and card wear.
+- Use **Raspberry Pi OS Lite** and stop what you do not need
+  (`systemctl disable --now bluetooth hciuart` if you have no Bluetooth use).
+- Pick the smallest model that answers well: **Nano** is fastest, **Micro** is
+  a good default, **Lite-Q4** is the largest sensible choice here.
+- Leave `GROVE_MODEL_IDLE_SECONDS=60`. Reloading is cheap because the model is
+  `mmap`ed, and dropping it returns RAM to the system.
+- Do **not** overclock: the Zero W has no heatsink and marginal power delivery.
+
+### Measuring instead of guessing
+
+Token rates depend heavily on the SD card, the model and the prompt, so
+measure on your own board rather than trusting a table:
+
+```sh
+time ./grove models/Grove-Nano-v0.4.grove 'hello' 20
+time ./grove models/Grove-Lite-Q4-v0.4.grove 'hello' 20
+```
+
+The status panel reports per-request milliseconds, free memory, load average
+and SoC temperature, so you can see the first request (loads the model) versus
+later ones (already resident).
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Illegal instruction` | the decoder was built for another architecture; delete `grove`, re-run `install-zero-w.sh` on the Pi |
+| `install-zero-w: no Pi Zero W detected` | wrong board or a 64-bit Image; check `cat /proc/device-tree/model`, use `--force` only for testing |
+| `Cannot map model` / `Truncated model` | copy finished: re-copy the `.grove` file and check `sha256sum` |
+| Dashboard unreachable over the network | you did not pass `--lan`, or your router gives a name the Pi does not know; use the IP shown by `hostname -I` |
+| `403 Invalid host` | the name you used is not in `GROVE_ALLOWED_HOSTS`; add it, e.g. `grove.lan:8080`, and restart |
+| Service restarts in a loop | `journalctl --user -u grove -n 50`; the first start also builds `grove-data/` and `assistant.db` |
+| Answers get truncated or the model repeats | press **Release model** in the status panel, then ask a shorter question |
+| Board reboots under load | power supply and cable: the Zero W needs a solid 5 V at 1 A |
+
+## Uninstall
+
+```sh
+systemctl --user disable --now grove.service
+rm -f ~/.config/systemd/user/grove.service
+rm -rf grove-data assistant.db    # conversations and settings
+```
+
+The code, the `grove` binary and `models/` stay wherever you cloned them.

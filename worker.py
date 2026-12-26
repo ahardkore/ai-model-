@@ -7,8 +7,11 @@ import select
 import time
 import subprocess
 
+import pi_zero
+
 
 def discover(config, directory=Path('models')):
+    """Register every usable local model, filtered by the active profile."""
     if directory==Path('models'):
         from qwen09 import register
         register(config)
@@ -18,6 +21,8 @@ def discover(config, directory=Path('models')):
         if equation41.MODEL.is_file():
             config["models"].setdefault(equation41.NAME, str(equation41.MODEL))
     for path in sorted(directory.glob('*.grove')):
+        if not pi_zero.model_allowed(path, path.stat().st_size):
+            continue  # Too heavy for the Pi Zero W profile.
         config['models'].setdefault('Native · '+path.stem, str(path))
 
 

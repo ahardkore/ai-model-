@@ -2,6 +2,18 @@
 
 Three independent offline CLI modes, not a newly trained multimodal network. Use 64-bit Raspberry Pi OS. Each invocation loads just one component and reports elapsed time on stderr. For sustained use, keep models resident rather than repeatedly launching the CLI.
 
+### Raspberry Pi Zero W (512 MB, single-core ARMv6)
+
+The original Zero W is 32-bit only and cannot run the 64-bit stack above. It has its own edition: a stdlib-only install, an ARMv6 build of the native decoder, small `.grove` models, and a profile that switches off training, NumPy models, GGUF/Ollama chat, browser research, OCR and background jobs while answering with a reason when something asks for them.
+
+```sh
+sh install-zero-w.sh --dry-run   # see the plan
+sh install-zero-w.sh             # build + user service, loopback only
+sh install-zero-w.sh --lan       # also serve it on your network (no password)
+```
+
+See [docs/PI_ZERO_W.md](docs/PI_ZERO_W.md) for what runs, what does not, and why. Pi Zero 2 W, Pi 4 and Pi 5 keep using `install.sh`.
+
 ## Quick navigation and development
 
 - **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).
@@ -9,6 +21,7 @@ Three independent offline CLI modes, not a newly trained multimodal network. Use
 - **Autonomous development:** [evidence-based planning and repair](docs/DAILY_IMPROVEMENT.md#host-aware-autonomous-planning) and [20 bounded autonomy improvements](docs/BOUNDED_AUTONOMY.md).
 - **Reasoning skills:** [200 fixed advisory skills in two sets for general questions, research and writing](docs/REASONING_SKILLS.md).
 - **Chat model safety and coding skills:** [managed model alignment, Grove controls and GitHub references](docs/CODING_SKILLS.md).
+- **Raspberry Pi Zero W:** [the 32-bit, inference-only edition](docs/PI_ZERO_W.md).
 
 - **Dashboard and assistant:** [setup and privacy](#grove-assistant-and-dashboard).
 - **CLI:** command classification, chat and image examples below. Model weights and optional backends are separate.

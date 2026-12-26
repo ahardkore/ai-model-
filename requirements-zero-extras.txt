@@ -1,0 +1,11 @@
+# Grove — optional extras for the Raspberry Pi Zero W edition
+#
+# Install these one at a time, only if you need the feature, and re-check
+# free memory afterwards (the Zero W has 512 MB in total):
+#
+#   python3 -m pip install --user -r requirements-zero-extras.txt
+#
+# pypdf is pure Python, small, and lets Book import read text-based PDFs.
+# It does not do layout analysis and it cannot read scanned pages; OCR needs
+# OpenCV/RapidOCR, which has no ARMv6 build and is intentionally unsupported.
+pypdf>=5,<7

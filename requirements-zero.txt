@@ -1,0 +1,15 @@
+# Grove — Raspberry Pi Zero W edition
+#
+# There is nothing to install from PyPI for the core Zero W build: the
+# dashboard, the assistant, the local tools and the native .grove decoder
+# are Python standard library + a small C++ binary.
+#
+# That is deliberate. On a 512 MB ARMv6 board every extra wheel costs RAM,
+# SD-card space and import time, and the heavy optional backends in
+# requirements.txt (Playwright, OpenCV, ONNX Runtime, RapidOCR, pypdfium2)
+# have no ARMv6 wheels at all.
+#
+# Do NOT run `pip install -r requirements.txt` on a Pi Zero W. It either
+# fails to build or leaves the board unable to start the dashboard.
+#
+# Optional extras live in requirements-zero-extras.txt.

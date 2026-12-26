@@ -1,6 +1,7 @@
 """Raspberry Pi Zero W profile: detection, limits and the guards around them."""
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
@@ -258,6 +259,68 @@ class NativeWithoutMultilib(unittest.TestCase):
         self.assertIn('64-bit', outputs)
         if '32-bit' in outputs:
             self.assertEqual(outputs['64-bit'], outputs['32-bit'])
+
+
+class RollingCacheDefault(unittest.TestCase):
+    """Rotary models default to the circular cache; the strict rebuild is opt-out.
+
+    Both schemes agree byte for byte inside the window and can pick a different
+    continuation once the window has wrapped, so the default is pinned by
+    comparing it against each mode explicitly instead of against a fixture.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        exe = Path(folder.name) / 'grove'
+        built = subprocess.run(['g++', '-O2', '-std=c++17', 'grove.cpp', 'native.cpp',
+                                '-o', str(exe)], capture_output=True)
+        if built.returncode:
+            raise unittest.SkipTest('g++ cannot build the decoder here')
+        cls.exe = exe
+        cls.models = [path for path in sorted(Path('models').glob('*.grove'))
+                      if path.stat().st_size <= pi_zero.MAX_MODEL_BYTES
+                      and grove_window(path) <= 128]
+        if not cls.models:
+            raise unittest.SkipTest('no small model in models/')
+
+    def decode(self, path, prompt, count, rolling):
+        env = dict(os.environ)
+        env.pop('GROVE_ROLLING', None)
+        if rolling is not None:
+            env['GROVE_ROLLING'] = rolling
+        return subprocess.run([str(self.exe), str(path), prompt, str(count)],
+                              capture_output=True, text=True, check=True, env=env).stdout
+
+    def test_default_is_the_cache_past_the_window(self):
+        for path in self.models:
+            with self.subTest(model=path.name):
+                prompt, count = 'a' * (grove_window(path) + 32), 8
+                default = self.decode(path, prompt, count, None)
+                self.assertEqual(default, self.decode(path, prompt, count, '1'))
+                self.assertEqual(default, self.decode(path, prompt, count, None))
+
+    def test_both_schemes_agree_inside_the_window(self):
+        for path in self.models:
+            with self.subTest(model=path.name):
+                default = self.decode(path, 'hello there', 16, None)
+                self.assertEqual(default, self.decode(path, 'hello there', 16, '0'))
+                self.assertEqual(default, self.decode(path, 'hello there', 16, '1'))
+
+    def test_the_two_schemes_do_differ_somewhere(self):
+        """Guards the test above from passing without exercising anything."""
+        differing = [path.name for path in self.models
+                     if self.decode(path, 'a' * (grove_window(path) + 32), 8, '0')
+                     != self.decode(path, 'a' * (grove_window(path) + 32), 8, '1')]
+        if not differing:
+            self.fail('window schemes agree on every bundled model now; re-check '
+                      'the rolling default by hand before trusting this test')
+
+
+def grove_window(path):
+    """Context window from the fixed little-endian header of a .grove file."""
+    return struct.unpack_from('<9I', Path(path).read_bytes(), 8)[5]
 
 
 class InstallerBuildLine(unittest.TestCase):

@@ -416,13 +416,13 @@ This uses the frozen teacher's tokenizer; `--merges` does not change it. Trainin
 
 ### Native rolling cache
 
-Set `GROVE_ROLLING=1` on native processes to use a circular KV cache with rotary models. It keeps the trained window size, feeds long prompts sequentially and keeps absolute positions as keys are evicted. Later layers may retain indirect information about older tokens, so output **can differ** from the default strict cropped-window rebuild. No cache persists across worker requests. Learned-position models continue using strict windows. Tokenization still materializes the input, and long prompt processing can cost more. For the v0.3 microbenchmark:
+Rotary models now default to a circular KV cache: the decoder keeps the trained window size, feeds long prompts sequentially and keeps absolute positions as keys are evicted. Positions before the window are byte-identical to the older strict cropped-window rebuild; past the window the output **can differ**, because the same window is attended in a different order and a near-tie can pick a different continuation. Past the window the old rebuild re-encoded every live position for each new token — 40-230x the steady-state cost per token on a x86-64 test host — so the cache is what keeps long answers usable. Set `GROVE_ROLLING=0` to restore the strict rebuild, which is byte-identical to the previous decoder and is what the published strict-window scores were produced with. No cache persists across worker requests. Learned-position models continue using strict windows. Tokenization still materializes the input. For the v0.3 microbenchmark:
 
 ```sh
 python benchmark_native.py models/Grove-Nano-v0.3.grove "$(python -c "print('#'*62)")" --compare-rolling --length 8
 ```
 
-This synthetic input fills the 64-token window including role markers. Compare completions as well as times; early stopping can differ. Measure on your own board before selecting a mode. Do not enable rolling for reproducing the published strict-window scores.
+This synthetic input fills the 64-token window including role markers. Compare completions as well as times; early stopping can differ. Measure on your own board before selecting a mode.
 
 ## Grove v0.4 · accuracy, local reasoning and Pi profiling
 

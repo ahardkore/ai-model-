@@ -213,10 +213,14 @@ were checked directly:
   inputs produced the same exit codes and error text. This is the class of bug
   the 64-bit dimension checks exist for.
 - **The ARMv6 target.** Cross-built in CI with the installer's own flags
-  (`-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm`) and checked as an ELF:
-  ELF32, EABI5, hard-float, `Tag_CPU_arch: v6`, `Tag_FP_arch: VFPv2` — exactly
-  an ARM1176JZF-S. It is not executed: CI has no AArch32 support and there is
-  no board here, so speed and float-edge behaviour remain unmeasured.
+  (`-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm`). The objects compiled from
+  `grove.cpp`/`native.cpp` carry `Tag_CPU_arch: v6` and `Tag_FP_arch: VFPv2`
+  — an ARM1176JZF-S — and the linked binary is ELF32, EABI5, hard-float. (The
+  linked binary's own `Tag_CPU_arch` is not checked: linking against a build
+  host's armv7 libc merges it upward, which is why CI asserts on the objects.
+  Raspberry Pi OS ships armv6 libraries, so the board's link stays v6.)
+  It is not executed: CI has no AArch32 support and there is no board here, so
+  speed and float-edge behaviour remain unmeasured.
   That check earned its keep immediately: without `-marm`, Debian/Ubuntu armhf
   `g++` defaults to `-mthumb`, and Thumb-1 cannot carry the hard-float VFP ABI,
   so the board build failed with `sorry, unimplemented: Thumb-1 'hard-float'

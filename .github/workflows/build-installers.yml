@@ -153,26 +153,33 @@ jobs:
             # Exactly the flags install-zero-w.sh uses for armv6l, -marm
             # included: without it armhf g++ defaults to Thumb and refuses the
             # hard-float VFP ABI, which is why the board build failed.
-            if ! arm-linux-gnueabihf-g++ -march=armv6 -mfpu=vfp -mfloat-abi=hard -marm -O2 \
-                   -std=c++17 grove.cpp native.cpp -o grove-armv6 > cross-build.log 2>&1; then
-              echo '--- cross-build failure ---'; tail -40 cross-build.log
-              python ai-model-deliverables/packaging/report_failure.py cross-build.log || true
+            flags='-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm -O2 -std=c++17'
+            echo '--- cross compiler ---'; uname -m; arm-linux-gnueabihf-g++ -dumpmachine
+            for unit in grove native; do
+              if ! arm-linux-gnueabihf-g++ $flags -c $unit.cpp -o $unit-armv6.o > cross-build.log 2>&1; then
+                echo "--- cross-build failure ($unit.cpp) ---"; tail -40 cross-build.log
+                python ai-model-deliverables/packaging/report_failure.py cross-build.log || true
+                exit 1
+              fi
+            done
+            # The objects we compile carry the target: ARMv6, VFPv2.
+            arm-linux-gnueabihf-readelf -A grove-armv6.o > elf-attributes.txt 2>&1 || true
+            echo '--- object attributes ---'; cat elf-attributes.txt
+            require 'Tag_CPU_arch: v6' elf-attributes.txt 'not built for ARMv6'
+            require 'Tag_FP_arch: VFPv2' elf-attributes.txt 'wrong VFP level for a Zero W'
+            # Linking against this runner's libc/libstdc++ (built for armv7 on
+            # Ubuntu) makes ld merge Tag_CPU_arch upward to v7. Raspberry Pi OS
+            # ships armv6 libraries, so the board's link stays v6; here only the
+            # header and float ABI are meaningful.
+            if ! arm-linux-gnueabihf-g++ $flags grove.cpp native.cpp -o grove-armv6 > cross-link.log 2>&1; then
+              echo '--- cross-link failure ---'; tail -40 cross-link.log
+              python ai-model-deliverables/packaging/report_failure.py cross-link.log || true
               exit 1
             fi
             readelf -h grove-armv6 > elf-header.txt
-            arm-linux-gnueabihf-readelf -A grove-armv6 > elf-attributes.txt 2>&1 || true
-            echo '--- ELF header ---'; cat elf-header.txt
-            echo '--- ELF attributes ---'; cat elf-attributes.txt
-            require() {
-              if ! grep -q "$1" "$2"; then
-                echo "::error::$3 (looked for '$1' in $2)"
-                exit 1
-              fi
-            }
+            echo '--- executable header ---'; cat elf-header.txt
             require 'Machine:.*ARM' elf-header.txt 'not an ARM ELF'
             require 'hard-float ABI' elf-header.txt 'not a hard-float ELF'
-            require 'Tag_CPU_arch: v6' elf-attributes.txt 'not built for ARMv6'
-            require 'Tag_FP_arch: VFPv2' elf-attributes.txt 'wrong VFP level for a Zero W'
             cp grove-armv6 installer-build/
           else
             echo '::warning::g++-arm-linux-gnueabihf unavailable; ARMv6 cross-build skipped'

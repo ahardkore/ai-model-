@@ -111,6 +111,7 @@ models released after idle:
 | file descriptors | 7 idle, 9 while a model is resident, back to 7 after release |
 | threads | 2 when idle, one more per in-flight request (no growth over 40 requests) |
 | child decoders | exactly one while a model is loaded, none after the idle release |
+| disk | 24 MB extracted (20 MB archive); the compiled decoder is 71 KB |
 
 Those figures come from an x86-64 host running the same code paths; the
 allocations are the same arrays, so a Zero W lands in the same range. What it
@@ -199,6 +200,28 @@ later ones (already resident).
 | Service restarts in a loop | `journalctl --user -u grove -n 50`; the first start also builds `grove-data/` and `assistant.db` |
 | Answers get truncated or the model repeats | press **Release model** in the status panel, then ask a shorter question |
 | Board reboots under load | power supply and cable: the Zero W needs a solid 5 V at 1 A |
+
+## How this was verified
+
+The board itself was not available, so the parts that a board would exercise
+were checked directly:
+
+- **32-bit behaviour.** The decoder was built as a real 32-bit x86 ELF and run
+  against all 21 models in this repository with four prompts each: 84/84
+  outputs byte-identical to the 64-bit build, and nine corrupt or truncated
+  inputs produced the same exit codes and error text. This is the class of bug
+  the 64-bit dimension checks exist for.
+- **The ARMv6 target.** Cross-built with the same flags the installer uses
+  (`-march=armv6 -mfpu=vfp -mfloat-abi=hard`): the result is ELF32, EABI5,
+  hard-float, `Tag_CPU_arch: v6`, `Tag_FP_arch: VFPv2` — exactly an
+  ARM1176JZF-S. It was not executed: there is no ARM hardware or emulator in
+  the verification environment, so speed and float-edge behaviour on the board
+  remain unmeasured.
+- **Delivery.** Both paths were run end to end: a fresh `git clone`, and a
+  release archive (`--with-models` and without) extracted onto a host with no
+  checkout. Installer, `settings.json`, smoke test, dashboard, chat, uploads
+  and the systemd unit (`systemd-analyze verify`, plus its exact `ExecStart`
+  and `Environment` under a systemd-like minimal environment) were exercised.
 
 ## Uninstall
 

@@ -104,7 +104,15 @@ small_models() {
 }
 
 default_model=$(small_models | head -n 1)
-[ -n "$default_model" ] || fail 'no .grove model of 1 MiB or less in models/. Release archives leave models/ out: copy Grove-Nano, Micro or Lite-Q4 there from a checkout (see docs/PI_ZERO_W.md)'
+if [ -z "$default_model" ]; then
+  # Distinguish "nothing here" from "the wrong thing here": copying Grove-Plus
+  # or Grove-Standard is the easy mistake once an archive ships without models.
+  oversized=$(ls models/*.grove 2>/dev/null | wc -l | tr -d ' ')
+  if [ "${oversized:-0}" -gt 0 ]; then
+    fail "models/ holds $oversized .grove file(s) but none is 1 MiB or less, and a Zero W cannot load the bigger ones. Use Grove-Nano, Grove-Micro or Grove-Lite-Q4 (see docs/PI_ZERO_W.md)"
+  fi
+  fail 'no .grove model of 1 MiB or less in models/. Release archives leave models/ out: copy Grove-Nano, Micro or Lite-Q4 there from a checkout (see docs/PI_ZERO_W.md)'
+fi
 default_model_label="Native · $(basename "$default_model" .grove)"
 
 # ---- native decoder --------------------------------------------------------

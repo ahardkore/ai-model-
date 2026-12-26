@@ -182,7 +182,13 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.settimeout(10)
 
     def authorized(self):
-        host = self.headers.get('Host', '').strip().lower()
+        hosts = self.headers.get_all('Host') or []
+        if len(hosts) > 1:
+            # RFC 7230 5.4: a request with more than one Host is malformed, and
+            # a proxy that picks a different one than we do is a request split.
+            self.send_error(400, 'Duplicate Host header')
+            return False
+        host = (hosts[0] if hosts else '').strip().lower()
         if not args.preview and host not in allowed_hosts():
             self.send_error(403, 'Invalid host')
             return False
@@ -337,7 +343,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ('/api','/book','/prepare-training') or self.headers.get('X-Pi') != '1':
             return self.send_error(403)
         try:
-            size = int(self.headers['Content-Length'])
+            # Missing headers come back as None from email.message, so name the
+            # real problem instead of letting int()/unquote() raise inside.
+            if self.headers.get('Content-Length') is None:
+                raise ValueError('Missing Content-Length header (chunked uploads are not supported)')
+            try:
+                size = int(self.headers['Content-Length'])
+            except ValueError:
+                raise ValueError('Content-Length must be a whole number of bytes') from None
+            if size <= 0:
+                raise ValueError('Content-Length must be greater than zero')
             if self.path in ('/book','/prepare-training'):
                 preparing = self.path == '/prepare-training'
                 if preparing and args.preview:
@@ -346,8 +361,12 @@ class Handler(BaseHTTPRequestHandler):
                 from urllib.parse import unquote
                 if not 0<size<=(4 if args.preview else 256)*1024*1024:
                     raise ValueError('Book size limit: 4 MiB preview, 256 MiB local dashboard. Use books.py for larger files.')
-                session=validate_session(unquote(self.headers['X-Session']))
+                session=validate_session(unquote(self.headers.get('X-Session') or ''))
+                if not self.headers.get('X-Book'):
+                    raise ValueError('Missing X-Book header: name the file being uploaded')
                 name=Path(unquote(self.headers['X-Book'])).name
+                if not name or name in ('.', '..'):
+                    raise ValueError('X-Book must be a file name')
                 from session_state import current
                 accepted_generation = current(bot.db, session)
                 if not upload_slots.acquire(blocking=False):
@@ -373,8 +392,9 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     upload_slots.release()
                 return self.reply(dict(job=token), 202)
-            if not 0 < size <= (8192 if args.preview else 16777216):
-                raise ValueError('Request too large')
+            limit = 8192 if args.preview else 16777216
+            if size > limit:
+                raise ValueError(f'Request too large (limit {limit} bytes)')
             from io import BytesIO
             body = BytesIO()
             self.read_body(size, body)

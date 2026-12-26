@@ -28,11 +28,15 @@ sh install-zero-w.sh --dry-run    # show the plan, change nothing
 - `g++` for the one-time native build: `sudo apt install -y build-essential`.
 - A **`settings.json`**. A clone has one; the installer writes a minimal one
   when you start from a release archive, and never overwrites an existing file.
-- A **small `.grove` model** in `models/`. Release archives deliberately leave
-  `models/` out (they are large and licensed separately), so if you installed
-  from a `.tar.gz` rather than a `git clone`, copy `Grove-Nano`, `Grove-Micro`
-  or `Grove-Lite-Q4` into `models/` first — the installer stops with that
-  message before it starts compiling.
+- A **small `.grove` model** in `models/`. A `git clone` has them. Plain
+  release archives leave `models/` out (they are large, and most are licensed
+  separately), so copy `Grove-Nano`, `Grove-Micro` or `Grove-Lite-Q4` in
+  first — the installer stops with that message before it starts compiling.
+  Archives built with `--with-models` already carry the models this board can
+  run, so they need nothing copied in:
+  `python ai-model-deliverables/packaging/build_release.py --source . --version 1.2.3 --out releases-build --with-models`
+  adds one model per family (newest version, smallest families first, 3 by
+  default, size-capped to the 1 MiB `pi_zero` ceiling — about 190 KB).
 
 ## What works
 

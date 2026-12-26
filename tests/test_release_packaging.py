@@ -39,6 +39,40 @@ class ReleasePackaging(unittest.TestCase):
         self.assertFalse(any(name.endswith(('.db','.sqlite3')) or name.startswith(('models/','grove-data/','installer-build/')) for name in names))
         self.assertEqual(len(names),len(BUILDER.release_files(ROOT)))
 
+    def test_with_models_bundles_only_models_a_zero_w_can_load(self):
+        with TemporaryDirectory() as folder:
+            root=Path(folder);models=root/'models';models.mkdir()
+            (models/'Grove-A-v0.1.grove').write_bytes(b'x'*100)
+            (models/'Grove-A-v0.2.grove').write_bytes(b'x'*90)   # newest of its family wins
+            (models/'Grove-B-v1.0.grove').write_bytes(b'x'*200)
+            (models/'Grove-Huge-v1.0.grove').write_bytes(b'x'*4096)  # over the ceiling: skipped
+            (models/'notes.txt').write_text('not a model')
+            picked=[name for _,name in BUILDER.model_files(root,count=3,max_bytes=1024)]
+            self.assertEqual(picked,['models/Grove-A-v0.2.grove','models/Grove-B-v1.0.grove'])
+            # Asking for one by name is explicit: too large or missing is an error, not a skip.
+            with self.assertRaises(SystemExit):
+                BUILDER.model_files(root,names=['Grove-Huge-v1.0'],max_bytes=1024)
+            with self.assertRaises(SystemExit):
+                BUILDER.model_files(root,names=['Grove-Missing'])
+            with TemporaryDirectory() as empty:
+                (Path(empty)/'models').mkdir()
+                with self.assertRaises(SystemExit):
+                    BUILDER.model_files(empty)
+            # A default build still ships no models; an opt-in build puts them at the archive root.
+            archive,manifest=BUILDER.build(ROOT,'9.9.8',root/'out')
+            self.assertEqual(manifest['models'],[])
+            with tarfile.open(archive) as tar:
+                self.assertFalse(any(name.startswith('models/') for name in tar.getnames()))
+            archive,manifest=BUILDER.build(ROOT,'9.9.7',root/'out',with_models=True,model_count=2)
+            self.assertEqual(len(manifest['models']),2)
+            for name in manifest['models']:
+                path=ROOT/name
+                self.assertLessEqual(path.stat().st_size,BUILDER.DEFAULT_MAX_MODEL_BYTES)
+            with tarfile.open(archive) as tar:
+                members=set(tar.getnames())
+            self.assertTrue(set(manifest['models'])<=members)
+            self.assertEqual(manifest['files'],len(members))
+
     def test_literal_deferred_imports_are_recursively_included(self):
         with TemporaryDirectory() as folder:
             root=Path(folder)

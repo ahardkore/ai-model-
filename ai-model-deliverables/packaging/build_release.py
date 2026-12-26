@@ -4,7 +4,9 @@
 
 Collects static and literal deferred imports from dashboard.py, voice_service.py and explicit
 worker/CLI entry points, plus required runtime data. Models, the book library, voice models,
-experiments and owner settings, inventory or databases are not included.
+experiments and owner settings, inventory or databases are not included -- except that
+--with-models bundles the few .grove models a Raspberry Pi Zero W can actually load, so a
+downloaded archive is runnable without a checkout to copy them from.
 
 Writes:
   grove-<version>.tar.gz   the release (VERSION file and every member at the archive root)
@@ -88,13 +90,56 @@ def release_files(source):
     return sorted(set(files), key=lambda item: item[1])
 
 
-def build(source, version, out):
+MODEL_SUFFIXES = ('.grove',)
+DEFAULT_MAX_MODEL_BYTES = 1_048_576  # pi_zero.MAX_MODEL_BYTES
+
+
+def model_files(source, names=None, count=3, max_bytes=DEFAULT_MAX_MODEL_BYTES):
+    """The models an archive should carry.
+
+    Without names: one model per family, newest version of each, smallest families first, so a
+    Zero W gets a few different voices instead of three builds of the same one. Families that do
+    not fit are skipped -- bundling is a convenience, not a guarantee. Asking for one by name is
+    explicit, so an oversized or missing model there is an error rather than a silent omission.
+    """
+    folder = Path(source) / 'models'
+    if names:
+        picked = []
+        for name in names:
+            path = folder / (name if name.endswith('.grove') else f'{name}.grove')
+            if not path.is_file():
+                raise SystemExit(f'no such model: models/{path.name}')
+            size = path.stat().st_size
+            if size > max_bytes:
+                raise SystemExit(f'models/{path.name} is {size} bytes, over the {max_bytes}-byte Zero W ceiling '
+                                 f'(pi_zero.MAX_MODEL_BYTES); pass --max-model-bytes to override')
+            picked.append(path)
+    else:
+        families = {}
+        for path in folder.glob('*.grove'):
+            if not path.is_file():
+                continue
+            match = re.search(r'-v(\d+(?:\.\d+)*)$', path.stem)
+            family = path.stem[:match.start()] if match else path.stem
+            version = tuple(int(part) for part in match.group(1).split('.')) if match else ()
+            if family not in families or version > families[family][0]:
+                families[family] = (version, path)
+        fitting = [path for _, path in families.values() if path.stat().st_size <= max_bytes]
+        if not fitting:
+            raise SystemExit(f'--with-models found no .grove model of {max_bytes} bytes or less in models/')
+        picked = sorted(fitting, key=lambda path: path.stat().st_size)[:max(count, 1)]
+    return [(path, f'models/{path.name}') for path in sorted(picked, key=lambda path: path.name)]
+
+
+def build(source, version, out, with_models=False, models=None, model_count=3, max_model_bytes=DEFAULT_MAX_MODEL_BYTES):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise SystemExit('version must be MAJOR.MINOR.PATCH')
     source = Path(source).resolve()
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     files = release_files(source)
+    bundled = model_files(source, names=models, count=model_count, max_bytes=max_model_bytes) if with_models else []
+    files = sorted(set(files + bundled), key=lambda item: item[1])
     archive = out / f'grove-{version}.tar.gz'
     names = [name for _, name in files]
     if len(names) != len(set(names)):
@@ -109,7 +154,8 @@ def build(source, version, out):
             tar.add(path, arcname=name, recursive=False, filter=_normalise)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     manifest = dict(version=version, url='', sha256=digest, size=archive.stat().st_size,
-                    files=len(files) + 1, notes='')
+                    files=len(files) + 1, notes='',
+                    models=[name for _, name in bundled])
     (out / f'grove-{version}.manifest.json').write_text(json.dumps(manifest, indent=1), encoding='utf8')
     return archive, manifest
 
@@ -127,6 +173,15 @@ if __name__ == '__main__':
     parser.add_argument('--source', required=True, type=Path)
     parser.add_argument('--version', required=True)
     parser.add_argument('--out', type=Path, default=Path('releases-build'))
+    parser.add_argument('--with-models', action='store_true',
+                        help='bundle .grove models small enough for a Pi Zero W (off by default)')
+    parser.add_argument('--models', default='',
+                        help='comma-separated model names for --with-models (default: one per family)')
+    parser.add_argument('--model-count', type=int, default=3, help='how many models --with-models picks (default 3)')
+    parser.add_argument('--max-model-bytes', type=int, default=DEFAULT_MAX_MODEL_BYTES,
+                        help='size ceiling for bundled models (default 1 MiB, the Zero W limit)')
     args = parser.parse_args()
-    archive, manifest = build(args.source, args.version, args.out)
+    archive, manifest = build(args.source, args.version, args.out, with_models=args.with_models,
+                              models=[name.strip() for name in args.models.split(',') if name.strip()],
+                              model_count=args.model_count, max_model_bytes=args.max_model_bytes)
     print(json.dumps(dict(archive=str(archive), **manifest), indent=1))

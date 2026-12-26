@@ -14,6 +14,8 @@ sh install-zero-w.sh --lan       # also serve it on your network (no password)
 
 See [docs/PI_ZERO_W.md](docs/PI_ZERO_W.md) for what runs, what does not, and why. Pi Zero 2 W, Pi 4 and Pi 5 keep using `install.sh`.
 
+Release archives normally leave `models/` out. `build_release.py --with-models` bundles the handful a Zero W can actually load (≈190 KB), so a downloaded `.tar.gz` installs with nothing copied in.
+
 ## Quick navigation and development
 
 - **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).

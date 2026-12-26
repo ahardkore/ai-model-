@@ -110,7 +110,16 @@ jobs:
         run: |
           set -Eeuo pipefail
           exec > >(tee installer-build/zero-w.log) 2>&1
-          trap 'python ai-model-deliverables/packaging/report_failure.py installer-build/zero-w.log' ERR
+          # EXIT, not ERR: a deliberate `exit 1` does not fire an ERR trap, and
+          # then the annotation that carries the real error never gets posted.
+          report() {
+            code=$?
+            if [ "$code" -ne 0 ]; then
+              python ai-model-deliverables/packaging/report_failure.py installer-build/zero-w.log || true
+            fi
+            return "$code"
+          }
+          trap report EXIT
           sh -n install-zero-w.sh
           sh install-zero-w.sh --help > /dev/null
           # A plan changes nothing: no binary, and settings.json is left alone.
@@ -140,10 +149,11 @@ jobs:
              && command -v arm-linux-gnueabihf-g++ > /dev/null; then
             arm-linux-gnueabihf-g++ --version > cross-gcc.txt || true
             grep -q 'arm-linux-gnueabihf' cross-gcc.txt
+            echo '--- cross compiler ---'; uname -m; arm-linux-gnueabihf-g++ -dumpmachine
             if ! arm-linux-gnueabihf-g++ -march=armv6 -mfpu=vfp -mfloat-abi=hard -O2 \
                    -std=c++17 grove.cpp native.cpp -o grove-armv6 > cross-build.log 2>&1; then
-              echo '::error::the ARMv6 cross-build failed'
-              tail -30 cross-build.log
+              echo '--- cross-build failure ---'; tail -40 cross-build.log
+              python ai-model-deliverables/packaging/report_failure.py cross-build.log || true
               exit 1
             fi
             readelf -h grove-armv6 > elf-header.txt

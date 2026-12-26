@@ -199,6 +199,7 @@ later ones (already resident).
 | `403 Invalid host` | the name you used is not in `GROVE_ALLOWED_HOSTS`; add it, e.g. `grove.lan:8080`, and restart |
 | Service restarts in a loop | `journalctl --user -u grove -n 50`; the first start also builds `grove-data/` and `assistant.db` |
 | Answers get truncated or the model repeats | press **Release model** in the status panel, then ask a shorter question |
+| `sorry, unimplemented: Thumb-1 'hard-float' VFP ABI` | you are compiling by hand without `-marm`; the installer already passes it |
 | Board reboots under load | power supply and cable: the Zero W needs a solid 5 V at 1 A |
 
 ## How this was verified
@@ -211,12 +212,19 @@ were checked directly:
   outputs byte-identical to the 64-bit build, and nine corrupt or truncated
   inputs produced the same exit codes and error text. This is the class of bug
   the 64-bit dimension checks exist for.
-- **The ARMv6 target.** Cross-built with the same flags the installer uses
-  (`-march=armv6 -mfpu=vfp -mfloat-abi=hard`): the result is ELF32, EABI5,
-  hard-float, `Tag_CPU_arch: v6`, `Tag_FP_arch: VFPv2` — exactly an
-  ARM1176JZF-S. It was not executed: there is no ARM hardware or emulator in
-  the verification environment, so speed and float-edge behaviour on the board
-  remain unmeasured.
+- **The ARMv6 target.** Cross-built in CI with the installer's own flags
+  (`-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm`). The objects compiled from
+  `grove.cpp`/`native.cpp` carry `Tag_CPU_arch: v6` and `Tag_FP_arch: VFPv2`
+  — an ARM1176JZF-S — and the linked binary is ELF32, EABI5, hard-float. (The
+  linked binary's own `Tag_CPU_arch` is not checked: linking against a build
+  host's armv7 libc merges it upward, which is why CI asserts on the objects.
+  Raspberry Pi OS ships armv6 libraries, so the board's link stays v6.)
+  It is not executed: CI has no AArch32 support and there is no board here, so
+  speed and float-edge behaviour remain unmeasured.
+  That check earned its keep immediately: without `-marm`, Debian/Ubuntu armhf
+  `g++` defaults to `-mthumb`, and Thumb-1 cannot carry the hard-float VFP ABI,
+  so the board build failed with `sorry, unimplemented: Thumb-1 'hard-float'
+  VFP ABI`. If you build by hand, keep `-marm`.
 - **Delivery.** Both paths were run end to end: a fresh `git clone`, and a
   release archive (`--with-models` and without) extracted onto a host with no
   checkout. Installer, `settings.json`, smoke test, dashboard, chat, uploads

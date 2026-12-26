@@ -110,7 +110,16 @@ jobs:
         run: |
           set -Eeuo pipefail
           exec > >(tee installer-build/zero-w.log) 2>&1
-          trap 'python ai-model-deliverables/packaging/report_failure.py installer-build/zero-w.log' ERR
+          # EXIT, not ERR: a deliberate `exit 1` does not fire an ERR trap, and
+          # then the annotation that carries the real error never gets posted.
+          report() {
+            code=$?
+            if [ "$code" -ne 0 ]; then
+              python ai-model-deliverables/packaging/report_failure.py installer-build/zero-w.log || true
+            fi
+            return "$code"
+          }
+          trap report EXIT
           sh -n install-zero-w.sh
           sh install-zero-w.sh --help > /dev/null
           # A plan changes nothing: no binary, and settings.json is left alone.
@@ -134,28 +143,52 @@ jobs:
           # AArch64 and cannot execute AArch32, so the ELF is verified, and the
           # release notes say it was not run on a board.
           # gcc-arm-linux-gnueabihf is the C driver; the C++ driver is its own
-          # package, and without it the compile exits 127.
-          if sudo apt-get install -y g++-arm-linux-gnueabihf \
+          # package. Quiet apt so the failure tail shows the real command, and
+          # echo what was checked: run logs are not always reachable.
+          if sudo apt-get install -y -q g++-arm-linux-gnueabihf > apt-cross.log 2>&1 \
              && command -v arm-linux-gnueabihf-g++ > /dev/null; then
-            # Redirect rather than piping into grep -q/head: under pipefail a
-            # reader that exits early turns a match into SIGPIPE and a failure.
-            arm-linux-gnueabihf-g++ --version > cross-gcc.txt
+            arm-linux-gnueabihf-g++ --version > cross-gcc.txt || true
             grep -q 'arm-linux-gnueabihf' cross-gcc.txt
-            arm-linux-gnueabihf-g++ -march=armv6 -mfpu=vfp -mfloat-abi=hard -O2 -std=c++17 \
-              grove.cpp native.cpp -o grove-armv6
-            readelf -h grove-armv6 > elf-header.txt
-            grep -q 'Machine:.*ARM' elf-header.txt
-            grep -q 'hard-float ABI' elf-header.txt
-            if command -v arm-linux-gnueabihf-readelf > /dev/null; then
-              arm-linux-gnueabihf-readelf -A grove-armv6 > elf-attributes.txt
-              grep -q 'Tag_CPU_arch: v6' elf-attributes.txt
-              grep -q 'Tag_FP_arch: VFPv2' elf-attributes.txt
-            else
-              echo '::warning::arm-linux-gnueabihf-readelf missing; ARM attributes not checked'
+            # Exactly the flags install-zero-w.sh uses for armv6l, -marm
+            # included: without it armhf g++ defaults to Thumb and refuses the
+            # hard-float VFP ABI, which is why the board build failed.
+            flags='-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm -O2 -std=c++17'
+            echo '--- cross compiler ---'; uname -m; arm-linux-gnueabihf-g++ -dumpmachine
+            require() {
+              if ! grep -q "$1" "$2"; then
+                echo "::error::$3 (looked for '$1' in $2)"
+                exit 1
+              fi
+            }
+            for unit in grove native; do
+              if ! arm-linux-gnueabihf-g++ $flags -c $unit.cpp -o $unit-armv6.o > cross-build.log 2>&1; then
+                echo "--- cross-build failure ($unit.cpp) ---"; tail -40 cross-build.log
+                python ai-model-deliverables/packaging/report_failure.py cross-build.log || true
+                exit 1
+              fi
+            done
+            # The objects we compile carry the target: ARMv6, VFPv2.
+            arm-linux-gnueabihf-readelf -A grove-armv6.o > elf-attributes.txt 2>&1 || true
+            echo '--- object attributes ---'; cat elf-attributes.txt
+            require 'Tag_CPU_arch: v6' elf-attributes.txt 'not built for ARMv6'
+            require 'Tag_FP_arch: VFPv2' elf-attributes.txt 'wrong VFP level for a Zero W'
+            # Linking against this runner's libc/libstdc++ (built for armv7 on
+            # Ubuntu) makes ld merge Tag_CPU_arch upward to v7. Raspberry Pi OS
+            # ships armv6 libraries, so the board's link stays v6; here only the
+            # header and float ABI are meaningful.
+            if ! arm-linux-gnueabihf-g++ $flags grove.cpp native.cpp -o grove-armv6 > cross-link.log 2>&1; then
+              echo '--- cross-link failure ---'; tail -40 cross-link.log
+              python ai-model-deliverables/packaging/report_failure.py cross-link.log || true
+              exit 1
             fi
+            readelf -h grove-armv6 > elf-header.txt
+            echo '--- executable header ---'; cat elf-header.txt
+            require 'Machine:.*ARM' elf-header.txt 'not an ARM ELF'
+            require 'hard-float ABI' elf-header.txt 'not a hard-float ELF'
             cp grove-armv6 installer-build/
           else
             echo '::warning::g++-arm-linux-gnueabihf unavailable; ARMv6 cross-build skipped'
+            tail -5 apt-cross.log
           fi
           cp install-zero-w.sh installer-build/
           sh -n installer-build/install-zero-w.sh

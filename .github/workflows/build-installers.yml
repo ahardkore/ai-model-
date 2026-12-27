@@ -52,6 +52,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows smoke test failed' }
           & "$target/python/python.exe" "$PWD/ai-model-deliverables/packaging/research_smoke.py"
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows research smoke test failed' }
+          # Supervised jobs: Windows cannot inherit a lock handle, so the supervisor
+          # locks the job itself. A local stand-in for Ollama keeps this offline.
+          & "$target/python/python.exe" "$PWD/ai-model-deliverables/packaging/jobs_smoke.py" "$target/app"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed Windows supervised job smoke test failed' }
           # Upgrade the actual installed tree, retaining an owner-data sentinel.
           Set-Content "$target/app/owner-upgrade-sentinel.txt" 'preserve me'
           $upgrade = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"", "/LOG=`"$PWD/installer-build/windows-upgrade.log`"") -Wait -PassThru

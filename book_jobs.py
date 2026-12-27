@@ -11,6 +11,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import threading
+import time
 from index_publication import recover_index
 
 
@@ -21,6 +22,11 @@ ANALYSIS_WORKER = HERE / 'analysis_job_worker.py'
 INDEX_WORKER = HERE / 'index_job_worker.py'
 SUPERVISOR = HERE / 'job_supervisor.py'
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{32}$')
+# Windows has no descriptor inheritance and no setsid; the supervisor takes the
+# job lock itself instead of inheriting it from this process.
+SELF_LOCKING_SUPERVISOR = os.name == 'nt'
+SUPERVISOR_FLAGS = (subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+                    if SELF_LOCKING_SUPERVISOR else 0)
 
 
 class BookJobs:
@@ -134,11 +140,17 @@ class BookJobs:
                 (job / 'metadata.json').write_text(json.dumps({'session': session, 'label': label,
                                                                'command': command(job)}), encoding='utf8')
                 with (job / 'active.lock').open('a') as lock:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    proc = subprocess.Popen([sys.executable, str(SUPERVISOR), str(job),
-                                             str(lock.fileno()), str(self.timeout)],
-                                            pass_fds=(lock.fileno(),), start_new_session=True,
-                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    if not SELF_LOCKING_SUPERVISOR:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    proc = subprocess.Popen(
+                        [sys.executable, str(SUPERVISOR), str(job),
+                         '-1' if SELF_LOCKING_SUPERVISOR else str(lock.fileno()), str(self.timeout)],
+                        pass_fds=() if SELF_LOCKING_SUPERVISOR else (lock.fileno(),),
+                        start_new_session=not SELF_LOCKING_SUPERVISOR,
+                        creationflags=SUPERVISOR_FLAGS,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    if SELF_LOCKING_SUPERVISOR:
+                        self._await_supervisor(job, proc)
                 # Reap our child while this dashboard is alive; the supervisor
                 # owns the watchdog and result even if the dashboard exits.
                 threading.Thread(target=proc.wait, daemon=True).start()
@@ -148,6 +160,21 @@ class BookJobs:
             finally:
                 folder.cleanup()
             return token
+
+    def _await_supervisor(self, job, proc, seconds=30):
+        """Windows: wait until the supervisor holds the lock it took itself.
+
+        Without this the job would look finished for the moment between the
+        spawn and the supervisor's own lock, and a poll would report failure.
+        """
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if (job / 'started').exists():
+                return
+            if proc.poll() is not None:
+                break
+            time.sleep(0.02)
+        raise ValueError('The job supervisor could not be started')
 
     def get(self, token, session, cancel=False):
         if not isinstance(token, str) or not TOKEN.fullmatch(token):

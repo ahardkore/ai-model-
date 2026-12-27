@@ -66,6 +66,13 @@ def install(root, progress=None, model_gib=0):
     progress = progress or (lambda *args: None)
     if type(model_gib) is not int or not 0 <= model_gib <= 50:
         raise ValueError('Invalid managed model disk allowance.')
+    if platform.system() == 'Windows':
+        # Grove does not download a Windows runtime: Ollama ships its own
+        # installer, and a running Ollama on 127.0.0.1:11434 is all Grove needs.
+        raise ValueError('Grove cannot download Ollama for Windows. Install Ollama for Windows from '
+                         'https://ollama.com/download, start it, then run this setup again: Grove '
+                         'uses an Ollama that is already listening on 127.0.0.1:11434 and only '
+                         'downloads the model.')
     if platform.system() != 'Linux' or platform.machine() not in ASSETS:
         raise ValueError('Automatic Ollama installation supports Linux x86-64 and ARM64 only.')
     root = storage_root(root)

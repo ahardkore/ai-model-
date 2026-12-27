@@ -1,13 +1,20 @@
-// Standalone Grove decoder. Build with native.cpp on little-endian Linux.
+// Standalone Grove decoder. Build with native.cpp on little-endian Linux or Windows.
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstdint>
 #include <cstring>
+#ifdef _WIN32
+#include <fcntl.h>  // _O_BINARY
+#include <io.h>
+#include <windows.h>
+#else
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 #include <iostream>
 #include <random>
 #include <string>
@@ -21,6 +28,35 @@ extern "C" void attend(const float*,const float*,const float*,float*,size_t,size
 struct Reader {
     const int8_t* mapping;
     size_t length, remaining;
+#ifdef _WIN32
+    HANDLE file=INVALID_HANDLE_VALUE, section=nullptr;
+    void release(){
+        if(mapping) UnmapViewOfFile(const_cast<int8_t*>(mapping));
+        if(section) CloseHandle(section);
+        if(file!=INVALID_HANDLE_VALUE) CloseHandle(file);
+        mapping=nullptr; section=nullptr; file=INVALID_HANDLE_VALUE; length=remaining=0;
+    }
+    explicit Reader(const char* path) {
+        // argv arrives in the process code page; widen it so non-ASCII profile
+        // paths (%LOCALAPPDATA% of a non-ASCII user name) still open.
+        int wide=MultiByteToWideChar(CP_ACP,0,path,-1,nullptr,0);
+        if(wide<=0) throw runtime_error("Cannot open model");
+        wstring name(size_t(wide),L'\0');
+        if(MultiByteToWideChar(CP_ACP,0,path,-1,name.data(),wide)<=0) throw runtime_error("Cannot open model");
+        file=CreateFileW(name.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(file==INVALID_HANDLE_VALUE) throw runtime_error("Cannot open model");
+        LARGE_INTEGER size{};
+        if(!GetFileSizeEx(file,&size) || size.QuadPart<=0 || uint64_t(size.QuadPart)>uint64_t(SIZE_MAX)){
+            release(); throw runtime_error("Invalid file");
+        }
+        remaining=length=size_t(size.QuadPart);
+        section=CreateFileMappingW(file,nullptr,PAGE_READONLY,0,0,nullptr);
+        if(!section){release(); throw runtime_error("Cannot map model");}
+        void* ptr=MapViewOfFile(section,FILE_MAP_READ,0,0,0);
+        if(!ptr){release(); throw runtime_error("Cannot map model");}
+        mapping=static_cast<const int8_t*>(ptr);
+    }
+#else
     explicit Reader(const char* path) {
         int fd=open(path,O_RDONLY);
         if(fd<0) throw runtime_error("Cannot open model");
@@ -32,9 +68,11 @@ struct Reader {
         if(ptr==MAP_FAILED) throw runtime_error("Cannot map model");
         mapping=static_cast<const int8_t*>(ptr);
     }
+    void release(){munmap(const_cast<int8_t*>(mapping),length);}
+#endif
     Reader(const Reader&)=delete;
     Reader& operator=(const Reader&)=delete;
-    ~Reader(){munmap(const_cast<int8_t*>(mapping),length);}
+    ~Reader(){release();}
     const int8_t* take(size_t bytes){
         if(bytes>remaining) throw runtime_error("Truncated model");
         auto start=mapping+(length-remaining);
@@ -141,6 +179,12 @@ string valid_utf8(const string& input){
     return result;
 }
 int main(int argc,char** argv) try {
+#ifdef _WIN32
+    // The worker protocol is length-prefixed bytes: CRLF translation would
+    // corrupt both the frames and the decoded text.
+    _setmode(_fileno(stdout),_O_BINARY);
+    _setmode(_fileno(stdin),_O_BINARY);
+#endif
     if(argc<3 || argc>5) throw runtime_error("Usage: grove model.grove prompt [tokens=120] [temperature=0]");
     int count=argc>3?stoi(argv[3]):120;
     float temp=argc>4?stof(argv[4]):0;

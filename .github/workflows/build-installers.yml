@@ -27,11 +27,29 @@ jobs:
         with:
           python-version: '3.11'
       - name: Build current source payload
-        run: python ai-model-deliverables/packaging/build_release.py --source . --version "${{ inputs.version }}" --out installer-build
+        run: python ai-model-deliverables/packaging/build_release.py --source . --version "${{ inputs.version }}" --out installer-build --with-models --model-count 0 --max-model-bytes 8388608
       - name: Install Inno Setup
         if: matrix.platform == 'windows'
         shell: pwsh
         run: choco install innosetup -y --no-progress
+
+      - name: Build the Windows decoder
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install mingw -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'mingw install failed' }
+          # Static linkage: the installer ships no mingw runtime DLLs.
+          g++ -O2 -std=c++17 -static -static-libgcc -static-libstdc++ grove.cpp native.cpp -o installer-build/grove.exe
+          if ($LASTEXITCODE -ne 0) { throw 'decoder build failed' }
+          if (-not (Test-Path installer-build/grove.exe)) { throw 'decoder build produced nothing' }
+          $bytes = [System.IO.File]::ReadAllBytes('installer-build/grove.exe')
+          $pe = [System.BitConverter]::ToInt32($bytes, 0x3c)
+          if ([System.BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw 'decoder is not a 64-bit PE binary' }
+          Get-Content installer-build/grove.exe -Encoding Byte -TotalCount 2 | ForEach-Object { }
+          $sha = (Get-FileHash installer-build/grove.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path installer-build/grove.exe.sha256 -Value "$sha  grove.exe" -Encoding ascii
       - name: Build and test Windows installer
         if: matrix.platform == 'windows'
         shell: pwsh
@@ -42,7 +60,7 @@ jobs:
           $version = '${{ inputs.version }}'
           $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -File | Select-Object -First 1
           if (-not $iscc) { throw 'Inno Setup compiler not found' }
-          & ./ai-model-deliverables/packaging/windows/build-windows.ps1 -Archive "installer-build/grove-$version.tar.gz" -Version $version -Iscc $iscc.FullName
+          & ./ai-model-deliverables/packaging/windows/build-windows.ps1 -Archive "installer-build/grove-$version.tar.gz" -Version $version -Iscc $iscc.FullName -GroveExe "installer-build/grove.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
           $exe = "ai-model-deliverables/packaging/windows/dist/GroveSetup-$version.exe"
           $target = Join-Path $env:RUNNER_TEMP 'grove-install-test'
@@ -56,6 +74,9 @@ jobs:
           # locks the job itself. A local stand-in for Ollama keeps this offline.
           & "$target/python/python.exe" "$PWD/ai-model-deliverables/packaging/jobs_smoke.py" "$target/app"
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows supervised job smoke test failed' }
+          # The bundled decoder must decode a bundled model on Windows.
+          & "$target/python/python.exe" "$PWD/ai-model-deliverables/packaging/windows_native_smoke.py" "$target/app"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed Windows native decode smoke test failed' }
           # Upgrade the actual installed tree, retaining an owner-data sentinel.
           Set-Content "$target/app/owner-upgrade-sentinel.txt" 'preserve me'
           $upgrade = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"", "/LOG=`"$PWD/installer-build/windows-upgrade.log`"") -Wait -PassThru

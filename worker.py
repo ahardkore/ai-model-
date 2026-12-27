@@ -4,10 +4,17 @@ import os
 import struct
 import math
 import select
+import threading
 import time
 import subprocess
 
 import pi_zero
+
+# Win32 select() only covers sockets, so the decoder's pipes are driven with
+# blocking calls under a watchdog timer instead (see Worker._watchdog).
+WINDOWS = os.name == 'nt'
+BINARY_NAME = 'grove.exe' if WINDOWS else 'grove'
+CREATE_NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
 def discover(config, directory=Path('models')):
@@ -34,13 +41,13 @@ def discover(config, directory=Path('models')):
 
 class Worker:
     def __init__(self, model, count=64, executable=None, stats=False, timeout=120):
-        binary = executable or Path(__file__).resolve().with_name('grove')
+        binary = executable or Path(__file__).resolve().with_name(BINARY_NAME)
         if not Path(binary).is_file():
             # Without this the first chat request fails with "[Errno 2] No such
             # file or directory: ...", which says nothing about what to do.
             raise FileNotFoundError(
-                'The native decoder is missing (' + str(binary) + '). Build it with '
-                './install-zero-w.sh on a Pi Zero W, or ./install.sh on 64-bit Raspberry Pi OS.')
+                'The native decoder is missing (' + str(binary) + '). Reinstall Grove to restore it; '
+                'on a Pi Zero W use ./install-zero-w.sh, on 64-bit Raspberry Pi OS ./install.sh.')
         self.count = count
         self.timeout = timeout
         self.closed = False
@@ -50,7 +57,8 @@ class Worker:
             self.context, = struct.unpack('<I', stream.read(4))
         self.proc = subprocess.Popen([str(binary), str(model), '--worker', str(count)],
                                      env=dict(os.environ,GROVE_TOKEN_STATS="1") if stats else None,
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     creationflags=CREATE_NO_WINDOW)
         try:
             self.chars = self._read()
             self.chat = self.chars=='\0chat'
@@ -59,12 +67,45 @@ class Worker:
             self.close()
             raise
 
+    def _watchdog(self, seconds):
+        """Kill a wedged decoder so blocking pipe I/O cannot hang (Windows has no select)."""
+        timer = threading.Timer(seconds, self._terminate)
+        timer.daemon = True
+        timer.start()
+        return timer
+
+    def _terminate(self):
+        try:
+            self.proc.kill()
+        except OSError:
+            pass
+
+    def _read_exact_blocking(self, size):
+        chunks = []
+        while size:
+            data = os.read(self.proc.stdout.fileno(), size)
+            if not data:
+                raise RuntimeError('Native worker exited or sent an incomplete response')
+            chunks.append(data)
+            size -= len(data)
+        return b''.join(chunks)
+
     def _read(self):
         deadline = time.monotonic() + self.timeout
         def read_exact(size):
             chunks = []
             while size:
                 remaining = deadline - time.monotonic()
+                if WINDOWS:
+                    if remaining <= 0:
+                        raise TimeoutError('Native worker response timed out')
+                    timer = self._watchdog(remaining)
+                    try:
+                        chunks.append(self._read_exact_blocking(size))
+                    finally:
+                        timer.cancel()
+                    size = 0
+                    continue
                 if remaining <= 0 or not select.select([self.proc.stdout], [], [], remaining)[0]:
                     raise TimeoutError('Native worker response timed out')
                 data = os.read(self.proc.stdout.fileno(), size)
@@ -80,6 +121,19 @@ class Worker:
 
     def _write(self, data):
         fd = self.proc.stdin.fileno()
+        if WINDOWS:
+            # Blocking pipe write; the watchdog kills a decoder that stops reading.
+            timer = self._watchdog(self.timeout)
+            try:
+                view = memoryview(data)
+                while view:
+                    written = os.write(fd, view)
+                    if not written:
+                        raise RuntimeError('Native worker stopped accepting requests')
+                    view = view[written:]
+            finally:
+                timer.cancel()
+            return
         deadline = time.monotonic() + self.timeout
         os.set_blocking(fd, False)
         view = memoryview(data)

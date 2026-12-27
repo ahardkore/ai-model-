@@ -14,7 +14,7 @@ sh install-zero-w.sh --lan       # also serve it on your network (no password)
 
 See [docs/PI_ZERO_W.md](docs/PI_ZERO_W.md) for what runs, what does not, and why. Pi Zero 2 W, Pi 4 and Pi 5 keep using `install.sh`.
 
-On Windows the installer ships the app, not a native decoder: `.grove` models are POSIX C++ (`grove.cpp` maps the model file) and no `grove.exe` is built yet, so chat models there come from Ollama. Install Ollama for Windows from `ollama.com/download` and leave it running; **Install a chat model** then only downloads the model and registers it.
+The Windows installer now ships a native decoder (`grove.exe`, built from the same `grove.cpp`) and every bundled `.grove` model, so Windows gets offline native chat without Ollama. Model files are mapped read-only and output is byte-exact; the Windows build is compiled by CI and exercised there by installing the built installer and decoding a bundled model. Large chat models still come from Ollama: install it from `ollama.com/download`, leave it running, and **Install a chat model** only downloads the model and registers it.
 
 The Zero W has its own download, `grove-zero-w-v<version>`: a 23.9 MB archive that already carries all 17 models the board can load (4.6 MB), so it installs with nothing copied in and nothing downloaded. The 64-bit Pi and Windows installers stay in `grove-v<version>`. Release archives normally leave `models/` out; `build_release.py --with-models --model-count 0` builds the self-contained Zero W one.
 

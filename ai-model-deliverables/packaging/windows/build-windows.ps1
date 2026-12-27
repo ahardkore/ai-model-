@@ -8,13 +8,14 @@ Needs: Inno Setup 6 (ISCC.exe). Downloads: the official Python embeddable packag
 
 Output: dist\GroveSetup-<version>.exe
 
-Limits (see README): voice output (aplay) and updates are not available on Windows yet, and the native
-engine is not built here. The app runs with the Python engine.
+Limits (see README): voice output (aplay) and updates are not available on Windows yet. Pass -GroveExe
+to bundle the native decoder built by CI; the bundled models need it.
 #>
 param(
   [Parameter(Mandatory=$true)] [string]$Archive,
   [Parameter(Mandatory=$true)] [string]$Version,
   [string]$PythonVersion = '3.11.9',
+  [string]$GroveExe = '',
   [string]$Iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must be MAJOR.MINOR.P
 if (-not (Test-Path $Iscc)) { throw "Inno Setup 6 not found at $Iscc" }
 if (-not (Test-Path $Archive)) { throw "No such archive: $Archive" }
 if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) { throw 'Windows tar.exe is required' }
+if ($GroveExe -and -not (Test-Path $GroveExe)) { throw "No decoder to bundle: $GroveExe" }
 $drive = Get-PSDrive -Name ([System.IO.Path]::GetPathRoot($here).Substring(0,1))
 if ($drive.Free -lt 6GB) { throw 'At least 6 GiB free space is required for the Windows build' }
 foreach ($hostName in @('www.python.org','bootstrap.pypa.io','pypi.org','cdn.playwright.dev')) {
@@ -44,6 +46,12 @@ tar -xzf $Archive -C "$staging\app"
 if ($LASTEXITCODE -ne 0) { throw "Release extraction failed" }
 if (-not (Test-Path "$staging\app\dashboard.py")) { throw 'the archive does not contain dashboard.py' }
 Set-Content -Path "$staging\app\VERSION" -Value $Version -Encoding ASCII
+# 1b. The native decoder, when the build produced one. Without it the bundled
+# .grove models cannot run and the app uses Ollama instead.
+if ($GroveExe) {
+  Copy-Item $GroveExe (Join-Path "$staging\app" 'grove.exe')
+  if ((Get-Item (Join-Path "$staging\app" 'grove.exe')).Length -lt 100000) { throw 'The bundled decoder is implausibly small' }
+}
 
 # 2. Python: the official embeddable package (no system-wide install).
 $pyZip = Join-Path $staging "python-$PythonVersion-embed.zip"

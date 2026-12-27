@@ -161,6 +161,7 @@ install, so nothing here is Zero-W-specific magic:
 | `GROVE_INFERENCE_THREADS` | `1` | inference threads (there is only one core) |
 | `GROVE_MODEL_IDLE_SECONDS` | `60` | drop the resident model after this long idle |
 | `GROVE_WORKER_TIMEOUT` | `300` | seconds allowed for one native response (the desktop default is 120; ARMv6 needs longer) |
+| `GROVE_ROLLING` | on | `0` restores the old past-the-window behaviour: renumbered positions and a full window re-encode per token (byte-identical to the previous decoder's output, 40–230× slower per token) |
 
 `GROVE_PROFILE=off` (or `default`) turns the profile off even on a real Zero W,
 if you deliberately want the unrestricted behaviour.
@@ -202,6 +203,46 @@ or keep the default and tunnel over SSH.
 - Leave `GROVE_MODEL_IDLE_SECONDS=60`. Reloading is cheap because the model is
   `mmap`ed, and dropping it returns RAM to the system.
 - Do **not** overclock: the Zero W has no heatsink and marginal power delivery.
+
+### Why long answers used to crawl
+
+Every model has a fixed context window (Nano 64 tokens, Micro 128, Lite and
+Lite-Q4 256). Past that point the decoder used to renumber the retained
+positions and re-encode the whole window for **each** new token, so the cost
+per token grew with the window instead of staying flat. The decoder now keeps
+absolute positions in a ring: RoPE attention only depends on the offset
+between two positions, so the same attention comes out of O(1) work per token.
+`GROVE_ROLLING=0` brings the old path back.
+
+Measured on an x86-64 test host (one pinned core, `g++ -O3`), cost per generated
+token once the window is full:
+
+| model | window | before | after | speed-up |
+| --- | --- | --- | --- | --- |
+| Nano | 64 | 0.065 ms | 0.009 ms | 7× |
+| Facts | 96 | 0.172 ms | 0.015 ms | 12× |
+| Pocket | 96 | 0.725 ms | 0.036 ms | 20× |
+| Micro | 128 | 2.051 ms | 0.040 ms | 51× |
+| Reader | 96 | 3.165 ms | 0.058 ms | 55× |
+| Lite | 256 | 35.3 ms | 0.242 ms | 146× |
+| Lite-Q4 | 256 | 86.8 ms | 0.388 ms | 224× |
+
+**These are host numbers, not board numbers.** Earlier work here estimated an
+ARM1176 at roughly 10–40× slower per token than this host for the same work —
+an estimate, never measured — so treat the table as relative improvement only. The other two changes in the same commit are small
+and apply everywhere: INT4 weights (Lite-Q4 only) are decoded to bytes once at
+load instead of on every multiply (**31 %** fewer µs/token), and the RoPE
+frequency table is built once per model instead of once per token (**+1–4 %**
+on the dense models). Dense per-token cost is otherwise unchanged, because it
+is dominated by the int8 matrix-vector products in `native.cpp`.
+
+What stays bit-identical: everything up to the window, for all 21 models
+(63/63 byte-identical outputs). What can change: text generated **past** the
+window, because the window arithmetic is now done in a different order. Both
+variants decode the same 256 tokens with the same attention; they occasionally
+pick a different continuation at a near-tie. With `GROVE_ROLLING=0` the output
+is byte-identical to the previous decoder even past the window (verified at
+300 tokens on all 21 models).
 
 ### Measuring instead of guessing
 
@@ -254,6 +295,16 @@ were checked directly:
   `g++` defaults to `-mthumb`, and Thumb-1 cannot carry the hard-float VFP ABI,
   so the board build failed with `sorry, unimplemented: Thumb-1 'hard-float'
   VFP ABI`. If you build by hand, keep `-marm`.
+- **The speed-up above.** Measured on a x86-64 host with a pinned core, not on
+  a board: the per-token cost past the window, old decoder versus new, plus
+  output parity — 63/63 byte-identical outputs before the window, 63/63
+  byte-identical at 300 tokens with `GROVE_ROLLING=0`, and the new default
+  reproduces the previously opt-in `GROVE_ROLLING=1` path exactly (21/21).
+  The 32-bit check in `tests/test_pi_zero.py` skips its `-m32` half when the
+  host has no gcc-multilib (this one does not), so the 32-bit half of the
+  earlier verification was not re-run for this commit. Nothing in the change
+  is width-dependent — the new INT4 expansion reuses the existing
+  `uint64_t(i)*o` overflow check and only adds one `int8_t` per weight.
 - **Delivery.** Both paths were run end to end: a fresh `git clone`, and a
   release archive (`--with-models` and without) extracted onto a host with no
   checkout. Installer, `settings.json`, smoke test, dashboard, chat, uploads

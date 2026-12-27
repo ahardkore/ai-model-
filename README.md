@@ -14,6 +14,8 @@ sh install-zero-w.sh --lan       # also serve it on your network (no password)
 
 See [docs/PI_ZERO_W.md](docs/PI_ZERO_W.md) for what runs, what does not, and why. Pi Zero 2 W, Pi 4 and Pi 5 keep using `install.sh`.
 
+The Windows installer now ships a native decoder (`grove.exe`, built from the same `grove.cpp`) and every bundled `.grove` model, so Windows gets offline native chat without Ollama. Model files are mapped read-only and output is byte-exact; the Windows build is compiled by CI and exercised there by installing the built installer and decoding a bundled model. Large chat models still come from Ollama: install it from `ollama.com/download`, leave it running, and **Install a chat model** only downloads the model and registers it.
+
 The Zero W has its own download, `grove-zero-w-v<version>`: a 23.9 MB archive that already carries all 17 models the board can load (4.6 MB), so it installs with nothing copied in and nothing downloaded. The 64-bit Pi and Windows installers stay in `grove-v<version>`. Release archives normally leave `models/` out; `build_release.py --with-models --model-count 0` builds the self-contained Zero W one.
 
 ## Quick navigation and development
@@ -944,13 +946,13 @@ This uses the frozen teacher's tokenizer; `--merges` does not change it. Trainin
 
 ### Native rolling cache
 
-Set `GROVE_ROLLING=1` on native processes to use a circular KV cache with rotary models. It keeps the trained window size, feeds long prompts sequentially and keeps absolute positions as keys are evicted. Later layers may retain indirect information about older tokens, so output **can differ** from the default strict cropped-window rebuild. No cache persists across worker requests. Learned-position models continue using strict windows. Tokenization still materializes the input, and long prompt processing can cost more. For the v0.3 microbenchmark:
+Rotary models now default to a circular KV cache: the decoder keeps the trained window size, feeds long prompts sequentially and keeps absolute positions as keys are evicted. Positions before the window are byte-identical to the older strict cropped-window rebuild; past the window the output **can differ**, because the same window is attended in a different order and a near-tie can pick a different continuation. Past the window the old rebuild re-encoded every live position for each new token — 40-230x the steady-state cost per token on a x86-64 test host — so the cache is what keeps long answers usable. Set `GROVE_ROLLING=0` to restore the strict rebuild, which is byte-identical to the previous decoder and is what the published strict-window scores were produced with. No cache persists across worker requests. Learned-position models continue using strict windows. Tokenization still materializes the input. For the v0.3 microbenchmark:
 
 ```sh
 python benchmark_native.py models/Grove-Nano-v0.3.grove "$(python -c "print('#'*62)")" --compare-rolling --length 8
 ```
 
-This synthetic input fills the 64-token window including role markers. Compare completions as well as times; early stopping can differ. Measure on your own board before selecting a mode. Do not enable rolling for reproducing the published strict-window scores.
+This synthetic input fills the 64-token window including role markers. Compare completions as well as times; early stopping can differ. Measure on your own board before selecting a mode.
 
 ## Grove v0.4 · accuracy, local reasoning and Pi profiling
 

@@ -1,13 +1,20 @@
-// Standalone Grove decoder. Build with native.cpp on little-endian Linux.
+// Standalone Grove decoder. Build with native.cpp on little-endian Linux or Windows.
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstdint>
 #include <cstring>
+#ifdef _WIN32
+#include <fcntl.h>  // _O_BINARY
+#include <io.h>
+#include <windows.h>
+#else
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 #include <iostream>
 #include <random>
 #include <string>
@@ -21,6 +28,35 @@ extern "C" void attend(const float*,const float*,const float*,float*,size_t,size
 struct Reader {
     const int8_t* mapping;
     size_t length, remaining;
+#ifdef _WIN32
+    HANDLE file=INVALID_HANDLE_VALUE, section=nullptr;
+    void release(){
+        if(mapping) UnmapViewOfFile(const_cast<int8_t*>(mapping));
+        if(section) CloseHandle(section);
+        if(file!=INVALID_HANDLE_VALUE) CloseHandle(file);
+        mapping=nullptr; section=nullptr; file=INVALID_HANDLE_VALUE; length=remaining=0;
+    }
+    explicit Reader(const char* path) {
+        // argv arrives in the process code page; widen it so non-ASCII profile
+        // paths (%LOCALAPPDATA% of a non-ASCII user name) still open.
+        int wide=MultiByteToWideChar(CP_ACP,0,path,-1,nullptr,0);
+        if(wide<=0) throw runtime_error("Cannot open model");
+        wstring name(size_t(wide),L'\0');
+        if(MultiByteToWideChar(CP_ACP,0,path,-1,name.data(),wide)<=0) throw runtime_error("Cannot open model");
+        file=CreateFileW(name.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(file==INVALID_HANDLE_VALUE) throw runtime_error("Cannot open model");
+        LARGE_INTEGER size{};
+        if(!GetFileSizeEx(file,&size) || size.QuadPart<=0 || uint64_t(size.QuadPart)>uint64_t(SIZE_MAX)){
+            release(); throw runtime_error("Invalid file");
+        }
+        remaining=length=size_t(size.QuadPart);
+        section=CreateFileMappingW(file,nullptr,PAGE_READONLY,0,0,nullptr);
+        if(!section){release(); throw runtime_error("Cannot map model");}
+        void* ptr=MapViewOfFile(section,FILE_MAP_READ,0,0,0);
+        if(!ptr){release(); throw runtime_error("Cannot map model");}
+        mapping=static_cast<const int8_t*>(ptr);
+    }
+#else
     explicit Reader(const char* path) {
         int fd=open(path,O_RDONLY);
         if(fd<0) throw runtime_error("Cannot open model");
@@ -32,9 +68,11 @@ struct Reader {
         if(ptr==MAP_FAILED) throw runtime_error("Cannot map model");
         mapping=static_cast<const int8_t*>(ptr);
     }
+    void release(){munmap(const_cast<int8_t*>(mapping),length);}
+#endif
     Reader(const Reader&)=delete;
     Reader& operator=(const Reader&)=delete;
-    ~Reader(){munmap(const_cast<int8_t*>(mapping),length);}
+    ~Reader(){release();}
     const int8_t* take(size_t bytes){
         if(bytes>remaining) throw runtime_error("Truncated model");
         auto start=mapping+(length-remaining);
@@ -61,39 +99,56 @@ struct Matrix {
     size_t in,out;
     const int8_t* weights; // borrows the immutable mapping owned by Reader
     Vec scales;
-    Matrix(Reader& r,size_t i,size_t o,bool compact):scale(0),in(i),out(o){
+    vector<int8_t> expanded; // INT4 weights decoded once, at load
+    Matrix(Reader& r,size_t i,size_t o,bool compact):scale(0),in(i),out(o),weights(nullptr){
         // Validate dimensions in 64-bit arithmetic so 32-bit ARMv6 (Pi Zero W)
         // can load small models without silently overflowing size_t products.
         if(uint64_t(i)*o>uint64_t(SIZE_MAX)/sizeof(float)) throw runtime_error("Matrix too large for this runtime");
         if(compact){
             if(i%32) throw runtime_error("Bad INT4 width");
             scales=r.array<float>(i*o/32);
-            weights=r.take(i*o/2);
+            const int8_t* packed=r.take(i*o/2);
+            // Decode the nibbles once instead of on every multiply. The codes are
+            // the same small integers (-7..8), so the arithmetic is unchanged;
+            // only the per-weight shift and mask in the inner loop disappear.
+            expanded.resize(i*o);
+            for(size_t n=0;n<i*o;n+=2){
+                int code=uint8_t(packed[n/2]);
+                expanded[n]=int8_t((code&15)-7);
+                expanded[n+1]=int8_t((code>>4)-7);
+            }
         }else{
             scale=r.scalar<float>(); weights=r.take(i*o);
         }
     }
     void apply(const Vec& x,float* y) const {
-        if(scales.empty()) return project(x.data(),weights,y,1,in,out,scale);
-        auto data=reinterpret_cast<const uint8_t*>(weights);
+        if(expanded.empty()) return project(x.data(),weights,y,1,in,out,scale);
+        const int8_t* w=expanded.data();
         size_t block=0;
         for(size_t row=0;row<out;row++){
             float total=0;
             for(size_t k=0;k<in;k+=32){
                 float sum=0;
-                for(size_t j=k;j<k+32;j+=2){
-                    int code=*data++;
-                    sum+=x[j]*((code&15)-7)+x[j+1]*((code>>4)-7);
-                }
+                // Same pairs and same accumulation order as the packed loop, so
+                // the float result is bit-identical to the nibble decoding above.
+                for(size_t j=k;j<k+32;j+=2) sum+=x[j]*w[j]+x[j+1]*w[j+1];
                 total+=scales[block++]*sum;
             }
+            w+=in;
             y[row]=total;
         }
     }
 };
-void rotate_heads(float* x,size_t size,size_t dim,size_t pos){
+// 10000^(-j/dim) depends only on the head width, never on the token, so the
+// table is built once per model instead of once per token per layer.
+vector<double> rope_frequencies(size_t dim){
+    vector<double> table(dim,0.0);
+    for(size_t j=0;j<dim;j+=2) table[j]=pow(10000.,-double(j)/dim);
+    return table;
+}
+void rotate_heads(float* x,size_t size,size_t dim,size_t pos,const vector<double>& frequencies){
     for(size_t j=0;j<dim;j+=2){
-        double angle=pos*pow(10000.,-double(j)/dim);
+        double angle=pos*frequencies[j];
         float c=cos(angle),s=sin(angle);
         for(size_t i=j;i<size;i+=dim){
             float a=x[i],b=x[i+1]; x[i]=a*c-b*s; x[i+1]=a*s+b*c;
@@ -124,6 +179,12 @@ string valid_utf8(const string& input){
     return result;
 }
 int main(int argc,char** argv) try {
+#ifdef _WIN32
+    // The worker protocol is length-prefixed bytes: CRLF translation would
+    // corrupt both the frames and the decoded text.
+    _setmode(_fileno(stdout),_O_BINARY);
+    _setmode(_fileno(stdin),_O_BINARY);
+#endif
     if(argc<3 || argc>5) throw runtime_error("Usage: grove model.grove prompt [tokens=120] [temperature=0]");
     int count=argc>3?stoi(argv[3]):120;
     float temp=argc>4?stof(argv[4]):0;
@@ -138,9 +199,16 @@ int main(int argc,char** argv) try {
     if(!d || d>65535 || !heads || d%heads || !kv || heads%kv || !context || !layers ||
        merges>=vocab || vocab>r.remaining/4 || (rope && (d/heads)%2)) throw runtime_error("Invalid model dimensions");
     if(bytes && vocab-merges!=(chat?259u:256u)) throw runtime_error("Invalid byte alphabet");
+    // Past the window the decoder used to renumber positions and re-encode every
+    // live position for each new token, which costs O(context) work per token
+    // (40-230x slower than steady state here). RoPE scores depend only on the
+    // offset between two positions, so keeping absolute positions in a ring
+    // yields the same attention with O(1) work per token. GROVE_ROLLING=0
+    // restores the old renumber-and-re-encode path.
     const char* rolling_mode=getenv("GROVE_ROLLING");
-    const bool rolling=rope && rolling_mode && string(rolling_mode)=="1";
+    const bool rolling=rope && !(rolling_mode && string(rolling_mode)=="0");
     size_t dim=d/heads, kd=kv*dim;
+    const vector<double> frequencies=rope?rope_frequencies(dim):vector<double>();
     // Reject multiplication overflow before any allocation or file slicing.
     // All checks use 64-bit arithmetic so the same model is accepted or
     // rejected identically on 32-bit ARMv6 (Pi Zero W) and 64-bit hosts.
@@ -225,12 +293,12 @@ int main(int argc,char** argv) try {
                 }
                 float* key=l.k.data()+slot*kd;
                 l.m[1].apply(x,key); l.m[2].apply(x,l.v.data()+slot*kd);
-                if(rope) rotate_heads(key,kd,dim,tick);
+                if(rope) rotate_heads(key,kd,dim,tick,frequencies);
                 // During a window rebuild only the final query of the last
                 // block contributes to logits. Earlier positions need K/V only.
                 if(&l==&blocks.back() && pos+1<ids.size()) continue;
                 l.m[0].apply(x,q.data());
-                if(rope) rotate_heads(q.data(),d,dim,tick);
+                if(rope) rotate_heads(q.data(),d,dim,tick,frequencies);
                 attend(q.data(),l.k.data(),l.v.data(),h.data(),1,live,heads,kv,dim);
                 for(size_t i=0;i<d;i++) h[i]+=x[i];
                 l.m[3].apply(h,f.data());

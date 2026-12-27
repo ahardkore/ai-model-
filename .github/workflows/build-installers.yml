@@ -40,16 +40,30 @@ jobs:
           $ErrorActionPreference = 'Stop'
           choco install mingw -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'mingw install failed' }
+          # Chocolatey shims land on the machine PATH; this process needs it now.
+          $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' +
+                      [System.Environment]::GetEnvironmentVariable('Path','User')
+          $gxx = Get-Command g++ -ErrorAction SilentlyContinue
+          if (-not $gxx) { throw 'mingw g++ not found after install' }
+          & $gxx.Source --version
           # Static linkage: the installer ships no mingw runtime DLLs.
-          g++ -O2 -std=c++17 -static -static-libgcc -static-libstdc++ grove.cpp native.cpp -o installer-build/grove.exe
-          if ($LASTEXITCODE -ne 0) { throw 'decoder build failed' }
+          & $gxx.Source -O2 -std=c++17 -static -static-libgcc -static-libstdc++ grove.cpp native.cpp -o installer-build/grove.exe
+          if ($LASTEXITCODE -ne 0) { throw "decoder build failed ($LASTEXITCODE)" }
           if (-not (Test-Path installer-build/grove.exe)) { throw 'decoder build produced nothing' }
           $bytes = [System.IO.File]::ReadAllBytes('installer-build/grove.exe')
           $pe = [System.BitConverter]::ToInt32($bytes, 0x3c)
           if ([System.BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw 'decoder is not a 64-bit PE binary' }
-          Get-Content installer-build/grove.exe -Encoding Byte -TotalCount 2 | ForEach-Object { }
+          # Run it here, before packaging: a missing DLL or a broken port fails now.
+          $missing = & installer-build/grove.exe 'no-such-model.grove' 'x' 8 2>&1
+          if ($LASTEXITCODE -ne 1) { throw "decoder did not run (exit $LASTEXITCODE): $missing" }
+          $text = & installer-build/grove.exe 'models/Grove-Nano-v0.4.grove' 'hello' 8 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "decoder could not decode a model (exit $LASTEXITCODE): $text" }
+          $answer = ($text | Out-String)
+          if (-not $answer.StartsWith('hello')) { throw "unexpected decode output: $answer" }
           $sha = (Get-FileHash installer-build/grove.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -Path installer-build/grove.exe.sha256 -Value "$sha  grove.exe" -Encoding ascii
+          Write-Output "decoder ok: $($bytes.Length) bytes, answer '$($answer.Trim())'"
+
       - name: Build and test Windows installer
         if: matrix.platform == 'windows'
         shell: pwsh

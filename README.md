@@ -304,7 +304,7 @@ Ollama models have a separate lifecycle. To request a shorter keep-alive after
 Grove's Ollama chat requests:
 
 ```sh
-GROVE_OLLAMA_KEEP_ALIVE=60 .venv/bin/python dashboard.py
+GROVE_OLLAMA_KEEP_ALIVE=60 GROVE_OLLAMA_TIMEOUT=900 .venv/bin/python dashboard.py
 ```
 
 The value is integer seconds (0–86400). Zero asks Ollama to unload after the

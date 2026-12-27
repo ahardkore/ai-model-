@@ -120,7 +120,7 @@ jobs:
           else
             printf '%s\n\n' "${NOTES:-Tested Windows and Raspberry Pi/Linux ARM64 installers.}" > release-notes.md
             printf '%s\n' "Installer workflow: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" >> release-notes.md
-            printf '%s\n' "Source: ${SOURCE_SHA}. No model weights are bundled; optional models are installed separately." >> release-notes.md
+            printf '%s\n' "Source: ${SOURCE_SHA}. The installer bundles all the models this project ships; nothing is downloaded at install time." >> release-notes.md
             printf '%s\n' "CI tests Windows and Linux ARM64; physical Raspberry Pi hardware and live model inference are not covered." >> release-notes.md
             printf '%s\n' "install-zero-w.sh is the 32-bit Raspberry Pi Zero W edition: run it from an extracted archive. Its decoder is cross-built for ARMv6 in CI and checked as an ELF, not executed on a board." >> release-notes.md
             gh release create "$tag" --draft --target "$SOURCE_SHA" --title "Grove $VERSION — installers" --notes-file release-notes.md

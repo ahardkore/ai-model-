@@ -215,11 +215,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, obj, code=200):
         html = isinstance(obj, bytes)
-        self.send_response(code)
-        self.send_header('Content-Type', 'text/html; charset=utf-8' if html else 'application/json')
-        self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
-        self.wfile.write(obj if html else json.dumps(obj).encode())
+        try:
+            self.send_response(code)
+            self.send_header('Content-Type', 'text/html; charset=utf-8' if html else 'application/json')
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(obj if html else json.dumps(obj).encode())
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            # The browser gave up while a slow model was answering; the request
+            # is already logged, and a half-written reply cannot be repaired.
+            self.close_connection = True
 
     def do_GET(self):
         if not self.authorized():

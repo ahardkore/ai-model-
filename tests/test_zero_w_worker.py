@@ -363,5 +363,122 @@ class ZeroWWizard(unittest.TestCase):
         self.assertTrue(any('install-zero-w.sh' in line for line in printed))
 
 
+class ModeSwitch(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.unit_dir = Path(self.tmp.name)
+        (self.unit_dir / 'grove.service').write_text('[Service]\n')
+        (self.unit_dir / 'grove-worker-pi-zero.service').write_text('[Service]\n')
+
+    def run_switch(self, mode, **kwargs):
+        from cluster_setup import switch_mode
+        calls = []
+        def fake(cmd, **options):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, '', '')
+        lines = []
+        switch_mode(mode, self.unit_dir, run=fake, say=lines.append, **kwargs)
+        return calls, lines
+
+    def test_worker_mode_stops_the_dashboard_before_starting_the_worker(self):
+        calls, _ = self.run_switch('worker')
+        self.assertEqual(calls, [
+            ['systemctl', '--user', 'stop', 'grove.service'],
+            ['systemctl', '--user', 'disable', 'grove.service'],
+            ['systemctl', '--user', 'enable', 'grove-worker-pi-zero.service'],
+            ['systemctl', '--user', 'start', 'grove-worker-pi-zero.service'],
+        ])
+
+    def test_local_mode_stops_the_worker_and_starts_the_dashboard(self):
+        calls, _ = self.run_switch('local')
+        self.assertEqual(calls, [
+            ['systemctl', '--user', 'stop', 'grove-worker-pi-zero.service'],
+            ['systemctl', '--user', 'disable', 'grove-worker-pi-zero.service'],
+            ['systemctl', '--user', 'enable', 'grove.service'],
+            ['systemctl', '--user', 'start', 'grove.service'],
+        ])
+
+    def test_dry_run_prints_the_steps_and_changes_nothing(self):
+        calls, lines = self.run_switch('worker', dry_run=True)
+        self.assertEqual(calls, [])
+        self.assertTrue(any('start grove-worker-pi-zero.service' in line for line in lines))
+
+    def test_a_failed_step_stops_the_switch_with_the_unit_named(self):
+        from cluster_setup import switch_mode
+        def failing(cmd, **options):
+            return subprocess.CompletedProcess(cmd, 1 if 'start' in cmd else 0, '', 'boom')
+        with self.assertRaisesRegex(ValueError, 'start grove-worker-pi-zero.service failed'):
+            switch_mode('worker', self.unit_dir, run=failing, say=lambda *a: None)
+
+    def test_ambiguous_or_missing_units_are_explained(self):
+        (self.unit_dir / 'grove-worker-pi-two.service').write_text('[Service]\n')
+        with self.assertRaisesRegex(ValueError, 'Choose --id'):
+            self.run_switch('worker')
+        calls, _ = self.run_switch('worker', worker_id='pi-two')
+        self.assertIn(['systemctl', '--user', 'start', 'grove-worker-pi-two.service'], calls)
+        empty = Path(self.tmp.name) / 'empty'
+        empty.mkdir()
+        from cluster_setup import switch_mode
+        with self.assertRaisesRegex(ValueError, 'run cluster_setup.py worker first'):
+            switch_mode('worker', empty, run=lambda *a, **k: None, say=lambda *a: None)
+        with self.assertRaisesRegex(ValueError, 'install-zero-w.sh'):
+            switch_mode('local', empty, run=lambda *a, **k: None, say=lambda *a: None)
+
+    def test_status_reads_active_and_enabled_without_changing_anything(self):
+        from cluster_setup import unit_states
+        answers = {'is-active': 'active', 'is-enabled': 'disabled'}
+        calls = []
+        def fake(cmd, **options):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, answers[cmd[-2]] + '\n', '')
+        states = unit_states(self.unit_dir, run=fake)
+        self.assertEqual(states['grove-worker-pi-zero.service'], {'active': 'active', 'enabled': 'disabled'})
+        self.assertTrue(all(cmd[2] in ('is-active', 'is-enabled') for cmd in calls))
+
+
+class SpeedVerdict(unittest.TestCase):
+    def test_bands_follow_the_full_reply_estimate(self):
+        from worker_native import speed_verdict, MAX_OUTPUT, DECODER_TIMEOUT
+        self.assertEqual(speed_verdict(0.1)[0], 'fast')
+        slow_seconds = (DECODER_TIMEOUT * 0.75) / MAX_OUTPUT * 8
+        self.assertEqual(speed_verdict(slow_seconds)[0], 'slow')
+        self.assertEqual(speed_verdict(10_000)[0], 'too_slow')
+
+    def test_wizard_warns_and_stops_when_a_full_reply_would_time_out(self):
+        from cluster_setup import wizard
+        answers = ['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'no']
+        with patch('cluster_setup.native_problem', return_value=''), \
+             patch('pi_zero.is_zero_w', return_value=True), \
+             patch('worker_native.self_test', return_value=10_000.0), \
+             patch('worker_native.resolve', return_value={}), \
+             patch('builtins.input', side_effect=answers), patch('builtins.print'), \
+             patch('cluster_setup.setup_worker') as setup:
+            wizard()
+        setup.assert_not_called()
+
+
+class InstallerZram(unittest.TestCase):
+    def test_zram_is_planned_only_when_asked_and_changes_nothing_on_dry_run(self):
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as unit_dir:
+            plain = subprocess.run(['sh', 'install-zero-w.sh', '--dry-run', '--force', '--unit-dir', unit_dir],
+                                   cwd=root, capture_output=True, text=True, timeout=120)
+            self.assertNotIn('zram', plain.stdout)
+            zram = subprocess.run(['sh', 'install-zero-w.sh', '--dry-run', '--force', '--zram', '--unit-dir', unit_dir],
+                                  cwd=root, capture_output=True, text=True, timeout=120)
+            self.assertEqual(zram.returncode, 0, zram.stderr)
+            self.assertIn('plan: sudo apt-get install -y zram-tools', zram.stdout)
+            self.assertIn('ALGO=lz4', zram.stdout)
+            self.assertIn('systemctl enable --now zramswap.service', zram.stdout)
+            self.assertFalse((root / 'grove').exists())
+
+    def test_the_armv6_build_is_tuned_for_the_arm1176(self):
+        text = (Path(__file__).resolve().parents[1] / 'install-zero-w.sh').read_text(encoding='utf8')
+        line = next(line for line in text.splitlines() if line.strip().startswith('armv6l)'))
+        self.assertIn('-mtune=arm1176jzf-s', line)
+        self.assertIn('-march=armv6', line)
+
+
 if __name__ == '__main__':
     unittest.main()

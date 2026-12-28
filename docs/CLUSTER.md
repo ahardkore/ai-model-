@@ -164,6 +164,22 @@ How it behaves:
 - **Failures:** the reason is written to the service journal as an error class only
   (`journalctl --user -u grove-worker-<id>`), never the prompt or source text.
 
+**Switching a Zero W between worker and local Grove.** One board runs one of the two at a
+time, so the 512 MB is never shared:
+
+```sh
+python3 cluster_setup.py mode worker    # stop the dashboard, enable and start the worker
+python3 cluster_setup.py mode local     # stop the worker, enable and start the dashboard
+python3 cluster_setup.py mode           # show what is running and what starts at boot
+python3 cluster_setup.py mode worker --dry-run   # print the systemctl steps only
+```
+
+Each switch also disables the side it stops, so the chosen mode survives a reboot.
+
+The setup wizard estimates a full reply from an on-board decoder check. A board whose
+full reply would exceed the worker's time limit is flagged, and enrolling it needs an
+explicit "yes".
+
 Limits, stated plainly: one job at a time per board; each request runs on one board, so two
 boards give two parallel answers, not a bigger model; models must be in `models/` and be the
 small `.grove` files the Zero W profile allows. The worker uses the same prompt format as the

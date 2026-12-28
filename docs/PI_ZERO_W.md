@@ -198,6 +198,12 @@ follow the prompts. Details and limits: [docs/CLUSTER.md](CLUSTER.md#raspberry-p
 
 ## Making it faster and more reliable
 
+- `sh install-zero-w.sh --zram` adds compressed swap in RAM (zram-tools, lz4, half of RAM).
+  It needs sudo, is off by default, and never uses the SD card. Check it with `swapon --show`.
+- `python3 cluster_setup.py mode worker|local` switches the board between serving the cluster
+  and running your own Grove. The two never run together.
+
+
 - `sudo raspi-config` → **Advanced Options → Memory Split → 16 MB**. It frees
   ~48 MB of the 512 MB for Python and the model.
 - `sudo apt install -y zram-tools` compresses swap in RAM; SD-card swap is the

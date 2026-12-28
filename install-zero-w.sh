@@ -5,6 +5,7 @@
 #   sh install-zero-w.sh --lan           # also accept the dashboard from your LAN (no password: trusted networks only)
 #   sh install-zero-w.sh --no-service    # build only; start Grove by hand
 #   sh install-zero-w.sh --dry-run       # print the plan, change nothing
+#   sh install-zero-w.sh --zram          # also add compressed swap in RAM (needs sudo; off by default)
 #   options: --force (skip the board check)  --unit-dir DIR (default ~/.config/systemd/user;
 #            only pass this for packaging or tests: systemd looks in the default place)
 #
@@ -15,8 +16,9 @@
 # What it does, all inside the checkout you run it from:
 #   ./grove                     native decoder rebuilt for ARMv6 (32-bit) with -march=armv6
 #   ~/.config/systemd/user/grove.service   one unit with the Zero W limits baked in
-# It never installs packages with pip, never enables swap or zram for you, and
-# never touches files outside the checkout and the unit directory.
+# It never installs packages with pip, and it touches swap only with --zram, which
+# uses zram-tools (compressed swap in RAM, never the SD card). It never touches files
+# outside the checkout, the unit directory and, with --zram, /etc/default/zramswap.
 #
 # Why no venv and no requirements.txt: see docs/PI_ZERO_W.md.
 
@@ -27,6 +29,7 @@ lan=0
 service=1
 dry_run=0
 force=0
+zram=0
 
 fail() { printf 'install-zero-w: %s\n' "$1" >&2; exit 1; }
 say() { printf '%s\n' "$1"; }
@@ -39,6 +42,7 @@ while [ $# -gt 0 ]; do
     --no-service) service=0; shift ;;
     --dry-run) dry_run=1; shift ;;
     --force) force=1; shift ;;
+    --zram) zram=1; shift ;;
     -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
     *) fail "unknown option: $1" ;;
   esac
@@ -124,7 +128,7 @@ command -v g++ >/dev/null 2>&1 || fail 'g++ is missing: run "sudo apt install -y
 # but ARM state is what the VFP pipeline wants and keeps both branches alike.
 case "$machine" in
   armv7l) flags='-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -marm' ;;
-  armv6l) flags='-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm' ;;
+  armv6l) flags='-march=armv6 -mtune=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard -marm' ;;
   *) flags='' ;;  # --force on x86: build for the host so the test still runs
 esac
 # No -fopenmp: the Zero W has one core, so the parallel-for is pure overhead.
@@ -153,6 +157,38 @@ if [ "$dry_run" -eq 0 ]; then
   done
   [ -n "$tested" ] || fail "the native decoder could not run any small model: ${problem:-no diagnostic output}"
   say "  smoke test passed: $tested in $(( $(date +%s) - start ))s"
+fi
+
+# ---- zram (opt-in) ---------------------------------------------------------
+# Compressed swap in RAM. It never uses the SD card, so it avoids the stalls and
+# card wear of SD swap. Off unless --zram is given. lz4 is chosen because the
+# ARM1176 is slow: it compresses and decompresses much faster than zstd.
+if [ "$zram" -eq 1 ]; then
+  sudo_cmd=''
+  if [ "$(id -u)" -ne 0 ]; then sudo_cmd='sudo'; fi
+  plan "$sudo_cmd apt-get install -y zram-tools (only if missing)"
+  plan 'write /etc/default/zramswap: ALGO=lz4 PERCENT=50 PRIORITY=100 (an existing file is kept as .grove-backup)'
+  plan "$sudo_cmd systemctl enable --now zramswap.service"
+  if [ "$dry_run" -eq 0 ]; then
+    command -v apt-get >/dev/null 2>&1 || fail '--zram needs apt (Raspberry Pi OS)'
+    if [ -n "$sudo_cmd" ] && ! command -v sudo >/dev/null 2>&1; then
+      fail '--zram needs root or sudo to install zram-tools and enable it'
+    fi
+    if ! dpkg -s zram-tools >/dev/null 2>&1; then
+      say '  zram: installing zram-tools (one time)'
+      $sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y zram-tools || fail 'zram-tools did not install'
+    fi
+    if [ -f /etc/default/zramswap ] && [ ! -f /etc/default/zramswap.grove-backup ]; then
+      $sudo_cmd cp /etc/default/zramswap /etc/default/zramswap.grove-backup
+    fi
+    conf=$(mktemp)
+    printf '%s\n' '# Written by install-zero-w.sh --zram' 'ALGO=lz4' 'PERCENT=50' 'PRIORITY=100' > "$conf"
+    $sudo_cmd install -m 644 "$conf" /etc/default/zramswap
+    rm -f "$conf"
+    $sudo_cmd systemctl enable --now zramswap.service || fail 'zramswap did not start; see journalctl -u zramswap'
+    swapon --show 2>/dev/null | grep -q zram || fail 'zram swap is not active; the kernel may lack zram (see journalctl -u zramswap)'
+    say '  zram swap active: compressed swap in RAM (lz4, half of RAM)'
+  fi
 fi
 
 # ---- settings ---------------------------------------------------------------

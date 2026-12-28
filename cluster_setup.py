@@ -144,6 +144,70 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend
         return join
 
 
+LOCAL_UNIT='grove.service'
+WORKER_PREFIX='grove-worker-'
+
+
+def installed_worker_ids(unit_dir):
+    """Worker ids that have a service unit on this board."""
+    names=sorted(path.name for path in Path(unit_dir).glob(WORKER_PREFIX+'*.service'))
+    return [name[len(WORKER_PREFIX):-len('.service')] for name in names]
+
+
+def mode_plan(mode, unit_dir, worker_id=None):
+    """The ordered systemctl steps that switch this board, without running them.
+
+    Worker mode stops the local dashboard before it starts the worker, so the two
+    never share the board's 512 MB. Local mode does the reverse. Each side is also
+    disabled or enabled, so the chosen mode survives a reboot.
+    """
+    unit_dir=Path(unit_dir)
+    ids=installed_worker_ids(unit_dir)
+    if mode=='worker':
+        if worker_id is None:
+            if len(ids)!=1:
+                raise ValueError('Choose --id: this board has '+str(len(ids))+' workers' if ids else
+                                 'No worker is set up on this board; run cluster_setup.py worker first.')
+            worker_id=ids[0]
+        worker=WORKER_PREFIX+worker_id+'.service'
+        if not (unit_dir/worker).is_file():
+            raise ValueError('Worker '+worker_id+' is not set up on this board.')
+        return [('stop',LOCAL_UNIT),('disable',LOCAL_UNIT),('enable',worker),('start',worker)]
+    if mode=='local':
+        if not (unit_dir/LOCAL_UNIT).is_file():
+            raise ValueError('The local dashboard is not installed; run sh install-zero-w.sh first.')
+        workers=[WORKER_PREFIX+name+'.service' for name in ids]
+        return ([('stop',worker) for worker in workers]+[('disable',worker) for worker in workers]+
+                [('enable',LOCAL_UNIT),('start',LOCAL_UNIT)])
+    raise ValueError('Mode must be worker or local')
+
+
+def unit_states(unit_dir, run=subprocess.run):
+    """Read-only: is each unit running, and will it start at boot?"""
+    names=[LOCAL_UNIT]+[WORKER_PREFIX+name+'.service' for name in installed_worker_ids(unit_dir)]
+    states={}
+    for name in names:
+        active=run(['systemctl','--user','is-active',name],capture_output=True,text=True,timeout=30).stdout.strip()
+        enabled=run(['systemctl','--user','is-enabled',name],capture_output=True,text=True,timeout=30).stdout.strip()
+        states[name]=dict(active=active or 'unknown',enabled=enabled or 'unknown')
+    return states
+
+
+def switch_mode(mode, unit_dir, worker_id=None, dry_run=False, run=subprocess.run, say=print):
+    steps=mode_plan(mode,unit_dir,worker_id)
+    for action,unit in steps:
+        if dry_run:
+            say('plan: systemctl --user '+action+' '+unit)
+            continue
+        result=run(['systemctl','--user',action,unit],capture_output=True,text=True,timeout=120)
+        if result.returncode!=0:
+            # systemctl's message names the unit and the problem; it never contains credentials.
+            raise ValueError('systemctl '+action+' '+unit+' failed; see systemctl --user status '+unit)
+        say('  '+action+' '+unit)
+    if not dry_run:
+        say('Board is now in '+mode+' mode. Check with: cluster_setup.py mode')
+
+
 def import_worker(join_file,inventory,home):
     from cluster_client import load_inventory
     with Path(join_file).open('rb') as stream:raw=stream.read(16385)
@@ -248,6 +312,17 @@ def wizard():
                     print('Run sh install-zero-w.sh again, then rerun this setup.')
                     return
                 print('Decoder check passed: 8 characters in %.1f s.' % seconds)
+                from worker_native import speed_verdict, DECODER_TIMEOUT, MAX_OUTPUT
+                band,full=speed_verdict(seconds)
+                if band=='fast':
+                    print('Estimate: a full %d-character reply takes about %d s. Good for this worker.' % (MAX_OUTPUT,full))
+                elif band=='slow':
+                    print('Estimate: a full %d-character reply takes about %d s (limit %d s). Usable, but slow.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+                else:
+                    print('Estimate: a full %d-character reply takes about %d s, over the %d s limit.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+                    print('This board would time out on full replies, so it would be of little use as a worker.')
+                    if prompt('Enrol it anyway? (yes/no)','no').lower()!='yes':
+                        print('Cancelled. Nothing was changed. Try a smaller model, or a faster board.');return
             image=''
             backend='native'
         else:
@@ -287,6 +362,10 @@ def main():
     enroll.add_argument('--model',help='Installed worker model tag for that plan')
     enroll.add_argument('--tests',action='store_true',help='Use registered workers for plan tests')
     commands.add_parser('doctor',help='Read-only prerequisite check; installs nothing')
+    switch=commands.add_parser('mode',help='Switch this board between worker and local Grove (or show which is active)')
+    switch.add_argument('choice',nargs='?',choices=('worker','local'),help='worker: serve the cluster. local: run your own Grove.')
+    switch.add_argument('--id',dest='worker_id',help='Worker id, if this board has more than one')
+    switch.add_argument('--dry-run',action='store_true',help='Print the systemctl steps; change nothing')
     pack=commands.add_parser('bundle',help='Create a small credential-free worker source archive')
     pack.add_argument('file',type=Path)
     if len(sys.argv)==1:
@@ -323,6 +402,12 @@ def main():
             print('Worker identity prepared. Private enrollment file: '+str(path))
             print('Transfer this file securely to the coordinator; do not paste its contents into chat or commit it.')
             print('Service activation was '+('skipped.' if args.prepare_only else 'requested; inspect systemctl --user status grove-worker-'+args.id+'.service'))
+        elif args.command=='mode':
+            unit_dir=Path.home()/'.config/systemd/user'
+            if args.choice is None:
+                print(json.dumps(unit_states(unit_dir),indent=2))
+            else:
+                switch_mode(args.choice,unit_dir,args.worker_id,args.dry_run)
         elif args.command=='join':
             if (args.model or args.tests) and not args.configure:
                 raise ValueError('--model and --tests require --configure')
@@ -336,7 +421,7 @@ def main():
     except (ValueError,OSError,subprocess.SubprocessError) as error:
         # Enrollment parsing failures must never echo certificate/token content.
         reason=str(error) if type(error) is ValueError else type(error).__name__+'; inspect local prerequisites and permissions'
-        parser.exit(1,'Setup failed: '+reason+'. No secrets were printed.\n')
+        parser.exit(1,'Setup failed: '+reason.rstrip('.')+'. No secrets were printed.\n')
 
 
 if __name__=='__main__':main()

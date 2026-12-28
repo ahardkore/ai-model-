@@ -57,6 +57,21 @@ def default_tag(tags):
     return tags[0] if tags else ''
 
 
+def speed_verdict(seconds, characters=8):
+    """Estimate a full-length reply from the on-board self-test.
+
+    The self-test decodes a few characters; a full reply is MAX_OUTPUT characters.
+    Returns (band, estimated_seconds). Bands: 'fast', 'slow' (fits the limit but
+    takes a while), or 'too_slow' (would time out, so it is not useful as a worker).
+    """
+    full = max(0.0, seconds) / characters * MAX_OUTPUT
+    if full <= DECODER_TIMEOUT / 2:
+        return 'fast', full
+    if full <= DECODER_TIMEOUT:
+        return 'slow', full
+    return 'too_slow', full
+
+
 def resolve(tags, directory):
     """Map owner-enrolled tags to model files. Refuse anything else."""
     found = {}

@@ -7,7 +7,7 @@ import stat
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from cluster_setup import setup_worker, native_problem, WORKER_FILES
 from cluster_worker import Worker
@@ -461,7 +461,7 @@ class ZeroWWizard(unittest.TestCase):
 
     def test_guided_setup_passes_native_backend_when_confirmed(self):
         from cluster_setup import wizard
-        answers = ['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'yes']
+        answers = ['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'yes', 'no']
         with patch('cluster_setup.native_problem', return_value=''), \
              patch('pi_zero.is_zero_w', return_value=True), \
              patch('worker_native.self_test', return_value=0.5), \
@@ -677,3 +677,59 @@ class RestartPolicy(unittest.TestCase):
         self.assertIn('StartLimitBurst=', unit)
         self.assertIn('StartLimitIntervalSec=', unit)
         self.assertIn('Restart=on-failure', unit)
+
+
+class GuidedSetupSteps(unittest.TestCase):
+    """The Zero W wizard: a sensible address, no loopback, a mode switch, and the join step."""
+
+    def _run(self, answers, lan='192.168.1.20', printed=None):
+        from cluster_setup import wizard
+        printed = [] if printed is None else printed
+        with patch('cluster_setup.native_problem', return_value=''), \
+             patch('cluster_setup.lan_address', return_value=lan), \
+             patch('pi_zero.is_zero_w', return_value=True), \
+             patch('worker_native.self_test', return_value=0.5), \
+             patch('worker_native.resolve', return_value={}), \
+             patch('builtins.input', side_effect=answers), \
+             patch('builtins.print', side_effect=lambda *a, **k: printed.append(' '.join(map(str, a)))), \
+             patch('cluster_setup.setup_worker', return_value=Path('/tmp/pi-zero.enrollment.json')) as setup, \
+             patch('cluster_setup.switch_mode') as switch:
+            wizard()
+        return setup, switch, printed
+
+    def test_host_defaults_to_the_lan_address_not_the_hostname(self):
+        setup, _, _ = self._run(['worker', 'pi-zero', '', 'Grove-Micro-v0.4', 'yes', 'no'])
+        self.assertEqual(setup.call_args.args[1], '192.168.1.20')
+
+    def test_loopback_host_is_refused_before_anything_is_written(self):
+        setup, switch, printed = self._run(['worker', 'pi-zero', '127.0.0.1'])
+        setup.assert_not_called()
+        switch.assert_not_called()
+        self.assertTrue(any('only works on this board' in line for line in printed))
+
+    def test_lan_address_helper_sends_nothing_and_reads_the_route(self):
+        from cluster_setup import lan_address
+        fake = MagicMock()
+        fake.__enter__.return_value = fake
+        fake.getsockname.return_value = ('192.168.1.20', 54321)
+        with patch('cluster_setup.socket.socket', return_value=fake):
+            self.assertEqual(lan_address(), '192.168.1.20')
+        fake.connect.assert_called_once()
+        fake.sendto.assert_not_called()
+        fake.send.assert_not_called()
+
+    def test_mode_switch_is_offered_and_runs_only_on_yes(self):
+        setup, switch, _ = self._run(['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'yes', 'yes'])
+        switch.assert_called_once()
+        self.assertEqual(switch.call_args.args[0], 'worker')
+        self.assertEqual(switch.call_args.kwargs.get('worker_id'), 'pi-zero')
+
+    def test_mode_switch_is_skipped_on_no(self):
+        setup, switch, _ = self._run(['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'yes', 'no'])
+        setup.assert_called_once()
+        switch.assert_not_called()
+
+    def test_closing_message_names_the_join_command(self):
+        _, _, printed = self._run(['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'yes', 'no'])
+        self.assertTrue(any('cluster_setup.py join /tmp/pi-zero.enrollment.json' in line for line in printed))
+

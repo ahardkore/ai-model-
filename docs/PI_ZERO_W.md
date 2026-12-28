@@ -216,7 +216,8 @@ Joining by hand:
 
 A Zero W can also serve inference to your main Grove as an enrolled worker, using the
 native decoder (no Docker, no Ollama). Run `python3 cluster_setup.py` in this folder and
-follow the prompts. Details and limits: [docs/CLUSTER.md](CLUSTER.md#raspberry-pi-zero-w-workers-native-inference-only).
+follow the prompts. It suggests this board's LAN address, offers to switch the board to worker
+mode, and prints the `join` command for the main Grove. Details and limits: [docs/CLUSTER.md](CLUSTER.md#raspberry-pi-zero-w-workers-native-inference-only).
 
 ## Making it faster and more reliable
 

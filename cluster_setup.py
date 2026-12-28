@@ -63,6 +63,24 @@ def quote(value):
     return '"'+str(value).replace('\\','\\\\').replace('"','\\"').replace('%','%%').replace('$','$$')+'"'
 
 
+LOOPBACK_HOSTS = ('localhost', '127.0.0.1', '::1')
+
+
+def lan_address():
+    """This machine's address on the local network, from the route it would use.
+
+    Connecting a UDP socket sends no packets; it only asks the system which local
+    address it would use. Returns '' when there is no network.
+    """
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(('192.0.2.1', 9))  # documentation range; nothing is sent
+            address = probe.getsockname()[0]
+    except OSError:
+        return ''
+    return '' if address.startswith('127.') or address == '0.0.0.0' else address
+
+
 def check_native_speed(tag, directory=HERE, accept_slow=False, measure=None):
     """Decoder check and speed estimate for a native worker. Raises if it cannot work.
 
@@ -325,7 +343,10 @@ def wizard():
         default=re.sub('[^a-z0-9-]', '-', socket.gethostname().lower()).strip('-')[:28]
         if not default or not default[0].isalpha():default='grove-worker'
         name=prompt('Worker name',default)
-        host=prompt('DNS name or IP reachable from the main Grove',socket.gethostname())
+        host=prompt('Address the main Grove can reach (LAN IP or DNS name)', lan_address() or socket.gethostname())
+        if host.lower() in LOOPBACK_HOSTS:
+            print('"'+host+'" only works on this board. Enter this board\'s LAN address or DNS name. Nothing was changed.')
+            return
         if zero:
             from worker_native import available, default_tag
             print('Raspberry Pi Zero W detected: this board will serve small native .grove models.')
@@ -364,9 +385,20 @@ def wizard():
         if prompt('Proceed on this machine? (yes/no)','no').lower()!='yes':
             print('Cancelled. Nothing was changed.');return
         path=setup_worker(name,host,8091,Path.home(),[model] if model else [],image,backend=backend)
-        print('Worker setup requested. On the main Grove, open Activity → Add worker and select this private file:')
+        print('Worker setup requested. Transfer this private file to the main Grove, securely. Do not paste it into chat:')
         print(path)
-        print('Transfer it securely; do not paste its contents into chat. Check the worker service locally for startup errors.')
+        print('On the main Grove, either open Activity → Add worker and select the file, or run:')
+        print('  python3 cluster_setup.py join '+str(path))
+        if zero:
+            if prompt('Switch this board to worker mode now? (yes/no)','yes').lower()=='yes':
+                try:
+                    switch_mode('worker',Path.home()/'.config/systemd/user',worker_id=name)
+                except ValueError as error:
+                    print(error)
+                    print('Fix it, then run: python3 cluster_setup.py mode worker --id '+name)
+            else:
+                print('Not switched. Run: python3 cluster_setup.py mode worker --id '+name)
+        print('Check the worker service locally for startup errors: python3 cluster_setup.py mode')
     elif role=='join':
         path=Path(prompt('Private enrollment file path')).expanduser()
         inventory=HERE/'cluster.json'

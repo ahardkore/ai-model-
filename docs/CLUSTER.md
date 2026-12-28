@@ -140,7 +140,10 @@ python3 cluster_setup.py      # guided: detects the Zero W and picks a model tha
 
 The wizard enables a user service that runs `cluster_worker.py --backend native --no-tests`
 with the Zero W memory caps (`MemoryHigh=320M`, `MemoryMax=384M`) and `GROVE_PROFILE=zero`.
-Without a built decoder or a fitting model it stops and says what to run. Non-interactive:
+Without a built decoder or a fitting model it stops and says what to run. The wizard suggests
+this board's LAN address as the host (it refuses `localhost`, which other machines cannot reach),
+offers to switch the board to worker mode, and prints the exact `join` command for the main Grove.
+Non-interactive:
 
 ```sh
 python3 cluster_setup.py worker --id pi-zero --host pi-zero.local --model Grove-Lite-Q4-v0.4

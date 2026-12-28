@@ -395,6 +395,10 @@ class IdleScheduler:
                         [sys.executable, '-B', str(self.source/'daily_improvement.py'),
                          '--state', str(self.state.parent), '--idle'], cwd=self.source,
                         env=dict(os.environ, GROVE_IDLE_RUN='1'), start_new_session=os.name != 'nt',
+                        # Windows has no nice(): start the idle job below normal
+                        # priority so it never outranks chat or the desktop,
+                        # even before it lowers itself.
+                        creationflags=getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0),
                         stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log)
                     if not callable(getattr(process, 'poll', None)):
                         raise ValueError('The idle process could not be started')

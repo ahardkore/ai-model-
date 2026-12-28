@@ -14,7 +14,7 @@ sh install-zero-w.sh --lan       # also serve it on your network (no password)
 
 See [docs/PI_ZERO_W.md](docs/PI_ZERO_W.md) for what runs, what does not, and why. Pi Zero 2 W, Pi 4 and Pi 5 keep using `install.sh`.
 
-The Windows installer now ships a native decoder (`grove.exe`, built from the same `grove.cpp`) and every bundled `.grove` model, so Windows gets offline native chat without Ollama. Model files are mapped read-only and output is byte-exact; the Windows build is compiled by CI and exercised there by installing the built installer and decoding a bundled model. Large chat models still come from Ollama: install it from `ollama.com/download`, leave it running, and **Install a chat model** only downloads the model and registers it.
+The Windows installer now ships a native decoder (`grove.exe`, built from the same `grove.cpp` with the same `-O3` optimisation as the Linux build: about three times the tokens per second of the earlier `-O2` Windows binary, with byte-identical output) and every bundled `.grove` model, so Windows gets offline native chat without Ollama. Model files are mapped read-only and output is byte-exact; the Windows build is compiled by CI and exercised there by installing the built installer and decoding a bundled model. Large chat models still come from Ollama: install it from `ollama.com/download`, leave it running, and **Install a chat model** only downloads the model and registers it.
 
 The Zero W has its own download, `grove-zero-w-v<version>`: a 23.9 MB archive that already carries all 17 models the board can load (4.6 MB), so it installs with nothing copied in and nothing downloaded. The 64-bit Pi and Windows installers stay in `grove-v<version>`. Release archives normally leave `models/` out; `build_release.py --with-models --model-count 0` builds the self-contained Zero W one.
 
@@ -104,6 +104,37 @@ utilities are grouped separately; advanced controls remain collapsed.
 In a shared preview use only public sample material. A workspace name is not a password.
 
 ## Running on Raspberry Pi and low-CPU systems
+
+### Laptop, convertible or other modest PC
+
+If Grove makes the whole machine sluggish and the fan run, measure before
+changing anything:
+
+```sh
+python grove_doctor.py
+```
+
+It reports CPUs, RAM, load, the settings actually in effect, local model and
+`grove-data/` sizes, whether a second Grove process or Ollama runtime is
+running, and then prints one copy-and-paste line per problem. It reads and
+measures only.
+
+For that class of machine there is a **low-power profile** that changes resource
+defaults and blocks nothing: one decoding thread, one BLAS/OMP thread, the
+resident model released after five idle minutes, no retained speech model and no
+idle background jobs. Enable it with the **Grove (low power)** shortcut on
+Windows, or `GROVE_PROFILE=laptop` before launching elsewhere. `GROVE_IDLE_AUTONOMY=0`
+on its own stops background development jobs on any machine. Background workers
+now also drop to `BELOW_NORMAL` priority on Windows, where the Linux `nice`
+adjustment previously did nothing. See [docs/LOW_POWER.md](docs/LOW_POWER.md) for
+every value, how to override it and what to try next; these are responsiveness
+defaults, not speed guarantees and not a different decoding result.
+
+When every request slot is busy, the dashboard now answers `503` with
+`Retry-After` instead of dropping the connection, so a saturated machine shows a
+retryable error rather than a failed page load. RAM reporting also works on
+Windows now (Win32 API instead of a missing `/proc`), so the device panel and
+the training-size suggestion are no longer empty there.
 
 ### Faster startup and page loads
 

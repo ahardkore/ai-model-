@@ -51,3 +51,48 @@ def effective_memory(host):
     if 'MemTotal' in result and 'MemAvailable' in result:
         result['MemAvailable'] = max(0, min(result['MemAvailable'], result['MemTotal']))
     return result
+
+
+def host_memory():
+    """Total and available RAM in MiB, or {} when the host cannot report it.
+
+    Linux reads /proc/meminfo, as before. Windows has no /proc, so it asks the
+    Win32 API instead of reporting nothing: without this the dashboard's RAM
+    meter and the training-size suggestion were empty on Windows. Values are
+    a snapshot for display, never a reservation.
+    """
+    memory = {}
+    try:
+        for line in Path('/proc/meminfo').read_text().splitlines():
+            key, value = line.split(':', 1)
+            if key in ('MemTotal', 'MemAvailable'):
+                memory[key] = int(value.split()[0]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return memory or windows_memory()
+
+
+def windows_memory():
+    """Windows RAM totals via GlobalMemoryStatusEx; {} on any other host."""
+    try:
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_uint32), ('load', ctypes.c_uint32),
+                        ('total_phys', ctypes.c_uint64), ('available_phys', ctypes.c_uint64),
+                        ('total_page', ctypes.c_uint64), ('available_page', ctypes.c_uint64),
+                        ('total_virtual', ctypes.c_uint64), ('available_virtual', ctypes.c_uint64),
+                        ('available_extended_virtual', ctypes.c_uint64)]
+
+        status = Status()
+        status.length = ctypes.sizeof(Status)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return {}
+    except (ImportError, AttributeError, OSError):
+        return {}  # Not Windows, or a restricted runtime.
+    mib = 1024 * 1024
+    try:
+        return {'MemTotal': int(status.total_phys) // mib,
+                'MemAvailable': int(status.available_phys) // mib}
+    except (TypeError, ValueError):
+        return {}

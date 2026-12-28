@@ -33,12 +33,18 @@ Source: "{#Staging}\app\conversations.jsonl"; DestDir: "{app}\app"; Flags: onlyi
 Source: "{#Staging}\python\*"; DestDir: "{app}\python"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Staging}\browsers\*"; DestDir: "{app}\browsers"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Staging}\Grove.cmd"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Staging}\Grove (low power).cmd"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Staging}\Grove doctor.cmd"; DestDir: "{app}"; Flags: ignoreversion
 ; The owner's settings: installed only when missing, and never removed by uninstall.
 ; The app reads settings.json from its own folder (app\), so that is where it goes.
 Source: "{#Staging}\settings.json"; DestDir: "{app}\app"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
 Name: "{group}\Grove"; Filename: "{app}\Grove.cmd"; WorkingDir: "{app}"
+; Same app, conservative defaults: one inference thread, idle model release and
+; no background autonomy jobs. See docs/LOW_POWER.md.
+Name: "{group}\Grove (low power)"; Filename: "{app}\Grove (low power).cmd"; WorkingDir: "{app}"
+Name: "{group}\Grove doctor"; Filename: "{app}\Grove doctor.cmd"; WorkingDir: "{app}"
 Name: "{group}\Uninstall Grove"; Filename: "{uninstallexe}"
 
 [Run]

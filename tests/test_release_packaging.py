@@ -32,6 +32,11 @@ class ReleasePackaging(unittest.TestCase):
             self.assertIn(required,names)
         # The Pi Zero W edition ships its own 32-bit installer and dependency
         # notes; its profile module is reachable from dashboard.py and cpu_policy.py.
+        # The low-power laptop profile and its diagnostic travel with the code
+        # that reads them: dashboard.py and cpu_policy.py import the profile,
+        # and grove_doctor.py is its own entry point.
+        for required in ('low_power.py','grove_doctor.py','docs/LOW_POWER.md'):
+            self.assertIn(required,names)
         for required in ('install-zero-w.sh','requirements-zero.txt','requirements-zero-extras.txt','pi_zero.py','docs/PI_ZERO_W.md','grove.cpp','native.cpp'):
             self.assertIn(required,names)
         self.assertNotIn('settings.json',names)

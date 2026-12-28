@@ -283,4 +283,7 @@ say '  chat from the terminal instead, no browser needed:'
 # Name the model the smoke test actually used, so the hint cannot go stale.
 say "    cd $here && python3 assistant.py --model '$default_model_label'"
 say ''
+say ''
+say 'Optional: let your main Grove use this board as an inference worker (no Docker):'
+say "    cd $here && python3 cluster_setup.py"
 say 'See docs/PI_ZERO_W.md for what runs, what does not, and why.'

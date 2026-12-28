@@ -21,7 +21,9 @@ HERE=Path(__file__).resolve().parent
 WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','cluster_history.py','autonomy_control.py',
               'code_workspace.py','code_runner.py','improvement_planner.py',
               'cpu_policy.py','pi_zero.py','ollama88.py','worker_queue.py','autonomy_store.py',
-              'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py')
+              'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
+              'worker.py','worker_native.py','dialogue.py')
+DECODER=('grove.exe' if os.name=='nt' else 'grove')
 
 
 def private_json(path,data):
@@ -61,7 +63,19 @@ def quote(value):
     return '"'+str(value).replace('\\','\\\\').replace('"','\\"').replace('%','%%').replace('$','$$')+'"'
 
 
-def setup_worker(worker_id,host,port,home,models=(),image='',enable=True):
+def native_problem(directory=HERE):
+    """Explain what a native (Pi Zero W) worker still needs, or return ''."""
+    directory=Path(directory)
+    if not (directory/DECODER).is_file():
+        return ('The native decoder is not built in this folder. On a Pi Zero W run: sh install-zero-w.sh '
+                '(it builds the decoder and installs the models), then run this setup again.')
+    from worker_native import available
+    if not available(directory/'models'):
+        return 'No small .grove model fits this board in models/. Run sh install-zero-w.sh first.'
+    return ''
+
+
+def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend='ollama',models_dir=None):
     identifier(worker_id);san=hostname(host)
     if type(port) is not int or not 1<=port<=65535:raise ValueError('Use a port from 1 to 65535')
     if not shutil.which('openssl'):raise ValueError('Install your host’s OpenSSL package before setup')
@@ -69,6 +83,13 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True):
         raise ValueError('Use installed model tags up to 200 characters')
     if image and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/:@-]{0,255}',image):
         raise ValueError('Use a trusted preinstalled Docker image tag')
+    if backend not in ('ollama','native'):raise ValueError('Backend must be ollama or native')
+    if backend=='native':
+        # Native workers serve inference only, from .grove files; check before writing any identity.
+        if image:raise ValueError('Native workers run inference only; leave out the Docker test image')
+        from worker_native import resolve
+        models_dir=Path(models_dir) if models_dir else HERE/'models'
+        resolve(list(models),models_dir)
     base=Path(home)/'.config/grove/workers'/worker_id
     base.mkdir(parents=True,exist_ok=True,mode=0o700);base.chmod(0o700)
     lock=base/'setup.lock'
@@ -105,9 +126,14 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True):
         args=[sys.executable,str(HERE/'cluster_worker.py'),'--bind','::' if san.startswith('IP:') and ':' in host else '0.0.0.0','--port',str(port),
               '--state',str(base/'state'),'--cert',str(cert),'--key',str(key)]
         for model in models:args.extend(['--model',model])
+        extra=''
+        if backend=='native':
+            args.extend(['--backend','native','--models-dir',str(models_dir),'--no-tests'])
+            # Same caps as the Zero W dashboard, so the board's SSH and SD card keep headroom.
+            extra='Environment="GROVE_PROFILE=zero"\nMemoryHigh=320M\nMemoryMax=384M\n'
         service=('[Unit]\nDescription=Grove enrolled worker '+worker_id+'\n'
                  '[Service]\nType=simple\nUMask=0077\nNice=10\n'
-                 'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'
+                 'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'+extra+
                  'ExecStart='+' '.join(quote(value) for value in args)+'\n'
                  'Restart=on-failure\nRestartSec=10\n[Install]\nWantedBy=default.target\n')
         unit='grove-worker-'+worker_id+'.service'
@@ -196,17 +222,32 @@ def wizard():
     print('Grove cluster setup — runs only on machines you choose.')
     role=prompt('Set up this machine as a worker, or import a join file? (worker/join)', 'worker')
     if role=='worker':
+        import pi_zero
+        zero=pi_zero.is_zero_w()
+        if zero:
+            problem=native_problem()
+            if problem:
+                print(problem);return
         default=re.sub('[^a-z0-9-]', '-', socket.gethostname().lower()).strip('-')[:28]
         if not default or not default[0].isalpha():default='grove-worker'
         name=prompt('Worker name',default)
         host=prompt('DNS name or IP reachable from the main Grove',socket.gethostname())
-        model=prompt('Installed Ollama model tag (leave empty for no inference)')
-        image=prompt('Trusted installed Docker test image (leave empty for no tests)')
+        if zero:
+            from worker_native import available, default_tag
+            print('Raspberry Pi Zero W detected: this board will serve small native .grove models.')
+            print('No Docker or Ollama is needed, and inference only (no tests).')
+            model=prompt('Native model to serve', default_tag(available(HERE/'models')))
+            image=''
+            backend='native'
+        else:
+            model=prompt('Installed Ollama model tag (leave empty for no inference)')
+            image=prompt('Trusted installed Docker test image (leave empty for no tests)')
+            backend='ollama'
         print('This creates a TLS identity/private credentials and enables a user worker service.')
         print('It does not install Docker, Ollama, models or packages.')
         if prompt('Proceed on this machine? (yes/no)','no').lower()!='yes':
             print('Cancelled. Nothing was changed.');return
-        path=setup_worker(name,host,8091,Path.home(),[model] if model else [],image)
+        path=setup_worker(name,host,8091,Path.home(),[model] if model else [],image,backend=backend)
         print('Worker setup requested. On the main Grove, open Activity → Add worker and select this private file:')
         print(path)
         print('Transfer it securely; do not paste its contents into chat. Check the worker service locally for startup errors.')
@@ -226,6 +267,8 @@ def main():
     worker.add_argument('--port',type=int,default=8091)
     worker.add_argument('--model',action='append',default=[])
     worker.add_argument('--test-image',default='')
+    worker.add_argument('--backend',choices=('ollama','native'),default=None,
+                        help='native serves .grove files from models/ (default on a Pi Zero W)')
     worker.add_argument('--prepare-only',action='store_true',help='Write private identity/service files without enabling the service')
     enroll=commands.add_parser('join',help='Import a private enrollment file on the coordinator')
     enroll.add_argument('file',type=Path);enroll.add_argument('--inventory',type=Path,default=HERE/'cluster.json')
@@ -248,11 +291,24 @@ def main():
     args=parser.parse_args()
     try:
         if args.command=='doctor':
+            import pi_zero
+            from worker_native import available
             print(json.dumps(dict(python=sys.version.split()[0], openssl=bool(shutil.which('openssl')),
                                   systemctl=bool(shutil.which('systemctl')), docker=bool(shutil.which('docker')),
+                                  zero_w=pi_zero.is_zero_w(), native_decoder=(HERE/DECODER).is_file(),
+                                  native_models=available(HERE/'models'),
                                   note='Presence only, not service/model/image readiness. Nothing was installed.'),indent=2))
         elif args.command=='worker':
-            path=setup_worker(args.id,args.host,args.port,Path.home(),args.model,args.test_image,not args.prepare_only)
+            import pi_zero
+            backend=args.backend or ('native' if pi_zero.is_zero_w() else 'ollama')
+            models=list(args.model)
+            if backend=='native':
+                from worker_native import available, default_tag
+                problem=native_problem()
+                if problem:raise ValueError(problem)
+                if not models:models=[default_tag(available(HERE/'models'))]
+            path=setup_worker(args.id,args.host,args.port,Path.home(),models,args.test_image,not args.prepare_only,
+                              backend=backend)
             print('Worker identity prepared. Private enrollment file: '+str(path))
             print('Transfer this file securely to the coordinator; do not paste its contents into chat or commit it.')
             print('Service activation was '+('skipped.' if args.prepare_only else 'requested; inspect systemctl --user status grove-worker-'+args.id+'.service'))

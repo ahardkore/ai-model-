@@ -172,6 +172,15 @@ def profile():
     }
 
 
+def model_idle_seconds(default=60):
+    """Seconds before an idle resident decoder is released (the Zero W default is 60)."""
+    try:
+        value = int(os.environ.get('GROVE_MODEL_IDLE_SECONDS', default if enabled() else 0))
+    except ValueError:
+        return default
+    return value if value > 0 else None
+
+
 def worker_timeout(default=120):
     """Seconds allowed for one native response.
 

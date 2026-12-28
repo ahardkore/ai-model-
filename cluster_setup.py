@@ -21,7 +21,9 @@ HERE=Path(__file__).resolve().parent
 WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','cluster_history.py','autonomy_control.py',
               'code_workspace.py','code_runner.py','improvement_planner.py',
               'cpu_policy.py','pi_zero.py','ollama88.py','worker_queue.py','autonomy_store.py',
-              'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py')
+              'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
+              'worker.py','worker_native.py','dialogue.py')
+DECODER=('grove.exe' if os.name=='nt' else 'grove')
 
 
 def private_json(path,data):
@@ -61,7 +63,44 @@ def quote(value):
     return '"'+str(value).replace('\\','\\\\').replace('"','\\"').replace('%','%%').replace('$','$$')+'"'
 
 
-def setup_worker(worker_id,host,port,home,models=(),image='',enable=True):
+def check_native_speed(tag, directory=HERE, accept_slow=False, measure=None):
+    """Decoder check and speed estimate for a native worker. Raises if it cannot work.
+
+    A board whose full reply would exceed the worker's time limit is useless as a
+    worker, so it is refused unless the owner explicitly accepts it.
+    """
+    from worker_native import resolve, self_test, speed_verdict, DECODER_TIMEOUT, MAX_OUTPUT
+    resolve([tag],Path(directory)/'models')
+    try:
+        seconds=(measure or self_test)(Path(directory)/'models'/(tag+'.grove'))
+    except Exception as error:
+        raise ValueError('the decoder check failed ('+type(error).__name__+'); run install-zero-w.sh again') from None
+    band,full=speed_verdict(seconds)
+    print('Decoder check passed: 8 characters in %.1f s.' % seconds)
+    if band=='fast':
+        print('Estimate: a full %d-character reply takes about %d s. Good for this worker.' % (MAX_OUTPUT,full))
+    elif band=='slow':
+        print('Estimate: a full %d-character reply takes about %d s (limit %d s). Usable, but slow.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+    else:
+        print('Estimate: a full %d-character reply takes about %d s, over the %d s limit.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+        if not accept_slow:
+            raise ValueError('this board would time out on full replies; choose a smaller model, or pass --accept-slow to enrol it anyway')
+    return band
+
+
+def native_problem(directory=HERE):
+    """Explain what a native (Pi Zero W) worker still needs, or return ''."""
+    directory=Path(directory)
+    if not (directory/DECODER).is_file():
+        return ('The native decoder is not built in this folder. On a Pi Zero W run: sh install-zero-w.sh '
+                '(it builds the decoder and installs the models), then run this setup again.')
+    from worker_native import available
+    if not available(directory/'models'):
+        return 'No small .grove model fits this board in models/. Run sh install-zero-w.sh first.'
+    return ''
+
+
+def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend='ollama',models_dir=None):
     identifier(worker_id);san=hostname(host)
     if type(port) is not int or not 1<=port<=65535:raise ValueError('Use a port from 1 to 65535')
     if not shutil.which('openssl'):raise ValueError('Install your host’s OpenSSL package before setup')
@@ -69,6 +108,13 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True):
         raise ValueError('Use installed model tags up to 200 characters')
     if image and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/:@-]{0,255}',image):
         raise ValueError('Use a trusted preinstalled Docker image tag')
+    if backend not in ('ollama','native'):raise ValueError('Backend must be ollama or native')
+    if backend=='native':
+        # Native workers serve inference only, from .grove files; check before writing any identity.
+        if image:raise ValueError('Native workers run inference only; leave out the Docker test image')
+        from worker_native import resolve
+        models_dir=Path(models_dir) if models_dir else HERE/'models'
+        resolve(list(models),models_dir)
     base=Path(home)/'.config/grove/workers'/worker_id
     base.mkdir(parents=True,exist_ok=True,mode=0o700);base.chmod(0o700)
     lock=base/'setup.lock'
@@ -105,17 +151,90 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True):
         args=[sys.executable,str(HERE/'cluster_worker.py'),'--bind','::' if san.startswith('IP:') and ':' in host else '0.0.0.0','--port',str(port),
               '--state',str(base/'state'),'--cert',str(cert),'--key',str(key)]
         for model in models:args.extend(['--model',model])
+        extra=''
+        if backend=='native':
+            args.extend(['--backend','native','--models-dir',str(models_dir),'--no-tests'])
+            # Same caps as the Zero W dashboard, so the board's SSH and SD card keep headroom.
+            extra='Environment="GROVE_PROFILE=zero"\nMemoryHigh=320M\nMemoryMax=384M\n'
         service=('[Unit]\nDescription=Grove enrolled worker '+worker_id+'\n'
                  '[Service]\nType=simple\nUMask=0077\nNice=10\n'
-                 'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'
+                 'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'+extra+
                  'ExecStart='+' '.join(quote(value) for value in args)+'\n'
                  'Restart=on-failure\nRestartSec=10\n[Install]\nWantedBy=default.target\n')
         unit='grove-worker-'+worker_id+'.service'
         private_text(directory/unit,service)
         if enable:
-            subprocess.run(['systemctl','--user','daemon-reload'],check=True)
-            subprocess.run(['systemctl','--user','enable','--now',unit],check=True)
+            try:
+                subprocess.run(['systemctl','--user','daemon-reload'],check=True,capture_output=True)
+                subprocess.run(['systemctl','--user','enable','--now',unit],check=True,capture_output=True)
+            except (OSError,subprocess.SubprocessError):
+                raise ValueError('the systemd user session is not available. Log in over SSH as the Grove user '
+                                 '(or run: sudo loginctl enable-linger <user>), then run this setup again') from None
         return join
+
+
+LOCAL_UNIT='grove.service'
+WORKER_PREFIX='grove-worker-'
+
+
+def installed_worker_ids(unit_dir):
+    """Worker ids that have a service unit on this board."""
+    names=sorted(path.name for path in Path(unit_dir).glob(WORKER_PREFIX+'*.service'))
+    return [name[len(WORKER_PREFIX):-len('.service')] for name in names]
+
+
+def mode_plan(mode, unit_dir, worker_id=None):
+    """The ordered systemctl steps that switch this board, without running them.
+
+    Worker mode stops the local dashboard before it starts the worker, so the two
+    never share the board's 512 MB. Local mode does the reverse. Each side is also
+    disabled or enabled, so the chosen mode survives a reboot.
+    """
+    unit_dir=Path(unit_dir)
+    ids=installed_worker_ids(unit_dir)
+    if mode=='worker':
+        if worker_id is None:
+            if len(ids)!=1:
+                raise ValueError('Choose --id: this board has '+str(len(ids))+' workers' if ids else
+                                 'No worker is set up on this board; run cluster_setup.py worker first.')
+            worker_id=ids[0]
+        worker=WORKER_PREFIX+worker_id+'.service'
+        if not (unit_dir/worker).is_file():
+            raise ValueError('Worker '+worker_id+' is not set up on this board.')
+        return [('stop',LOCAL_UNIT),('disable',LOCAL_UNIT),('enable',worker),('start',worker)]
+    if mode=='local':
+        if not (unit_dir/LOCAL_UNIT).is_file():
+            raise ValueError('The local dashboard is not installed; run sh install-zero-w.sh first.')
+        workers=[WORKER_PREFIX+name+'.service' for name in ids]
+        return ([('stop',worker) for worker in workers]+[('disable',worker) for worker in workers]+
+                [('enable',LOCAL_UNIT),('start',LOCAL_UNIT)])
+    raise ValueError('Mode must be worker or local')
+
+
+def unit_states(unit_dir, run=subprocess.run):
+    """Read-only: is each unit running, and will it start at boot?"""
+    names=[LOCAL_UNIT]+[WORKER_PREFIX+name+'.service' for name in installed_worker_ids(unit_dir)]
+    states={}
+    for name in names:
+        active=run(['systemctl','--user','is-active',name],capture_output=True,text=True,timeout=30).stdout.strip()
+        enabled=run(['systemctl','--user','is-enabled',name],capture_output=True,text=True,timeout=30).stdout.strip()
+        states[name]=dict(active=active or 'unknown',enabled=enabled or 'unknown')
+    return states
+
+
+def switch_mode(mode, unit_dir, worker_id=None, dry_run=False, run=subprocess.run, say=print):
+    steps=mode_plan(mode,unit_dir,worker_id)
+    for action,unit in steps:
+        if dry_run:
+            say('plan: systemctl --user '+action+' '+unit)
+            continue
+        result=run(['systemctl','--user',action,unit],capture_output=True,text=True,timeout=120)
+        if result.returncode!=0:
+            # systemctl's message names the unit and the problem; it never contains credentials.
+            raise ValueError('systemctl '+action+' '+unit+' failed; see systemctl --user status '+unit)
+        say('  '+action+' '+unit)
+    if not dry_run:
+        say('Board is now in '+mode+' mode. Check with: cluster_setup.py mode')
 
 
 def import_worker(join_file,inventory,home):
@@ -196,17 +315,54 @@ def wizard():
     print('Grove cluster setup — runs only on machines you choose.')
     role=prompt('Set up this machine as a worker, or import a join file? (worker/join)', 'worker')
     if role=='worker':
+        import pi_zero
+        zero=pi_zero.is_zero_w()
+        if zero:
+            problem=native_problem()
+            if problem:
+                print(problem);return
         default=re.sub('[^a-z0-9-]', '-', socket.gethostname().lower()).strip('-')[:28]
         if not default or not default[0].isalpha():default='grove-worker'
         name=prompt('Worker name',default)
         host=prompt('DNS name or IP reachable from the main Grove',socket.gethostname())
-        model=prompt('Installed Ollama model tag (leave empty for no inference)')
-        image=prompt('Trusted installed Docker test image (leave empty for no tests)')
+        if zero:
+            from worker_native import available, default_tag
+            print('Raspberry Pi Zero W detected: this board will serve small native .grove models.')
+            print('No Docker or Ollama is needed, and inference only (no tests).')
+            model=prompt('Native model to serve', default_tag(available(HERE/'models')))
+            if model:
+                from worker_native import resolve, self_test
+                try:
+                    resolve([model],HERE/'models')
+                    print('Checking the decoder on this board (this can take a little while)...')
+                    seconds=self_test(HERE/'models'/(model+'.grove'))
+                except Exception as error:
+                    print('The decoder check failed ('+type(error).__name__+'). Nothing was changed.')
+                    print('Run sh install-zero-w.sh again, then rerun this setup.')
+                    return
+                print('Decoder check passed: 8 characters in %.1f s.' % seconds)
+                from worker_native import speed_verdict, DECODER_TIMEOUT, MAX_OUTPUT
+                band,full=speed_verdict(seconds)
+                if band=='fast':
+                    print('Estimate: a full %d-character reply takes about %d s. Good for this worker.' % (MAX_OUTPUT,full))
+                elif band=='slow':
+                    print('Estimate: a full %d-character reply takes about %d s (limit %d s). Usable, but slow.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+                else:
+                    print('Estimate: a full %d-character reply takes about %d s, over the %d s limit.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+                    print('This board would time out on full replies, so it would be of little use as a worker.')
+                    if prompt('Enrol it anyway? (yes/no)','no').lower()!='yes':
+                        print('Cancelled. Nothing was changed. Try a smaller model, or a faster board.');return
+            image=''
+            backend='native'
+        else:
+            model=prompt('Installed Ollama model tag (leave empty for no inference)')
+            image=prompt('Trusted installed Docker test image (leave empty for no tests)')
+            backend='ollama'
         print('This creates a TLS identity/private credentials and enables a user worker service.')
         print('It does not install Docker, Ollama, models or packages.')
         if prompt('Proceed on this machine? (yes/no)','no').lower()!='yes':
             print('Cancelled. Nothing was changed.');return
-        path=setup_worker(name,host,8091,Path.home(),[model] if model else [],image)
+        path=setup_worker(name,host,8091,Path.home(),[model] if model else [],image,backend=backend)
         print('Worker setup requested. On the main Grove, open Activity → Add worker and select this private file:')
         print(path)
         print('Transfer it securely; do not paste its contents into chat. Check the worker service locally for startup errors.')
@@ -226,6 +382,10 @@ def main():
     worker.add_argument('--port',type=int,default=8091)
     worker.add_argument('--model',action='append',default=[])
     worker.add_argument('--test-image',default='')
+    worker.add_argument('--backend',choices=('ollama','native'),default=None,
+                        help='native serves .grove files from models/ (default on a Pi Zero W)')
+    worker.add_argument('--accept-slow',action='store_true',
+                        help='enrol even if a full reply would exceed the time limit')
     worker.add_argument('--prepare-only',action='store_true',help='Write private identity/service files without enabling the service')
     enroll=commands.add_parser('join',help='Import a private enrollment file on the coordinator')
     enroll.add_argument('file',type=Path);enroll.add_argument('--inventory',type=Path,default=HERE/'cluster.json')
@@ -233,6 +393,10 @@ def main():
     enroll.add_argument('--model',help='Installed worker model tag for that plan')
     enroll.add_argument('--tests',action='store_true',help='Use registered workers for plan tests')
     commands.add_parser('doctor',help='Read-only prerequisite check; installs nothing')
+    switch=commands.add_parser('mode',help='Switch this board between worker and local Grove (or show which is active)')
+    switch.add_argument('choice',nargs='?',choices=('worker','local'),help='worker: serve the cluster. local: run your own Grove.')
+    switch.add_argument('--id',dest='worker_id',help='Worker id, if this board has more than one')
+    switch.add_argument('--dry-run',action='store_true',help='Print the systemctl steps; change nothing')
     pack=commands.add_parser('bundle',help='Create a small credential-free worker source archive')
     pack.add_argument('file',type=Path)
     if len(sys.argv)==1:
@@ -248,14 +412,34 @@ def main():
     args=parser.parse_args()
     try:
         if args.command=='doctor':
+            import pi_zero
+            from worker_native import available
             print(json.dumps(dict(python=sys.version.split()[0], openssl=bool(shutil.which('openssl')),
                                   systemctl=bool(shutil.which('systemctl')), docker=bool(shutil.which('docker')),
+                                  zero_w=pi_zero.is_zero_w(), native_decoder=(HERE/DECODER).is_file(),
+                                  native_models=available(HERE/'models'),
                                   note='Presence only, not service/model/image readiness. Nothing was installed.'),indent=2))
         elif args.command=='worker':
-            path=setup_worker(args.id,args.host,args.port,Path.home(),args.model,args.test_image,not args.prepare_only)
+            import pi_zero
+            backend=args.backend or ('native' if pi_zero.is_zero_w() else 'ollama')
+            models=list(args.model)
+            if backend=='native':
+                from worker_native import available, default_tag
+                problem=native_problem()
+                if problem:raise ValueError(problem)
+                if not models:models=[default_tag(available(HERE/'models'))]
+                check_native_speed(models[0],HERE,args.accept_slow)
+            path=setup_worker(args.id,args.host,args.port,Path.home(),models,args.test_image,not args.prepare_only,
+                              backend=backend)
             print('Worker identity prepared. Private enrollment file: '+str(path))
             print('Transfer this file securely to the coordinator; do not paste its contents into chat or commit it.')
             print('Service activation was '+('skipped.' if args.prepare_only else 'requested; inspect systemctl --user status grove-worker-'+args.id+'.service'))
+        elif args.command=='mode':
+            unit_dir=Path.home()/'.config/systemd/user'
+            if args.choice is None:
+                print(json.dumps(unit_states(unit_dir),indent=2))
+            else:
+                switch_mode(args.choice,unit_dir,args.worker_id,args.dry_run)
         elif args.command=='join':
             if (args.model or args.tests) and not args.configure:
                 raise ValueError('--model and --tests require --configure')
@@ -269,7 +453,7 @@ def main():
     except (ValueError,OSError,subprocess.SubprocessError) as error:
         # Enrollment parsing failures must never echo certificate/token content.
         reason=str(error) if type(error) is ValueError else type(error).__name__+'; inspect local prerequisites and permissions'
-        parser.exit(1,'Setup failed: '+reason+'. No secrets were printed.\n')
+        parser.exit(1,'Setup failed: '+reason.rstrip('.')+'. No secrets were printed.\n')
 
 
 if __name__=='__main__':main()

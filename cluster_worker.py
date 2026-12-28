@@ -58,13 +58,16 @@ def validate_job(job, models):
 
 
 class Worker:
-    def __init__(self, root, models=(), inference=None, tests=None):
+    def __init__(self, root, models=(), inference=None, tests=None, tests_enabled=True, backend='ollama'):
         self.root=Path(root).resolve()
         self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.models=tuple(models)
         self.slot=threading.Lock()
         self.inference=inference
         self.tests=tests
+        self.tests_enabled=tests_enabled
+        self.backend=backend
+        self.max_output=getattr(inference,'max_output',None)
         from worker_queue import WorkerQueue
         self.queue=WorkerQueue(self.root, self.execute)
         self.certificate=None
@@ -74,11 +77,14 @@ class Worker:
         from code_runner import available
         ready,_=available()
         from worker_preflight import local
-        preflight=local(self.root,self.models,self.certificate)
+        preflight=local(self.root,self.models,self.certificate,self.backend)
+        tests=self.tests_enabled and ready and preflight['image_ready']
         return dict(protocol=1, host=host_profile(self.root), preflight=preflight, models=list(self.models),
-                    chat_history=True, tests=ready and preflight['image_ready'], busy=self.slot.locked(),
+                    chat_history=True, tests=tests, busy=self.slot.locked(),
                     paused=read_control(self.root)['paused'],
-                    jobs=['tests','inference'], durable_jobs=True, queue=self.queue.health(), administration=False)
+                    jobs=['tests','inference'] if self.tests_enabled else ['inference'],
+                    durable_jobs=True, queue=self.queue.health(), administration=False, runtime=self.backend,
+                    max_output=self.max_output)
 
     def execute(self, job):
         validate_job(job,self.models)
@@ -87,6 +93,8 @@ class Worker:
             raise ValueError('Worker is busy; no job was started')
         try:
             checkpoint(self.root)
+            if job['kind']=='tests' and not self.tests_enabled:
+                raise ValueError('Isolated tests are not enabled on this worker')
             if job['kind']=='inference':
                 if self.inference is None:
                     from ollama88 import complete
@@ -215,7 +223,11 @@ def main():
     parser.add_argument('--port',type=int,default=8091)
     parser.add_argument('--state',type=Path,default=Path('grove-data/worker'))
     parser.add_argument('--token-env',default='GROVE_WORKER_TOKEN')
-    parser.add_argument('--model',action='append',default=[],help='Explicit installed Ollama model tag; repeatable')
+    parser.add_argument('--model',action='append',default=[],help='Explicit installed model tag; repeatable')
+    parser.add_argument('--backend',choices=('ollama','native'),default='ollama',
+                        help='ollama: installed Ollama tags. native: .grove files from --models-dir (Pi Zero W)')
+    parser.add_argument('--models-dir',type=Path,default=Path('models'),help='Folder holding .grove files for --backend native')
+    parser.add_argument('--no-tests',action='store_true',help='Advertise and run inference only; refuse test jobs')
     parser.add_argument('--cert',type=Path)
     parser.add_argument('--key',type=Path)
     args=parser.parse_args()
@@ -227,7 +239,21 @@ def main():
         parser.error('Non-loopback worker listeners require TLS --cert and --key')
     from cpu_policy import configure_cpu_threads, lower_background_priority
     configure_cpu_threads();lower_background_priority()
-    worker=Worker(args.state,args.model)
+    inference=None;models=args.model
+    if args.backend=='native':
+        import pi_zero
+        from worker_native import NativeInference, resolve, decoder_problem
+        if not models:
+            parser.error('Native workers need at least one --model .grove tag')
+        problem=decoder_problem()
+        if problem:
+            parser.error(problem)
+        pi_zero.configure()
+        found=resolve(models,args.models_dir)
+        inference=NativeInference(found,idle_seconds=pi_zero.model_idle_seconds())
+    # Native (Zero W) workers are inference-only even if --no-tests was not passed.
+    worker=Worker(args.state,models,inference=inference,
+                  tests_enabled=not args.no_tests and args.backend!='native',backend=args.backend)
     worker.certificate=args.cert
     server=WorkerServer((args.bind,args.port),make_handler(worker,token))
     if args.cert:

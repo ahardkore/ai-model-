@@ -4,6 +4,7 @@ from http.client import HTTPConnection, HTTPException, RemoteDisconnected
 import json
 import os
 import socket
+import threading
 import time
 from cpu_policy import inference_threads
 
@@ -69,6 +70,8 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_ch
             json.dumps(payload).encode(),
             {"Content-Type": "application/json"},
         )
+        # Keep our own reference: getresponse() drops conn.sock when the server closes.
+        sock = conn.sock
         response = conn.getresponse()
         if response.status != 200:
             detail = response.read(4096).decode('utf8', 'replace')
@@ -79,35 +82,55 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_ch
             raise ValueError(f"Ollama: {message or detail.strip()[:200] or response.status}")
         parts, size, done = [], 0, False
         deadline = time.monotonic() + limit * 3
-        while True:
-            line = response.readline(MAX_RESPONSE + 1)
-            if not line:
-                break
-            size += len(line)
-            if size > MAX_RESPONSE or len(line) > MAX_RESPONSE:
-                raise ValueError('Ollama response exceeds the 1 MiB limit')
-            if not line.strip():
-                continue
-            data = json.loads(line)
-            if not isinstance(data, dict):
-                raise ValueError('Unexpected Ollama response.')
-            if data.get('error'):
-                raise ValueError('Ollama: ' + str(data['error'])[:300])
-            message = data.get('message')
-            if message is not None and not isinstance(message, dict):
-                raise ValueError('Unexpected Ollama response.')
-            chunk = message.get('content', '') if message else ''
-            if not isinstance(chunk, str):
-                raise ValueError('Unexpected Ollama response.')
-            if chunk:
-                parts.append(chunk)
-                if on_chunk is not None:
-                    on_chunk(''.join(parts))
-            if data.get('done') is True:
-                done = True
-                break
-            if time.monotonic() > deadline:
-                raise ValueError('Ollama chat exceeded its total time limit')
+        # readline() blocks until a newline arrives, so a server that trickles bytes
+        # without one could hold the reply far past the deadline. The watchdog closes
+        # the socket at the deadline, which unblocks the read.
+        expired = threading.Event()
+
+        def expire():
+            expired.set()
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except (OSError, AttributeError):
+                pass
+
+        watchdog = threading.Timer(limit * 3, expire)
+        watchdog.daemon = True
+        watchdog.start()
+        try:
+            while True:
+                line = response.readline(MAX_RESPONSE + 1)
+                if not line:
+                    break
+                size += len(line)
+                if size > MAX_RESPONSE or len(line) > MAX_RESPONSE:
+                    raise ValueError('Ollama response exceeds the 1 MiB limit')
+                if not line.strip():
+                    continue
+                data = json.loads(line)
+                if not isinstance(data, dict):
+                    raise ValueError('Unexpected Ollama response.')
+                if data.get('error'):
+                    raise ValueError('Ollama: ' + str(data['error'])[:300])
+                message = data.get('message')
+                if message is not None and not isinstance(message, dict):
+                    raise ValueError('Unexpected Ollama response.')
+                chunk = message.get('content', '') if message else ''
+                if not isinstance(chunk, str):
+                    raise ValueError('Unexpected Ollama response.')
+                if chunk:
+                    parts.append(chunk)
+                    if on_chunk is not None:
+                        on_chunk(''.join(parts))
+                if data.get('done') is True:
+                    done = True
+                    break
+                if time.monotonic() > deadline:
+                    raise ValueError('Ollama chat exceeded its total time limit')
+        finally:
+            watchdog.cancel()
+        if expired.is_set():
+            raise ValueError('Ollama chat exceeded its total time limit')
         if not done:
             raise ValueError('Ollama stream ended before completion.')
         content = ''.join(parts)
@@ -126,6 +149,8 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_ch
             '(the Ollama app, or ollama serve) and retry.'
         ) from exc
     except (OSError, HTTPException, json.JSONDecodeError) as exc:
+        if expired.is_set():
+            raise ValueError('Ollama chat exceeded its total time limit') from exc
         raise ValueError(
             "Cannot read Ollama chat. Check ollama serve and ollama list on the Grove host."
         ) from exc

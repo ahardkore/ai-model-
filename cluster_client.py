@@ -68,6 +68,22 @@ class WorkerConnectionError(ValueError):
         super().__init__(message)
 
 
+def clamp_budget(job, advertised):
+    """Ask a worker for no more output than it says it can send.
+
+    A worker that advertises max_output (a Pi Zero W decoder does) would otherwise
+    generate a long reply only to cut it. Workers that do not advertise a limit are
+    unchanged.
+    """
+    if type(advertised) is not int or advertised < 1:
+        return job
+    requested=job.get('max_tokens')
+    if requested is None:
+        requested=2048
+    job=dict(job,max_tokens=min(requested,advertised))
+    return job
+
+
 class Cluster:
     def __init__(self, inventory, state):
         self.workers=load_inventory(inventory)
@@ -265,6 +281,8 @@ class Cluster:
             job['max_tokens']=max_tokens
         if recent:job['recent']=list(recent)
         worker=self.choose('inference',model,requirements=self.requirements)
+        advertised=(self.store.get('heartbeat',worker['id']) or {}).get('capabilities',{}).get('max_output')
+        job=clamp_budget(job,advertised)
         if recent:
             heartbeat=self.store.get('heartbeat',worker['id']) or {}
             caps=heartbeat.get('capabilities')

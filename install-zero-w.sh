@@ -5,6 +5,8 @@
 #   sh install-zero-w.sh --lan           # also accept the dashboard from your LAN (no password: trusted networks only)
 #   sh install-zero-w.sh --no-service    # build only; start Grove by hand
 #   sh install-zero-w.sh --dry-run       # print the plan, change nothing
+#   sh install-zero-w.sh --zram          # also add compressed swap in RAM (needs sudo; off by default)
+#   sh install-zero-w.sh --worker        # set this board up as a cluster worker (no dashboard at boot)
 #   options: --force (skip the board check)  --unit-dir DIR (default ~/.config/systemd/user;
 #            only pass this for packaging or tests: systemd looks in the default place)
 #
@@ -15,8 +17,9 @@
 # What it does, all inside the checkout you run it from:
 #   ./grove                     native decoder rebuilt for ARMv6 (32-bit) with -march=armv6
 #   ~/.config/systemd/user/grove.service   one unit with the Zero W limits baked in
-# It never installs packages with pip, never enables swap or zram for you, and
-# never touches files outside the checkout and the unit directory.
+# It never installs packages with pip, and it touches swap only with --zram, which
+# uses zram-tools (compressed swap in RAM, never the SD card). It never touches files
+# outside the checkout, the unit directory and, with --zram, /etc/default/zramswap.
 #
 # Why no venv and no requirements.txt: see docs/PI_ZERO_W.md.
 
@@ -27,6 +30,8 @@ lan=0
 service=1
 dry_run=0
 force=0
+zram=0
+worker_role=0
 
 fail() { printf 'install-zero-w: %s\n' "$1" >&2; exit 1; }
 say() { printf '%s\n' "$1"; }
@@ -39,6 +44,8 @@ while [ $# -gt 0 ]; do
     --no-service) service=0; shift ;;
     --dry-run) dry_run=1; shift ;;
     --force) force=1; shift ;;
+    --zram) zram=1; shift ;;
+    --worker) worker_role=1; shift ;;
     -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
     *) fail "unknown option: $1" ;;
   esac
@@ -124,7 +131,7 @@ command -v g++ >/dev/null 2>&1 || fail 'g++ is missing: run "sudo apt install -y
 # but ARM state is what the VFP pipeline wants and keeps both branches alike.
 case "$machine" in
   armv7l) flags='-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -marm' ;;
-  armv6l) flags='-march=armv6 -mfpu=vfp -mfloat-abi=hard -marm' ;;
+  armv6l) flags='-march=armv6 -mtune=arm1176jzf-s -mfpu=vfp -mfloat-abi=hard -marm' ;;
   *) flags='' ;;  # --force on x86: build for the host so the test still runs
 esac
 # No -fopenmp: the Zero W has one core, so the parallel-for is pure overhead.
@@ -153,6 +160,38 @@ if [ "$dry_run" -eq 0 ]; then
   done
   [ -n "$tested" ] || fail "the native decoder could not run any small model: ${problem:-no diagnostic output}"
   say "  smoke test passed: $tested in $(( $(date +%s) - start ))s"
+fi
+
+# ---- zram (opt-in) ---------------------------------------------------------
+# Compressed swap in RAM. It never uses the SD card, so it avoids the stalls and
+# card wear of SD swap. Off unless --zram is given. lz4 is chosen because the
+# ARM1176 is slow: it compresses and decompresses much faster than zstd.
+if [ "$zram" -eq 1 ]; then
+  sudo_cmd=''
+  if [ "$(id -u)" -ne 0 ]; then sudo_cmd='sudo'; fi
+  plan "$sudo_cmd apt-get install -y zram-tools (only if missing)"
+  plan 'write /etc/default/zramswap: ALGO=lz4 PERCENT=50 PRIORITY=100 (an existing file is kept as .grove-backup)'
+  plan "$sudo_cmd systemctl enable --now zramswap.service"
+  if [ "$dry_run" -eq 0 ]; then
+    command -v apt-get >/dev/null 2>&1 || fail '--zram needs apt (Raspberry Pi OS)'
+    if [ -n "$sudo_cmd" ] && ! command -v sudo >/dev/null 2>&1; then
+      fail '--zram needs root or sudo to install zram-tools and enable it'
+    fi
+    if ! dpkg -s zram-tools >/dev/null 2>&1; then
+      say '  zram: installing zram-tools (one time)'
+      $sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y zram-tools || fail 'zram-tools did not install'
+    fi
+    if [ -f /etc/default/zramswap ] && [ ! -f /etc/default/zramswap.grove-backup ]; then
+      $sudo_cmd cp /etc/default/zramswap /etc/default/zramswap.grove-backup
+    fi
+    conf=$(mktemp)
+    printf '%s\n' '# Written by install-zero-w.sh --zram' 'ALGO=lz4' 'PERCENT=50' 'PRIORITY=100' > "$conf"
+    $sudo_cmd install -m 644 "$conf" /etc/default/zramswap
+    rm -f "$conf"
+    $sudo_cmd systemctl enable --now zramswap.service || fail 'zramswap did not start; see journalctl -u zramswap'
+    swapon --show 2>/dev/null | grep -q zram || fail 'zram swap is not active; the kernel may lack zram (see journalctl -u zramswap)'
+    say '  zram swap active: compressed swap in RAM (lz4, half of RAM)'
+  fi
 fi
 
 # ---- settings ---------------------------------------------------------------
@@ -245,6 +284,34 @@ UNIT
   fi
 fi
 
+# ---- worker role (opt-in) ---------------------------------------------------
+# Serve the cluster from this board instead of running a local dashboard. The
+# worker is inference-only, and "mode worker" stops the dashboard so the two never
+# share the 512 MB. The worker id is derived from the host name, so it is stable
+# across re-runs; a second run with the same name reuses the same credentials.
+wid=''
+if [ "$worker_role" -eq 1 ]; then
+  [ "$service" -eq 1 ] || fail '--worker needs the service (drop --no-service)'
+  base=$(uname -n | cut -d. -f1 | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-' '-' | sed 's/^-*//;s/-*$//' | cut -c1-27)
+  case "$base" in
+    '') wid=zero-w ;;
+    [a-z]*) wid=$(printf '%s' "$base" | sed 's/-*$//') ;;
+    *) wid="zero-$base" ;;
+  esac
+  wid=$(printf '%s' "$wid" | sed 's/-*$//')
+  host=$(uname -n)
+  case "$host" in *.local) ;; *) host="$host.local" ;; esac
+  plan "python3 cluster_setup.py worker --id $wid --host $host --backend native (TLS identity and a worker service; no Docker)"
+  plan "python3 cluster_setup.py mode worker (stops the dashboard, starts the worker)"
+  if [ "$dry_run" -eq 0 ]; then
+    say "  setting this board up as cluster worker '$wid'"
+    python3 cluster_setup.py worker --id "$wid" --host "$host" --backend native ||
+      fail 'the worker setup did not finish (see the reason above); fix it and run this installer again'
+    python3 cluster_setup.py mode worker ||
+      fail 'the worker service did not take over from the dashboard; run: python3 cluster_setup.py mode'
+  fi
+fi
+
 # ---- what to do next -------------------------------------------------------
 if [ "$dry_run" -eq 1 ]; then
   say ''
@@ -253,34 +320,39 @@ if [ "$dry_run" -eq 1 ]; then
 fi
 
 say ''
-say 'Done. Suggested next steps on this board:'
-say "  sudo raspi-config            # Advanced > Memory Split: set gpu_mem to 16"
-say '  sudo apt install -y zram-tools   # keeps SD-card swap writes down on 512 MB'
-say '  sudo loginctl enable-linger "$USER"   # keeps the user service alive without a login'
-say ''
-if [ "$service" -eq 1 ]; then
-  say '  systemctl --user start grove.service'
-  say '  systemctl --user status grove.service'
+say 'Done.'
+if [ "$worker_role" -eq 1 ]; then
+  say "  This board serves the cluster as worker '$wid'. The worker's join file is in"
+  say "  ~/.config/grove/workers/$wid/join.json: move it to your main Grove (never paste it)."
+  say '  Switch back to your own Grove at any time:'
+  say "    cd $here && python3 cluster_setup.py mode local"
 else
-  say "  cd $here && GROVE_PROFILE=zero python3 dashboard.py"
+  say '  Run your own Grove on this board:'
+  if [ "$service" -eq 1 ]; then
+    say '    systemctl --user start grove.service'
+  else
+    say "    cd $here && GROVE_PROFILE=zero python3 dashboard.py"
+  fi
+  say '  Or serve the cluster from this board (guided, then switch):'
+  say "    cd $here && python3 cluster_setup.py worker"
+  say "    cd $here && python3 cluster_setup.py mode worker"
+  say '  Chat in the terminal, no browser needed:'
+  say "    cd $here && python3 assistant.py --model '$default_model_label'"
 fi
+say ''
+say 'Optional, once:'
+say "  sh install-zero-w.sh --zram                    # compressed swap in RAM (needs sudo; re-run this installer)"
+say '  sudo raspi-config  -> Advanced > Memory Split  # set 16: frees RAM for the model'
+say "  sudo loginctl enable-linger $(id -un)          # keep the service running when you log out"
 if [ "$lan" -eq 1 ]; then
   say ''
   say "  open http://$(hostname).local:8080 from a device on the same network"
-  say '  warning: the dashboard has no password. Anyone who can reach this'
-  say '  port can chat and read conversations. Use it on a trusted network'
-  say '  only, and re-run without --lan (or use an SSH tunnel) otherwise:'
-  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>'
+  say '  warning: the dashboard has no password. Anyone who can reach this port can chat'
+  say '  and read conversations. Use it on a trusted network only.'
 else
   say ''
-  say '  the dashboard listens on 127.0.0.1 only. Reach it with an SSH tunnel:'
-  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>'
-  say '  then open http://localhost:8080'
-  say '  (re-run with --lan to serve it on the network instead)'
+  say '  The dashboard listens on 127.0.0.1 only. Reach it with an SSH tunnel:'
+  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>   then open http://localhost:8080'
 fi
-say ''
-say '  chat from the terminal instead, no browser needed:'
-# Name the model the smoke test actually used, so the hint cannot go stale.
-say "    cd $here && python3 assistant.py --model '$default_model_label'"
 say ''
 say 'See docs/PI_ZERO_W.md for what runs, what does not, and why.'

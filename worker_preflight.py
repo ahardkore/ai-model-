@@ -6,7 +6,7 @@ import subprocess
 import time
 
 
-def local(root, models=(), certificate=None):
+def local(root, models=(), certificate=None, backend='ollama'):
     from improvement_planner import host_profile
     from code_runner import available, SOCKET
     host = host_profile(root)
@@ -26,7 +26,10 @@ def local(root, models=(), certificate=None):
         except (OSError, ValueError, ssl.SSLError):
             pass
     installed=None
-    if models:
+    if backend=='native':
+        # .grove files are checked when the worker starts; no Ollama is involved.
+        installed=list(models)
+    elif models:
         import http.client
         import json
         connection=http.client.HTTPConnection('127.0.0.1',11434,timeout=2)
@@ -44,7 +47,7 @@ def local(root, models=(), certificate=None):
                 test_image_id=image_id, image_ready=bool(image_id), enabled_models=list(models), installed_models=installed,
                 models_ready=installed is not None and all(model in installed or model+':latest' in installed for model in models),
                 certificate_expires=expiry, certificate_seconds_remaining=expiry-time.time() if expiry else None,
-                dependencies=['python-stdlib']+(['docker-test-image'] if image_id else []),
+                dependencies=['python-stdlib']+(['native-decoder'] if backend=='native' else [])+(['docker-test-image'] if image_id else []),
                 credentials='authenticated transport checked by coordinator',
                 models_note='Read-only local runtime inventory; null means availability could not be checked. No downloads.')
 

@@ -22,7 +22,7 @@ class ModelRouting(unittest.TestCase):
         with patch('ollama88.HTTPConnection') as factory:
             response=factory.return_value.getresponse.return_value
             response.status=200
-            response.read.return_value=b'{"message":{"content":"ok"}}'
+            response.readline.return_value=b'{"message":{"content":"ok"},"done":true}\n'
             self.assertEqual(self.bot._code_completion('Ollama','ollama:installed','policy','prompt'),'ok')
             self.assertEqual(json.loads(factory.return_value.request.call_args.args[2])['options']['num_predict'],768)
             for budget in (1024,2048,4096):

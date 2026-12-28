@@ -125,6 +125,69 @@ an older timer to pick up this EnvironmentFile setting. A systemd service for ea
 worker must be installed/managed explicitly by that machine's owner; the coordinator
 does not manage remote services.
 
+## Raspberry Pi Zero W workers (native, inference only)
+
+A Pi Zero W cannot run Ollama or Docker, so it serves small `.grove` models through
+Grove's native decoder instead. These workers answer inference jobs only; they never
+run tests and expose no remote shell or administration.
+
+On the Zero W, first install the edition, which builds the decoder and the models:
+
+```sh
+sh install-zero-w.sh          # builds ./grove and checks the models
+python3 cluster_setup.py      # guided: detects the Zero W and picks a model that fits
+```
+
+The wizard enables a user service that runs `cluster_worker.py --backend native --no-tests`
+with the Zero W memory caps (`MemoryHigh=320M`, `MemoryMax=384M`) and `GROVE_PROFILE=zero`.
+Without a built decoder or a fitting model it stops and says what to run. Non-interactive:
+
+```sh
+python3 cluster_setup.py worker --id pi-zero --host pi-zero.local --model Grove-Lite-Q4-v0.4
+```
+
+Then join the private file on the main Grove exactly as for any worker
+(`python3 cluster_setup.py join <file> --configure improvement.json --model Grove-Lite-Q4-v0.4`,
+or Activity → Add worker). Chat with that worker's tag, for example `cluster:Grove-Lite-Q4-v0.4`.
+
+The setup wizard runs a short decoder check on the board before it enrolls anything, and
+prints how long 8 characters took. Use that number to judge the board, not a guess.
+
+How it behaves:
+
+- **Output:** replies are capped at 256 characters and only the first line is returned, the
+  same as the board's own chat. The worker advertises that cap, and the coordinator asks for no
+  more than it. A reply that hits the cap is cut back to its last complete sentence, so it never
+  ends mid-word.
+- **Memory:** the decoder is released after 60 s idle (`GROVE_MODEL_IDLE_SECONDS`) and
+  reloaded on the next request. Only one model is resident at a time.
+- **Time:** the decoder gives up after 200 s, inside the coordinator's 240 s job deadline, so
+  a slow reply shows up as a clear failure rather than an unknown job that blocks the queue.
+- **Failures:** the reason is written to the service journal as an error class only
+  (`journalctl --user -u grove-worker-<id>`), never the prompt or source text.
+
+**Switching a Zero W between worker and local Grove.** One board runs one of the two at a
+time, so the 512 MB is never shared:
+
+```sh
+python3 cluster_setup.py mode worker    # stop the dashboard, enable and start the worker
+python3 cluster_setup.py mode local     # stop the worker, enable and start the dashboard
+python3 cluster_setup.py mode           # show what is running and what starts at boot
+python3 cluster_setup.py mode worker --dry-run   # print the systemctl steps only
+```
+
+Each switch also disables the side it stops, so the chosen mode survives a reboot.
+
+The setup wizard estimates a full reply from an on-board decoder check. A board whose
+full reply would exceed the worker's time limit is flagged, and enrolling it needs an
+explicit "yes".
+
+Limits, stated plainly: one job at a time per board; each request runs on one board, so two
+boards give two parallel answers, not a bigger model; models must be in `models/` and be the
+small `.grove` files the Zero W profile allows. The worker uses the same prompt format as the
+board's own chat. Check your first replies on the board itself: the bundled models are tiny and
+not chat-tuned (see `docs/PI_ZERO_W.md`).
+
 ## Pause, inspect, and limits
 
 Coordinator Pause stops **new dispatch at checkpoints**, not an already-running

@@ -8,6 +8,15 @@ import time
 from autonomy_store import Store, digest
 
 
+# Receipts are kept for coordinator status checks. A board that serves jobs for
+# months would otherwise reach the archive limit and refuse every new job until
+# someone cleared it by hand. When the archive is full, the oldest finished
+# receipts are pruned down to RECEIPT_KEEP. Queued, running and unknown receipts
+# are never pruned, so no unresolved work is lost.
+RECEIPT_LIMIT = 1000
+RECEIPT_KEEP = 500
+
+
 def job_id(value):
     if not isinstance(value, str) or not re.fullmatch('[a-f0-9]{32}', value):
         raise ValueError('Job ID must be 32 lowercase hex characters')
@@ -97,12 +106,28 @@ class WorkerQueue:
                 if counts.get('unknown',0):
                     raise ValueError('Worker has an unknown prior execution; owner reconciliation required')
                 if counts.get('queued',0)+counts.get('running',0)>=32:raise ValueError('Worker queue is full')
-                if sum(counts.values())>=1000:
-                    raise ValueError('Worker receipt archive is full; explicit owner retention required')
+                if sum(counts.values())>=RECEIPT_LIMIT:
+                    self._prune(db)
+                    counts=dict(db.execute('SELECT state,count(*) FROM worker_job_index GROUP BY state'))
+                if sum(counts.values())>=RECEIPT_LIMIT:
+                    raise ValueError('Worker receipt archive is full of unfinished jobs; try again later')
                 self.store.write(db,'job',identifier,dict(job_id=identifier,state='queued',payload=payload,
                                                         fingerprint=fingerprint,updated=time.time()))
         self.wake()
         return self.status(identifier)
+
+    @staticmethod
+    def _prune(db):
+        """Delete the oldest finished receipts beyond RECEIPT_KEEP (never unfinished ones)."""
+        finished=db.execute("SELECT count(*) FROM worker_job_index WHERE state IN ('done','failed')").fetchone()[0]
+        excess=finished-RECEIPT_KEEP
+        if excess<=0:return 0
+        ids=[row[0] for row in db.execute("SELECT id FROM worker_job_index WHERE state IN ('done','failed') "
+                                          "ORDER BY rowid LIMIT ?",(excess,))]
+        for identifier in ids:
+            db.execute("DELETE FROM records WHERE category='job' AND id=?",(identifier,))
+            db.execute('DELETE FROM worker_job_index WHERE id=?',(identifier,))
+        return len(ids)
 
     def _claim(self):
         with self.store.connect() as db:

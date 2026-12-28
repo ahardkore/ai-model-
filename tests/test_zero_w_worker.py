@@ -607,3 +607,33 @@ class InstallerZram(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ReceiptArchive(unittest.TestCase):
+    """A long-running board must keep accepting jobs; finished receipts are pruned."""
+
+    def test_full_archive_of_finished_jobs_prunes_and_keeps_accepting(self):
+        import time
+        from autonomy_store import Store
+        from worker_queue import WorkerQueue
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = Store(root)
+            for n in range(1000):
+                identifier = '%032x' % (n + 1)
+                store.put('job', identifier, dict(job_id=identifier, state='done', fingerprint='f%d' % n,
+                                                  result={'n': n}, updated=time.time()))
+            queue = WorkerQueue(root, lambda payload: {'ok': payload['n']})
+            self.addCleanup(queue.close)
+            new = '%032x' % 5000
+            self.assertEqual(queue.submit(new, {'n': 7})['state'], 'queued')
+            deadline = time.monotonic() + 5
+            while queue.status(new)['state'] != 'done' and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertEqual(queue.status(new)['result'], {'ok': 7})
+            with store.connect() as db:
+                finished = db.execute("SELECT count(*) FROM worker_job_index WHERE state IN ('done','failed')").fetchone()[0]
+            self.assertLessEqual(finished, 501)  # 500 kept, plus the job just accepted
+            # The newest receipt is kept; the oldest finished one is gone.
+            self.assertEqual(queue.status('%032x' % 1)['state'], 'not_found')
+            self.assertEqual(queue.status(new)['state'], 'done')

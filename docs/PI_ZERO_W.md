@@ -202,6 +202,10 @@ its last complete sentence, and the coordinator asks for no more than the worker
 Enrolment refuses a board whose full reply would take longer than the worker's time limit,
 unless you pass `--accept-slow`.
 
+The board keeps a receipt for each job so the coordinator can check its status. Once 500 or more
+finished receipts are kept, the oldest finished ones are removed automatically, so a board can run
+for months without filling up. Queued, running and unknown jobs are never removed.
+
 Joining by hand:
 
 A Zero W can also serve inference to your main Grove as an enrolled worker, using the

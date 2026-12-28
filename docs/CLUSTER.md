@@ -353,7 +353,10 @@ remain host-validation tasks even though local protocol/TLS tests pass.
 Open **Network** in the dashboard header (or expand **Network & workers** inside
 Activity). **Check registered workers** contacts only enrolled origins and reports
 reachable/busy/paused state, certificate/authentication/connection problems,
-available model tags, test-runner readiness, CPU count and memory. Checks are
+available model tags, test-runner readiness, CPU count and memory. On a Raspberry Pi the
+card also shows the board temperature (warm at 80 °C or above) and, per worker run, how many replies
+were ok or failed and how long the last one took. These reply figures reset when the worker restarts.
+Checks are
 manual, do not launch jobs, and remain available while owner pause is active.
 Results are time-stamped snapshots, not continuous health guarantees. Failed
 refreshes leave previous results explicitly labelled as potentially stale.

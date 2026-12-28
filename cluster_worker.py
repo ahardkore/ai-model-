@@ -15,6 +15,7 @@ import socket
 import sys
 from tempfile import TemporaryDirectory
 import threading
+import time
 
 from autonomy_control import checkpoint, read_control
 from code_workspace import CodeWorkspace, MAX_FILE, _parts
@@ -58,12 +59,39 @@ def validate_job(job, models):
     return job
 
 
+class ReplyStats:
+    """Counts and timing of inference replies, kept in memory for this worker run."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.ok = 0
+        self.failed = 0
+        self.last = None
+
+    def record(self, ok, seconds):
+        with self.lock:
+            if ok:
+                self.ok += 1
+            else:
+                self.failed += 1
+            self.last = dict(ok=bool(ok), seconds=round(max(0.0, seconds), 2), at=time.time())
+
+    def snapshot(self):
+        with self.lock:
+            result = dict(replies_ok=self.ok, replies_failed=self.failed)
+            if self.last is not None:
+                result.update(last_reply_ok=self.last['ok'], last_reply_seconds=self.last['seconds'],
+                              last_reply_at=self.last['at'])
+            return result
+
+
 class Worker:
     def __init__(self, root, models=(), inference=None, tests=None, tests_enabled=True, backend='ollama'):
         self.root=Path(root).resolve()
         self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.models=tuple(models)
         self.slot=threading.Lock()
+        self.replies=ReplyStats()
         self.inference=inference
         self.tests=tests
         self.tests_enabled=tests_enabled
@@ -85,7 +113,7 @@ class Worker:
                     paused=read_control(self.root)['paused'],
                     jobs=['tests','inference'] if self.tests_enabled else ['inference'],
                     durable_jobs=True, queue=self.queue.health(), administration=False, runtime=self.backend,
-                    max_output=self.max_output)
+                    max_output=self.max_output, recent_replies=self.replies.snapshot())
 
     def execute(self, job):
         validate_job(job,self.models)
@@ -104,7 +132,13 @@ class Worker:
                     call=self.inference
                 from cluster_history import native_policy
                 recent=job.get('recent',[])
-                answer=call(job['model'],job['question'],native_policy(job['policy'],recent),recent,4096,max_tokens=job.get('max_tokens',2048))
+                started=time.monotonic()
+                try:
+                    answer=call(job['model'],job['question'],native_policy(job['policy'],recent),recent,4096,max_tokens=job.get('max_tokens',2048))
+                except Exception:
+                    self.replies.record(False,time.monotonic()-started)
+                    raise
+                self.replies.record(True,time.monotonic()-started)
                 return dict(content=answer)
             with TemporaryDirectory(prefix='job-',dir=self.root) as folder:
                 root=Path(folder)

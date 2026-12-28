@@ -42,6 +42,29 @@ def scan(cidr,port=8091):
     finally:_gate.release()
 
 
+def public_health(caps):
+    """Temperature and recent-reply figures from a worker, validated; anything else is dropped."""
+    def number(value, low, high):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        return value if low <= value <= high else None
+    host = caps.get('host') if isinstance(caps.get('host'), dict) else {}
+    replies = caps.get('recent_replies') if isinstance(caps.get('recent_replies'), dict) else {}
+    clean = {}
+    for key, high in (('replies_ok', 10**9), ('replies_failed', 10**9)):
+        value = number(replies.get(key), 0, high)
+        if value is not None:
+            clean[key] = int(value)
+    if isinstance(replies.get('last_reply_ok'), bool):
+        clean['last_reply_ok'] = replies['last_reply_ok']
+    for key, high in (('last_reply_seconds', 3600), ('last_reply_at', 4e10)):
+        value = number(replies.get(key), 0, high)
+        if value is not None:
+            clean[key] = value
+    return dict(temperature_c=number(host.get('temperature_c'), -40, 125),
+                recent_replies=clean if 'replies_ok' in clean else {})
+
+
 def check(root):
     from cluster_client import Cluster, WorkerConnectionError
     root=Path(root)
@@ -64,7 +87,8 @@ def check(root):
                               queue_degraded=isinstance(caps.get('queue'),dict) and caps['queue'].get('degraded') is True,
                               models=[tag[:200] for tag in caps.get('models',[])[:20] if isinstance(tag,str)] if isinstance(caps.get('models'),list) else [],
                               host={key:value for key,value in host.items() if key in
-                                    ('cpus','memory_total_bytes','memory_available_bytes','load_average','disk_free_bytes')})
+                                    ('cpus','memory_total_bytes','memory_available_bytes','load_average','disk_free_bytes')},
+                              **public_health(caps))
             except WorkerConnectionError as error:
                 result.update(state='offline',problem=error.code,message=str(error))
             except (ValueError,TypeError,AttributeError):

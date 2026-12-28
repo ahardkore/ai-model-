@@ -358,6 +358,12 @@
           if (worker.queue_degraded) card.append(make("p", "Queue state is degraded. Inspect worker storage and local service status."));
           card.append(make("p", `Tests: ${worker.tests ? "available" : "not configured/ready"} · CPUs: ${Number.isInteger(worker.host?.cpus) ? worker.host.cpus : "Unknown"}`));
           card.append(make("p", `RAM available: ${mib(worker.host?.memory_available_bytes)} / total: ${mib(worker.host?.memory_total_bytes)}`));
+          const warm = typeof worker.temperature_c === "number" && worker.temperature_c >= 80;
+          card.append(make("p", `Temperature: ${typeof worker.temperature_c === "number" ? worker.temperature_c.toFixed(1) + " °C" : "Unknown"}${warm ? " · running warm; check cooling" : ""}`));
+          if (worker.recent_replies && Number.isInteger(worker.recent_replies.replies_ok)) {
+            const last = typeof worker.recent_replies.last_reply_seconds === "number" ? ` · last ${worker.recent_replies.last_reply_seconds} s (${worker.recent_replies.last_reply_ok ? "ok" : "failed"})` : "";
+            card.append(make("p", `Replies: ${worker.recent_replies.replies_ok} ok, ${worker.recent_replies.replies_failed || 0} failed${last}`));
+          }
           card.append(make("p", "Models: " + (Array.isArray(worker.models) && worker.models.length ? worker.models.filter(x => typeof x === "string").join(", ") : "None advertised")));
         }
         $("registeredWorkers").append(card);

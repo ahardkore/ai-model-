@@ -733,3 +733,62 @@ class GuidedSetupSteps(unittest.TestCase):
         _, _, printed = self._run(['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'yes', 'no'])
         self.assertTrue(any('cluster_setup.py join /tmp/pi-zero.enrollment.json' in line for line in printed))
 
+
+
+class BoardHealth(unittest.TestCase):
+    """What the coordinator shows about a board: temperature and recent replies."""
+
+    def test_board_temperature_reads_millidegrees_and_rejects_bad_values(self):
+        from pi_zero import board_temperature
+        with TemporaryDirectory() as tmp:
+            good = Path(tmp) / 'temp'
+            good.write_text('52300\n')
+            self.assertEqual(board_temperature(good), 52.3)
+            good.write_text('abc')
+            self.assertIsNone(board_temperature(good))
+            good.write_text('999000')
+            self.assertIsNone(board_temperature(good))
+            self.assertIsNone(board_temperature(Path(tmp) / 'missing'))
+
+    def test_worker_counts_replies_and_timing_but_not_busy_rejections(self):
+        import cluster_worker
+        with TemporaryDirectory() as tmp:
+            outcomes = iter(['answer', RuntimeError('decoder stopped')])
+            def inference(*args, **kwargs):
+                value = next(outcomes)
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            worker = cluster_worker.Worker(Path(tmp) / 'state', ['Grove-Micro-v0.4'],
+                                           inference=inference, tests_enabled=False, backend='native')
+            job = dict(kind='inference', model='Grove-Micro-v0.4', question='hi', policy='')
+            self.assertEqual(worker.execute(job), {'content': 'answer'})
+            with self.assertRaises(RuntimeError):
+                worker.execute(job)
+            self.assertTrue(worker.slot.acquire(blocking=False))
+            try:
+                with self.assertRaisesRegex(ValueError, 'busy'):
+                    worker.execute(job)
+            finally:
+                worker.slot.release()
+            stats = worker.replies.snapshot()
+            self.assertEqual((stats['replies_ok'], stats['replies_failed']), (1, 1))
+            self.assertIs(stats['last_reply_ok'], False)
+            self.assertGreaterEqual(stats['last_reply_seconds'], 0)
+            self.assertIn('last_reply_at', stats)
+
+    def test_coordinator_keeps_only_well_formed_health_fields(self):
+        from network_workers import public_health
+        caps = dict(host=dict(temperature_c=55.5),
+                    recent_replies=dict(replies_ok=3, replies_failed=1, last_reply_ok=True,
+                                        last_reply_seconds=4.2, last_reply_at=1.0, junk='<script>'))
+        clean = public_health(caps)
+        self.assertEqual(clean['temperature_c'], 55.5)
+        self.assertEqual(clean['recent_replies'],
+                         dict(replies_ok=3, replies_failed=1, last_reply_ok=True,
+                              last_reply_seconds=4.2, last_reply_at=1.0))
+        hostile = public_health(dict(host=dict(temperature_c=True),
+                                     recent_replies=dict(replies_ok='3', last_reply_seconds=-5)))
+        self.assertIsNone(hostile['temperature_c'])
+        self.assertEqual(hostile['recent_replies'], {})
+        self.assertIsNone(public_health({})['temperature_c'])

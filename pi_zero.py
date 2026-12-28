@@ -32,6 +32,7 @@ from functools import lru_cache
 from pathlib import Path
 
 PROFILE_ENV = 'GROVE_PROFILE'
+TEMPERATURE_FILE = '/sys/class/thermal/thermal_zone0/temp'
 ZERO_VALUE = 'zero'
 ZERO_ALIASES = ('zero', 'zero-w', 'zero_w', 'pi-zero-w')
 
@@ -116,6 +117,15 @@ def is_zero_w(board=None, arch=None):
     # from containers that still report the board, but reject aarch64.
     machine = arch if arch is not None else platform.machine()
     return machine != 'aarch64'
+
+
+def board_temperature(path=TEMPERATURE_FILE):
+    """SoC temperature in degrees Celsius, or None where the board does not report it."""
+    try:
+        value = int(Path(path).read_text().strip()) / 1000
+    except (OSError, ValueError):
+        return None
+    return round(value, 1) if -40 <= value <= 125 else None
 
 
 def enabled():

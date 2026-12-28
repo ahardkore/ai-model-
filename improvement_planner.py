@@ -51,8 +51,9 @@ def host_profile(root):
         load = None
     disk = shutil.disk_usage(root)
     capacity = memory_capacity(memory.get('MemTotal'), memory.get('MemAvailable'))
+    from pi_zero import board_temperature
     return dict(cpus=available_cpus(), **capacity, load_average=load,
-                disk_free_bytes=disk.free, disk_total_bytes=disk.total,
+                disk_free_bytes=disk.free, disk_total_bytes=disk.total, temperature_c=board_temperature(),
                 docker_installed=shutil.which('docker') is not None,
                 note='Snapshot only; visible cgroup limits are included when readable; memory/load can change during inference.')
 

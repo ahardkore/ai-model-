@@ -8,7 +8,8 @@ packs08 = DeferredModule("packs08")
 import json
 import os
 from cpu_policy import configure_cpu_threads
-configure_cpu_threads()  # Before assistant.py imports NumPy; also applies the Pi Zero W profile.
+configure_cpu_threads()  # Before assistant.py imports NumPy; applies the resource profiles.
+import low_power
 import pi_zero
 import threading
 import socket
@@ -83,6 +84,11 @@ def http_slots():
         return pi_zero.profile()['http_slots']
 
 
+def autonomy_enabled():
+    """Idle autonomy needs a spare core and the operator's permission."""
+    return not pi_zero.enabled() and low_power.autonomy_allowed()
+
+
 def status():
     data = report()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
@@ -114,13 +120,41 @@ BODY_TIMEOUT = 120  # Total body-read deadline, including a slow but active clie
 class BoundedHTTPServer(ThreadingMixIn, HTTPServer):
     # Limit idle/slow connections; application state is serialized separately.
     daemon_threads = True
+    # How long a new connection may wait for a free handler slot. A slow model
+    # answer holds its slot for its whole duration, so a burst of status polls
+    # and asset loads can briefly exhaust the budget on a small machine.
+    slot_wait = 5.0
     def __init__(self, *args, **kwargs):
         self.slots = threading.BoundedSemaphore(http_slots())
         super().__init__(*args, **kwargs)
 
-    def process_request(self, request, client_address):
-        if not self.slots.acquire(blocking=False):
+    def reject_busy(self, request):
+        """Answer 503 instead of resetting the connection.
+
+        Dropping the socket surfaced as a failed page load or a network error
+        in the browser, which looks like Grove crashed. A JSON 503 with
+        Retry-After is retryable and says what happened.
+        """
+        body = b'{"error":"Grove is busy; try again shortly","code":"busy","retry":true}'
+        try:
+            request.sendall(b'HTTP/1.0 503 Service Unavailable\r\n'
+                            b'Content-Type: application/json\r\n'
+                            b'Cache-Control: no-store\r\n'
+                            b'Retry-After: 2\r\n'
+                            b'Content-Length: ' + str(len(body)).encode() + b'\r\n'
+                            b'Connection: close\r\n\r\n' + body)
+        except OSError:
+            pass  # A client that already left needs no reply.
+        finally:
             self.shutdown_request(request)
+
+    def process_request(self, request, client_address):
+        try:
+            acquired = self.slots.acquire(blocking=True, timeout=self.slot_wait)
+        except TypeError:  # A stand-in without timeout support (tests, old runtimes).
+            acquired = self.slots.acquire(blocking=False)
+        if not acquired:
+            self.reject_busy(request)
             return
         try:
             super().process_request(request, client_address)
@@ -675,6 +709,12 @@ if __name__ == '__main__':
     preview_token = os.environ.get('GROVE_PREVIEW_TOKEN', '')
     if args.preview and not preview_token:
         parser.error('--preview requires GROVE_PREVIEW_TOKEN; use a strong random password and HTTPS')
+    if not args.preview:
+        # One line in the console (the Windows launcher keeps it open) rather
+        # than silently tuning a machine the operator did not ask to tune.
+        hint = low_power.suggestion()
+        if hint:
+            print(hint, flush=True)
     cfg = json.loads(Path('settings.json').read_text())
     ensure_default_profiles(cfg)
     if args.preview:
@@ -715,7 +755,7 @@ if __name__ == '__main__':
     bot = Assistant(cfg, 'preview.db' if args.preview else 'assistant.db')
     from model_lifecycle import idle_seconds, start_reaper
     stop_reaper = start_reaper(bot, assistant_lock, idle_seconds())
-    idle_runtime_enabled = not args.preview and not pi_zero.enabled()
+    idle_runtime_enabled = not args.preview and autonomy_enabled()
     idle_stop = idle_thread = None
     if idle_runtime_enabled:
         from idle_autonomy import start

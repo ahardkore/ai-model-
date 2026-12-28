@@ -20,6 +20,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 using namespace std;
 using Vec = vector<float>;
 extern "C" void project(const float*,const int8_t*,float*,size_t,size_t,size_t,float);
@@ -189,6 +192,16 @@ int main(int argc,char** argv) try {
     int count=argc>3?stoi(argv[3]):120;
     float temp=argc>4?stof(argv[4]):0;
     if(count<0 || !isfinite(temp) || temp<0) throw runtime_error("Invalid decoding settings");
+#ifdef _OPENMP
+    // The owner's thread budget (GROVE_INFERENCE_THREADS, applied by
+    // cpu_policy/pi_zero/low_power) also bounds the native decoder. Without a
+    // value the OpenMP default applies. Thread count cannot change the output:
+    // every output element is accumulated by exactly one thread.
+    if(const char* budget=getenv("GROVE_INFERENCE_THREADS")){
+        int value=atoi(budget);
+        if(value>=1 && value<=64) omp_set_num_threads(std::min(value,omp_get_max_threads()));
+    }
+#endif
     Reader r(argv[1]);
     string version=r.text(8);
     bool compact=version=="GROVEC04";

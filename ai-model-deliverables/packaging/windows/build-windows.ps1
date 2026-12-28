@@ -86,8 +86,11 @@ try {
 # 4. Settings template, placed where the app reads it (app\settings.json). Installed only if missing.
 Copy-Item "$here\settings.template.json" "$staging\settings.json"
 
-# 5. Launcher: start the console and open it in the browser.
+# 5. Launchers: start the console, start it with the low-power profile, or
+# run the resource report. Each is a plain .cmd next to the bundled Python.
 Copy-Item "$here\Grove.cmd" "$staging\Grove.cmd"
+Copy-Item "$here\Grove (low power).cmd" "$staging\Grove (low power).cmd"
+Copy-Item "$here\Grove doctor.cmd" "$staging\Grove doctor.cmd"
 
 # 6. Compile the installer.
 & $Iscc "/DAppVersion=$Version" "/DStaging=$staging" (Join-Path $here 'grove.iss')

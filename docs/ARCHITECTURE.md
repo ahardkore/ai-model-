@@ -260,9 +260,23 @@ zero-MiB budget without invalid graph/bar arithmetic. Swap is excluded.
 root-mounted cgroup v1/v2 CPU quotas. Detection is conservative, not a complete
 cgroup hierarchy resolver. `inference_threads()` defaults to at most two threads,
 leaving one CPU for other work where possible; `GROVE_INFERENCE_THREADS` permits
-a bounded override. GGUF and Ollama chat use it, while native OpenMP and NumPy
-respect the existing operator-overridable numerical thread defaults. Headless
+a bounded override. GGUF, Ollama and the native decoder (`grove.cpp` reads
+`GROVE_INFERENCE_THREADS` into `omp_set_num_threads` on OpenMP builds) use it,
+while NumPy respects the existing operator-overridable numerical thread
+defaults. Each output element is still accumulated by one thread, so a thread
+budget cannot change decoded bytes. Headless
 voice now applies those defaults before importing the assistant as well.
+
+`low_power.py` is the opt-in laptop/convertible profile (`GROVE_PROFILE=laptop`).
+It is deliberately *not* restrictive like `pi_zero`: it only supplies env
+defaults (`setdefault`, so operator values win) for one decoding thread, single
+BLAS/OpenMP threads, idle model release after 300 seconds, no retained speech
+model and no idle autonomy jobs. `configure_cpu_threads()` applies it before any
+numerical import, `hardware.report()` echoes the resolved values in `/status`,
+and `inference_threads()` uses one thread as the profile default. `grove_doctor.py`
+resolves the same values without mutating its own environment, so a report
+matches what the server would do. Neither path blocks a feature, and neither
+changes weights, conversations or job records.
 
 Managed Ollama defaults to one parallel request and one loaded model; existing
 operator environment settings and external service configuration are untouched.
@@ -282,6 +296,14 @@ and lineage, and sampled logs are labeled. Context and response-only masks remai
 honored. The budget changes the loss estimate and can change early stopping; it
 is not advertised as preserving the full-holdout score or proving model accuracy.
 `benchmark_low_cpu.py` measures only this synthetic validation work.
+
+`cpu_policy.lower_background_priority()` maps `GROVE_BACKGROUND_NICE` onto the
+POSIX `nice` increment and, where `os.nice` does not exist (Windows), onto the
+`BELOW_NORMAL`/`IDLE` priority classes via `SetPriorityClass`. Before this,
+background workers ran at normal priority on Windows. Priority is a hint: a job
+can still occupy an otherwise idle core. The idle scheduler also spawns its
+child with the Windows below-normal creation flag, and a saturated HTTP handler
+budget now replies `503` with `Retry-After` rather than closing the socket.
 
 `tests/test_low_cpu.py` exercises quota/thread overrides, managed runtime limits,
 model cache behavior and validation forward-call bounds. Browser clock tests

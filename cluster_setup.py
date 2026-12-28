@@ -157,10 +157,11 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend
             # Same caps as the Zero W dashboard, so the board's SSH and SD card keep headroom.
             extra='Environment="GROVE_PROFILE=zero"\nMemoryHigh=320M\nMemoryMax=384M\n'
         service=('[Unit]\nDescription=Grove enrolled worker '+worker_id+'\n'
+                 'StartLimitIntervalSec=600\nStartLimitBurst=5\n'
                  '[Service]\nType=simple\nUMask=0077\nNice=10\n'
                  'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'+extra+
                  'ExecStart='+' '.join(quote(value) for value in args)+'\n'
-                 'Restart=on-failure\nRestartSec=10\n[Install]\nWantedBy=default.target\n')
+                 'Restart=on-failure\nRestartSec=10\nRestartPreventExitStatus=78\n[Install]\nWantedBy=default.target\n')
         unit='grove-worker-'+worker_id+'.service'
         private_text(directory/unit,service)
         if enable:

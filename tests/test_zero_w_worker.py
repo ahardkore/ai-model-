@@ -626,7 +626,8 @@ class ReceiptArchive(unittest.TestCase):
             queue = WorkerQueue(root, lambda payload: {'ok': payload['n']})
             self.addCleanup(queue.close)
             new = '%032x' % 5000
-            self.assertEqual(queue.submit(new, {'n': 7})['state'], 'queued')
+            # The worker thread may finish the job before submit() returns.
+            self.assertIn(queue.submit(new, {'n': 7})['state'], ('queued', 'done'))
             deadline = time.monotonic() + 5
             while queue.status(new)['state'] != 'done' and time.monotonic() < deadline:
                 time.sleep(0.02)
@@ -637,3 +638,42 @@ class ReceiptArchive(unittest.TestCase):
             # The newest receipt is kept; the oldest finished one is gone.
             self.assertEqual(queue.status('%032x' % 1)['state'], 'not_found')
             self.assertEqual(queue.status(new)['state'], 'done')
+
+
+class RestartPolicy(unittest.TestCase):
+    """A configuration problem must stop the service, not restart it forever."""
+
+    @unittest.skipIf((Path(__file__).resolve().parents[1] / 'grove').exists(),
+                     'a built decoder is present; the missing-decoder path is not reachable')
+    def test_missing_decoder_exits_with_the_configuration_code(self):
+        import subprocess, sys
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as tmp:
+            models = Path(tmp) / 'models'
+            models.mkdir()
+            env = dict(os.environ, GROVE_WORKER_TOKEN='x' * 40)
+            result = subprocess.run(
+                [sys.executable, str(root / 'cluster_worker.py'), '--backend', 'native',
+                 '--model', 'Grove-Micro-v0.4', '--models-dir', str(models),
+                 '--state', str(Path(tmp) / 'state'), '--port', '0'],
+                capture_output=True, text=True, timeout=60, env=env, cwd=str(root))
+        self.assertEqual(result.returncode, 78, result.stderr)
+        self.assertIn('native decoder', result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+
+    def test_generated_worker_unit_stops_on_configuration_error_and_rate_limits(self):
+        import shutil
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / 'home'
+            models = Path(tmp) / 'models'
+            models.mkdir()
+            (models / 'Grove-Micro-v0.4.grove').write_bytes(b'x' * 16)
+            if shutil.which('openssl') is None:
+                self.skipTest('OpenSSL is needed for enrolment certificates')
+            setup_worker('pi-zero', '127.0.0.1', 8091, home, ['Grove-Micro-v0.4'],
+                         enable=False, backend='native', models_dir=models)
+            unit = (home / '.config/systemd/user/grove-worker-pi-zero.service').read_text()
+        self.assertIn('RestartPreventExitStatus=78', unit)
+        self.assertIn('StartLimitBurst=', unit)
+        self.assertIn('StartLimitIntervalSec=', unit)
+        self.assertIn('Restart=on-failure', unit)

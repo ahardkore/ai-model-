@@ -252,6 +252,8 @@ if [ "$service" -eq 1 ]; then
 Description=Grove assistant dashboard (Pi Zero W profile)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 Type=simple

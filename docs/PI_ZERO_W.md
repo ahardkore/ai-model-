@@ -206,6 +206,12 @@ The board keeps a receipt for each job so the coordinator can check its status. 
 finished receipts are kept, the oldest finished ones are removed automatically, so a board can run
 for months without filling up. Queued, running and unknown jobs are never removed.
 
+If the worker cannot start because of its setup (for example the decoder is missing or a model
+is not in the models folder), it stops with exit status 78 and says why in its log, instead of
+restarting forever. After you fix the problem, run `systemctl --user reset-failed` and then
+`systemctl --user start grove-worker-<id>`. If it keeps failing for other reasons, systemd stops
+restarting it after five tries in ten minutes.
+
 Joining by hand:
 
 A Zero W can also serve inference to your main Grove as an enrolled worker, using the

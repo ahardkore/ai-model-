@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import ssl
 import socket
+import sys
 from tempfile import TemporaryDirectory
 import threading
 
@@ -217,6 +218,17 @@ class WorkerServer(ThreadingHTTPServer):
         finally:self.connections.release()
 
 
+# Exit status for a configuration problem (EX_CONFIG). Services list it in
+# RestartPreventExitStatus, so a board that cannot work is stopped and reported
+# instead of being restarted forever.
+EXIT_CONFIG=78
+
+
+def config_failure(message):
+    print('grove-worker: '+message,file=sys.stderr,flush=True)
+    sys.exit(EXIT_CONFIG)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bind',default='127.0.0.1')
@@ -244,12 +256,15 @@ def main():
         import pi_zero
         from worker_native import NativeInference, resolve, decoder_problem
         if not models:
-            parser.error('Native workers need at least one --model .grove tag')
+            config_failure('native workers need at least one --model .grove tag')
         problem=decoder_problem()
         if problem:
-            parser.error(problem)
+            config_failure(problem)
         pi_zero.configure()
-        found=resolve(models,args.models_dir)
+        try:
+            found=resolve(models,args.models_dir)
+        except ValueError as error:
+            config_failure(str(error))
         inference=NativeInference(found,idle_seconds=pi_zero.model_idle_seconds())
     # Native (Zero W) workers are inference-only even if --no-tests was not passed.
     worker=Worker(args.state,models,inference=inference,

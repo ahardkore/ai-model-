@@ -72,24 +72,56 @@ def speed_verdict(seconds, characters=8):
     return 'too_slow', full
 
 
+PROBE_QUESTION = 'What is a grove?'
+PROBE_CHARACTERS = 64
+
+
+def answers_well(reply):
+    """A real answer: at least 12 letters in at least 3 words.
+
+    This rejects empty, symbol-only and one-word noise (a model that produces nothing
+    useful is not worth a worker). It cannot judge whether an answer is correct.
+    """
+    words = re.findall(r'[A-Za-z]+', reply or '')
+    return len(words) >= 3 and sum(len(word) for word in words) >= 12
+
+
+def probe(path, executable=None, characters=PROBE_CHARACTERS):
+    """Ask one real question through the chat path. Returns (seconds, reply).
+
+    Uses NativeInference, so the prompt, the reply trimming and the decoder are the
+    ones a chat job uses. The time includes loading the model, which is conservative.
+    """
+    engine = NativeInference({'probe': path}, executable=executable)
+    try:
+        started = time.monotonic()
+        reply = engine('probe', PROBE_QUESTION, '', [], max_tokens=characters)
+        return time.monotonic() - started, reply
+    finally:
+        engine.close()
+
+
 def choose_model(tags, directory, measure=None):
     """Pick the best model this board can answer in time, by measuring each candidate.
 
     Candidates are tried in preference order (PREFERRED first, then the rest). The first
     one that is not too slow wins. A candidate whose check fails is skipped. If none is
     usable, the fastest measured one is returned with band 'too_slow', so the owner can
-    decide. Returns dict(tag, seconds, band, full) or None when nothing could be measured.
+    decide. A model whose reply is not a real answer (see answers_well) is skipped.
+    Returns dict(tag, seconds, band, full, reply) or None when nothing could be measured.
     """
-    measure = measure or self_test
+    measure = measure or probe
     ordered = [tag for tag in PREFERRED if tag in tags] + [tag for tag in tags if tag not in PREFERRED]
     measured = []
     for tag in ordered:
         try:
-            seconds = measure(Path(directory) / (tag + '.grove'))
+            seconds, reply = measure(Path(directory) / (tag + '.grove'))
         except Exception:
             continue
-        band, full = speed_verdict(seconds)
-        choice = dict(tag=tag, seconds=seconds, band=band, full=full)
+        if not answers_well(reply):
+            continue
+        band, full = speed_verdict(seconds, characters=PROBE_CHARACTERS)
+        choice = dict(tag=tag, seconds=seconds, band=band, full=full, reply=reply)
         if band != 'too_slow':
             return choice
         measured.append(choice)

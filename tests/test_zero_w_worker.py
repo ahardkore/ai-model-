@@ -804,32 +804,59 @@ class ModelChoice(unittest.TestCase):
         for tag in ('Grove-Lite-Q4-v0.4', 'Grove-Micro-v0.4', 'Grove-Nano-v0.4'):
             (self.root / (tag + '.grove')).write_bytes(b'x' * 16)
 
-    def measure(self, seconds_by_tag):
+    GOOD = 'A grove is a small group of trees.'
+
+    def measure(self, seconds_by_tag, replies=None):
+        replies = replies or {}
         def measure(path):
             value = seconds_by_tag[path.stem]
             if isinstance(value, Exception):
                 raise value
-            return value
+            return value, replies.get(path.stem, self.GOOD)
         return measure
+
+    def test_a_fast_model_that_gives_noise_is_skipped(self):
+        from worker_native import choose_model
+        # Nano is the fastest, but its reply is noise; Micro answers in time and is chosen.
+        choice = choose_model(['Grove-Micro-v0.4', 'Grove-Nano-v0.4'], self.root,
+                              self.measure({'Grove-Micro-v0.4': 40, 'Grove-Nano-v0.4': 8},
+                                           {'Grove-Nano-v0.4': 'niry'}))
+        self.assertEqual(choice['tag'], 'Grove-Micro-v0.4')
+
+    def test_no_model_with_a_real_answer_returns_none(self):
+        from worker_native import choose_model
+        self.assertIsNone(choose_model(['Grove-Micro-v0.4'], self.root,
+                                       self.measure({'Grove-Micro-v0.4': 1}, {'Grove-Micro-v0.4': 'A ue.'})))
+
+    def test_answers_well_needs_real_words(self):
+        from worker_native import answers_well
+        self.assertTrue(answers_well('A sequence of characters.'))
+        self.assertTrue(answers_well('A unit of potential difference.'))
+        self.assertFalse(answers_well('A ue.'))
+        self.assertFalse(answers_well('niry'))
+        self.assertFalse(answers_well('An'))
+        self.assertFalse(answers_well('1234 5678 9012'))
+        self.assertFalse(answers_well(''))
+        self.assertFalse(answers_well(None))
 
     def test_prefers_the_best_model_that_answers_in_time(self):
         from worker_native import choose_model
-        # 8 characters in 10 s is about 320 s per full reply: too slow, so Micro is chosen.
+        # 64 characters in 80 s is about 320 s per full reply: too slow, so Micro is chosen.
         choice = choose_model(['Grove-Lite-Q4-v0.4', 'Grove-Micro-v0.4', 'Grove-Nano-v0.4'], self.root,
-                              self.measure({'Grove-Lite-Q4-v0.4': 10, 'Grove-Micro-v0.4': 5, 'Grove-Nano-v0.4': 1}))
+                              self.measure({'Grove-Lite-Q4-v0.4': 80, 'Grove-Micro-v0.4': 40, 'Grove-Nano-v0.4': 8}))
         self.assertEqual(choice['tag'], 'Grove-Micro-v0.4')
         self.assertEqual(choice['band'], 'slow')
 
     def test_a_model_that_fails_its_check_is_skipped(self):
         from worker_native import choose_model
         choice = choose_model(['Grove-Lite-Q4-v0.4', 'Grove-Nano-v0.4'], self.root,
-                              self.measure({'Grove-Lite-Q4-v0.4': RuntimeError('broken'), 'Grove-Nano-v0.4': 1}))
+                              self.measure({'Grove-Lite-Q4-v0.4': RuntimeError('broken'), 'Grove-Nano-v0.4': 8}))
         self.assertEqual(choice['tag'], 'Grove-Nano-v0.4')
 
     def test_when_nothing_fits_the_fastest_is_reported_as_too_slow(self):
         from worker_native import choose_model
         choice = choose_model(['Grove-Lite-Q4-v0.4', 'Grove-Micro-v0.4'], self.root,
-                              self.measure({'Grove-Lite-Q4-v0.4': 40, 'Grove-Micro-v0.4': 20}))
+                              self.measure({'Grove-Lite-Q4-v0.4': 320, 'Grove-Micro-v0.4': 160}))
         self.assertEqual(choice['tag'], 'Grove-Micro-v0.4')
         self.assertEqual(choice['band'], 'too_slow')
 
@@ -845,12 +872,15 @@ class ModelDefaultInWizard(unittest.TestCase):
         from cluster_setup import wizard
         def timed(path):
             # Lite-Q4 is too slow on this board; Micro answers within the limit.
-            return {'Grove-Lite-Q4-v0.4': 10.0, 'Grove-Micro-v0.4': 5.0}.get(path.stem, 1.0)
+            seconds = {'Grove-Lite-Q4-v0.4': 80.0, 'Grove-Micro-v0.4': 40.0}.get(path.stem, 8.0)
+            return seconds, 'A grove is a small group of trees.'
+
         answers = ['worker', 'pi-zero', 'pi-zero.local', '', 'yes', 'no']
         printed = []
         with patch('cluster_setup.native_problem', return_value=''), \
              patch('pi_zero.is_zero_w', return_value=True), \
-             patch('worker_native.self_test', side_effect=timed), \
+             patch('worker_native.probe', side_effect=timed), \
+             patch('worker_native.self_test', return_value=0.5), \
              patch('worker_native.resolve', return_value={}), \
              patch('builtins.input', side_effect=answers), \
              patch('builtins.print', side_effect=lambda *a, **k: printed.append(' '.join(map(str, a)))), \

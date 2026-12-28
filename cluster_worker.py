@@ -67,6 +67,7 @@ class Worker:
         self.tests=tests
         self.tests_enabled=tests_enabled
         self.backend=backend
+        self.max_output=getattr(inference,'max_output',None)
         from worker_queue import WorkerQueue
         self.queue=WorkerQueue(self.root, self.execute)
         self.certificate=None
@@ -82,7 +83,8 @@ class Worker:
                     chat_history=True, tests=tests, busy=self.slot.locked(),
                     paused=read_control(self.root)['paused'],
                     jobs=['tests','inference'] if self.tests_enabled else ['inference'],
-                    durable_jobs=True, queue=self.queue.health(), administration=False, runtime=self.backend)
+                    durable_jobs=True, queue=self.queue.health(), administration=False, runtime=self.backend,
+                    max_output=self.max_output)
 
     def execute(self, job):
         validate_job(job,self.models)

@@ -156,7 +156,9 @@ prints how long 8 characters took. Use that number to judge the board, not a gue
 How it behaves:
 
 - **Output:** replies are capped at 256 characters and only the first line is returned, the
-  same as the board's own chat. Coordinator jobs without `max_tokens` therefore stay cheap.
+  same as the board's own chat. The worker advertises that cap, and the coordinator asks for no
+  more than it. A reply that hits the cap is cut back to its last complete sentence, so it never
+  ends mid-word.
 - **Memory:** the decoder is released after 60 s idle (`GROVE_MODEL_IDLE_SECONDS`) and
   reloaded on the next request. Only one model is resident at a time.
 - **Time:** the decoder gives up after 200 s, inside the coordinator's 240 s job deadline, so

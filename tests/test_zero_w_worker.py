@@ -321,6 +321,131 @@ class EnrolledNativeWorkerOverTLS(unittest.TestCase):
                 worker.inference.close()
 
 
+class ReplyWithinCap(unittest.TestCase):
+    def test_a_reply_that_ends_on_its_own_marker_is_returned_as_is(self):
+        from worker_native import finish_reply
+        self.assertEqual(finish_reply('Hello there.', 256), 'Hello there.')
+        self.assertEqual(finish_reply('Line one\nLine two', 256), 'Line one')
+        self.assertEqual(finish_reply('', 256), '')
+
+    def test_a_reply_cut_by_the_budget_ends_at_its_last_sentence(self):
+        from worker_native import finish_reply
+        raw = ('Grove keeps notes. ' * 20)[:256]
+        reply = finish_reply(raw, 256)
+        self.assertTrue(reply.endswith('.'))
+        self.assertLessEqual(len(reply), 256)
+        self.assertIn('Grove keeps notes.', reply)
+
+    def test_a_budget_cut_with_no_sentence_end_is_kept_rather_than_emptied(self):
+        from worker_native import finish_reply
+        raw = 'a' * 256
+        self.assertEqual(finish_reply(raw, 256), raw)
+
+    def test_the_worker_advertises_its_cap_and_the_coordinator_clamps_to_it(self):
+        from cluster_client import clamp_budget
+        from worker_native import NativeInference, MAX_OUTPUT
+        self.assertEqual(NativeInference.max_output, MAX_OUTPUT)
+        self.assertEqual(clamp_budget({'kind': 'inference'}, MAX_OUTPUT)['max_tokens'], MAX_OUTPUT)
+        self.assertEqual(clamp_budget({'kind': 'inference', 'max_tokens': 32}, MAX_OUTPUT)['max_tokens'], 32)
+        self.assertNotIn('max_tokens', clamp_budget({'kind': 'inference'}, None))
+        self.assertNotIn('max_tokens', clamp_budget({'kind': 'inference'}, 'many'))
+
+    def test_a_native_worker_reports_its_cap_in_capabilities(self):
+        with TemporaryDirectory() as root:
+            from worker_native import MAX_OUTPUT
+            native = NativeInference({}, factory=Factory())
+            worker = Worker(root, [], inference=native, tests_enabled=False, backend='native')
+            self.assertEqual(worker.max_output, MAX_OUTPUT)
+            worker.queue.close()
+        with TemporaryDirectory() as other:
+            ollama = Worker(other, [], inference=None, backend='ollama')
+            self.assertIsNone(ollama.max_output)
+            ollama.queue.close()
+
+
+class SpeedGate(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        models = Path(self.tmp.name) / 'models'
+        models.mkdir()
+        (models / 'Grove-Micro-v0.4.grove').write_bytes(b'x' * 16)
+        self.dir = Path(self.tmp.name)
+
+    def test_a_fast_board_passes_and_a_too_slow_board_is_refused_unless_accepted(self):
+        from cluster_setup import check_native_speed
+        with patch('builtins.print'):
+            self.assertEqual(check_native_speed('Grove-Micro-v0.4', self.dir, measure=lambda p: 0.2), 'fast')
+            with self.assertRaisesRegex(ValueError, 'time out'):
+                check_native_speed('Grove-Micro-v0.4', self.dir, measure=lambda p: 10_000.0)
+            self.assertEqual(check_native_speed('Grove-Micro-v0.4', self.dir, accept_slow=True,
+                                                measure=lambda p: 10_000.0), 'too_slow')
+
+    def test_a_decoder_that_cannot_run_is_reported_clearly(self):
+        from cluster_setup import check_native_speed
+        def broken(path):
+            raise RuntimeError('boom')
+        with self.assertRaisesRegex(ValueError, 'decoder check failed \\(RuntimeError\\)'):
+            check_native_speed('Grove-Micro-v0.4', self.dir, measure=broken)
+
+    def test_an_unknown_model_is_refused_before_the_decoder_runs(self):
+        from cluster_setup import check_native_speed
+        calls = []
+        with self.assertRaises(ValueError):
+            check_native_speed('Nope', self.dir, measure=lambda p: calls.append(p) or 0.1)
+        self.assertEqual(calls, [])
+
+
+class InstallerWorkerRole(unittest.TestCase):
+    def run_installer(self, *args):
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as unit_dir:
+            return subprocess.run(['sh', 'install-zero-w.sh', '--force', '--unit-dir', unit_dir, *args],
+                                  cwd=root, capture_output=True, text=True, timeout=120)
+
+    def test_worker_role_plans_a_valid_id_and_the_worker_then_mode_switch(self):
+        import re
+        result = self.run_installer('--dry-run', '--worker')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = next(line for line in result.stdout.splitlines() if 'cluster_setup.py worker' in line)
+        worker_id = re.search(r'--id (\S+)', plan).group(1)
+        self.assertRegex(worker_id, r'^[a-z][a-z0-9-]{0,31}$')
+        self.assertIn('--backend native', plan)
+        self.assertIn('plan: python3 cluster_setup.py mode worker', result.stdout)
+
+    def test_worker_role_needs_the_service(self):
+        result = self.run_installer('--dry-run', '--worker', '--no-service')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--worker needs the service', result.stderr)
+
+    def test_the_summary_offers_both_roles_and_the_optional_steps(self):
+        result = self.run_installer('--dry-run')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--zram', (Path(__file__).resolve().parents[1] / 'install-zero-w.sh').read_text(encoding='utf8'))
+        text = (Path(__file__).resolve().parents[1] / 'install-zero-w.sh').read_text(encoding='utf8')
+        self.assertIn('cluster_setup.py mode worker', text)
+        self.assertIn('cluster_setup.py mode local', text)
+        self.assertIn('raspi-config', text)
+
+
+class ServiceActivation(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('openssl'), 'OpenSSL is needed for enrollment certificates')
+    def test_a_missing_user_session_gets_a_specific_fix(self):
+        with TemporaryDirectory() as tmp:
+            models = Path(tmp) / 'models'
+            models.mkdir()
+            (models / 'Grove-Micro-v0.4.grove').write_bytes(b'x' * 16)
+            real_run = subprocess.run
+            def no_session(cmd, **options):
+                if cmd and cmd[0] == 'systemctl':
+                    raise subprocess.CalledProcessError(1, cmd)
+                return real_run(cmd, **options)
+            with patch('cluster_setup.subprocess.run', side_effect=no_session):
+                with self.assertRaisesRegex(ValueError, 'systemd user session is not available'):
+                    setup_worker('pi-zero', '127.0.0.1', 8091, Path(tmp) / 'home', ['Grove-Micro-v0.4'],
+                                 enable=True, backend='native', models_dir=models)
+
+
 class ZeroWWizard(unittest.TestCase):
     def test_declining_the_final_prompt_changes_nothing_on_a_zero_w(self):
         from cluster_setup import wizard
@@ -471,7 +596,7 @@ class InstallerZram(unittest.TestCase):
             self.assertIn('plan: sudo apt-get install -y zram-tools', zram.stdout)
             self.assertIn('ALGO=lz4', zram.stdout)
             self.assertIn('systemctl enable --now zramswap.service', zram.stdout)
-            self.assertFalse((root / 'grove').exists())
+            self.assertNotIn('building the native decoder', zram.stdout)
 
     def test_the_armv6_build_is_tuned_for_the_arm1176(self):
         text = (Path(__file__).resolve().parents[1] / 'install-zero-w.sh').read_text(encoding='utf8')

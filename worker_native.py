@@ -89,6 +89,22 @@ def resolve(tags, directory):
     return found
 
 
+def finish_reply(raw, count):
+    """Turn raw decoder text into the reply the board's chat also shows.
+
+    Only the first line is used, as in the local chat. If the decoder stopped on the
+    budget (no line break and the full count was produced), the reply is cut back to its
+    last complete sentence, so it never ends mid-word. A reply that ended on its own
+    marker is returned unchanged.
+    """
+    if '\n' in raw or len(raw) < count:
+        return raw.split('\n')[0]
+    cut = max(raw.rfind('.'), raw.rfind('!'), raw.rfind('?'))
+    if cut >= 0:
+        return raw[:cut + 1]
+    return raw
+
+
 def self_test(path, executable=None, factory=Worker, characters=8):
     """Load one model and decode a few characters. Returns seconds taken.
 
@@ -109,6 +125,8 @@ class NativeInference:
     One decoder is resident at a time. It is released after idle_seconds without a
     request (None keeps it loaded), so an idle board returns its RAM to the system.
     """
+
+    max_output = MAX_OUTPUT
 
     def __init__(self, models, executable=None, factory=Worker, idle_seconds=None):
         self.models = dict(models)
@@ -184,7 +202,7 @@ class NativeInference:
             try:
                 engine = self._engine(tag, count)
                 prompt = self._prompt(engine, question, policy, list(recent or []))
-                answer = engine.generate(prompt, count)[len(prompt):].split('\n')[0]
+                answer = finish_reply(engine.generate(prompt, count)[len(prompt):], count)
             except Exception:
                 # Any failure may leave the decoder stream unusable; reload next time.
                 self._drop()

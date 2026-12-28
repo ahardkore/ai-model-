@@ -6,6 +6,7 @@
 #   sh install-zero-w.sh --no-service    # build only; start Grove by hand
 #   sh install-zero-w.sh --dry-run       # print the plan, change nothing
 #   sh install-zero-w.sh --zram          # also add compressed swap in RAM (needs sudo; off by default)
+#   sh install-zero-w.sh --worker        # set this board up as a cluster worker (no dashboard at boot)
 #   options: --force (skip the board check)  --unit-dir DIR (default ~/.config/systemd/user;
 #            only pass this for packaging or tests: systemd looks in the default place)
 #
@@ -30,6 +31,7 @@ service=1
 dry_run=0
 force=0
 zram=0
+worker_role=0
 
 fail() { printf 'install-zero-w: %s\n' "$1" >&2; exit 1; }
 say() { printf '%s\n' "$1"; }
@@ -43,6 +45,7 @@ while [ $# -gt 0 ]; do
     --dry-run) dry_run=1; shift ;;
     --force) force=1; shift ;;
     --zram) zram=1; shift ;;
+    --worker) worker_role=1; shift ;;
     -h|--help) awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "$0"; exit 0 ;;
     *) fail "unknown option: $1" ;;
   esac
@@ -281,6 +284,34 @@ UNIT
   fi
 fi
 
+# ---- worker role (opt-in) ---------------------------------------------------
+# Serve the cluster from this board instead of running a local dashboard. The
+# worker is inference-only, and "mode worker" stops the dashboard so the two never
+# share the 512 MB. The worker id is derived from the host name, so it is stable
+# across re-runs; a second run with the same name reuses the same credentials.
+wid=''
+if [ "$worker_role" -eq 1 ]; then
+  [ "$service" -eq 1 ] || fail '--worker needs the service (drop --no-service)'
+  base=$(uname -n | cut -d. -f1 | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-' '-' | sed 's/^-*//;s/-*$//' | cut -c1-27)
+  case "$base" in
+    '') wid=zero-w ;;
+    [a-z]*) wid=$(printf '%s' "$base" | sed 's/-*$//') ;;
+    *) wid="zero-$base" ;;
+  esac
+  wid=$(printf '%s' "$wid" | sed 's/-*$//')
+  host=$(uname -n)
+  case "$host" in *.local) ;; *) host="$host.local" ;; esac
+  plan "python3 cluster_setup.py worker --id $wid --host $host --backend native (TLS identity and a worker service; no Docker)"
+  plan "python3 cluster_setup.py mode worker (stops the dashboard, starts the worker)"
+  if [ "$dry_run" -eq 0 ]; then
+    say "  setting this board up as cluster worker '$wid'"
+    python3 cluster_setup.py worker --id "$wid" --host "$host" --backend native ||
+      fail 'the worker setup did not finish (see the reason above); fix it and run this installer again'
+    python3 cluster_setup.py mode worker ||
+      fail 'the worker service did not take over from the dashboard; run: python3 cluster_setup.py mode'
+  fi
+fi
+
 # ---- what to do next -------------------------------------------------------
 if [ "$dry_run" -eq 1 ]; then
   say ''
@@ -289,37 +320,39 @@ if [ "$dry_run" -eq 1 ]; then
 fi
 
 say ''
-say 'Done. Suggested next steps on this board:'
-say "  sudo raspi-config            # Advanced > Memory Split: set gpu_mem to 16"
-say '  sudo apt install -y zram-tools   # keeps SD-card swap writes down on 512 MB'
-say '  sudo loginctl enable-linger "$USER"   # keeps the user service alive without a login'
-say ''
-if [ "$service" -eq 1 ]; then
-  say '  systemctl --user start grove.service'
-  say '  systemctl --user status grove.service'
+say 'Done.'
+if [ "$worker_role" -eq 1 ]; then
+  say "  This board serves the cluster as worker '$wid'. The worker's join file is in"
+  say "  ~/.config/grove/workers/$wid/join.json: move it to your main Grove (never paste it)."
+  say '  Switch back to your own Grove at any time:'
+  say "    cd $here && python3 cluster_setup.py mode local"
 else
-  say "  cd $here && GROVE_PROFILE=zero python3 dashboard.py"
+  say '  Run your own Grove on this board:'
+  if [ "$service" -eq 1 ]; then
+    say '    systemctl --user start grove.service'
+  else
+    say "    cd $here && GROVE_PROFILE=zero python3 dashboard.py"
+  fi
+  say '  Or serve the cluster from this board (guided, then switch):'
+  say "    cd $here && python3 cluster_setup.py worker"
+  say "    cd $here && python3 cluster_setup.py mode worker"
+  say '  Chat in the terminal, no browser needed:'
+  say "    cd $here && python3 assistant.py --model '$default_model_label'"
 fi
+say ''
+say 'Optional, once:'
+say "  sh install-zero-w.sh --zram                    # compressed swap in RAM (needs sudo; re-run this installer)"
+say '  sudo raspi-config  -> Advanced > Memory Split  # set 16: frees RAM for the model'
+say "  sudo loginctl enable-linger $(id -un)          # keep the service running when you log out"
 if [ "$lan" -eq 1 ]; then
   say ''
   say "  open http://$(hostname).local:8080 from a device on the same network"
-  say '  warning: the dashboard has no password. Anyone who can reach this'
-  say '  port can chat and read conversations. Use it on a trusted network'
-  say '  only, and re-run without --lan (or use an SSH tunnel) otherwise:'
-  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>'
+  say '  warning: the dashboard has no password. Anyone who can reach this port can chat'
+  say '  and read conversations. Use it on a trusted network only.'
 else
   say ''
-  say '  the dashboard listens on 127.0.0.1 only. Reach it with an SSH tunnel:'
-  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>'
-  say '  then open http://localhost:8080'
-  say '  (re-run with --lan to serve it on the network instead)'
+  say '  The dashboard listens on 127.0.0.1 only. Reach it with an SSH tunnel:'
+  say '    ssh -N -L 8080:127.0.0.1:8080 <user>@<pi>   then open http://localhost:8080'
 fi
 say ''
-say '  chat from the terminal instead, no browser needed:'
-# Name the model the smoke test actually used, so the hint cannot go stale.
-say "    cd $here && python3 assistant.py --model '$default_model_label'"
-say ''
-say ''
-say 'Optional: let your main Grove use this board as an inference worker (no Docker):'
-say "    cd $here && python3 cluster_setup.py"
 say 'See docs/PI_ZERO_W.md for what runs, what does not, and why.'

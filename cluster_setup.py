@@ -63,6 +63,31 @@ def quote(value):
     return '"'+str(value).replace('\\','\\\\').replace('"','\\"').replace('%','%%').replace('$','$$')+'"'
 
 
+def check_native_speed(tag, directory=HERE, accept_slow=False, measure=None):
+    """Decoder check and speed estimate for a native worker. Raises if it cannot work.
+
+    A board whose full reply would exceed the worker's time limit is useless as a
+    worker, so it is refused unless the owner explicitly accepts it.
+    """
+    from worker_native import resolve, self_test, speed_verdict, DECODER_TIMEOUT, MAX_OUTPUT
+    resolve([tag],Path(directory)/'models')
+    try:
+        seconds=(measure or self_test)(Path(directory)/'models'/(tag+'.grove'))
+    except Exception as error:
+        raise ValueError('the decoder check failed ('+type(error).__name__+'); run install-zero-w.sh again') from None
+    band,full=speed_verdict(seconds)
+    print('Decoder check passed: 8 characters in %.1f s.' % seconds)
+    if band=='fast':
+        print('Estimate: a full %d-character reply takes about %d s. Good for this worker.' % (MAX_OUTPUT,full))
+    elif band=='slow':
+        print('Estimate: a full %d-character reply takes about %d s (limit %d s). Usable, but slow.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+    else:
+        print('Estimate: a full %d-character reply takes about %d s, over the %d s limit.' % (MAX_OUTPUT,full,DECODER_TIMEOUT))
+        if not accept_slow:
+            raise ValueError('this board would time out on full replies; choose a smaller model, or pass --accept-slow to enrol it anyway')
+    return band
+
+
 def native_problem(directory=HERE):
     """Explain what a native (Pi Zero W) worker still needs, or return ''."""
     directory=Path(directory)
@@ -139,8 +164,12 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend
         unit='grove-worker-'+worker_id+'.service'
         private_text(directory/unit,service)
         if enable:
-            subprocess.run(['systemctl','--user','daemon-reload'],check=True)
-            subprocess.run(['systemctl','--user','enable','--now',unit],check=True)
+            try:
+                subprocess.run(['systemctl','--user','daemon-reload'],check=True,capture_output=True)
+                subprocess.run(['systemctl','--user','enable','--now',unit],check=True,capture_output=True)
+            except (OSError,subprocess.SubprocessError):
+                raise ValueError('the systemd user session is not available. Log in over SSH as the Grove user '
+                                 '(or run: sudo loginctl enable-linger <user>), then run this setup again') from None
         return join
 
 
@@ -355,6 +384,8 @@ def main():
     worker.add_argument('--test-image',default='')
     worker.add_argument('--backend',choices=('ollama','native'),default=None,
                         help='native serves .grove files from models/ (default on a Pi Zero W)')
+    worker.add_argument('--accept-slow',action='store_true',
+                        help='enrol even if a full reply would exceed the time limit')
     worker.add_argument('--prepare-only',action='store_true',help='Write private identity/service files without enabling the service')
     enroll=commands.add_parser('join',help='Import a private enrollment file on the coordinator')
     enroll.add_argument('file',type=Path);enroll.add_argument('--inventory',type=Path,default=HERE/'cluster.json')
@@ -397,6 +428,7 @@ def main():
                 problem=native_problem()
                 if problem:raise ValueError(problem)
                 if not models:models=[default_tag(available(HERE/'models'))]
+                check_native_speed(models[0],HERE,args.accept_slow)
             path=setup_worker(args.id,args.host,args.port,Path.home(),models,args.test_image,not args.prepare_only,
                               backend=backend)
             print('Worker identity prepared. Private enrollment file: '+str(path))

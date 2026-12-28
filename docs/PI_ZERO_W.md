@@ -192,6 +192,18 @@ or keep the default and tunnel over SSH.
 
 ## Joining a cluster as a worker
 
+The shortest way: `sh install-zero-w.sh --worker`. It builds the decoder, creates the worker
+(id from the host name, native models, no Docker), and switches the board to worker mode, so
+the local dashboard is stopped and does not start at boot. Switch back at any time with
+`python3 cluster_setup.py mode local`.
+
+Replies are limited to 256 characters on a worker. A reply that hits that limit is cut back to
+its last complete sentence, and the coordinator asks for no more than the worker advertises.
+Enrolment refuses a board whose full reply would take longer than the worker's time limit,
+unless you pass `--accept-slow`.
+
+Joining by hand:
+
 A Zero W can also serve inference to your main Grove as an enrolled worker, using the
 native decoder (no Docker, no Ollama). Run `python3 cluster_setup.py` in this folder and
 follow the prompts. Details and limits: [docs/CLUSTER.md](CLUSTER.md#raspberry-pi-zero-w-workers-native-inference-only).

@@ -72,6 +72,32 @@ def speed_verdict(seconds, characters=8):
     return 'too_slow', full
 
 
+def choose_model(tags, directory, measure=None):
+    """Pick the best model this board can answer in time, by measuring each candidate.
+
+    Candidates are tried in preference order (PREFERRED first, then the rest). The first
+    one that is not too slow wins. A candidate whose check fails is skipped. If none is
+    usable, the fastest measured one is returned with band 'too_slow', so the owner can
+    decide. Returns dict(tag, seconds, band, full) or None when nothing could be measured.
+    """
+    measure = measure or self_test
+    ordered = [tag for tag in PREFERRED if tag in tags] + [tag for tag in tags if tag not in PREFERRED]
+    measured = []
+    for tag in ordered:
+        try:
+            seconds = measure(Path(directory) / (tag + '.grove'))
+        except Exception:
+            continue
+        band, full = speed_verdict(seconds)
+        choice = dict(tag=tag, seconds=seconds, band=band, full=full)
+        if band != 'too_slow':
+            return choice
+        measured.append(choice)
+    if not measured:
+        return None
+    return min(measured, key=lambda choice: choice['full'])
+
+
 def resolve(tags, directory):
     """Map owner-enrolled tags to model files. Refuse anything else."""
     found = {}

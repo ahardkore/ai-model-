@@ -792,3 +792,69 @@ class BoardHealth(unittest.TestCase):
         self.assertIsNone(hostile['temperature_c'])
         self.assertEqual(hostile['recent_replies'], {})
         self.assertIsNone(public_health({})['temperature_c'])
+
+
+class ModelChoice(unittest.TestCase):
+    """The wizard's default model is the best one this board can answer in time, not a fixed name."""
+
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for tag in ('Grove-Lite-Q4-v0.4', 'Grove-Micro-v0.4', 'Grove-Nano-v0.4'):
+            (self.root / (tag + '.grove')).write_bytes(b'x' * 16)
+
+    def measure(self, seconds_by_tag):
+        def measure(path):
+            value = seconds_by_tag[path.stem]
+            if isinstance(value, Exception):
+                raise value
+            return value
+        return measure
+
+    def test_prefers_the_best_model_that_answers_in_time(self):
+        from worker_native import choose_model
+        # 8 characters in 10 s is about 320 s per full reply: too slow, so Micro is chosen.
+        choice = choose_model(['Grove-Lite-Q4-v0.4', 'Grove-Micro-v0.4', 'Grove-Nano-v0.4'], self.root,
+                              self.measure({'Grove-Lite-Q4-v0.4': 10, 'Grove-Micro-v0.4': 5, 'Grove-Nano-v0.4': 1}))
+        self.assertEqual(choice['tag'], 'Grove-Micro-v0.4')
+        self.assertEqual(choice['band'], 'slow')
+
+    def test_a_model_that_fails_its_check_is_skipped(self):
+        from worker_native import choose_model
+        choice = choose_model(['Grove-Lite-Q4-v0.4', 'Grove-Nano-v0.4'], self.root,
+                              self.measure({'Grove-Lite-Q4-v0.4': RuntimeError('broken'), 'Grove-Nano-v0.4': 1}))
+        self.assertEqual(choice['tag'], 'Grove-Nano-v0.4')
+
+    def test_when_nothing_fits_the_fastest_is_reported_as_too_slow(self):
+        from worker_native import choose_model
+        choice = choose_model(['Grove-Lite-Q4-v0.4', 'Grove-Micro-v0.4'], self.root,
+                              self.measure({'Grove-Lite-Q4-v0.4': 40, 'Grove-Micro-v0.4': 20}))
+        self.assertEqual(choice['tag'], 'Grove-Micro-v0.4')
+        self.assertEqual(choice['band'], 'too_slow')
+
+    def test_no_usable_candidates_returns_none(self):
+        from worker_native import choose_model
+        self.assertIsNone(choose_model([], self.root, self.measure({})))
+        self.assertIsNone(choose_model(['Grove-Nano-v0.4'], self.root,
+                                       self.measure({'Grove-Nano-v0.4': RuntimeError('broken')})))
+
+
+class ModelDefaultInWizard(unittest.TestCase):
+    def test_the_wizard_defaults_to_the_measured_best_model(self):
+        from cluster_setup import wizard
+        def timed(path):
+            # Lite-Q4 is too slow on this board; Micro answers within the limit.
+            return {'Grove-Lite-Q4-v0.4': 10.0, 'Grove-Micro-v0.4': 5.0}.get(path.stem, 1.0)
+        answers = ['worker', 'pi-zero', 'pi-zero.local', '', 'yes', 'no']
+        printed = []
+        with patch('cluster_setup.native_problem', return_value=''), \
+             patch('pi_zero.is_zero_w', return_value=True), \
+             patch('worker_native.self_test', side_effect=timed), \
+             patch('worker_native.resolve', return_value={}), \
+             patch('builtins.input', side_effect=answers), \
+             patch('builtins.print', side_effect=lambda *a, **k: printed.append(' '.join(map(str, a)))), \
+             patch('cluster_setup.setup_worker', return_value=Path('/tmp/pi-zero.enrollment.json')) as setup:
+            wizard()
+        self.assertEqual(setup.call_args.args[4], ['Grove-Micro-v0.4'])
+        self.assertTrue(any('Best model for this board: Grove-Micro-v0.4' in line for line in printed))

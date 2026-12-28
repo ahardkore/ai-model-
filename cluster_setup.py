@@ -351,7 +351,16 @@ def wizard():
             from worker_native import available, default_tag
             print('Raspberry Pi Zero W detected: this board will serve small native .grove models.')
             print('No Docker or Ollama is needed, and inference only (no tests).')
-            model=prompt('Native model to serve', default_tag(available(HERE/'models')))
+            tags=available(HERE/'models')
+            from worker_native import choose_model
+            print('Measuring which model this board can answer in time (one short decode each)...')
+            try:
+                best=choose_model(tags,HERE/'models')
+            except Exception:
+                best=None
+            if best:
+                print('Best model for this board: '+best['tag']+' (about %d s per full reply, %s).' % (best['full'],best['band']))
+            model=prompt('Native model to serve', best['tag'] if best else default_tag(tags))
             if model:
                 from worker_native import resolve, self_test
                 try:

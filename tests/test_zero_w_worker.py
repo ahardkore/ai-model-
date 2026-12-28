@@ -200,12 +200,135 @@ class RealDecoder(unittest.TestCase):
             self.assertTrue(answer)
 
 
+class NativeLimits(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'Grove-Micro-v0.4.grove'
+        self.path.write_bytes(b'x')
+
+    def test_output_is_capped_and_the_decoder_timeout_beats_the_coordinator(self):
+        from worker_native import MAX_OUTPUT, COORDINATOR_DEADLINE, DECODER_TIMEOUT
+        factory = Factory()
+        inference = NativeInference({'Grove-Micro-v0.4': self.path}, factory=factory)
+        inference('Grove-Micro-v0.4', 'Hi', 'p', [], 4096, max_tokens=4096)
+        self.assertEqual(factory.made[0].count, MAX_OUTPUT)
+        self.assertLess(DECODER_TIMEOUT, COORDINATOR_DEADLINE)
+        self.assertEqual(factory.made[0].timeout, DECODER_TIMEOUT)
+
+    def test_idle_decoder_is_released_and_reloaded_on_demand(self):
+        import time
+        factory = Factory()
+        inference = NativeInference({'Grove-Micro-v0.4': self.path}, factory=factory, idle_seconds=0.05)
+        inference('Grove-Micro-v0.4', 'Hi', 'p', [], None)
+        deadline = time.monotonic() + 3
+        while inference.engine is not None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertIsNone(inference.engine)
+        self.assertTrue(factory.made[0].closed)
+        self.assertEqual(inference('Grove-Micro-v0.4', 'Again', 'p', [], None), 'hello there')
+        self.assertEqual(len(factory.made), 2)
+        inference.close()
+
+    def test_self_test_decodes_a_few_characters_and_closes(self):
+        from worker_native import self_test
+        made = []
+        def factory(path, count=None, executable=None, timeout=None):
+            engine = FakeEngine(path, count, executable, timeout)
+            made.append(engine)
+            return engine
+        seconds = self_test(self.path, factory=factory)
+        self.assertGreaterEqual(seconds, 0)
+        self.assertEqual(made[0].count, 8)
+        self.assertTrue(made[0].closed)
+
+    def test_failed_jobs_are_journaled_by_error_class_without_prompt_text(self):
+        import io
+        from contextlib import redirect_stderr
+        from worker_queue import WorkerQueue
+        def explode(payload):
+            raise ValueError('secret prompt text')
+        with TemporaryDirectory() as root:
+            queue = WorkerQueue(root, explode)
+            try:
+                log = io.StringIO()
+                with redirect_stderr(log):
+                    queue.submit('a' * 32, {'kind': 'inference'})
+                    import time
+                    deadline = time.monotonic() + 5
+                    while queue.status('a' * 32).get('state') != 'failed' and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                self.assertEqual(queue.status('a' * 32)['state'], 'failed')
+                self.assertIn('ValueError', log.getvalue())
+                self.assertNotIn('secret prompt text', log.getvalue())
+            finally:
+                queue.close()
+
+
+@unittest.skipUnless(shutil.which('g++') and shutil.which('openssl') and (ROOT / 'grove.cpp').is_file()
+                     and (ROOT / 'native.cpp').is_file() and (ROOT / 'models' / 'Grove-Nano-v0.4.grove').is_file(),
+                     'needs g++, openssl, the decoder source and the bundled Nano model')
+class EnrolledNativeWorkerOverTLS(unittest.TestCase):
+    """Owner setup -> TLS worker serving a real decoder -> join -> coordinator answer."""
+
+    def test_round_trip(self):
+        import socket
+        import ssl
+        import threading
+        from unittest.mock import patch
+        from cluster_setup import import_worker
+        from cluster_worker import WorkerServer, make_handler
+        from cluster_client import Cluster
+        with TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            binary = tmp / 'grove'
+            subprocess.run(['g++', '-O2', '-std=c++17', str(ROOT / 'grove.cpp'), str(ROOT / 'native.cpp'),
+                            '-o', str(binary)], check=True, timeout=600)
+            with socket.socket() as probe:
+                probe.bind(('127.0.0.1', 0))
+                port = probe.getsockname()[1]
+            home = tmp / 'pizero'
+            join = setup_worker('pi-zero', '127.0.0.1', port, home, ['Grove-Nano-v0.4'], enable=False,
+                                backend='native', models_dir=ROOT / 'models')
+            base = home / '.config/grove/workers/pi-zero'
+            token = json.loads(join.read_text())['token']
+            cert, key = base / 'worker-cert.pem', base / 'worker-key.pem'
+            found = resolve(['Grove-Nano-v0.4'], ROOT / 'models')
+            worker = Worker(tmp / 'state', ['Grove-Nano-v0.4'],
+                            inference=NativeInference(found, executable=binary, idle_seconds=60),
+                            tests_enabled=False, backend='native')
+            server = WorkerServer(('127.0.0.1', port), make_handler(worker, token))
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.load_cert_chain(cert, key)
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                coordinator = tmp / 'coordinator'
+                import_worker(join, coordinator / 'cluster.json', coordinator)
+                env = 'GROVE_WORKER_TOKEN_PI_ZERO'
+                with patch.dict(os.environ, {env: token}), patch('cluster_client.Path.home', return_value=coordinator):
+                    answer = Cluster(coordinator / 'cluster.json', tmp / 'c-state').complete(
+                        'Grove-Nano-v0.4', 'hello there', 'You are Grove.', max_tokens=32)
+                self.assertIsInstance(answer, str)
+                self.assertTrue(answer)
+                # The worker advertises inference only, and refuses tests even over TLS.
+                self.assertEqual(worker.capabilities()['jobs'], ['inference'])
+            finally:
+                server.shutdown()
+                server.server_close()
+                worker.inference.close()
+
+
 class ZeroWWizard(unittest.TestCase):
     def test_declining_the_final_prompt_changes_nothing_on_a_zero_w(self):
         from cluster_setup import wizard
         answers = ['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'no']
         with patch('cluster_setup.native_problem', return_value=''), \
              patch('pi_zero.is_zero_w', return_value=True), \
+             patch('worker_native.self_test', return_value=0.5), \
+             patch('worker_native.resolve', return_value={}), \
              patch('builtins.input', side_effect=answers), patch('builtins.print'), \
              patch('cluster_setup.setup_worker') as setup:
             wizard()
@@ -216,6 +339,8 @@ class ZeroWWizard(unittest.TestCase):
         answers = ['worker', 'pi-zero', 'pi-zero.local', 'Grove-Micro-v0.4', 'yes']
         with patch('cluster_setup.native_problem', return_value=''), \
              patch('pi_zero.is_zero_w', return_value=True), \
+             patch('worker_native.self_test', return_value=0.5), \
+             patch('worker_native.resolve', return_value={}), \
              patch('builtins.input', side_effect=answers), patch('builtins.print'), \
              patch('cluster_setup.setup_worker') as setup:
             wizard()

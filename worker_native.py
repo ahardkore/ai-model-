@@ -5,9 +5,11 @@ It mirrors the local chat path in assistant.py: one resident decoder, the same
 prompt layout, and the first line of the reply. Only the model tags the owner
 enrolls are reachable, and each must be a .grove file inside the models folder.
 """
+import os
 from pathlib import Path
 import re
 import threading
+import time
 
 import pi_zero
 from dialogue import prompt as chat_prompt
@@ -15,6 +17,13 @@ from worker import Worker, BINARY_NAME
 
 TAG = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,120}')
 DEFAULT_OUTPUT = 64
+# The reply is only ever used up to its first line, and a 1 GHz ARMv6 core decodes
+# slowly, so a native worker never generates more than this many characters.
+MAX_OUTPUT = 256
+# The coordinator gives a job 240 s in total; the decoder must answer (or fail) first,
+# so a slow reply becomes a clear worker failure instead of an unknown job.
+COORDINATOR_DEADLINE = 240
+DECODER_TIMEOUT = COORDINATOR_DEADLINE - 40
 PREFERRED = ('Grove-Lite-Q4-v0.4', 'Grove-Micro-v0.4', 'Grove-Nano-v0.4')
 
 
@@ -65,16 +74,36 @@ def resolve(tags, directory):
     return found
 
 
-class NativeInference:
-    """Callable with the same shape as ollama88.complete, backed by the decoder."""
+def self_test(path, executable=None, factory=Worker, characters=8):
+    """Load one model and decode a few characters. Returns seconds taken.
 
-    def __init__(self, models, executable=None, factory=Worker):
+    Run on the board before enrolment, so a broken decoder shows up at setup.
+    """
+    engine = factory(path, count=characters, executable=executable, timeout=DECODER_TIMEOUT)
+    try:
+        started = time.monotonic()
+        engine.generate('User: hi\nPi: ', characters)
+        return time.monotonic() - started
+    finally:
+        engine.close()
+
+
+class NativeInference:
+    """Callable with the same shape as ollama88.complete, backed by the decoder.
+
+    One decoder is resident at a time. It is released after idle_seconds without a
+    request (None keeps it loaded), so an idle board returns its RAM to the system.
+    """
+
+    def __init__(self, models, executable=None, factory=Worker, idle_seconds=None):
         self.models = dict(models)
         self.executable = executable
         self.factory = factory
+        self.idle_seconds = idle_seconds
         self.lock = threading.Lock()
         self.engine = None
         self.key = None
+        self._timer = None
 
     def _engine(self, tag, count):
         key = (tag, count)
@@ -82,7 +111,7 @@ class NativeInference:
             return self.engine
         self._drop()
         self.engine = self.factory(self.models[tag], count=count, executable=self.executable,
-                                   timeout=pi_zero.worker_timeout())
+                                   timeout=DECODER_TIMEOUT)
         self.key = key
         return self.engine
 
@@ -93,6 +122,30 @@ class NativeInference:
             finally:
                 self.engine = None
                 self.key = None
+
+    def _arm(self):
+        if self.idle_seconds is None:
+            return
+        if self._timer is not None:
+            self._timer.cancel()
+        self._timer = threading.Timer(self.idle_seconds, self._idle_release)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _idle_release(self):
+        # A request in progress holds the lock and re-arms the timer when it finishes.
+        if not self.lock.acquire(blocking=False):
+            return
+        try:
+            self._drop()
+        finally:
+            self.lock.release()
+
+    def close(self):
+        if self._timer is not None:
+            self._timer.cancel()
+        with self.lock:
+            self._drop()
 
     def _prompt(self, engine, question, policy, recent):
         if engine.chat:
@@ -111,6 +164,7 @@ class NativeInference:
         count = DEFAULT_OUTPUT if max_tokens is None else int(max_tokens)
         if not 1 <= count <= 4096:
             raise ValueError('Output budget must be between 1 and 4096 tokens')
+        count = min(count, MAX_OUTPUT)
         with self.lock:
             try:
                 engine = self._engine(tag, count)
@@ -120,4 +174,6 @@ class NativeInference:
                 # Any failure may leave the decoder stream unusable; reload next time.
                 self._drop()
                 raise
+            finally:
+                self._arm()
         return answer or '(empty completion)'

@@ -1,6 +1,7 @@
 """Durable bounded receipts. Unknown executions hold the entire worker queue."""
 import json
 import re
+import sys
 import threading
 import time
 
@@ -132,7 +133,10 @@ class WorkerQueue:
                             try:
                                 row['result']=self.execute(row['payload'])
                                 row['state']='done'
-                            except Exception:
+                            except Exception as error:
+                                # Journal the error class only: messages may echo prompts or source.
+                                print('grove-worker: job '+str(row.get('job_id'))+' failed ('+type(error).__name__+')',
+                                      file=sys.stderr, flush=True)
                                 row.update(state='failed',error='Worker execution failed; inspect worker locally. No automatic retry.')
                             row.pop('payload',None)
                             row['updated']=time.time()

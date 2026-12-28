@@ -150,12 +150,25 @@ Then join the private file on the main Grove exactly as for any worker
 (`python3 cluster_setup.py join <file> --configure improvement.json --model Grove-Lite-Q4-v0.4`,
 or Activity → Add worker). Chat with that worker's tag, for example `cluster:Grove-Lite-Q4-v0.4`.
 
+The setup wizard runs a short decoder check on the board before it enrolls anything, and
+prints how long 8 characters took. Use that number to judge the board, not a guess.
+
+How it behaves:
+
+- **Output:** replies are capped at 256 characters and only the first line is returned, the
+  same as the board's own chat. Coordinator jobs without `max_tokens` therefore stay cheap.
+- **Memory:** the decoder is released after 60 s idle (`GROVE_MODEL_IDLE_SECONDS`) and
+  reloaded on the next request. Only one model is resident at a time.
+- **Time:** the decoder gives up after 200 s, inside the coordinator's 240 s job deadline, so
+  a slow reply shows up as a clear failure rather than an unknown job that blocks the queue.
+- **Failures:** the reason is written to the service journal as an error class only
+  (`journalctl --user -u grove-worker-<id>`), never the prompt or source text.
+
 Limits, stated plainly: one job at a time per board; each request runs on one board, so two
 boards give two parallel answers, not a bigger model; models must be in `models/` and be the
-small `.grove` files the Zero W profile allows. Each job reloads the decoder when the reply
-length changes (the decoder fixes its length at startup). The worker uses the same prompt
-format as the board's own chat. Check your first replies on the board itself: the bundled
-models are tiny and not chat-tuned (see `docs/PI_ZERO_W.md`).
+small `.grove` files the Zero W profile allows. The worker uses the same prompt format as the
+board's own chat. Check your first replies on the board itself: the bundled models are tiny and
+not chat-tuned (see `docs/PI_ZERO_W.md`).
 
 ## Pause, inspect, and limits
 

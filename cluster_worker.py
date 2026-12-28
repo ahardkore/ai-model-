@@ -248,7 +248,7 @@ def main():
             parser.error(problem)
         pi_zero.configure()
         found=resolve(models,args.models_dir)
-        inference=NativeInference(found)
+        inference=NativeInference(found,idle_seconds=pi_zero.model_idle_seconds())
     # Native (Zero W) workers are inference-only even if --no-tests was not passed.
     worker=Worker(args.state,models,inference=inference,
                   tests_enabled=not args.no_tests and args.backend!='native',backend=args.backend)

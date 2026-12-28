@@ -237,6 +237,17 @@ def wizard():
             print('Raspberry Pi Zero W detected: this board will serve small native .grove models.')
             print('No Docker or Ollama is needed, and inference only (no tests).')
             model=prompt('Native model to serve', default_tag(available(HERE/'models')))
+            if model:
+                from worker_native import resolve, self_test
+                try:
+                    resolve([model],HERE/'models')
+                    print('Checking the decoder on this board (this can take a little while)...')
+                    seconds=self_test(HERE/'models'/(model+'.grove'))
+                except Exception as error:
+                    print('The decoder check failed ('+type(error).__name__+'). Nothing was changed.')
+                    print('Run sh install-zero-w.sh again, then rerun this setup.')
+                    return
+                print('Decoder check passed: 8 characters in %.1f s.' % seconds)
             image=''
             backend='native'
         else:

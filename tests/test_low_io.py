@@ -124,7 +124,7 @@ class LowIo(unittest.TestCase):
             with patch.dict(os.environ,{},clear=True),patch('ollama88.HTTPConnection') as factory:
                 if value is not None:os.environ['GROVE_OLLAMA_KEEP_ALIVE']=value
                 response=factory.return_value.getresponse.return_value;response.status=200
-                response.read.return_value=b'{"message":{"content":"answer"}}'
+                response.readline.return_value=b'{"message":{"content":"answer"},"done":true}\n'
                 self.assertEqual(ollama88.complete('model','question','',[]),'answer')
                 payload=json.loads(factory.return_value.request.call_args.args[2])
                 if expected is None:self.assertNotIn('keep_alive',payload)

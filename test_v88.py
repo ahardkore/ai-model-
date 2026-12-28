@@ -13,7 +13,7 @@ class OllamaChat(TestCase):
         import ollama88
         response = connect.return_value.getresponse.return_value
         response.status = 200
-        response.read.return_value = b'{"message":{"content":"A passage"}}'
+        response.readline.return_value = b'{"message":{"content":"A passage"},"done":true}\n'
         self.assertEqual(ollama88.complete('model', 'prompt', 'policy', [], max_tokens=512), 'A passage')
         payload = json.loads(connect.return_value.request.call_args.args[2])
         self.assertEqual(payload['options']['num_predict'], 512)
@@ -38,7 +38,7 @@ class OllamaChat(TestCase):
             connect.assert_not_called()
             response = connect.return_value.getresponse.return_value
             response.status = 200
-            response.read.return_value = b'{"message":{"content":"Example answer"}}'
+            response.readline.return_value = b'{"message":{"content":"Example answer"},"done":true}\n'
             self.assertEqual(
                 ask("Explain dramatic irony."), ("Local Q", "Example answer")
             )

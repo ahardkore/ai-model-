@@ -37,15 +37,15 @@ class NextRepairs(unittest.TestCase):
         with patch('ollama88.HTTPConnection') as factory:
             response = factory.return_value.getresponse.return_value
             response.status = 200
-            response.read.return_value = b'{"message":{"content":"ok"}}'
+            response.readline.return_value = b'{"message":{"content":"ok"},"done":true}\n'
             self.assertEqual(ollama88.complete('test', 'q', '', []), 'ok')
             payload = json.loads(factory.return_value.request.call_args.args[2])
             self.assertEqual(payload['options']['num_predict'], 512)
-            response.read.assert_called_with(ollama88.MAX_RESPONSE+1)
-            response.read.return_value = b'x'*(ollama88.MAX_RESPONSE+1)
+            response.readline.assert_called_with(ollama88.MAX_RESPONSE+1)
+            response.readline.return_value = b'x'*(ollama88.MAX_RESPONSE+1)
             with self.assertRaisesRegex(ValueError, '1 MiB'):
                 ollama88.complete('test', 'q', '', [])
-            response.read.return_value = b'{'
+            response.readline.return_value = b'{'
             with self.assertRaisesRegex(ValueError, 'Cannot read'):
                 ollama88.complete('test', 'q', '', [])
             for budget in (0, -1, 4097):

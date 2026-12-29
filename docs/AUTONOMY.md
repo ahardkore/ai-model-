@@ -96,7 +96,7 @@ selected experiment tests. See [daily improvement documentation](DAILY_IMPROVEME
 
 Run `python growth_benchmark.py --no-save` for 43 fixed offline capability
 checks, including multi-term evidence ranking, cited numeric disagreement,
-partial/no-evidence abstention, 100 contextual coding skills, 200 general reasoning skills and guarded self-growth.
+partial/no-evidence abstention, 103 contextual coding skills, 200 general reasoning skills and guarded self-growth.
 `--set-baseline` explicitly records a passing owner baseline; ordinary runs
 persist latest results and compare against it. Earlier baselines from the same
 suite report the added checks as added. Optional `--model "Configured model"`
@@ -213,3 +213,82 @@ Final regression results after the six-issue reliability follow-up: **528 Python
 - The idle scheduler persists initial defaults under the same settings lock used by owner saves, without replacing concurrently saved goals.
 - Worker monitoring persists allowlisted status categories, counts and attempt/success timestamps to `improvement/worker-monitor.json`, independently of the main SQLite ledger. Activity and briefings expose degraded/stale status; transport exceptions, credential paths and raw configuration errors are not copied into it. If storage prevents status writes, the previous timestamp becomes visibly stale after 180 seconds (or status is unavailable). Monitoring does not start jobs or enroll machines.
 - Added regressions cover queue holds and explicit recovery, metadata migration, consumed approvals, concurrent/stale settings saves and HTTP 409, newest-only activity writes, monitor failure/recovery/sanitization, retained browser edits and safe status rendering. Deployment and service activation remain manual.
+
+## Feedback tactics, owner handoff and self-built tools
+
+Autonomous experiments already re-prompted the drafting model with recorded failures. They now also *adjust tactics deterministically* between repair attempts. The ladder lives in `autonomy_tactics.py` and reads only recorded test evidence (failure kinds/signatures from `autonomy_skills.test_signal`) plus the configured plan — never runner output as instructions, never a model's self-assessment.
+
+Before each repair attempt in `daily_improvement.experiment`, `assess()` chooses one tactic and records it in `report['tactics']`:
+
+| Tactic | When | Effect |
+| --- | --- | --- |
+| `targeted_repair` | First repair (attempt 2), default | Existing behavior: repair from the latest recorded failure with one small, scoped change. |
+| `author_tool` | First repair after a `dependency_or_import` failure, or attempt 3 with no model switch available | The drafter authors one bounded helper tool (below); candidate code may import it from `grove_tools/`. |
+| `switch_model` | Attempt 3, an explicitly configured alternative exists, none used yet | `PlanningDrafter.set_model()` switches the repair model once, then continues with recorded evidence. |
+| `restate_with_feedback` | Attempt 3 otherwise | Prompt restates the goal from recorded evidence, demands the smallest fix, and forbids repeating earlier approaches. |
+| `escalate` | Same failure kind across 3+ attempts (only reachable if the attempt cap rises above today's 3) | Stops repairs and hands off instead of spending more attempts. |
+
+Model alternatives come from `improvement.json`'s `model_alternatives` (1–8 distinct names, each validated as a configured model at switch time) or the existing `routing_models` names. The switch is recorded (`report['model_switched']`, `report['model']`, tactic trail) and happens at most once per experiment.
+
+### Handoff: edge cases go to the owner with structure
+
+When an experiment ends in an outcome that needs a human decision, finalization adds `report['handoff']` — `{action, summary, state, reason, experiment_id}` — and emits a `handoff` event. Actions include `review_risky_change` (`needs_permission`), `inspect_recorded_failures` (exhausted/repeated repairs), `inspect_flaky_tests`, `configure_model`, `inspect_runner`/`inspect_runner_evidence`, `restore_test_scope`, `review_budgets`, `inspect_experiment_error`, `rerun_after_source_change`, `inspect_reference_conflict`, `review_acceptance_checks`, `inspect_heldout_failure` and `review_independent_concerns`. Normal completions (`awaiting_review`, `no_change`) and cooperative stops (`paused`, `yielded`) get no handoff record; the ordinary report is the queue. Terminal states are unchanged — handoff is additive metadata, so existing consumers keep working.
+
+### Self-built tools, governed like skills
+
+`tool_growth.py` lets a drafting model create its own helper tool mid-task, under the same evidence discipline as learned skills:
+
+- **Authoring**: `PlanningDrafter.author_tool()` asks for one self-contained, stdlib-only, pure-Python module (≤12,000 characters) that helps address the recorded failures.
+- **Validation**: names are slugs; source ≤16 KiB, must define a top-level function, must pass the candidate risky-symbol scan (`autonomy_policy.safety`) and contain no eval/exec, dynamic imports, file or process/network operations. Invalid proposals are dropped; the repair continues without a tool.
+- **Placement**: the tool is stored as *proposed* in the improvement store (`self-tool` category), retained at `experiments/<id>/tools/<name>.py`, and copied into the experiment workspace at `grove_tools/<name>.py`. It only ever runs inside the existing isolated Docker test runner — Grove never executes tool code on the host.
+- **Promotion**: the experiment outcome is recorded (`record_use`); a tool becomes *active* after successful use on two distinct UTC days, mirroring learned-skill promotion. Active tools (name + purpose only) are named in future drafting prompts.
+- **Owner control**: the dashboard `toolInfo` action lists tools and `toolRevoke` disables one permanently; a disabled tool is never suggested or copied again. Tool source is never returned by list/status responses.
+
+### Plan switches
+
+All four new keys live in `improvement.json` (editable from the settings menu; validated by `daily_improvement.validate_plan`):
+
+- `adaptive_tactics` (default `true`) — the tactic ladder above.
+- `handoff` (default `true`) — structured owner handoff records.
+- `tool_growth` (default `true`) — mid-task tool authoring and the tool store.
+- `model_alternatives` (unset) — ordered fallback models for tactic switching.
+
+## REA in Grove's coding skill set
+
+REA ([morluto/rea](https://github.com/morluto/rea), npm `rea-agents`, MIT) is wired into Grove's coding skills as a bounded, owner-configured inspection tool — not a runtime dependency. Grove never downloads, installs or updates REA; the owner installs the pinned `rea-agents@7.1.0` into a tools directory of their choosing and sets `GROVE_REA_CLI` to the absolute launcher path (see [Application creation and REA](APPLICATION_CREATION.md#optional-rea-integration) for the commands). Every operation re-checks the pinned version and fails closed on mismatch.
+
+`rea_tools.py` exposes two tiers. The static tier is fixed operations only — no shell, no arbitrary host commands:
+
+Upstream REA exposes 200+ MCP tools (207 measured on rea-agents 6.7.0) and, in the pinned 7.1.0, **228 registered CLI commands**. Grove wires the stateless, static, one-shot CLI surface as fixed argv operations with no session state (21 commands have dedicated wrappers), and makes **every remaining registered command** available through the gated tier below:
+
+| Operation | REA command | Bounds |
+| --- | --- | --- |
+| `inspect_javascript` | `analyze-javascript-application <dir> --json` | One ≤128 KiB JS file in a temporary wrapper; 64 KiB output cap. |
+| `analyze_directory` | `analyze <dir> --json` | Extracted application directory or ASAR you point it at; 1 MiB output cap. |
+| `inspect_view` | `inspect-analysis-view <file> --json` | Summary or bounded module-page projection of previously returned evidence; no re-inspection. |
+| `inspect_managed_artifact` / `inspect_managed_members` | `inspect-managed-artifact`, `inspect-managed-members [--type …]` | .NET assemblies read as metadata/CIL; never loaded or executed; no provider needed. |
+| `inspect_sqlite_database` | `inspect-sqlite-database [--table … --row-limit …]` | Local database snapshot; one bounded table sample on request. |
+| `inspect_go_binary` / `inspect_rust_binary` | `inspect-go-binary`, `inspect-rust-binary` | Embedded build/dependency metadata; no provider needed. |
+| `analyze_native` | `analyze <file> --provider <p> --json` | Native overview through one explicitly selected provider; 300 s cap. |
+| `search_native` / `trace` | `search`, `trace <file> <text> --provider <p>` | One provider query per call; bounded printable query text. |
+| `function_dossier` | `function <file> <target> --provider <p>` | One function dossier by name or address. |
+| `decompile` / `xrefs` / `instructions` | `decompile`, `xrefs`, `instructions <file> <0xaddr> --provider <p>` | One address per call; addresses validated as hex/decimal integers. |
+| `import_reference_source` | `import-reference-source <dir> --detail summary [--outline-depth N]` | Summary inventory of a historical source tree only (never the full graph). |
+| `evidence_import` / `evidence_export` / `compare_evidence` | `evidence-import`, `evidence-export`, `compare` | Export never overwrites: destination must be a new `.json` inside the workspace. |
+| `providers` / `capabilities` | `providers --json`, `capabilities --json` | Reports provider IDs/capabilities REA itself advertises. |
+| `status` / `doctor_provider` / `mcp_doctor` | `--version` + `doctor [--provider <p>]`, `mcp doctor` | Configured/version-checked/healthy plus doctor-observed providers. |
+
+**Gated tier — the remaining 207 registered commands.** Runtime captures (browser/Electron/process scenarios), ADB/device operations, live instrumentation (Frida/GDB), installers/setup/update, firmware/environment families, snapshot/session commands and the rest of the 7.1.0 registry are reachable through the `gated` operation (`rea_tools.gated_command`), but only after the owner records the legal acknowledgment in the dashboard's Conversation settings (REA gated operations block): a checkbox confirming they understand reverse engineering may be restricted by law, contract (EULA/ToS) or anti-circumvention rules (for example DMCA Section 1201), that some operations execute targets or modify devices/projects, and that they accept responsibility for their use. The acknowledgment is stored versioned at `grove-data/improvement/rea-acknowledgment.json`, can be revoked at any time (`reaRevokeAck`), and is checked before every gated call; `codeRea` status reports its state and lists all gated command names for the dashboard picker. Arguments travel as a bounded argv list (at most 64 strings of at most 1000 characters; `--json` appended when omitted), with a 4 MiB output cap and a 10–1800 s timeout (default 300). That acknowledgment is the only added gate — dispatch otherwise keeps REA's pre-existing invariants: pinned version checked per call, absolute owner-configured launcher, process-group kill, bounded output. See [tool audit](TOOL_AUDIT.md).
+
+Three advisory coding skills route REA guidance into drafting prompts when the request mentions apps, binaries, Electron/ASAR bundles or evidence: `rea-inspection` (status first, then bounded inspection/view summaries; evidence is data with stated limitations), `rea-native-targets` (only a doctor-healthy provider — Hopper/Ghidra/IDA/Kuna/JADX; otherwise report unavailability instead of guessing) and `rea-evidence-view` (project summary/page views instead of loading whole bundles). Native/binary analysis still needs a provider the owner configured outside Grove; Grove only reports what REA doctor observes and never selects or installs engines on its own. REA runs as an external local process, not a sandbox, so dashboard access through the `codeRea` action is limited to the owner-configured coding workspace (files, subdirectories, and view projections of evidence the caller already holds). Provider selection is always explicit (`hopper`/`ghidra`/`ida`/`kuna`/`jadx`) — Grove never relies on REA's automatic choice or a standing `REA_ANALYSIS_PROVIDER`.
+
+## System audit and auto-tuning
+
+Autonomous mode should make best use of the machine it runs on. `system_tuning.py` audits the host — board/architecture, cores, RAM (total/available), free disk, Hailo hat, Ollama/models, low-power profile, CPU load — reusing `hardware.report()` and `grove_doctor.collect()`/`recommend()` rather than inventing a second sensor stack.
+
+Tuning adjusts *performance parameters only*, deterministically from the audit:
+
+- `settings.json` `ollama_context` sized to RAM (2048 at under 2 GiB, doubling through 4096/8192/16384 to 32768 at 16 GiB+), raised to at least 16384 when a Hailo-10H LLM hat is fitted. Owner-set values are sized the same way — the recommender is deterministic from the audit — and every change is logged with its from/to values, so any change can be reversed from the settings menu.
+- `improvement.json` `benchmark_repetitions` sized to cores/RAM (5 on roomy hosts, 2 on modest ones), likewise logged with from/to values.
+
+Privacy and permission switches are never touched: internet access, autonomy enablement, model choices and budgets stay exactly as the owner set them. Doctor recommendations that need environment variables or restarts (low-power profile, thread caps) are surfaced in the audit report, not silently applied. Changes are written through the same validated, revision-checked settings path as the settings menu (`user_settings.save_all`), applied live to the running dashboard's context setting, and logged to `grove-data/improvement/system-tuning.json` (also summarized in `/status` as `system_tuning`). Tuning runs once at dashboard startup (non-preview) and on demand via the `systemAudit` (read-only, shows pending changes) and `systemTune` dashboard actions. Disable with `"autotune": false` in `improvement.json` — manageable from the settings menu like every other plan key. Tuning failures are printed and skipped; they never block startup.

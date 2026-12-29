@@ -56,7 +56,10 @@ class ProfileDefaults(unittest.TestCase):
                 continue
             self.assertEqual(os.environ[key], value, key)
         self.assertEqual(os.environ['GROVE_MODEL_IDLE_SECONDS'], '300')
-        self.assertEqual(os.environ['GROVE_IDLE_AUTONOMY'], '0')
+        # Autonomy is on by default even under the profile: configure()
+        # must not switch it off behind the operator's back.
+        self.assertNotIn('GROVE_IDLE_AUTONOMY', os.environ)
+        self.assertTrue(low_power.autonomy_allowed())
         # Repeating it must not overwrite a later operator decision.
         os.environ['OMP_NUM_THREADS'] = '2'
         low_power.configure()
@@ -89,13 +92,15 @@ class ProfileDefaults(unittest.TestCase):
             with self.subTest(value=value), patch.dict(os.environ, {'GROVE_IDLE_AUTONOMY': value}):
                 self.assertTrue(low_power.autonomy_allowed())
 
-    def test_an_unset_autonomy_variable_follows_the_profile(self):
-        # A reader that never called configure() must still see the policy the
-        # dashboard would apply, and turning the profile off restores the old
-        # default without touching the variable.
+    def test_an_unset_autonomy_variable_is_on_by_default(self):
+        # Autonomy is on by default under every profile, including the
+        # low-power one; only an explicit GROVE_IDLE_AUTONOMY=0 stops it.
+        # A reader that never called configure() must still see the same
+        # policy the dashboard would apply.
         os.environ.pop('GROVE_IDLE_AUTONOMY', None)
         with patch.dict(os.environ, {'GROVE_PROFILE': 'laptop'}):
-            self.assertFalse(low_power.autonomy_allowed())
+            self.assertTrue(low_power.autonomy_allowed(),
+                            'the low-power profile no longer disables autonomy')
         os.environ.pop('GROVE_PROFILE', None)
         self.assertTrue(low_power.autonomy_allowed())
 
@@ -297,7 +302,7 @@ class DoctorRecommendations(unittest.TestCase):
                                             model_idle_seconds='300')
         keys = self.keys(report)
         self.assertNotIn('low_power', keys)
-        self.assertNotIn('autonomy', keys, 'the profile already disables idle jobs')
+        self.assertNotIn('autonomy', keys, 'idle jobs are already off in this report')
 
     def test_a_missing_decoder_and_a_full_disk_are_reported(self):
         report = slow_report(disk=512 * MIB)

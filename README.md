@@ -14,6 +14,10 @@ sh install-zero-w.sh --lan       # also serve it on your network (no password)
 
 See [docs/PI_ZERO_W.md](docs/PI_ZERO_W.md) for what runs, what does not, and why. Pi Zero 2 W, Pi 4 and Pi 5 keep using `install.sh`.
 
+For the Pi 5 with a Raspberry Pi AI HAT (Hailo) — what runs on the board alone, what the hat adds, and how to set up both — see [docs/PI5_AI_HAT.md](docs/PI5_AI_HAT.md).
+
+Autonomy and web access are on by default, and every user-changeable JSON setting (`settings.json`, `improvement.json`, `commands.json`, plus the idle-goals and Auto-routing files) is manageable from **Conversation settings** without editing files by hand — see [docs/USER_SETTINGS.md](docs/USER_SETTINGS.md).
+
 The Windows installer now ships a native decoder (`grove.exe`, built from the same `grove.cpp` with the same `-O3` optimisation as the Linux build: about three times the tokens per second of the earlier `-O2` Windows binary, with byte-identical output) and every bundled `.grove` model, so Windows gets offline native chat without Ollama. Model files are mapped read-only and output is byte-exact; the Windows build is compiled by CI and exercised there by installing the built installer and decoding a bundled model. Large chat models still come from Ollama: install it from `ollama.com/download`, leave it running, and **Install a chat model** only downloads the model and registers it.
 
 The Zero W has its own download, `grove-zero-w-v<version>`: a 23.9 MB archive that already carries all 17 models the board can load (4.6 MB), so it installs with nothing copied in and nothing downloaded. The 64-bit Pi and Windows installers stay in `grove-v<version>`. Release archives normally leave `models/` out; `build_release.py --with-models --model-count 0` builds the self-contained Zero W one.
@@ -22,7 +26,7 @@ The Zero W has its own download, `grove-zero-w-v<version>`: a 23.9 MB archive th
 
 - **Contributors:** [architecture, ownership and test tiers](docs/ARCHITECTURE.md).
 - **Frontend:** [dashboard file layout and development](web/README.md).
-- **Autonomous development:** [evidence-based planning and repair](docs/DAILY_IMPROVEMENT.md#host-aware-autonomous-planning) and [20 bounded autonomy improvements](docs/BOUNDED_AUTONOMY.md).
+- **Autonomous development:** [evidence-based planning and repair](docs/DAILY_IMPROVEMENT.md#host-aware-autonomous-planning), [20 bounded autonomy improvements](docs/BOUNDED_AUTONOMY.md), and [feedback tactics, owner handoff, self-built tools and REA](docs/AUTONOMY.md#feedback-tactics-owner-handoff-and-self-built-tools).
 - **Reasoning skills:** [200 fixed advisory skills in two sets for general questions, research and writing](docs/REASONING_SKILLS.md).
 - **Chat model safety and coding skills:** [managed model alignment, Grove controls and GitHub references](docs/CODING_SKILLS.md).
 - **Raspberry Pi Zero W:** [the 32-bit, inference-only edition](docs/PI_ZERO_W.md).
@@ -42,10 +46,12 @@ The optional Chromium UI regression tier is described in the [contributor guide]
 
 This suite uses temporary data and builds a test native binary. The full `python -m unittest` discovery includes additional experiments that may require extra dependencies, data, models or hardware; it is not the minimal smoke test. `install.sh` remains the Pi deployment installer.
 
-## Optional internet lookup
+## Internet lookup (on by default)
 
-Grove stays offline for ordinary questions. To enable the explicit public-source
-lookup tools, set the following in `settings.json` and restart Grove:
+Web access is enabled by default, while ordinary questions stay offline: only
+explicit public-source requests go online. To turn web access off, set
+`internet.enabled` to `false` in `settings.json` — or untick it under
+**Conversation settings → JSON config files**, which applies immediately:
 
 ```json
 "internet": {"enabled": true}
@@ -121,8 +127,8 @@ measures only.
 
 For that class of machine there is a **low-power profile** that changes resource
 defaults and blocks nothing: one decoding thread, one BLAS/OMP thread, the
-resident model released after five idle minutes, no retained speech model and no
-idle background jobs. Enable it with the **Grove (low power)** shortcut on
+resident model released after five idle minutes, and no retained speech model.
+Idle autonomy stays on by default under this profile. Enable it with the **Grove (low power)** shortcut on
 Windows, or `GROVE_PROFILE=laptop` before launching elsewhere. `GROVE_IDLE_AUTONOMY=0`
 on its own stops background development jobs on any machine. Background workers
 now also drop to `BELOW_NORMAL` priority on Windows, where the Linux `nice`
@@ -1998,7 +2004,7 @@ without exposing held-out content to the model. Host-capacity ranking includes
 readable container memory limits. These remain development experiments—not
 automatic deployment or proof of improvement. See [the 20 bounded improvements](docs/BOUNDED_AUTONOMY.md).
 
-Grove includes 100 fixed coding skills and 200 separate [fixed reasoning skills](docs/REASONING_SKILLS.md) in two sets for general questions, research and writing. It can grow advisory coding skills from recorded experiment evidence. Vetted rules activate after evidence on two distinct UTC days; model-written suggestions require owner approval and cannot execute commands or grant permissions. Public plans can include assumptions, alternatives, decision criteria and risks, without exposing private model reasoning. The offline benchmark has 43 checks; 18 optional model probes cover logic, probability, evidence, coding, structured output, safety and planning. These do not establish parity with another chat model. Manage learned skills in **Activity → Grove skills & self-growth** or see [skills and owner controls](docs/CODING_SKILLS.md#evidence-backed-self-growth).
+Grove includes 103 fixed coding skills (including three bounded REA inspection skills) and 200 separate [fixed reasoning skills](docs/REASONING_SKILLS.md) in two sets for general questions, research and writing. Autonomous repairs now adjust tactics from recorded feedback — targeted repair, helper-tool authoring, configured model switching, restated minimal fixes — and hand edge cases to the owner with a structured handoff record; see [feedback tactics, owner handoff and self-built tools](docs/AUTONOMY.md#feedback-tactics-owner-handoff-and-self-built-tools). It can grow advisory coding skills from recorded experiment evidence. Vetted rules activate after evidence on two distinct UTC days; model-written suggestions require owner approval and cannot execute commands or grant permissions. Public plans can include assumptions, alternatives, decision criteria and risks, without exposing private model reasoning. The offline benchmark has 43 checks; 18 optional model probes cover logic, probability, evidence, coding, structured output, safety and planning. These do not establish parity with another chat model. Manage learned skills in **Activity → Grove skills & self-growth** or see [skills and owner controls](docs/CODING_SKILLS.md#evidence-backed-self-growth).
 
 Open **Activity** in the dashboard header to follow autonomous experiments:
 recorded planning summaries, source reads, model drafting, file updates, real
@@ -2085,9 +2091,14 @@ run the existing configured Docker tests, perform up to two test/repair
 attempts, resume saved projects, and export a ZIP with instructions and evidence.
 Nothing is automatically installed, launched or deployed.
 
-REA 7.1.0 can optionally inspect a selected JavaScript file. The adapter uses the
-installed tool, not automatic `npx` downloads. See [application creation and REA](docs/APPLICATION_CREATION.md)
-for setup, CLI commands, limitations and test coverage.
+REA 7.1.0 can optionally inspect JavaScript/Electron apps, .NET assemblies, SQLite
+snapshots, Go/Rust binaries and native targets (through an owner-configured
+provider) using the stateless static CLI surface — never executing the target.
+The adapter uses the installed tool, not automatic `npx` downloads. See
+[application creation and REA](docs/APPLICATION_CREATION.md) for setup,
+[REA in Grove's coding skill set](docs/AUTONOMY.md#rea-in-groves-coding-skill-set)
+for the operation table, and the [tool audit](docs/TOOL_AUDIT.md) for how Grove's
+toolset maps to the agent's — including system auto-tuning.
 
 ### Internet-backed coding references and fact assessment
 
@@ -2097,8 +2108,8 @@ PyPI metadata and revision-linked Wikipedia introductions. Open **Internet looku
 in **Create application** as explicit coding references. An optional model
 assessment must quote retrieved text and stays labeled as an opinion, not a
 verified fact. This is persistent reference learning, not model-weight training.
-The existing `internet.enabled` setting remains required; it is not silently
-enabled. See [internet research](docs/INTERNET_RESEARCH.md) for commands, privacy,
+Web access is on by default (`internet.enabled` in `settings.json`, manageable
+from Conversation settings); set it to `false` to turn it off. See [internet research](docs/INTERNET_RESEARCH.md) for commands, privacy,
 source limits and evidence caveats.
 
 General research includes **built-in keyless web search** (DuckDuckGo, with

@@ -81,7 +81,7 @@ def _deterministic():
             return False, True
         def skill_catalog():
             from coding_skills import catalog
-            return len(catalog()), 100
+            return len(catalog()), 103
         def skill_context():
             from coding_skills import contextual
             return ('path traversal' in contextual('draft','network transport path'), 'test quality' in contextual('review','regression assertion').casefold()), (True,True)

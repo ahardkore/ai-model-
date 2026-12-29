@@ -314,3 +314,81 @@ class DailyImprovement(unittest.TestCase):
         self.assertIn('TimeoutStartSec=45min',service)
         self.assertNotIn('git push',service)
         self.assertEqual(run.call_args.args[0],['systemctl','--user','enable','--now','grove-improvement.timer'])
+
+    def test_tactic_plan_options_validated(self):
+        with self.assertRaises(ValueError):validate_plan(dict(self.plan,adaptive_tactics='yes'))
+        with self.assertRaises(ValueError):validate_plan(dict(self.plan,autotune='yes'))
+        validate_plan(dict(self.plan,autotune=False))
+        with self.assertRaises(ValueError):validate_plan(dict(self.plan,model_alternatives=[]))
+        with self.assertRaises(ValueError):validate_plan(dict(self.plan,model_alternatives=['a-model','a-model']))
+        validate_plan(dict(self.plan,model_alternatives=['a-model'],handoff=True,tool_growth=False,adaptive_tactics=True))
+
+    def test_tactic_switches_repair_model_on_later_attempt(self):
+        switched=[]
+        class Draft:
+            model='main-model'
+            def __init__(self):self.calls=0
+            def __call__(self,request,targets,references):
+                self.calls+=1
+                return {'module.py':'x = '+str(self.calls+1)+'\n'}
+            def set_model(self,model):
+                switched.append(model);self.model=model
+        self.plan['max_attempts']=3
+        self.plan['model_alternatives']=['other-model']
+        self.test.side_effect=[{'status':0,'output':'ok'},
+                               {'status':1,'output':'FAIL: test_alpha\nAssertionError: alpha mismatch'},
+                               {'status':1,'output':'FAIL: test_beta\nAssertionError: beta mismatch'},
+                               {'status':1,'output':'FAIL: test_gamma\nAssertionError: gamma mismatch'}]
+        report=experiment(self.source,self.root,self.plan,Draft(),self.test,now=self.now)
+        self.assertEqual(switched,['other-model'])
+        self.assertEqual(report['tactics'][0]['tactic'],'targeted_repair')
+        self.assertEqual(report['tactics'][1]['tactic'],'switch_model')
+        self.assertTrue(report['model_switched'])
+        self.assertEqual(report['state'],'tests_failed')
+        self.assertEqual(report['handoff']['action'],'inspect_recorded_failures')
+
+    def test_stuck_import_failure_authors_helper_tool(self):
+        class Draft:
+            model='main-model'
+            def __init__(self):self.calls=0
+            def __call__(self,request,targets,references):
+                self.calls+=1
+                return {'module.py':'x = '+str(self.calls+1)+'\n'}
+            def author_tool(self,request,targets,references,failures):
+                return dict(name='fallback_check',purpose='Fallback check for a missing dependency.',
+                            source='def available():\n    return True\n')
+        self.plan['max_attempts']=2
+        self.test.side_effect=[{'status':0,'output':'ok'},
+                               {'status':1,'output':'ModuleNotFoundError: No module named missing_dep'},
+                               {'status':0,'output':'ok'}]
+        report=experiment(self.source,self.root,self.plan,Draft(),self.test,now=self.now)
+        self.assertEqual(report['state'],'awaiting_review')
+        self.assertEqual(report['tool_authored'],'fallback_check')
+        self.assertEqual(report['tactics'][0]['tactic'],'author_tool')
+        tool_path=Path(report['workspace'])/'grove_tools'/'fallback_check.py'
+        self.assertTrue(tool_path.is_file())
+        self.assertIn('def available',tool_path.read_text())
+        from tool_growth import snapshot
+        tools=snapshot(self.root)['tools']
+        self.assertEqual(len(tools),1)
+        self.assertEqual(tools[0]['successful_days'],1)
+        self.assertEqual(tools[0]['status'],'proposed')
+
+    def test_handoff_recorded_when_owner_permission_needed(self):
+        self.plan['max_diff_lines']=1
+        self.draft.return_value={'module.py':'x = 1\ny = 2\nz = 3\nw = 4\n'}
+        report=self.run_experiment()
+        self.assertEqual(report['state'],'needs_permission')
+        self.assertEqual(report['handoff']['action'],'review_risky_change')
+        self.assertIn('needs_permission',json.loads((self.root/'latest.json').read_text())['state'])
+
+    def test_tactics_can_be_disabled_by_plan(self):
+        self.plan['max_attempts']=2
+        self.plan['adaptive_tactics']=False
+        self.draft.side_effect=[{'module.py':'x = 2\n'},{'module.py':'x = 3\n'}]
+        self.test.side_effect=[{'status':0,'output':'ok'},
+                               {'status':1,'output':'FAIL: t\nAssertionError: 1 != 2'},
+                               {'status':0,'output':'ok'}]
+        report=self.run_experiment()
+        self.assertEqual(report['state'],'awaiting_review')
+        self.assertNotIn('tactics',report)

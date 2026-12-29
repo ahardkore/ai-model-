@@ -77,10 +77,15 @@ class Web(unittest.TestCase):
         self.assertEqual(read.call_args.kwargs['redirects'],0)
 
     def test_search_disabled_does_not_open_network(self):
-        for config in ({},{'internet':{'enabled':False}}):
+        # Only an explicit false disables search; a missing internet key
+        # is the default-on case and must not crash on the absent object.
+        for config in ({'internet':{'enabled':False}},{'internet':False}):
             with patch('web_access.read_bytes') as read:
                 with self.assertRaises(ValueError):search('query',config)
                 read.assert_not_called()
+        with patch('web_access.builtin_search',return_value={'results':[]}) as builtin:
+            search('query',{})
+            builtin.assert_called_once_with('query')
 
 
 class Documents(unittest.TestCase):

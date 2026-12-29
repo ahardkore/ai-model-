@@ -1,8 +1,10 @@
-"""Optional, opt-in container runner for Python unittest discovery.
+"""Optional, opt-in container runner for tests and owner-chosen commands.
 
-Docker isolates the test process, not the host kernel. It requires a trusted,
-locally installed image and a local Docker daemon. There is no shell and no
-model-selected command. This is not a guarantee against malicious code.
+Docker isolates the process, not the host kernel. It requires a trusted,
+locally installed image and a local Docker daemon. There is no shell: tests
+run a fixed harness, and ``run_command`` executes one owner-supplied argv
+(owner-invoked dashboard action only; models never choose host commands).
+This is not a guarantee against malicious code.
 """
 import os
 from pathlib import Path
@@ -36,6 +38,7 @@ except subprocess.TimeoutExpired:
     print('Test time limit reached', flush=True)
     sys.exit(124)
 """ % HARNESS
+_ENTRYPOINT = re.compile(r'/[A-Za-z0-9._/+:-]{1,200}|[A-Za-z0-9][A-Za-z0-9._/+:-]{0,199}')
 
 
 def available():
@@ -62,30 +65,53 @@ def pin_image():
     return identifier
 
 
-def command(image, snapshot, name):
-    return ['docker', '--host', SOCKET, 'run', '--rm', '--name', name,
-            '--pull=never', '--network=none', '--read-only', f'--user={os.getuid() or 65534}:{os.getgid() or 65534}',
-            '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64',
-            '--memory=256m', '--cpus=1', '--ulimit=nofile=128:128',
-            '--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=64m',
-            '--mount', f'type=bind,src={snapshot},dst=/project,readonly',
-            '--workdir=/project', '--entrypoint=python3', image, '-I', '-B', '-c', WRAPPER]
-
-
-def run_tests(workspace, drafts=None, *, image_id=None):
+def _resolve_image(image_id=None):
     enabled, image = available()
     if not enabled:
         raise ValueError(image)
     if image_id is not None:
         if not re.fullmatch(r'sha256:[a-f0-9]{64}',image_id):raise ValueError('Invalid pinned test image identity')
         image=image_id
+    return image
+
+
+def validate_command(argv):
+    """Bound an owner-supplied argv: no shell, no newlines, small fixed shape."""
+    if not isinstance(argv,(list,tuple)) or not 1<=len(argv)<=16:
+        raise ValueError('Choose a command of 1 to 16 arguments.')
+    for item in argv:
+        if (not isinstance(item,str) or not 1<=len(item)<=500
+                or any(char in item for char in ('\n','\r','\0'))):
+            raise ValueError('Command arguments must be short single-line text.')
+    if not _ENTRYPOINT.fullmatch(argv[0]):
+        raise ValueError('Command program must be a plain executable name or absolute path.')
+    return list(argv)
+
+
+def command(image, snapshot, name, argv=None):
+    if argv is None:
+        entrypoint, arguments = 'python3', ['-I', '-B', '-c', WRAPPER]
+    else:
+        entrypoint, arguments = argv[0], list(argv[1:])
+    return ['docker', '--host', SOCKET, 'run', '--rm', '--name', name,
+            '--pull=never', '--network=none', '--read-only', f'--user={os.getuid() or 65534}:{os.getgid() or 65534}',
+            '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64',
+            '--memory=256m', '--cpus=1', '--ulimit=nofile=128:128',
+            '--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=64m',
+            '--mount', f'type=bind,src={snapshot},dst=/project,readonly',
+            '--workdir=/project', '--entrypoint='+entrypoint, image] + arguments
+
+
+def _prepare(folder, workspace, drafts):
+    """Validate the workspace/drafts and materialize the snapshot under folder."""
+    folder.chmod(0o700)
+    if os.getuid() == 0:
+        os.chown(folder, 65534, 65534)
     listing = workspace.list_files(limit=201)
     if listing.get('errors'):
         raise ValueError('Project scan incomplete; could not read: ' + ', '.join(listing['errors'][:5]))
     if listing['limited'] or len(listing['files']) > 200:
         raise ValueError('Project exceeds the 200-file scan limit; use a smaller project folder.')
-    if drafts is None:
-        drafts = {}
     if not isinstance(drafts, dict) or len(drafts) > 8:
         raise ValueError('Choose up to eight valid drafts.')
     excluded = {'node_modules', '__pycache__', 'venv', 'build', 'dist'}
@@ -125,91 +151,129 @@ def run_tests(workspace, drafts=None, *, image_id=None):
         components = name.split('/')
         if any('/'.join(components[:i]) in names for i in range(1, len(components))):
             raise ValueError('A proposed file conflicts with a project directory.')
+    root = folder
+    for name, content in files.items():
+        target = root.joinpath(*name.split('/'))
+        target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        # Account for a restrictive service umask so uid 65534 can traverse.
+        parent = target.parent
+        while parent != root:
+            parent.chmod(0o700)
+            if os.getuid() == 0:
+                os.chown(parent, 65534, 65534)
+            parent = parent.parent
+        target.write_bytes(content.encode('utf-8'))
+        target.chmod(0o600)
+        if os.getuid() == 0:
+            os.chown(target, 65534, 65534)
+    # A draft's saved base must still match immediately before starting.
+    # This is best-effort, not a cross-process lock on the project.
+    for path, (before, _) in drafts.items():
+        if workspace.read(path) != before:
+            raise ValueError(f'{path} changed while preparing the test. Create a new draft.')
+    return sorted(drafts)
+
+
+def _execute(invocation, name):
+    try:
+        process = subprocess.Popen(invocation, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    except OSError as exc:
+        raise ValueError('Could not start Docker: ' + str(exc)) from exc
+    output = bytearray()
+    reason = None
+    selector = selectors.DefaultSelector()
+    try:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        deadline = time.monotonic() + 35
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                reason = 'Host time limit reached.'
+                break
+            for key, _ in selector.select(min(remaining, 0.25)):
+                data = os.read(key.fileobj.fileno(), 8192)
+                if not data:
+                    selector.unregister(key.fileobj)
+                    break
+                output.extend(data)
+                if len(output) > MAX_OUTPUT:
+                    del output[MAX_OUTPUT:]
+                    reason = 'Output limit reached.'
+                    break
+            if reason:
+                break
+    except Exception as error:
+        reason = 'Runner failed: ' + str(error)
+    finally:
+        selector.close()
+        # The container may outlive its CLI, including after read errors or
+        # early EOF. Always attempt removal and inspect Docker's exit code.
+        try:
+            cleanup = subprocess.run(['docker', '--host', SOCKET, 'rm', '-f', name],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.PIPE, timeout=5, check=False)
+            # --rm may already have removed a normally exited container.
+            absent = b'No such container:' in (getattr(cleanup, 'stderr', b'') or b'')
+            if cleanup.returncode and not absent:
+                reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
+        except (OSError, subprocess.TimeoutExpired):
+            reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
+        try:
+            if reason and process.poll() is None:
+                process.kill()
+            status = process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            status = process.wait(timeout=5)
+        finally:
+            process.stdout.close()
+    return status, output.decode('utf-8',errors='replace'), reason
+
+
+def _result(invocation, image, drafts, status, output_text, reason, runner, success_message, failure_message):
+    result={'command': invocation, 'status': status, 'output': output_text,
+            'draft_files': drafts,
+            'environment': {'image_id':image if image.startswith('sha256:') else None,
+                            'image':image,'network':'none','runner':runner},
+            'message': reason or (success_message if status == 0 else failure_message)}
+    if status==125 and 'cannot connect to the docker daemon' in output_text.casefold() and not reason:
+        result['retryable']=True
+    return result
+
+
+def run_tests(workspace, drafts=None, *, image_id=None):
+    image=_resolve_image(image_id)
+    if drafts is None:
+        drafts = {}
     with tempfile.TemporaryDirectory(prefix='grove-test-') as folder:
         root = Path(folder)
-        root.chmod(0o700)
-        if os.getuid() == 0:
-            os.chown(root, 65534, 65534)
-        for name, content in files.items():
-            target = root.joinpath(*name.split('/'))
-            target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-            # Account for a restrictive service umask so uid 65534 can traverse.
-            parent = target.parent
-            while parent != root:
-                parent.chmod(0o700)
-                if os.getuid() == 0:
-                    os.chown(parent, 65534, 65534)
-                parent = parent.parent
-            target.write_bytes(content.encode('utf-8'))
-            target.chmod(0o600)
-            if os.getuid() == 0:
-                os.chown(target, 65534, 65534)
-        # A draft's saved base must still match immediately before starting.
-        # This is best-effort, not a cross-process lock on the project.
-        for path, (before, _) in drafts.items():
-            if workspace.read(path) != before:
-                raise ValueError(f'{path} changed while preparing the test. Create a new draft.')
+        draft_files=_prepare(root, workspace, drafts)
         name = 'grove-test-' + secrets.token_hex(12)
-        try:
-            invocation = command(image, folder, name)
-            process = subprocess.Popen(invocation, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-        except OSError as exc:
-            raise ValueError('Could not start Docker: ' + str(exc)) from exc
-        output = bytearray()
-        reason = None
-        selector = selectors.DefaultSelector()
-        try:
-            selector.register(process.stdout, selectors.EVENT_READ)
-            deadline = time.monotonic() + 35
-            while selector.get_map():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    reason = 'Host time limit reached.'
-                    break
-                for key, _ in selector.select(min(remaining, 0.25)):
-                    data = os.read(key.fileobj.fileno(), 8192)
-                    if not data:
-                        selector.unregister(key.fileobj)
-                        break
-                    output.extend(data)
-                    if len(output) > MAX_OUTPUT:
-                        del output[MAX_OUTPUT:]
-                        reason = 'Output limit reached.'
-                        break
-                if reason:
-                    break
-        except Exception as error:
-            reason = 'Runner failed: ' + str(error)
-        finally:
-            selector.close()
-            # The container may outlive its CLI, including after read errors or
-            # early EOF. Always attempt removal and inspect Docker's exit code.
-            try:
-                cleanup = subprocess.run(['docker', '--host', SOCKET, 'rm', '-f', name],
-                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                         stderr=subprocess.PIPE, timeout=5, check=False)
-                # --rm may already have removed a normally exited container.
-                absent = b'No such container:' in (getattr(cleanup, 'stderr', b'') or b'')
-                if cleanup.returncode and not absent:
-                    reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
-            except (OSError, subprocess.TimeoutExpired):
-                reason = (reason or '') + ' Container cleanup could not be confirmed; check Docker.'
-            try:
-                if reason and process.poll() is None:
-                    process.kill()
-                status = process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                status = process.wait(timeout=5)
-            finally:
-                process.stdout.close()
-        output_text=output.decode('utf-8',errors='replace')
-        result={'command': invocation, 'status': status, 'output': output_text,
-                'draft_files': sorted(drafts),
-                'environment': {'image_id':image if image.startswith('sha256:') else None,
-                                'image':image,'network':'none','runner':'grove-isolated-unittest-v1'},
-                'message': reason or ('Tests finished successfully.' if status == 0 else 'Tests failed or the container could not start.')}
-        if status==125 and 'cannot connect to the docker daemon' in output_text.casefold() and not reason:
-            result['retryable']=True
-        return result
+        invocation = command(image, folder, name)
+        status, output_text, reason = _execute(invocation, name)
+    return _result(invocation, image, draft_files, status, output_text, reason,
+                   'grove-isolated-unittest-v1',
+                   'Tests finished successfully.', 'Tests failed or the container could not start.')
+
+
+def run_command(workspace, argv, drafts=None, *, image_id=None):
+    """Run one owner-supplied argv in the same isolated container as tests.
+
+    Owner-invoked only (dashboard action). The workspace snapshot is mounted
+    read-only with no network, so a command can inspect and execute against
+    the project copy but cannot write back or reach the host network.
+    """
+    image=_resolve_image(image_id)
+    argv=validate_command(argv)
+    if drafts is None:
+        drafts = {}
+    with tempfile.TemporaryDirectory(prefix='grove-test-') as folder:
+        root = Path(folder)
+        draft_files=_prepare(root, workspace, drafts)
+        name = 'grove-command-' + secrets.token_hex(12)
+        invocation = command(image, folder, name, argv)
+        status, output_text, reason = _execute(invocation, name)
+    return _result(invocation, image, draft_files, status, output_text, reason,
+                   'grove-isolated-command-v1',
+                   'Command finished successfully.', 'Command failed or the container could not start.')

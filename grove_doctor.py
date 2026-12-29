@@ -26,15 +26,16 @@ ROOT = Path(__file__).resolve().parent
 MIB = 1024 * 1024
 
 # Variables the report explains. GROVE_PROFILE picks a preset; the rest are
-# read wherever the relevant work happens (see docs/LOW_POWER.md).
+# read wherever the relevant work happens (see docs/LOW_POWER.md and
+# docs/PI5_AI_HAT.md for the Hailo/Ollama endpoint variables).
 ENV_KEYS = ('GROVE_PROFILE', 'GROVE_INFERENCE_THREADS', 'GROVE_HTTP_SLOTS',
             'GROVE_MODEL_IDLE_SECONDS', 'GROVE_SPEECH_CACHE', 'GROVE_IDLE_AUTONOMY',
             'GROVE_BACKGROUND_NICE', 'GROVE_WORKER_TIMEOUT', 'GROVE_ALLOWED_HOSTS',
-            'GROVE_BIND_HOST', 'GROVE_ROLLING', 'GROVE_PREVIEW_TOKEN')
+            'GROVE_BIND_HOST', 'GROVE_ROLLING', 'GROVE_PREVIEW_TOKEN',
+            'GROVE_HAILO', 'GROVE_HAILO_LLM', 'GROVE_OLLAMA_HOST', 'GROVE_OLLAMA_PORT')
 
 RECOMMENDATIONS = {
-    'low_power': 'Enable the low-power profile (one inference thread, idle model release, '
-                 'no background autonomy jobs).',
+    'low_power': 'Enable the low-power profile (one inference thread, idle model release).',
     'autonomy': 'Stop idle background jobs from competing with chat during the day.',
     'idle_release': 'Release the resident model after it has been idle so RAM and CPU '
                     'are not held by a model nobody is using.',
@@ -51,6 +52,9 @@ RECOMMENDATIONS = {
               'model runtimes fight for the same cores and RAM.',
     'resident': 'Another Grove Python process is running for this folder. Two dashboards '
                 'share the port badly; stop the extra one.',
+    'hailo_llm': 'A Hailo-10H hat is fitted but Grove still talks to upstream Ollama. '
+                 'To run language models on the hat, start hailo-ollama and point '
+                 'Grove at it (see docs/PI5_AI_HAT.md).',
 }
 
 
@@ -134,6 +138,7 @@ def grove_defaults():
     from hardware import report
     data = report()
     return dict(profile=data.get('profile'), low_power=data.get('low_power'),
+                hailo_hat=data.get('hailo_hat'),
                 environment={key: os.environ.get(key) for key in ENV_KEYS})
 
 
@@ -337,6 +342,20 @@ def recommend(report):
     if len([row for row in (report.get('processes') or [])
             if 'dashboard.py' in (row.get('command') or '')]) > 1:
         add('resident')
+    # A 10H hat can hold LLMs on its own 8 GB, but only through hailo-ollama
+    # on :8000. If Grove is still aimed at upstream Ollama (:11434), say so
+    # once, with the exact switch. Vision-only hats never trigger this, and
+    # neither does an operator who explicitly declined the hat LLM
+    # (GROVE_HAILO_LLM=0) or autonomous mode, which may already have chosen
+    # the hat on its own (llm_decision == 'autonomy' / port already 8000).
+    hailo = grove.get('hailo_hat') or {}
+    if (hailo.get('llm_capable') and not hailo.get('llm_requested')
+            and not hailo.get('llm_declined') and not hailo.get('llm_via_autonomy')
+            and hailo.get('llm_decision') != 'autonomy'
+            and str(hailo.get('ollama_port') or '') != '8000'):
+        port = env.get('GROVE_OLLAMA_PORT')
+        if str(port or '').strip() != '8000':
+            add('hailo_llm', variable('GROVE_OLLAMA_PORT', '8000'))
     if sys.platform.startswith('win'):
         add('defender')
     if state.get('bytes', 0) > 512 * MIB:
@@ -356,6 +375,7 @@ def summary(report):
     available = memory.get('MemAvailable')
     low = (report.get('grove') or {}).get('low_power') or {}
     zero = (report.get('grove') or {}).get('profile') or {}
+    hailo = (report.get('grove') or {}).get('hailo_hat') or {}
     lines = [
         'Grove doctor - measurements only, nothing is changed.',
         '  platform          %s (Python %s)' % (host_.get('platform'), host_.get('python')),
@@ -382,6 +402,16 @@ def summary(report):
     if (report.get('ollama') or {}).get('listening'):
         lines.append('  ollama            listening on 127.0.0.1:%s' %
                      (report.get('ollama') or {}).get('port'))
+    if hailo.get('present'):
+        lines.append('  ai hat            %s (%s), %s, %s' % (
+            hailo.get('name'), hailo.get('arch') or 'chip',
+            ('active' if hailo.get('enabled') else 'disabled'),
+            ('LLM-capable' if hailo.get('llm_capable') else 'vision only')))
+        if hailo.get('package'):
+            lines.append('                     apt package: %s' % hailo.get('package'))
+        if hailo.get('llm_via_autonomy') or hailo.get('llm_decision') == 'autonomy':
+            lines.append('                     llm endpoint: hailo-ollama :%s '
+                         '(autonomous decision)' % (hailo.get('ollama_port') or 8000))
     items = recommend(report)
     if items:
         lines.append('')

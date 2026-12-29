@@ -12,8 +12,14 @@ from cluster_setup import private_json
 
 
 def enabled(config):
-    if not isinstance(config.get('internet'),dict) or config['internet'].get('enabled') is not True:
-        raise ValueError('Internet research is off. Enable internet.enabled in settings.json to use it.')
+    """Shared web gate: on by default, off only on an explicit false.
+
+    Delegates to ``internet.is_enabled`` so lookup, search and research
+    all apply exactly the same default.
+    """
+    from internet import is_enabled
+    if not is_enabled(config):
+        raise ValueError('Internet research is off (internet.enabled is false in settings.json). Set it to true to use it.')
 
 
 def assessment_excerpt(question,text,maximum=4000):

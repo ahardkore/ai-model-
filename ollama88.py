@@ -1,4 +1,14 @@
-"""Optional server-side Ollama chat adapter. No downloads or discovery requests."""
+"""Optional server-side Ollama chat adapter. No downloads or discovery requests.
+
+The endpoint defaults to upstream Ollama on 127.0.0.1:11434. On a Pi 5
+with a Hailo-10H AI HAT+ 2, language models are served by Hailo's
+``hailo-ollama`` on 127.0.0.1:8000 instead; point Grove at it with
+``GROVE_OLLAMA_PORT=8000`` (or ``GROVE_HAILO_LLM=1``), or let autonomous
+mode choose it on its own when idle autonomy is allowed and the operator
+has not declined (``GROVE_HAILO_LLM=0``). See docs/PI5_AI_HAT.md. The
+host/port are read through ``hailo_hat`` so the defaulting logic lives
+in one place.
+"""
 
 from http.client import HTTPConnection, HTTPException, RemoteDisconnected
 import json
@@ -7,6 +17,7 @@ import socket
 import threading
 import time
 from cpu_policy import inference_threads
+import hailo_hat
 
 MAX_RESPONSE = 1024 * 1024
 # Time allowed between two parts of one reply, not for the whole reply: a cold
@@ -62,7 +73,8 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_ch
         raise ValueError('Output budget must be between 1 and 4096 tokens')
     payload['options']['num_predict'] = tokens
     limit = request_timeout()
-    conn = HTTPConnection("127.0.0.1", 11434, timeout=limit)
+    host, port = hailo_hat.ollama_endpoint()
+    conn = HTTPConnection(host, port, timeout=limit)
     try:
         conn.request(
             "POST",
@@ -145,8 +157,9 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_ch
         ) from exc
     except (ConnectionRefusedError, RemoteDisconnected) as exc:
         raise ValueError(
-            'Ollama is not accepting connections on 127.0.0.1:11434. Start it '
-            '(the Ollama app, or ollama serve) and retry.'
+            'Ollama is not accepting connections on %s:%s. Start it '
+            '(the Ollama app, or ollama serve; on a Hailo-10H hat, hailo-ollama) '
+            'and retry.' % (host, port)
         ) from exc
     except (OSError, HTTPException, json.JSONDecodeError) as exc:
         if expired.is_set():

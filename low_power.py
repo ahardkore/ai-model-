@@ -12,12 +12,15 @@ never rewrites a model or a setting, so turning it off restores the previous
 behaviour exactly.
 
 - ``enabled``: true when ``GROVE_PROFILE`` is ``laptop`` / ``low-power`` /
-  ``eco`` (``GROVE_PROFILE=default`` opts out).
+  ``eco`` / ``pi5`` (``GROVE_PROFILE=default`` opts out). ``pi5`` is an
+  alias for the same defaults: a Pi 5 (4x Cortex-A76, 4 GB) is exactly the
+  modest host this profile was written for. See docs/PI5_AI_HAT.md.
 - ``configure``: idempotently sets conservative environment defaults.
   Operator values already in the environment always win.
-- ``autonomy_allowed``: whether idle background jobs may start. The profile
-  turns them off by default; ``GROVE_IDLE_AUTONOMY=1`` turns them back on
-  without leaving the profile.
+- ``autonomy_allowed``: whether idle background jobs may start. Autonomy
+  is **on by default** under every profile (including this one); only an
+  explicit ``GROVE_IDLE_AUTONOMY=0`` turns it off. The dashboard adds one
+  further guard on top: a Pi Zero W never runs idle jobs.
 - ``modest`` / ``suggestion``: best-effort host size check used by the
   dashboard's startup hint and by ``grove_doctor.py``.
 
@@ -28,7 +31,7 @@ import sys
 
 PROFILE_ENV = 'GROVE_PROFILE'
 AUTONOMY_ENV = 'GROVE_IDLE_AUTONOMY'
-ALIASES = ('laptop', 'low-power', 'low_power', 'low', 'eco', 'power-saver')
+ALIASES = ('laptop', 'low-power', 'low_power', 'low', 'eco', 'power-saver', 'pi5')
 
 # Environment defaults applied by configure() only when not already set.
 ENV_DEFAULTS = {
@@ -42,8 +45,9 @@ ENV_DEFAULTS = {
     'GROVE_MODEL_IDLE_SECONDS': '300',
     # Do not keep the Vosk model resident between microphone requests.
     'GROVE_SPEECH_CACHE': '0',
-    # Idle development jobs would compete with chat for a small CPU budget.
-    AUTONOMY_ENV: '0',
+    # NOTE: GROVE_IDLE_AUTONOMY is deliberately absent. Autonomy is on by
+    # default even under this profile; the operator opts out explicitly
+    # with GROVE_IDLE_AUTONOMY=0 (see autonomy_allowed).
 }
 
 # 4 logical CPUs (a 2-core/4-thread laptop), or under 8 GiB, is where the
@@ -74,17 +78,19 @@ def configure():
 
 
 def autonomy_allowed():
-    """False when idle background jobs are switched off.
+    """False only when idle background jobs are explicitly switched off.
 
-    The default is on, so an install that never touches this keeps its
-    previous behaviour. The low-power profile turns them off: an unset
-    variable means ``0`` while the profile is active, so a reader that never
-    called configure() (a report, a test, another process) still sees the
-    same policy the dashboard would apply.
+    Autonomy is on by default under every profile, including the
+    low-power one: an unset variable allows it, and only an explicit
+    ``GROVE_IDLE_AUTONOMY=0`` (or ``off``/``false``/``no``/``disabled``)
+    stops it. A reader that never called configure() (a report, a test,
+    another process) therefore sees the same policy the dashboard would
+    apply. The dashboard still refuses idle jobs on a Pi Zero W, whose
+    single core cannot spare one.
     """
     value = os.environ.get(AUTONOMY_ENV)
     if value is None:
-        return not enabled()
+        return True
     return value.strip().lower() not in ('0', 'off', 'false', 'no', 'disabled')
 
 

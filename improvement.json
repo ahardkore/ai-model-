@@ -39,5 +39,9 @@
   "preflight_budgets": true,
   "skill_growth": true,
   "skill_suggestions": true,
+  "adaptive_tactics": true,
+  "handoff": true,
+  "tool_growth": true,
+  "autotune": true,
   "proposal_pr": {"enabled": false}
 }

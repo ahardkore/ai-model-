@@ -71,11 +71,14 @@ before launch wins.
 | `OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS`, `NUMEXPR_NUM_THREADS` | `1` | Numerical libraries stop opening a thread per core; they are set before NumPy is imported. |
 | `GROVE_MODEL_IDLE_SECONDS` | `300` | A resident model is released after five idle minutes. The next request reloads it (mmap'd, so cheap) and pays that latency once. |
 | `GROVE_SPEECH_CACHE` | `0` | The Vosk model is not kept resident between microphone requests. |
-| `GROVE_IDLE_AUTONOMY` | `0` | Idle development jobs do not start. `GROVE_IDLE_AUTONOMY=1` re-enables them without leaving the profile. |
 
-`GROVE_IDLE_AUTONOMY=0` also works on its own, without the profile, on any
-machine. The variable is read when the dashboard decides whether to start the
-idle scheduler and is reported in `/status` under `low_power.autonomy`.
+Idle autonomy is **on by default under every profile, including this one** —
+the profile deliberately does not set `GROVE_IDLE_AUTONOMY`. Set
+`GROVE_IDLE_AUTONOMY=0` to stop idle development jobs from starting, with or
+without the profile, on any machine. The variable is read when the dashboard
+decides whether to start the idle scheduler and is reported in `/status`
+under `low_power.autonomy`. (A Pi Zero W still never runs idle jobs: see
+`PI_ZERO_W.md`.)
 
 ### Windows background priority
 

@@ -34,9 +34,9 @@ class InformationAccess(unittest.TestCase):
 
     def test_all_fixed_skills_have_bounded_unique_guidance_and_context(self):
         from coding_skills import _CONTEXT,_SKILLS,catalog,contextual
-        self.assertEqual(len(catalog()),100)
+        self.assertEqual(len(catalog()),103)
         self.assertEqual(set(_CONTEXT),set(_SKILLS)-{'scope-and-plan','systematic-debugging','test-first','evidence-before-completion','review-diff','owner-controls'})
-        self.assertEqual(len({row[2] for row in _SKILLS.values()}),100)
+        self.assertEqual(len({row[2] for row in _SKILLS.values()}),103)
         self.assertTrue(all(len(row[2])<=300 for row in _SKILLS.values()))
         self.assertTrue(all(len(row[2])<=160 for key,row in _SKILLS.items() if key in _CONTEXT))
         self.assertTrue(all(len(keywords)>=3 for keywords in _CONTEXT.values()))

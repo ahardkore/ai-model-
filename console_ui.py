@@ -28,7 +28,7 @@ Assistant commands such as /teach, /tasks, /history and /summary still work.
 Reliability helpers: /coach help (evidence, verification, memory, plans, cases).
 Logic checker: /reason help (explicit facts/rules; no model needed).
 Optional internet: /online wiki QUERY, /online github QUERY, /online-read TITLE.
-Internet must be enabled in settings.json; only explicit queries go online.
+Web access is on by default (set internet.enabled=false in settings.json to turn it off); only explicit queries go online.
 Use Ctrl-D or Ctrl-C to exit. Blank lines are ignored.
 """
 

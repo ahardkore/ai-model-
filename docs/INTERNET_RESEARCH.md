@@ -8,8 +8,10 @@ unrestricted browsing, or a guarantee that an answer is true.
 
 ## Use the dashboard
 
-Enable the existing `internet.enabled` setting in `settings.json` and restart
-Grove. This feature does not change that setting automatically or add approval
+Web access is on by default: the shipped `settings.json` sets
+`internet.enabled` to true, and only an explicit `false` turns it off. Manage
+it from **Conversation settings → JSON config files** in the dashboard (saves
+apply immediately) or in the file itself. This feature does not add approval
 prompts. Open **Internet lookup → Save sources and assess a claim**. Research
 controls load on demand so they do not add startup script requests.
 

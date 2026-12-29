@@ -31,6 +31,21 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
   fixed timestamps) with bold-title + line paragraphs. XLSX/PPTX/ODF
   generation remains future work.
 
+## Tranche 3 (developer rigor)
+
+- **#45 Lint gate** — `code_lint.py` (syntax errors, bare `except:`,
+  undefined names via conservative scope analysis) wired into
+  `autonomy_policy.safety`: newly-introduced errors send proposals to owner
+  review; warnings ride along in `lint_findings`.
+- **#44 Coverage** — `coverage_driver.py` runs the isolated unittest harness
+  under stdlib `trace` inside the same container; `codeCoverage` action
+  returns per-file executable/covered lines.
+- **#28/#174 Fuzzing** — `fuzz_parsers.py` seeded mutational fuzzing with
+  structural invariants per parser. First runs found real bugs, all fixed:
+  invalid-XML characters in charts/DOCX, `TypeError` escapes in OpenAPI
+  extraction, mixed-key/deep-nesting `TypeError`/`RecursionError` escapes
+  in the audit trail, and strict-UTF8 crashes on corrupt manifest bytes.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -67,7 +82,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 |---|---|---|---|
 | 26 | Full AST parsing/transformation (major langs) | Partial | Python AST deep; other languages via REA only |
 | 27 | Static analysis & type systems | Partial | Safety symbol scan, `code_inspection`, REA; no type-checker integration |
-| 28 | Automated testing (unit/property/fuzz) | Partial | 1,000+ unit tests; property-based/fuzz missing (roadmap) |
+| 28 | Automated testing (unit/property/fuzz) | Partial→strengthened (Tranche 3) | 1,000+ unit tests plus seeded property/fuzz invariants (`fuzz_parsers.py`, run in `tests/test_fuzz_parsers.py`); full property-based framework still absent |
 | 29 | CI / build orchestration | Present | GitHub Actions: tests (x86+arm), browser, installer builds |
 | 30 | Dependency resolution & package mgmt | Partial | `project_dependencies` inventory; `requirements-dev` in CI; no resolver engine |
 | 31 | Code synthesis from specs/examples | Present | Drafting model + 103 coding skills + application scaffolding |
@@ -83,8 +98,8 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 41 | Source-to-source translation | Partial | LLM-drafted translation; no transpiler engine |
 | 42 | Build system generators | Partial | Application scaffolding (incl. `package.json`); no Make/Ninja/Bazel generators |
 | 43 | Incremental compilation | Partial | Content-addressed artifact cache reuse |
-| 44 | Coverage & mutation testing | Missing | Roadmap: stdlib `trace`-based coverage in the isolated runner |
-| 45 | Linters & style enforcers (auto-fix) | Partial | Syntax validation in proposal flow; no linter (roadmap: stdlib AST checks) |
+| 44 | Coverage & mutation testing | Partial (Tranche 3) | Line coverage via stdlib `trace` in the isolated runner (`coverage_driver.py`, `codeCoverage` action); mutation testing still absent |
+| 45 | Linters & style enforcers (auto-fix) | Partial→gated (Tranche 3) | `code_lint.py` AST checks (syntax, bare-except, undefined-name) gate the proposal flow via `autonomy_policy.safety` — errors require owner review, warnings reported; no auto-fix |
 | 46 | Version control internals (Git-like) | Partial | Real Git drives proposal PRs; no Git reimplementation (nor need) |
 | 47 | Patch generation & application | Present | Proposal diffs with apply/revise/discard |
 | 48 | Semantic diffing | Partial | REA evidence compare; code diffs are textual |
@@ -243,7 +258,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 171 | Binary analysis frameworks (disassembly, CFG) | Present | REA + owner-configured provider engines (static/gated/MCP) |
 | 172 | Dynamic instrumentation & tracing (Frida-style) | Present | REA gated/MCP instrumentation families behind acknowledgment |
 | 173 | Symbolic & concolic execution | Missing | Ghidra-assisted analysis only |
-| 174 | Fuzzing infrastructure | Missing | Roadmap: seeded grammar fuzzing for Grove's own parsers in-container |
+| 174 | Fuzzing infrastructure | **Present (Tranche 3)** | `fuzz_parsers.py`: seeded, deterministic mutational fuzzing of Grove's parsers (OpenAPI/charts/DOCX/PDF/audit/quarantine) with structural invariants; found and fixed real robustness bugs in its first runs |
 | 175 | Vulnerability discovery & exploit generation (defensive) | Partial / Policy-gated | Discovery via REA/code inspection; exploit *generation* absent by policy |
 | 176 | Cryptographic protocol analysis | Partial | REA network/protocol families; no dedicated crypto analyzer |
 | 177 | Side-channel analysis tools | Missing | — |
@@ -282,9 +297,9 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 2. **Artifact generation (done)** — #110 SVG charts (`charts.py`) and #102 minimal
    DOCX writing (`docxgen.py`), both wired as dashboard actions. Remaining in this
    family: XLSX/PPTX/ODF generation (#102), scientific plotting exports (#116).
-3. **Developer rigor** — #45 stdlib AST lint gate in the proposal flow; #44 coverage via
-   stdlib `trace` in the isolated runner; #28/#174 seeded property/fuzz checks for
-   Grove's own parsers (internet, quarantine, OpenAPI, PDF).
+3. **Developer rigor (done)** — #45 lint gate, #44 trace coverage, #28/#174 seeded
+   fuzzing, all landed. Remaining: mutation testing (#44), property-based framework
+   (#28), lint auto-fix (#45).
 4. **Runtime conveniences** — #82 dashboard push (SSE) replacing job polling;
    #89 general politeness/backoff engine shared by fetchers; #98 bandwidth/latency
    surfacing in `/status`.

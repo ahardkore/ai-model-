@@ -1,0 +1,233 @@
+"""Bounded stdlib-AST lint for Python proposals (foundation audit #45).
+
+``lint_source`` reports syntax errors, bare ``except:`` handlers, and names
+that are loaded but never bound in any enclosing scope (the classic
+hallucinated-name draft failure), using a conservative order-independent
+scope analysis: a name bound anywhere in scope counts as defined, star
+imports suppress undefined-name findings in their scope subtree, and class
+namespaces stay invisible to nested functions. ``introduced`` keeps only
+findings a proposal actually adds (matched by rule+detail against the
+previous content), mirroring ``autonomy_policy.safety`` delta semantics:
+error-severity findings gate autonomous application to owner review,
+warnings are reported. Static analysis only — nothing is imported or run.
+"""
+import ast
+import builtins
+from collections import Counter
+
+MAX_SOURCE_BYTES = 256 * 1024
+_BUILTINS = frozenset(dir(builtins))
+
+
+class _Scope:
+    __slots__ = ('kind', 'parent', 'names', 'star', 'declared_global', 'declared_nonlocal')
+
+    def __init__(self, kind, parent):
+        self.kind = kind
+        self.parent = parent
+        self.names = set()
+        self.star = False
+        self.declared_global = set()
+        self.declared_nonlocal = set()
+
+
+def _bind_target(target, scope):
+    if isinstance(target, ast.Name):
+        scope.names.add(target.id)
+    elif isinstance(target, (ast.Tuple, ast.List)):
+        for element in target.elts:
+            _bind_target(element, scope)
+    elif isinstance(target, ast.Starred):
+        _bind_target(target.value, scope)
+
+
+def _bind_params(arguments, scope):
+    pool = list(getattr(arguments, 'posonlyargs', [])) + list(arguments.args) + list(arguments.kwonlyargs)
+    for arg in pool:
+        scope.names.add(arg.arg)
+    if arguments.vararg is not None:
+        scope.names.add(arguments.vararg.arg)
+    if arguments.kwarg is not None:
+        scope.names.add(arguments.kwarg.arg)
+
+
+class _Walker:
+    def __init__(self):
+        self.module = _Scope('module', None)
+        self.loads = []
+        self.bare_excepts = []
+
+    def walk(self, node, scope):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            scope.names.add(node.name)
+            for decorator in node.decorator_list:
+                self.walk(decorator, scope)
+            self.walk(node.args, scope)
+            if node.returns is not None:
+                self.walk(node.returns, scope)
+            inner = _Scope('function', scope)
+            _bind_params(node.args, inner)
+            for statement in node.body:
+                self.walk(statement, inner)
+            return
+        if isinstance(node, ast.ClassDef):
+            scope.names.add(node.name)
+            for decorator in node.decorator_list:
+                self.walk(decorator, scope)
+            for base in node.bases:
+                self.walk(base, scope)
+            for keyword in node.keywords:
+                self.walk(keyword.value, scope)
+            inner = _Scope('class', scope)
+            for statement in node.body:
+                self.walk(statement, inner)
+            return
+        if isinstance(node, ast.Lambda):
+            self.walk(node.args, scope)
+            inner = _Scope('function', scope)
+            _bind_params(node.args, inner)
+            self.walk(node.body, inner)
+            return
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            inner = _Scope('comprehension', scope)
+            for generator in node.generators:
+                self.walk(generator.iter, inner)
+                _bind_target(generator.target, inner)
+                self.walk(generator.target, inner)
+                for condition in generator.ifs:
+                    self.walk(condition, inner)
+            if isinstance(node, ast.DictComp):
+                self.walk(node.key, inner)
+                self.walk(node.value, inner)
+            else:
+                self.walk(node.elt, inner)
+            return
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                scope.names.add(alias.asname or alias.name.split('.')[0])
+            return
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == '*':
+                    scope.star = True
+                else:
+                    scope.names.add(alias.asname or alias.name)
+            return
+        if isinstance(node, ast.Global):
+            scope.declared_global.update(node.names)
+            return
+        if isinstance(node, ast.Nonlocal):
+            scope.declared_nonlocal.update(node.names)
+            return
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            self.loads.append((node.id, scope, node.lineno))
+            return
+        if isinstance(node, ast.ExceptHandler):
+            if node.type is None:
+                self.bare_excepts.append(node.lineno)
+            if node.name:
+                scope.names.add(node.name)
+            if node.type is not None:
+                self.walk(node.type, scope)
+            for statement in node.body:
+                self.walk(statement, scope)
+            return
+        if isinstance(node, ast.NamedExpr):
+            _bind_target(node.target, scope)
+            self.walk(node.value, scope)
+            return
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                _bind_target(target, scope)
+        elif isinstance(node, ast.AnnAssign):
+            _bind_target(node.target, scope)
+        elif isinstance(node, ast.AugAssign):
+            if isinstance(node.target, ast.Name):
+                self.loads.append((node.target.id, scope, node.target.lineno))
+            _bind_target(node.target, scope)
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            self.walk(node.iter, scope)
+            _bind_target(node.target, scope)
+            for statement in node.body + node.orelse:
+                self.walk(statement, scope)
+            return
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                self.walk(item.context_expr, scope)
+                if item.optional_vars is not None:
+                    _bind_target(item.optional_vars, scope)
+                    self.walk(item.optional_vars, scope)
+            for statement in node.body:
+                self.walk(statement, scope)
+            return
+        for child in ast.iter_child_nodes(node):
+            self.walk(child, scope)
+
+
+def _resolved(name, scope, module):
+    if name in _BUILTINS:
+        return True
+    crossed_function = False
+    current = scope
+    while current is not None:
+        if name in current.declared_global:
+            return name in module.names or module.star
+        if name in current.declared_nonlocal:
+            up = current.parent
+            while up is not None and up.kind != 'module':
+                if up.kind != 'class' and name in up.names:
+                    return True
+                if up.star:
+                    return True
+                up = up.parent
+            return name in module.names or module.star
+        if current.star:
+            return True
+        visible = not (current.kind == 'class' and current is not scope and crossed_function)
+        if visible and name in current.names:
+            return True
+        if current.kind == 'function':
+            crossed_function = True
+        current = current.parent
+    return False
+
+
+def lint_source(text, path=''):
+    """Lint one Python source; findings are {path, line, rule, detail, severity}."""
+    if not isinstance(text, str) or len(text.encode('utf-8', 'replace')) > MAX_SOURCE_BYTES:
+        return []
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError) as exc:
+        return [dict(path=path, line=getattr(exc, 'lineno', 0) or 0, rule='syntax-error',
+                     detail=str(getattr(exc, 'msg', exc))[:120], severity='error')]
+    walker = _Walker()
+    for statement in tree.body:
+        walker.walk(statement, walker.module)
+    lines = text.splitlines()
+    findings = []
+    for lineno in walker.bare_excepts:
+        detail = lines[lineno - 1].strip()[:80] if 0 < lineno <= len(lines) else ''
+        findings.append(dict(path=path, line=lineno, rule='bare-except',
+                             detail=detail, severity='warning'))
+    undefined = {}
+    for name, scope, lineno in walker.loads:
+        if name not in undefined and not _resolved(name, scope, walker.module):
+            undefined[name] = lineno
+    for name, lineno in undefined.items():
+        findings.append(dict(path=path, line=lineno, rule='undefined-name',
+                             detail=name, severity='error'))
+    return sorted(findings, key=lambda finding: (finding['line'], finding['rule'], finding['detail']))
+
+
+def introduced(before, after, path=''):
+    """Lint findings in ``after`` not already present in ``before`` (by rule+detail)."""
+    seen = Counter((finding['rule'], finding['detail']) for finding in lint_source(before, path))
+    fresh = []
+    for finding in lint_source(after, path):
+        key = (finding['rule'], finding['detail'])
+        if seen.get(key, 0) > 0:
+            seen[key] -= 1
+        else:
+            fresh.append(finding)
+    return fresh

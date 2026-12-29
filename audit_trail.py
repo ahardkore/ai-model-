@@ -19,7 +19,12 @@ from pathlib import Path
 
 
 def _canonical(payload):
-    return json.dumps(payload,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode('utf8')
+    try:
+        return json.dumps(payload,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode('utf8')
+    except RecursionError as exc:
+        raise ValueError('Audit payload is nested too deeply.') from exc
+    except TypeError as exc:
+        raise ValueError('Audit payload is not a JSON object with string keys.') from exc
 
 
 def digest_for(prev,payload):
@@ -36,7 +41,11 @@ def verify_records(records):
         if not isinstance(record,dict) or record.get('prev')!=prev:
             return False
         payload={key:value for key,value in record.items() if key not in ('prev','digest')}
-        if record.get('digest')!=digest_for(prev,payload):
+        try:
+            expected=digest_for(prev,payload)
+        except ValueError:
+            return False
+        if record.get('digest')!=expected:
             return False
         prev=record['digest']
     return True
@@ -50,7 +59,7 @@ class AuditTrail:
         if not self.path.is_file():
             return None
         try:
-            lines=self.path.read_text(encoding='utf8').splitlines()
+            lines=self.path.read_bytes().decode('utf8', 'replace').splitlines()
         except OSError:
             return None
         for line in reversed(lines):
@@ -58,7 +67,7 @@ class AuditTrail:
                 continue
             try:
                 record=json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             if isinstance(record,dict):
                 digest=record.get('digest')
@@ -79,12 +88,12 @@ class AuditTrail:
         if not self.path.is_file():
             return []
         parsed=[]
-        for line in self.path.read_text(encoding='utf8').splitlines():
+        for line in self.path.read_bytes().decode('utf8', 'replace').splitlines():
             if not line.strip():
                 continue
             try:
                 record=json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             if isinstance(record,dict):
                 parsed.append(record)
@@ -94,11 +103,11 @@ class AuditTrail:
         if not self.path.is_file():
             return True
         records=[]
-        for line in self.path.read_text(encoding='utf8').splitlines():
+        for line in self.path.read_bytes().decode('utf8', 'replace').splitlines():
             if not line.strip():
                 continue
             try:
                 records.append(json.loads(line))
-            except ValueError:
+            except (ValueError, RecursionError):
                 return False
         return verify_records(records)

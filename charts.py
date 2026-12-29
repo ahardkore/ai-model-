@@ -25,8 +25,18 @@ _LINE_COLOR='#4a6fa5'
 _SCATTER_COLOR='#b04a5a'
 
 
+
+def _clean(text):
+    # XML 1.0 cannot represent most control characters, lone surrogates, or
+    # the U+xFFFE/U+xFFFF noncharacters; replace them so markup always parses.
+    def _valid(char):
+        code = ord(char)
+        return char in '\t\n\r' or (0x20 <= code and not 0xD800 <= code <= 0xDFFF
+                                       and code & 0xFFFE != 0xFFFE)
+    return ''.join(char if _valid(char) else '?' for char in str(text))
+
 def _escape(text):
-    return (str(text).replace('&','&amp;').replace('<','&lt;')
+    return (_clean(text).replace('&','&amp;').replace('<','&lt;')
             .replace('>','&gt;').replace('"','&quot;'))
 
 

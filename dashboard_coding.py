@@ -7,7 +7,7 @@ locks. Workspace methods retain their path, session and proposal checks.
 
 CODING_ACTIONS = frozenset({
     'codeInfo', 'codeRead', 'codeDraft', 'codeDraftBatch', 'codeFiles',
-    'codeRun', 'codeRunDraft', 'codeRecover', 'codeInspect', 'codeExplain',
+    'codeRun', 'codeRunDraft', 'codeCoverage', 'codeRecover', 'codeInspect', 'codeExplain',
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
@@ -93,6 +93,11 @@ def handle_coding(req, *, code_workspace, bot, preview):
         from code_runner import run_tests
         drafts = code_workspace.draft_changes(session, req.get('proposals'))
         return run_tests(code_workspace, drafts=drafts)
+    if action == 'codeCoverage':
+        # Owner-invoked only: same isolated snapshot as codeRun, plus
+        # stdlib-trace line coverage of the project files. See code_runner.
+        from code_runner import run_coverage
+        return run_coverage(code_workspace)
     if action == 'codeCommand':
         # Owner-invoked only: one bounded argv in the same isolated,
         # network-none, read-only snapshot container as tests. Models never

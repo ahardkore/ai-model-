@@ -27,6 +27,8 @@ def load_spec_text(text):
         raise ValueError('OpenAPI specification exceeds the 2 MiB limit.')
     try:
         spec=json.loads(text)
+    except RecursionError:
+        raise ValueError('OpenAPI specification is nested too deeply.') from None
     except ValueError:
         try:
             import yaml
@@ -69,7 +71,7 @@ def extract_operations(spec):
     seen_ids=set()
     duplicates=0
     truncated=False
-    for path in sorted(paths):
+    for path in sorted(paths, key=str):
         if not isinstance(path,str) or not path.startswith('/'):
             continue
         item=paths[path]
@@ -94,7 +96,8 @@ def extract_operations(spec):
                 operation_id=base_id
             seen_ids.add(operation_id)
             params=[]
-            for param in list(path_params)+list(operation.get('parameters') or []):
+            op_params=operation.get('parameters') if isinstance(operation.get('parameters'),list) else []
+            for param in path_params+op_params:
                 if not isinstance(param,dict) or not isinstance(param.get('name'),str):
                     continue
                 params.append(dict(name=param['name'][:100],

@@ -151,7 +151,7 @@ def _append_manifest(root,record):
     prev=None
     if path.is_file():
         try:
-            for line in reversed(path.read_text(encoding='utf8').splitlines()):
+            for line in reversed(path.read_bytes().decode('utf8', 'replace').splitlines()):
                 if not line.strip():
                     continue
                 try:
@@ -233,7 +233,7 @@ def list_quarantine(root):
     manifest=root/'manifest.jsonl'
     if manifest.is_file():
         try:
-            for line in manifest.read_text(encoding='utf8').splitlines():
+            for line in manifest.read_bytes().decode('utf8', 'replace').splitlines():
                 try:
                     entry=json.loads(line)
                 except ValueError:

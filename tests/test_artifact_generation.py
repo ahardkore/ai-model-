@@ -41,7 +41,7 @@ class ChartsTests(unittest.TestCase):
         self.assertEqual(charts.build_svg(spec), charts.build_svg(spec))
 
     def test_invalid_specs_rejected(self):
-        for spec in ({'type': 'pie', 'values': [1]},
+        for spec in ({'type': 'radar', 'values': [1]},
                      {'type': 'bar', 'values': []},
                      {'type': 'bar', 'values': [float('nan')]},
                      {'type': 'bar', 'values': [float('inf')]},

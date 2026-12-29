@@ -1559,6 +1559,42 @@
           </div>
           <textarea id="wavText" rows="3" placeholder='Notes as JSON, e.g. [{"freq":440,"duration":0.5},{"rest":true,"duration":0.25}]'></textarea>
           <p id="wavStatus" role="status"></p>
+          <div class="row">
+            <input id="convertName" type="text" placeholder="Converted name" />
+            <select id="convertTarget" aria-label="Target format">
+              <option value="pdf">PDF</option>
+              <option value="docx">DOCX</option>
+              <option value="epub">EPUB</option>
+              <option value="odt">ODT</option>
+              <option value="html">HTML (Markdown)</option>
+              <option value="pptx">PPTX (JSON slides)</option>
+              <option value="xlsx">XLSX (JSON rows)</option>
+              <option value="png">PNG (JSON spec)</option>
+              <option value="wav">WAV (JSON notes)</option>
+              <option value="ipynb">Notebook (JSON cells)</option>
+              <option value="txt">Text</option>
+            </select>
+            <button id="convertRun" type="button">Convert</button>
+          </div>
+          <textarea id="convertText" rows="4" placeholder="Text to convert (JSON for slides/rows/image/notes/notebook targets)"></textarea>
+          <p id="convertStatus" role="status"></p>
+          <div class="row">
+            <input id="buildName" type="text" placeholder="Build file name" />
+            <select id="buildKind" aria-label="Build file kind">
+              <option value="pyproject">pyproject.toml</option>
+              <option value="makefile">Makefile</option>
+            </select>
+            <button id="buildRun" type="button">Write build file</button>
+          </div>
+          <textarea id="buildText" rows="3" placeholder='Spec as JSON, e.g. {"name":"my-tool","dependencies":["requests>=2.0"]}'></textarea>
+          <p id="buildStatus" role="status"></p>
+          <div class="row">
+            <input id="templateName" type="text" placeholder="Rendered name (TXT)" />
+            <button id="templateRun" type="button">Render template</button>
+          </div>
+          <textarea id="templateText" rows="3" placeholder="Template with {{placeholders}}"></textarea>
+          <textarea id="templateValues" rows="2" placeholder='Values as JSON object, e.g. {"name":"Ada","count":3}'></textarea>
+          <p id="templateStatus" role="status"></p>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

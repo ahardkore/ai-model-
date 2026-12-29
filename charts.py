@@ -1,6 +1,6 @@
 """Dependency-free SVG chart generation (foundation audit #110/#116).
 
-``build_svg`` renders a bar, line, scatter, histogram, or box chart from a
+``build_svg`` renders a bar, line, scatter, histogram, box, pie, or donut chart from a
 plain spec dict into a deterministic standalone SVG string; ``write_svg``
 writes it mode 0600. No plotting library, no browser, no network. Charts
 are data, never executed. Specs are bounded: at most 512 points, short
@@ -65,8 +65,8 @@ def _checked(spec):
     if not isinstance(spec,dict):
         raise ValueError('Chart spec must be an object.')
     kind=spec.get('type')
-    if kind not in ('bar','line','scatter','histogram','box'):
-        raise ValueError("Chart type must be 'bar', 'line', 'scatter', 'histogram', or 'box'.")
+    if kind not in ('bar','line','scatter','histogram','box','pie','donut'):
+        raise ValueError("Chart type must be 'bar', 'line', 'scatter', 'histogram', 'box', 'pie', or 'donut'.")
     title=str(spec.get('title') or 'Chart')[:MAX_TITLE_CHARS]
     labels=spec.get('labels')
     if labels is not None:
@@ -87,6 +87,10 @@ def _checked(spec):
     if not isinstance(values,list) or not values or len(values)>MAX_POINTS:
         raise ValueError('Bar/line/histogram/box charts need 1 to 512 values.')
     numbers=[_num(value) for value in values]
+    if kind in ('pie','donut'):
+        if any(value<0 for value in numbers) or sum(numbers)<=0:
+            raise ValueError('Pie/donut charts need non-negative values with a positive total.')
+        return kind,title,labels,numbers,{}
     if kind in ('histogram','box'):
         if labels is not None:
             raise ValueError('Histogram/box charts do not take labels.')
@@ -211,6 +215,46 @@ def build_svg(spec):
         out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#333333" stroke-width="2"/>' % (_coord(cx-bw/2),_coord(ymed),_coord(cx+bw/2),_coord(ymed)))
         for value in outliers:
             out.append('<circle class="outlier" cx="%s" cy="%s" r="3" fill="%s"/>' % (_coord(cx),_coord(ypix(value)),_SCATTER_COLOR))
+    elif kind in ('pie','donut'):
+        import math as _math
+        cx=_LEFT+plot_w/2
+        cy=_TOP+plot_h/2
+        radius=min(plot_w,plot_h)/2-10
+        inner=radius*0.55 if kind=='donut' else 0.0
+        total=sum(data)
+        start=-90.0
+        for index,value in enumerate(data):
+            frac=value/total if total else 0.0
+            sweep=frac*360.0
+            end=start+sweep
+            color=_BAR_COLORS[index%len(_BAR_COLORS)]
+            if frac>=1.0:
+                if kind=='donut':
+                    out.append('<circle cx="%s" cy="%s" r="%s" fill="none" stroke="%s" stroke-width="%s"/>' % (_coord(cx),_coord(cy),_coord((radius+inner)/2),color,_coord(radius-inner)))
+                else:
+                    out.append('<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (_coord(cx),_coord(cy),_coord(radius),color))
+            elif frac>0:
+                large=1 if sweep>180 else 0
+                a1=_math.radians(start)
+                a2=_math.radians(end)
+                x1,y1=cx+radius*_math.cos(a1),cy+radius*_math.sin(a1)
+                x2,y2=cx+radius*_math.cos(a2),cy+radius*_math.sin(a2)
+                if kind=='donut':
+                    ix1,iy1=cx+inner*_math.cos(a1),cy+inner*_math.sin(a1)
+                    ix2,iy2=cx+inner*_math.cos(a2),cy+inner*_math.sin(a2)
+                    path=('M%s,%s A%s,%s 0 %d 1 %s,%s L%s,%s A%s,%s 0 %d 0 %s,%s Z' %
+                          (_coord(x1),_coord(y1),_coord(radius),_coord(radius),large,_coord(x2),_coord(y2),
+                           _coord(ix2),_coord(iy2),_coord(inner),_coord(inner),large,_coord(ix1),_coord(iy1)))
+                else:
+                    path=('M%s,%s L%s,%s A%s,%s 0 %d 1 %s,%s Z' %
+                          (_coord(cx),_coord(cy),_coord(x1),_coord(y1),_coord(radius),_coord(radius),large,_coord(x2),_coord(y2)))
+                out.append('<path d="%s" fill="%s"/>' % (path,color))
+                if labels:
+                    mid=_math.radians(start+sweep/2)
+                    lx=cx+(radius+12)*_math.cos(mid)
+                    ly=cy+(radius+12)*_math.sin(mid)
+                    out.append('<text x="%s" y="%s" font-family="sans-serif" font-size="10" fill="#444444" text-anchor="middle">%s</text>' % (_coord(lx),_coord(ly),_escape(labels[index])))
+            start=end
     else:
         for x,y in data:
             out.append('<circle cx="%s" cy="%s" r="3" fill="%s"/>' % (_coord(xpix(x)),_coord(ypix(y)),_SCATTER_COLOR))

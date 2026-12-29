@@ -115,6 +115,21 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 - **#48 semantic diffing** — `astdiff.py` qualified-name change summaries.
   Fuzzer now covers 18 targets.
 
+## Tranche 9 (conversion, refactoring, pins, builds, charts, templates)
+
+- **#119 conversion pipeline** — `convert.py` composes all artifact
+  generators behind one target-format API (`convertWrite`).
+- **#32 AST rename** — `refactor.py` conservative top-level rename with
+  shadow refusals; draft output for review.
+- **#30 dependency pins** — `depcheck.py` satisfied/missing/mismatch/
+  unpinned/invalid reporting (no resolver by design).
+- **#42 build generation** — `buildgen.py` pyproject.toml/Makefile from
+  bounded specs (`buildWrite`).
+- **#105 pie/donut charts** — wedge/donut rendering in `charts.py`.
+- **#120 safe templates** — `templates.py` strict placeholder rendering
+  (`templateWrite`).
+- Fuzzer covers 23 targets.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -153,19 +168,19 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 27 | Static analysis & type systems | Partial | Safety symbol scan, `code_inspection`, REA; no type-checker integration |
 | 28 | Automated testing (unit/property/fuzz) | Present-scope (Tranche 7) | 1,000+ unit tests, seeded mutation fuzzing (`fuzz_parsers.py`), and property-based checking with shrinking (`proptest.py`: seeded strategies for ints/bools/texts/lists/sampled values, exceptions count as failures, deterministic counterexamples) |
 | 29 | CI / build orchestration | Present | GitHub Actions: tests (x86+arm), browser, installer builds |
-| 30 | Dependency resolution & package mgmt | Partial | `project_dependencies` inventory; `requirements-dev` in CI; no resolver engine |
+| 30 | Dependency resolution & package mgmt | Partial (Tranche 9) | `project_dependencies` inventory plus `depcheck.py` pin checking (satisfied/missing/mismatch/unpinned/invalid vs an installed mapping; simplified numeric PEP 440 compare; CLI over `importlib.metadata`). No resolver/download engine by design |
 | 31 | Code synthesis from specs/examples | Present | Drafting model + 103 coding skills + application scaffolding |
-| 32 | Refactoring engines | Partial | Propose/revise flows; no AST refactor engine |
+| 32 | Refactoring engines | Partial (Tranche 9) | Propose/revise flows plus `refactor.py`: conservative AST rename of one top-level function/class with all intra-module references — refuses on any shadowing binding, taken target name, or nested-scope ambiguity; `ast.unparse` output is a review draft (comments/formatting lost). Cross-module and method/local renames out of scope |
 | 33 | Differential testing & regression detection | Present | Regression intake, baseline/candidate repeated measurement |
 | 34 | Symbolic execution engines | Missing | REA/Ghidra decompilation aids only |
 | 35 | Program synthesis tools | Partial | LLM synthesis + learned skills; no formal synthesizer |
 | 36 | LLM completion & repair loops | Present | Draft → test → tactic-ladder repair (`autonomy_tactics`) |
 | 37 | Documentation generation from code | Partial (Tranche 8) | `codeExplain` action for prose; `docgen.py` renders deterministic AST API references (module docstring, signatures via `ast.unparse`, decorators, class methods) as Markdown via `docWrite` |
-| 38 | API design & interface extraction | Partial | Coding-skill guidance; OpenAPI consumption (Tranche 1) |
+| 38 | API design & interface extraction | Partial | Coding-skill guidance; OpenAPI consumption (Tranche 1); interface extraction via `docgen` signatures (Tranche 8) |
 | 39 | Binary analysis & disassembly frameworks | Present | REA static/gated/MCP with owner-configured provider engines |
 | 40 | Decompilation support | Present | REA provider decompile (static + gated + MCP), provider-dependent |
 | 41 | Source-to-source translation | Partial | LLM-drafted translation; no transpiler engine |
-| 42 | Build system generators | Partial | Application scaffolding (incl. `package.json`); no Make/Ninja/Bazel generators |
+| 42 | Build system generators | Partial (Tranche 9) | Application scaffolding plus `buildgen.py` deterministic pyproject.toml/Makefile generation from bounded specs (`buildWrite`); Ninja/Bazel and full make semantics out of scope |
 | 43 | Incremental compilation | Partial | Content-addressed artifact cache reuse |
 | 44 | Coverage & mutation testing | Present-scope (Tranche 6) | Line coverage via stdlib `trace` in the isolated runner (`coverage_driver.py`, `codeCoverage` action); mutation testing via `mutation_testing.py` (AST single-change mutants, baseline-must-pass guard, per-mutant timeout, score report; host/CI tooling for trusted code, not a dashboard action) |
 | 45 | Linters & style enforcers (auto-fix) | Partial→gated (Tranche 3 + 6) | `code_lint.py` AST checks gate the proposal flow via `autonomy_policy.safety` — errors (syntax, undefined-name) require owner review; warnings reported (bare-except, unused-import, insecure patterns). `code_lint.suggest_fixes` offers candidate fixes for the two mechanical rules (single-alias unused-import removal, `except:` → `except Exception:`) — returned to the normal review flow, never auto-applied |
@@ -243,7 +258,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Present-scope (Tranche 7) | Import side in books pipeline; writing for all four: DOCX (`docxgen.py`), XLSX (`xlsxgen.py`), PPTX (`pptxgen.py` minimal PresentationML: master/layout/theme + title/bullet slides), ODT (`odtgen.py` minimal ODF text), each wired as a dashboard action into `artifacts/` (mode 0600). Rich formatting/charts/images out of scope |
 | 103 | Markdown / AsciiDoc / reStructuredText | Partial (Tranche 8) | Bounded safe Markdown subset → standalone HTML via `mdhtml.py` (`mdWrite`: escape-first, link scheme allowlist, fenced code, lists/quotes/headings; no setext/nested lists/tables/images). AsciiDoc/reStructuredText still absent |
 | 104 | LaTeX / typography engines | Missing | Browser CSS layout only |
-| 105 | Vector graphics & SVG generation | Partial | Hand-rolled SVG in dashboard/charts; no graphics library |
+| 105 | Vector graphics & SVG generation | Partial (Tranche 9) | Hand-rolled SVG in dashboard/charts — now bar/line/scatter/histogram/box/pie/donut; no general graphics library by design (stdlib-only rendering) |
 | 106 | Raster image processing & generation | Partial (Tranche 8) | Book-scan pipeline (OpenCV/RapidOCR optional) for processing; generation via `pnggen.py` (stdlib PNG writer: solid/checker/stripes/gradient patterns from a JSON spec, `pngWrite`). No text rendering or photo manipulation |
 | 107 | Video/audio encoding, decoding, synthesis | Partial (Tranche 8) | Built-in TTS voices (`listen`); tone synthesis via `wavgen.py` (sine/square notes and rests → 16-bit mono WAV from JSON, `wavWrite`). No ffmpeg pipeline, no speech synthesis here, no decoding of existing audio |
 | 108 | 3D model & scene formats | Missing | — |
@@ -251,14 +266,14 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 110 | Charting & data visualization | **Present (Tranche 2)** | `charts.py`: dependency-free deterministic SVG bar/line/scatter charts, wired as the `chartWrite` dashboard action into `artifacts/` |
 | 111 | Font & layout engines | Partial | Browser/CSS does layout; no font engine |
 | 112 | OCR & document understanding | Present | `scan_book` + RapidOCR (optional dep, honest fallback message) |
-| 113 | Form filling & structured extraction | Partial | Research/books structured extraction |
+| 113 | Form filling & structured extraction | Partial | Research/books structured extraction; `templates.py` strict `{{key}}` substitution renders filled documents from values (Tranche 9) |
 | 114 | EPUB / e-book packaging | Partial (Tranche 6) | EPUB import supported; export via `epubgen.py` minimal EPUB3 (stored-first mimetype, container/OPF/nav, one XHTML chapter per `# Heading`, caps 1M chars/200 chapters), wired as `epubWrite` |
 | 115 | CAD / technical drawing generation | Missing | — |
 | 116 | Scientific plotting & notebook export | Partial (Tranche 7) | Histogram and box-plot chart types added to `charts.py` (binned counts from values; quartile box with 1.5·IQR whiskers and outlier markers) alongside bar/line/scatter; notebook export via `nbgen.py` (#109) |
 | 117 | Accessibility & semantic markup | Partial | ARIA labeling on dashboard controls; no systematic a11y tooling |
 | 118 | Print / PDF/A archival standards | Missing | Basic PDF only (Tranche 1); PDF/A absent |
-| 119 | Multi-format conversion pipelines | Partial | Books import (txt/EPUB/text-PDF → text); quarantine downloads |
-| 120 | Template engines with strong typing | Partial | Application scaffolding templates; untyped |
+| 119 | Multi-format conversion pipelines | Present-scope (Tranche 9) | Import side (books: txt/EPUB/text-PDF → text); export side via `convert.py` (text/JSON → PDF/DOCX/EPUB/ODT/HTML/PPTX/XLSX/PNG/WAV/IPYNB/TXT through the existing generators, `convertWrite`) |
+| 120 | Template engines with strong typing | Partial (Tranche 9) | Application scaffolding templates plus `templates.py` safe mini-renderer (`buildWrite`-style `templateWrite` action): dict-traversal placeholders only, strict missing-key errors, optional HTML escaping. Strong typing/tooling deferred |
 
 ## Self-Evaluation, Monitoring & Safety (121–145)
 
@@ -383,6 +398,9 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
    #116 histogram/box charts. Fuzzer now covers 12 targets.
 8. **Tranche 8 (done)** — #37 doc generation, #103 Markdown→HTML, #106 PNG
    synthesis, #107 WAV synthesis, #45 suggested lint fixes, #48 semantic diffing.
+9. **Tranche 9 (done)** — #119 conversion pipeline, #32 AST rename, #30 dependency
+   pins, #42 build generation, #105 pie/donut charts, #120 safe templates.
+   Remaining Partial rows are dispositioned below.
 8. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
    #73 persistence creation, #93/#100 credential handling, #175 exploit generation,
    #191 self-replication: remain absent or owner-manual by policy. Revisit only with
@@ -392,3 +410,74 @@ The meta-skill the list names — gap identification — is this document plus t
 daily-improvement loop: `growth_benchmark.py` should grow checks for each tranche
 landing (PDF xref validity, OpenAPI catalog, audit-chain verification) so the
 audit and the benchmark stay the same shape.
+
+
+## Gap closure dispositions (all remaining Partial rows)
+
+Tranches 1–9 implemented everything on this list that is feasible inside
+Grove's constraints (single-owner local appliance, stdlib-first, no
+shell/credentials/kernel surface). Every row above now carries one of
+three states. This section dispositions each item still marked Partial
+so no gap is silent:
+
+- **Implemented (bounded scope), row updated in place:** #7 MessagePack
+  (T6), #24 profiling (T6), #28 property checking (T7), #30 dep pins (T9),
+  #32 AST rename (T9), #37 doc generation (T8), #42 build files (T9),
+  #44 mutation testing (T6), #45 lint gate/warnings/fixes (T3/T6/T8),
+  #48 semantic diff (T8), #101 PDF (T1), #102 office family (T2/T6/T7),
+  #103 Markdown→HTML (T8), #105 SVG charts incl. pie/donut (T2/T7/T9),
+  #106 PNG generation (T8), #107 WAV synthesis (T8), #109 notebooks (T7),
+  #110 charts (T2), #114 EPUB (T6), #116 plotting (T7), #119 conversion
+  pipeline (T9), #120 templates (T9), #131 hash-chained provenance (T1),
+  #166 evolutionary search (T5), #167 assessed-deferred (T5), #183
+  secure-pattern lint (T6). The fuzzer covers 23 targets (T9).
+- **Assessed and deferred — bounded mechanisms exist, full capability is
+  out of appliance scope or research-grade:** #1 native-extension
+  building (no toolchain management; Docker runner covers execution),
+  #3 JIT/foreign interpreters (CPython + REA static JS), #5 custom
+  allocators, #9 cross-compilation (CI builds arm/x86_64), #11 bytecode
+  tooling beyond `dis`/AST (binary IR via gated REA), #12 dynamic-linking
+  analysis (REA), #16 microVMs (Docker isolation is the documented
+  boundary, not a security guarantee), #17 HAL beyond the Pi appliance,
+  #18 full deterministic session replay (deterministic benchmark +
+  ledgers exist; side-effecting actions are not replayable by design),
+  #19 resource quotas beyond container limits + `/status` accounting,
+  #21 module hot-reload (settings live-apply covers the supported path),
+  #26 non-Python AST transformation (REA), #27 bundled type-checker
+  integration (mypy/pyright not vendored into the stdlib-only runtime;
+  annotations surface through `docgen`), #35 formal program synthesis
+  (LLM synthesis + skills), #38 API design tooling beyond OpenAPI/docgen,
+  #41 transpiler engines (LLM-drafted translation), #43 incremental
+  compilation beyond the content-addressed cache, #46 Git
+  reimplementation (real Git is used; none needed), #51 DSL workbench
+  (hand-built domain languages), #57–#79 system/OS rows (REA gated
+  families + read-only Pi HAL cover inspection; modification stays
+  policy-gated), #83 custom DNS resolvers (pinned validated resolution is
+  the SSRF posture), #84 TLS certificate generation (no CA surface),
+  #86 host packet crafting (policy), #90 crawler fleets (bounded cluster
+  workers), #94 cloud SDKs (local/cluster HTTP only), #95 general RPC
+  frameworks (custom worker queue is the supported path), #96 networked
+  CAS (local content-addressed cache), #111 font/layout engines
+  (browser/CSS), #113 beyond templates+extraction, #117 systematic a11y
+  tooling (manual ARIA labeling today), #121–#145 self-evaluation rows
+  (concrete bounded mechanisms per row — hash-chained provenance, fuzz/
+  mutation/adversarial suites, tactics ladder, calibration checks —
+  research-grade introspection/alignment remains deferred), #146–#170
+  learning rows beyond #166 (bounded loops exist; weight-level continual
+  learning/HRL/BO remain deferred pending knobs that justify them),
+  #176 dedicated crypto-protocol analysis (REA protocol families),
+  #178 behavioral malware detonation (quarantine + gated REA captures;
+  never executed here), #179 hardware RE beyond read-only HAL + REA,
+  #182 obfuscation tooling beyond REA aids, #184 supply-chain proof
+  beyond pins/hashes/depcheck, #186–#200 autonomy rows (bounded,
+  evidence-gated loops are the supported shape; unbounded autonomy,
+  physical lab interfaces #193, and economic resource acquisition #190
+  remain owner-manual by design).
+- **Absent by policy (watchlist, unchanged):** #56/#59/#62/#63
+  kernel/host/boot modification, #73 persistence creation, #93/#100
+  credential storage/handling, #175 exploit generation, #191
+  self-replication. These are closed decisions, not pending work;
+  revisit only with explicit owner direction.
+
+Net: no row is silently Partial. Each is implemented at bounded scope,
+assessed with its existing mechanisms named, or absent by stated policy.

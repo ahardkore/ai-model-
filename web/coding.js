@@ -760,6 +760,60 @@ for (const [prefix, field, label] of [
     }
   };
 }
+$("convertRun").onclick = async () => {
+  const name = $("convertName").value.trim();
+  const text = $("convertText").value;
+  const target = $("convertTarget").value;
+  if (!name || !text.trim()) {
+    $("convertStatus").textContent = "Give it a name and some input first.";
+    return;
+  }
+  $("convertStatus").textContent = "Converting ...";
+  try {
+    const d = await apiRequest("convertWrite", { name, text, target });
+    $("convertStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("convertStatus").textContent = e.message;
+  }
+};
+$("buildRun").onclick = async () => {
+  const name = $("buildName").value.trim();
+  const text = $("buildText").value.trim();
+  const kind = $("buildKind").value;
+  if (!name || !text) {
+    $("buildStatus").textContent = "Give it a name and a JSON spec first.";
+    return;
+  }
+  $("buildStatus").textContent = "Writing build file ...";
+  try {
+    const d = await apiRequest("buildWrite", { name, text, kind });
+    $("buildStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("buildStatus").textContent = e.message;
+  }
+};
+$("templateRun").onclick = async () => {
+  const name = $("templateName").value.trim();
+  const text = $("templateText").value;
+  const values = $("templateValues").value.trim();
+  if (!name || !text.trim()) {
+    $("templateStatus").textContent = "Give it a name and a template first.";
+    return;
+  }
+  $("templateStatus").textContent = "Rendering ...";
+  try {
+    const d = await apiRequest("templateWrite", { name, text, values });
+    $("templateStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.substitutions +
+      " substitutions, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("templateStatus").textContent = e.message;
+  }
+};
 $("odtRun").onclick = async () => {
   const name = $("odtName").value.trim();
   const text = $("odtText").value;

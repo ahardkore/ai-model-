@@ -21,8 +21,11 @@ import zipfile
 import ast as _ast
 import astdiff
 import audit_trail
+import buildgen
 import charts
 import code_lint
+import convert as _convert
+import depcheck
 import docgen
 import docxgen
 import epubgen
@@ -35,6 +38,8 @@ import pdfgen
 import pnggen
 import pptxgen
 import quarantine_download
+import refactor
+import templates
 import wavgen
 import xlsxgen
 
@@ -146,6 +151,10 @@ _BASE_CHARTS = (
     {'type': 'bar', 'title': 'Sales', 'labels': ['Q1', 'Q2'], 'values': [3, 7]},
     {'type': 'line', 'values': [1, 4, 2, 8]},
     {'type': 'scatter', 'points': [[1, 2], [3, 9], [5, 4]]},
+    {'type': 'histogram', 'values': [1, 2, 2, 3, 9], 'bins': 3},
+    {'type': 'box', 'values': [1, 2, 3, 4, 100]},
+    {'type': 'pie', 'labels': ['A', 'B'], 'values': [3, 1]},
+    {'type': 'donut', 'values': [1, 1, 2]},
 )
 
 
@@ -412,6 +421,83 @@ def _fuzz_astdiff(rng, iteration):
     return repr(case)[:300]
 
 
+def _fuzz_convert(rng, iteration):
+    base = 'Hello <world>\nSecond line & more text for conversion.'
+    text = _mutate_text(rng, base)
+    target = rng.choice(_convert.FORMATS)
+    if target in ('pptx', 'xlsx', 'png', 'wav', 'ipynb') and rng.random() < 0.5:
+        text = json.dumps(_mutate_obj(rng, {'x': 1}))
+    case = (target, text[:100])
+    try:
+        data, suffix = _convert.convert(text, target, title=_mutate_text(rng, 'T'))
+    except ValueError:
+        return repr(case)
+    _check(isinstance(data, bytes) and suffix.startswith('.'), case, 'convert output shape wrong')
+    _check('.' + target == suffix or suffix == '.html' or suffix == '.ipynb' or suffix == '.txt',
+           case, 'convert suffix wrong for target')
+    return repr(case)
+
+
+def _fuzz_refactor(rng, iteration):
+    base = ('def helper(a):\n    return a + 1\n\n'
+            'def use():\n    return helper(2)\n')
+    source = _mutate_text(rng, base)
+    new_name = rng.choice(['assist', 'helper', 'class', 'x y', 'helper'])
+    case = (new_name, source[:120])
+    try:
+        renamed = refactor.rename_top_level(source, 'helper', new_name)
+    except ValueError:
+        return repr(case)
+    try:
+        _ast.parse(renamed)
+    except (SyntaxError, ValueError, RecursionError) as exc:
+        raise _Failure('rename produced unparseable source: %s :: case=%.300r' % (exc, case))
+    return repr(case)
+
+
+def _fuzz_depcheck(rng, iteration):
+    base = 'requests>=2.0\nflask==2.0.1\nnumpy\n'
+    text = _mutate_text(rng, base)
+    installed = {'requests': '2.31.0', 'flask': '2.0.1', 'numpy': '1.26'}
+    report = depcheck.check_requirements(text, installed)
+    case = text[:200]
+    _check(isinstance(report.get('summary'), dict), case, 'depcheck summary missing')
+    _check(report['summary']['total'] == len(report['requirements']), case, 'depcheck totals wrong')
+    return repr(case)
+
+
+def _fuzz_buildgen(rng, iteration):
+    kind = rng.choice(['pyproject', 'makefile'])
+    if kind == 'pyproject':
+        base = {'name': 'my-tool', 'version': '1.0.0', 'dependencies': ['requests>=2.0']}
+    else:
+        base = {'targets': [{'name': 'test', 'deps': [], 'recipe': ['python3 -m unittest']}]}
+    spec = _mutate_obj(rng, base)
+    case = (kind, repr(spec)[:200])
+    try:
+        rendered = buildgen.generate(spec, kind)
+    except ValueError:
+        return repr(case)
+    if kind == 'pyproject':
+        _check('[project]' in rendered, case, 'pyproject section missing')
+    else:
+        _check(rendered.startswith('.PHONY:'), case, 'makefile header missing')
+    return repr(case)
+
+
+def _fuzz_templates(rng, iteration):
+    base = 'Hello {{user.name}}, count={{count}}. Raw: {{raw|html}}'
+    template = _mutate_text(rng, base)
+    values = _mutate_obj(rng, {'user': {'name': 'Ada'}, 'count': 3, 'raw': '<b>'})
+    case = (template[:100], repr(values)[:100])
+    try:
+        rendered, _count = templates.render(template, values)
+    except ValueError:
+        return repr(case)
+    _check(isinstance(rendered, str), case, 'template rendered non-string')
+    return repr(case)
+
+
 def _rand_payload(rng):
     base = {'seq': 1, 'note': 'ok', 'detail': {'x': [1, 2]}}
     payload = _mutate_obj(rng, base, depth=2)
@@ -504,6 +590,11 @@ _TARGETS = (
     ('wavgen', _fuzz_wavgen),
     ('lintfix', _fuzz_lintfix),
     ('astdiff', _fuzz_astdiff),
+    ('convert', _fuzz_convert),
+    ('refactor', _fuzz_refactor),
+    ('depcheck', _fuzz_depcheck),
+    ('buildgen', _fuzz_buildgen),
+    ('templates', _fuzz_templates),
 )
 
 

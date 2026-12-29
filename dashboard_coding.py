@@ -12,7 +12,7 @@ CODING_ACTIONS = frozenset({
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
     'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
-    'docWrite', 'mdWrite', 'pngWrite', 'wavWrite',
+    'docWrite', 'mdWrite', 'pngWrite', 'wavWrite', 'convertWrite', 'buildWrite', 'templateWrite',
 })
 
 
@@ -345,6 +345,59 @@ def handle_coding(req, *, code_workspace, bot, preview):
             raise ValueError('Notes must be JSON text.') from exc
         record = wavgen.write_wav(_artifact_target(code_workspace, req, '.wav'), notes,
                                   req.get('sample_rate') or 8000)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'convertWrite':
+        # Owner-invoked multi-format conversion into artifacts/
+        # (mode 0600, data only). `target` picks the format; structured
+        # targets take JSON in `text` (slides/rows/spec/notes/cells).
+        # See convert.
+        import convert as converter
+        data, suffix = converter.convert(req.get('text') or '', req.get('target'),
+                                         title=req.get('title') if isinstance(req.get('title'), str) else 'Grove document')
+        record = converter.write_data(_artifact_target(code_workspace, req, suffix), data)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'buildWrite':
+        # Owner-invoked build-file generation into artifacts/
+        # (mode 0600, data only). `text` is a JSON spec; `kind` selects
+        # pyproject.toml or Makefile. See buildgen.
+        import json
+        import buildgen
+        kind = req.get('kind')
+        if kind not in ('pyproject', 'makefile'):
+            raise ValueError("Build kind must be 'pyproject' or 'makefile'.")
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Build spec must be JSON text.') from exc
+        if kind == 'makefile':
+            from pathlib import Path
+            stem = Path(str(req.get('name') or '')).name.strip()
+            if not stem or stem in ('.', '..'):
+                raise ValueError('Give the artifact a name.')
+            target = Path(code_workspace.root)/'artifacts'/stem
+        else:
+            target = _artifact_target(code_workspace, req, '.toml')
+        record = buildgen.write_build(target, spec, kind)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'templateWrite':
+        # Owner-invoked safe template rendering into artifacts/ (mode
+        # 0600, data only). `text` is the template; `values` is a JSON
+        # object of scalars (dotted keys traverse nested objects).
+        # See templates.
+        import json
+        import templates
+        try:
+            values = json.loads(req.get('values') or '{}')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Template values must be a JSON object.') from exc
+        if not isinstance(values, dict):
+            raise ValueError('Template values must be a JSON object.')
+        record = templates.write_template(_artifact_target(code_workspace, req, '.txt'),
+                                          req.get('text') or '', values,
+                                          escape_html=bool(req.get('escape_html')))
         record['path'] = 'artifacts/' + record['name']
         return record
     if action == 'codeRea':

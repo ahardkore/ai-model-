@@ -57,6 +57,7 @@ _REQUIRED = {
     'xlsxWrite': ('name', 'text'), 'epubWrite': ('name', 'text'),
     'pptxWrite': ('name', 'text'), 'odtWrite': ('name', 'text'), 'notebookWrite': ('name', 'text'),
     'docWrite': ('name', 'text'), 'mdWrite': ('name', 'text'), 'pngWrite': ('name', 'text'), 'wavWrite': ('name', 'text'),
+    'convertWrite': ('name', 'text', 'target'), 'buildWrite': ('name', 'text'), 'templateWrite': ('name', 'text'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),
@@ -68,7 +69,7 @@ _STRINGS = frozenset({'url','research','current_revision','application','kind','
     'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
-    'provider','address','target','table','destination','other','command'})
+    'provider','address','target','table','destination','other','command','values'})
 _INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id', 'sample_rate'})
 _BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh'})

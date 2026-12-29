@@ -4,7 +4,8 @@ import sys
 
 path = sys.argv[1] if len(sys.argv) > 1 else 'pw-results.json'
 try:
-    data = json.load(open(path))
+    raw = open(path).read()
+    data = json.loads(raw[raw.find('{'):])
 except Exception as error:  # noqa: BLE001 - diagnostic script
     print(f"::error::pw summary: cannot read {path}: {error}")
     raise SystemExit(1)

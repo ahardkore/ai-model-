@@ -46,7 +46,7 @@ def search(db, vector, path=INDEX):
         names,
     )
     by_key = {r["s"]: r for r in rows}
-    return [(by_key[name], scores[i]) for name, i in zip(names, ids) if name in by_key]
+    return [(by_key[name], scores[i]) for name, i in zip(names, ids, strict=False) if name in by_key]
 
 
 if __name__ == "__main__":
@@ -65,8 +65,8 @@ def pool(db, q, rows, passages):
     dense = search(db, v[0])
     extra = [r for r, s in dense]
     b, e, quotes2 = fact48.signals(q, extra, passages)
-    return [(rows[i], scores[i], s, quotes[i]) for i, s in zip(ids, sims)], [
-        (r, x, s, quote) for (r, s), x, quote in zip(dense, b + 2 * e, quotes2)
+    return [(rows[i], scores[i], s, quotes[i]) for i, s in zip(ids, sims, strict=False)], [
+        (r, x, s, quote) for (r, s), x, quote in zip(dense, b + 2 * e, quotes2, strict=False)
     ]
 
 

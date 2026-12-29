@@ -46,7 +46,7 @@ def candidates(body, q):
     ]
     f = []
     pairs = []
-    for i, j in zip(starts, ends):
+    for i, j in zip(starts, ends, strict=False):
         left = tokens[i - 1] if i else ""
         right = tokens[j + 1] if j + 1 < n else ""
         t = tokens[i : j + 1]

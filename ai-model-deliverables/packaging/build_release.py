@@ -137,8 +137,22 @@ def model_files(source, names=None, count=3, max_bytes=DEFAULT_MAX_MODEL_BYTES):
     return [(path, f'models/{path.name}') for path in sorted(picked, key=lambda path: path.name)]
 
 
-def build(source, version, out, with_models=False, models=None, model_count=3,
+def _resolve_version(source, version=None):
+    """Explicit version wins; otherwise the repo-root VERSION file is the
+    single source of truth shared with the installer workflows."""
+    if version:
+        return version
+    path = Path(source) / 'VERSION'
+    if path.is_file():
+        resolved = path.read_text(encoding='utf8').strip()
+        if resolved:
+            return resolved
+    raise SystemExit('no --version given and no VERSION file at the source root')
+
+
+def build(source, version=None, out='releases-build', with_models=False, models=None, model_count=3,
           max_model_bytes=DEFAULT_MAX_MODEL_BYTES, prefix='grove'):
+    version = _resolve_version(source, version)
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise SystemExit('version must be MAJOR.MINOR.PATCH')
     source = Path(source).resolve()
@@ -178,7 +192,7 @@ def _normalise(info):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--version', required=True)
+    parser.add_argument('--version', default=None, help='MAJOR.MINOR.PATCH (default: source VERSION file)')
     parser.add_argument('--out', type=Path, default=Path('releases-build'))
     parser.add_argument('--with-models', action='store_true',
                         help='bundle .grove models small enough for a Pi Zero W (off by default)')

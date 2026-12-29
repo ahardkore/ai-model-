@@ -1,6 +1,6 @@
 """Diagnostic only: does a demonstration share the annotated operator sequence?"""
 
-import re, json, random, sys, gzip
+import re, json, sys
 from pathlib import Path
 from collections import Counter
 import arithmetic39 as model

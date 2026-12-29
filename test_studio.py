@@ -1,3 +1,4 @@
+import importlib.util
 import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -19,9 +20,7 @@ class StudioTest(unittest.TestCase):
             self.assertIn('[guide.md]', reply)
 
     def test_versions(self):
-        try:
-            import numpy
-        except ImportError:
+        if importlib.util.find_spec('numpy') is None:
             self.skipTest('requires numpy')
         with TemporaryDirectory() as folder:
             cfg = dict(models={}, profiles={})

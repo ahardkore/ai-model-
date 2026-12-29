@@ -11,7 +11,7 @@ def terms(text):
 
 
 def grams(ts):
-    return set(zip(ts, ts[1:]))
+    return set(zip(ts, ts[1:], strict=False))
 
 
 def select(path, session, q, options):

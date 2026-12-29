@@ -1,5 +1,4 @@
 """Read-only registered-worker diagnostics and explicit capability constraints."""
-import os
 import platform
 import ssl
 import subprocess

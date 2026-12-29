@@ -28,7 +28,7 @@ def fit(text, merges, byte=False, chat=False):
     for _ in range(merges):
         if len(ids) < 4:
             break
-        counts = Counter((a,b) for a,b in zip(ids,ids[1:]) if not chat or
+        counts = Counter((a,b) for a,b in zip(ids,ids[1:], strict=False) if not chat or
                          (a not in (256,257,258) and b not in (256,257,258)))
         if not counts:
             break

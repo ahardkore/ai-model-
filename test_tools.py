@@ -1,3 +1,4 @@
+import importlib.util
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -28,9 +29,7 @@ class Tools(unittest.TestCase):
             self.assertEqual(ask('/tasks'),'Nothing pending.')
 
     def test_studio_transfer(self):
-        try:
-            import numpy
-        except ImportError:
+        if importlib.util.find_spec('numpy') is None:
             self.skipTest('requires numpy')
         with TemporaryDirectory() as folder:
             studio = Studio(folder,dict(models={},profiles={}))

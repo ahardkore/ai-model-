@@ -59,7 +59,7 @@ def train(root):
             model["out"] -= lr * (h.T @ g)
             model["hidden"] -= lr * (x.T @ dz)
             model["bias"] -= lr * dz.sum(0)
-            for indices, grad in zip(ids, dz):
+            for indices, grad in zip(ids, dz, strict=False):
                 np.add.at(model["embedding"], indices, -lr * grad / max(1, len(indices)) ** 0.5)
     np.savez(MODEL, **{k: v.astype("f2") for k, v in model.items()})
     weights.cache_clear()

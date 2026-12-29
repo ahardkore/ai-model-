@@ -53,7 +53,7 @@ def nq(root):
                 seen.add(key)
                 gold = {normalize(x) for x in row["answer"]}
 
-                def hit(rows):
+                def hit(rows, gold=gold):
                     return bool(rows) and normalize(rows[0]["value"]) in gold
 
                 tally(
@@ -83,7 +83,7 @@ def reading(path, needed):
         exact = []
         for name, reader in [("old", extract06), ("new", extract09)]:
             answer = reader.select(body, q)[0]
-            em, f1 = map(max, zip(*(train06.metrics(answer, r["text"]) for r in refs)))
+            em, f1 = map(max, zip(*(train06.metrics(answer, r["text"]) for r in refs), strict=False))
             exact.append(em)
             out[name + "_f1"] += f1
         tally(out, *exact)

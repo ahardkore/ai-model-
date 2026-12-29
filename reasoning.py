@@ -60,7 +60,7 @@ def calculate(q):
         return 'yes' if ok else 'no'
     if m:=re.fullmatch(r'(?:what comes next|next):\s*(-?\d+(?:,\s*-?\d+){2,})',q):
         seq=list(map(int,m[1].split(',')))
-        diffs={b-a for a,b in zip(seq,seq[1:])}
+        diffs={b-a for a,b in zip(seq,seq[1:], strict=False)}
         if len(diffs)==1:
             return str(seq[-1]+diffs.pop())
     if m:=re.fullmatch(r'(\d+) (?:boxes|bags|packs|cases) (?:contain|have|hold) (\d+) (\w+) each\. how many \3 (?:in total|altogether)',q):

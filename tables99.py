@@ -95,7 +95,7 @@ def plans(table, question):
             "all|list|names",
         ]
     ]
-    cols = list(zip(*rows))
+    cols = list(zip(*rows, strict=False))
     numbers = [[numeric(s) for s in col] for col in cols]
     matches = {}
     features = []
@@ -142,7 +142,7 @@ def plans(table, question):
             + colfeatures[filtercol]
         )
 
-        def add(op, j, selected, values, sort=-1):
+        def add(op, j, selected, values, sort=-1, token=token, base=base, filtercol=filtercol):
             values = tuple(dict.fromkeys(v for v in values if v))
             if not values:
                 return

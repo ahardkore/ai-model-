@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Installer version (MAJOR.MINOR.PATCH)
-        default: '1.1.0'
-        required: true
+        description: Installer version (MAJOR.MINOR.PATCH; empty = repo VERSION file)
+        default: ''
+        required: false
         type: string
 permissions:
   contents: read
@@ -22,12 +22,21 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          v='${{ inputs.version }}'
+          if [ -z "$v" ]; then v=$(tr -d ' \r\n' < VERSION); fi
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "bad version: $v" >&2; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "GROVE_VERSION=$v" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Build current source payload
-        run: python ai-model-deliverables/packaging/build_release.py --source . --version "${{ inputs.version }}" --out installer-build --with-models --model-count 0 --max-model-bytes 8388608
+        run: python ai-model-deliverables/packaging/build_release.py --source . --version "${{ steps.ver.outputs.version }}" --out installer-build --with-models --model-count 0 --max-model-bytes 8388608
       - name: Install Inno Setup
         if: matrix.platform == 'windows'
         shell: pwsh
@@ -75,7 +84,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Start-Transcript -Path installer-build/windows-smoke.log
           try {
-          $version = '${{ inputs.version }}'
+          $version = '${{ steps.ver.outputs.version }}'
           $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -File | Select-Object -First 1
           if (-not $iscc) { throw 'Inno Setup compiler not found' }
           & ./ai-model-deliverables/packaging/windows/build-windows.ps1 -Archive "installer-build/grove-$version.tar.gz" -Version $version -Iscc $iscc.FullName -GroveExe "installer-build/grove.exe"
@@ -126,7 +135,7 @@ jobs:
           set -Eeuo pipefail
           exec > >(tee installer-build/pi-smoke.log) 2>&1
           trap 'python ai-model-deliverables/packaging/report_failure.py installer-build/pi-smoke.log' ERR
-          version='${{ inputs.version }}'
+          version='${{ steps.ver.outputs.version }}'
           # Ephemeral Ubuntu CI runner policy blocks Chromium's userns sandbox.
           # Permit namespaces on this test VM only; Grove retains chromium_sandbox=True.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -152,7 +161,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          version='${{ inputs.version }}'
+          version='${{ steps.ver.outputs.version }}'
           python ai-model-deliverables/packaging/build_release.py --source . --version "$version" \
             --out installer-build/zero-w --with-models --model-count 0 --prefix grove-zero-w
           cd installer-build/zero-w
@@ -190,7 +199,7 @@ jobs:
           ./grove models/Grove-Pocket-v0.5.grove 'hello' 8 > zero-w-decode.txt
           # Now the artifact a user actually downloads: extract it somewhere
           # clean and run the installer there with nothing copied in.
-          version='${{ inputs.version }}'
+          version='${{ steps.ver.outputs.version }}'
           rm -rf "$RUNNER_TEMP/zero-w-test" && mkdir -p "$RUNNER_TEMP/zero-w-test"
           tar xzf "installer-build/zero-w/grove-zero-w-$version.tar.gz" -C "$RUNNER_TEMP/zero-w-test"
           test "$(ls "$RUNNER_TEMP/zero-w-test/models"/*.grove | wc -l)" -gt 0
@@ -274,9 +283,9 @@ jobs:
           cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/ 2>/dev/null || true
       - name: Preserve tested installers
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: grove-${{ inputs.version }}-${{ matrix.platform }}
+          name: grove-${{ steps.ver.outputs.version }}-${{ matrix.platform }}
           path: installer-build/*
           retention-days: 30
           if-no-files-found: error

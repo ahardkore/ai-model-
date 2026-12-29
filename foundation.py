@@ -62,7 +62,7 @@ if __name__=='__main__':
     parser.add_argument('output',type=Path)
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
-    for name,rows in zip(('train','validation'),split()):
+    for name,rows in zip(('train','validation'),split(), strict=False):
         with (args.output/(name+'.jsonl')).open('x',encoding='utf8') as f:
             for row in rows:
                 print(json.dumps(row,ensure_ascii=False),file=f)

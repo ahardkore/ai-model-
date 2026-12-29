@@ -123,7 +123,7 @@ def direct(table, q):
                 )
             )
             if op in ("min", "max"):
-                ids = [i for i, v in zip(ids, values) if v == result]
+                ids = [i for i, v in zip(ids, values, strict=False) if v == result]
             result = format(result.normalize(), "f")
         if unit:
             result += " " + unit

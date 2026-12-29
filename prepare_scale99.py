@@ -1,6 +1,6 @@
 """Build compact offline inputs. Hugging Face Datasets is build-only; never fetch Hub code."""
 
-import os, hashlib, json, gzip, sys
+import hashlib, json, gzip, sys
 from pathlib import Path
 import bio31
 

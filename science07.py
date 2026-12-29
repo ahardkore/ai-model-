@@ -149,7 +149,7 @@ def formula(name,arg):
     if len(parts)!=len(fields):
         raise ValueError('Expected comma-separated '+inputs)
     values=[]
-    for field,part in zip(fields,parts):
+    for field,part in zip(fields,parts, strict=False):
         key,symbol=field.split(':')
         if name in ('wave_speed','wave_frequency','wave_length','photon_energy') and key == 'frequency':
             # Pint treats radians/revolutions as dimensionless, so dimensionality
@@ -165,7 +165,7 @@ def formula(name,arg):
             raise ValueError(f'{key} must not be negative')
         values.append(value)
     if name in ('wave_speed','wave_frequency','wave_length','photon_energy'):
-        for field, value in zip(fields, values):
+        for field, value in zip(fields, values, strict=False):
             if value.magnitude <= 0:
                 raise ValueError(field.split(':')[0]+' must be positive')
     if name == 'divider':
@@ -222,7 +222,7 @@ def balance(arg):
     v=v/sp.gcd_list(list(v))
     if min(v)<=0 or any(matrix*v):
         raise ValueError('No positive balance with these sides')
-    terms=[('' if c==1 else str(c)+' ')+s for c,s in zip(v,species)]
+    terms=[('' if c==1 else str(c)+' ')+s for c,s in zip(v,species, strict=False)]
     return ' + '.join(terms[:split])+' → '+' + '.join(terms[split:])+' (atom counts verified)'
 
 

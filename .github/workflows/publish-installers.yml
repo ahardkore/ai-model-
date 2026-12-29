@@ -7,9 +7,9 @@ on:
         required: true
         type: string
       version:
-        description: Installer version (MAJOR.MINOR.PATCH)
-        default: '1.1.0'
-        required: true
+        description: Installer version (MAJOR.MINOR.PATCH; empty = repo VERSION file)
+        default: ''
+        required: false
         type: string
       notes:
         description: Optional release-summary text
@@ -23,15 +23,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          v='${{ inputs.version }}'
+          if [ -z "$v" ]; then v=$(tr -d ' \r\n' < VERSION); fi
+          if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "bad version: $v" >&2; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - name: Validate successful installer run and source
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.ver.outputs.version }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -53,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.ver.outputs.version }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -62,7 +70,7 @@ jobs:
           gh run download "$RUN_ID" -n "grove-$VERSION-pi" -D artifacts/pi
       - name: Verify checksums and release manifest
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.ver.outputs.version }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -103,7 +111,7 @@ jobs:
       - name: Publish release assets after verification
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.ver.outputs.version }}
           NOTES: ${{ inputs.notes }}
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
           RUN_ID: ${{ inputs.run_id }}
@@ -118,6 +126,13 @@ jobs:
           assert data['targetCommitish']==os.environ['SOURCE_SHA'], data
           PY
           else
+            if [ -z "${NOTES:-}" ]; then
+              prev=$(git tag --merged "$SOURCE_SHA" -l 'grove-v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+              if [ -n "$prev" ] && [ "$prev" != "grove-v$VERSION" ]; then
+                { printf 'Changes since %s:\n\n' "$prev"; git log --no-merges --pretty='- %s' "$prev..$SOURCE_SHA" | head -60; } > generated-notes.md
+                NOTES=$(cat generated-notes.md)
+              fi
+            fi
             printf '%s\n\n' "${NOTES:-Tested Windows and Raspberry Pi/Linux ARM64 installers.}" > release-notes.md
             printf '%s\n' "Installer workflow: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" >> release-notes.md
             printf '%s\n' "Source: ${SOURCE_SHA}. The installer bundles all the models this project ships; nothing is downloaded at install time." >> release-notes.md
@@ -137,7 +152,7 @@ jobs:
       - name: Publish the Raspberry Pi Zero W edition
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.ver.outputs.version }}
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
           RUN_ID: ${{ inputs.run_id }}
         shell: bash

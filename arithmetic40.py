@@ -3,7 +3,7 @@
 import re, numpy as np
 from fractions import Fraction
 from functools import lru_cache
-import arithmetic39 as prior, arithmetic37, program10
+import arithmetic39 as prior, arithmetic37
 from word07 import SMALL
 
 MODEL = prior.ROOT / "Grove-Bind-v0.40.npz"

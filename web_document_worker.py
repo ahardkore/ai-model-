@@ -8,6 +8,10 @@ os.environ['OPENBLAS_NUM_THREADS']='1'
 os.environ['OMP_NUM_THREADS']='1'
 import zipfile
 from xml.etree import ElementTree
+# Invoked with python -I (isolated): the script directory is not on
+# sys.path, so add it explicitly before importing the shared guard.
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import xmlsafe
 
 
 def extract_pdf(raw):
@@ -41,7 +45,7 @@ def extract_pdf(raw):
                         bitmap=raster[number].render(scale=scale)
                         try:result=engine(np.array(bitmap.to_pil().convert('RGB')))
                         finally:bitmap.close()
-                        lines=list(zip(result.txts,result.scores)) if result.txts else []
+                        lines=list(zip(result.txts,result.scores, strict=False)) if result.txts else []
                         if lines:
                             recognized='\n'.join(str(line[0]) for line in lines)
                             scores=[float(line[1]) for line in lines]
@@ -74,7 +78,7 @@ def main():
             member=archive.getinfo('word/document.xml')
             if member.file_size>2*1024*1024 or member.file_size>max(member.compress_size,1)*100:raise ValueError('Document XML exceeds extraction limits')
             text=archive.read(member)
-            if b'<!DOCTYPE' in text:raise ValueError('Document XML declares a DOCTYPE; entity declarations are not accepted')
+            text=xmlsafe.require_no_doctype(text,'Document XML declares a DOCTYPE; entity declarations are not accepted')
         root=ElementTree.fromstring(text)
         paragraphs=[''.join(element.itertext()) for element in root.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p')]
         value='\n'.join(paragraphs);limited=len(value)>12000

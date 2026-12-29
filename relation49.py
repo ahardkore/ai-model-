@@ -107,7 +107,7 @@ def features(q, rows):
             bool(years & dates),
             bool(years - dates),
             bool(dates - years),
-            len(set(zip(a, a[1:])) & set(zip(b, b[1:]))) / max(1, len(a) - 1),
+            len(set(zip(a, a[1:], strict=False)) & set(zip(b, b[1:], strict=False))) / max(1, len(a) - 1),
             len(shared) / max(len(a), 1),
             len(shared) / max(len(b), 1),
         ]

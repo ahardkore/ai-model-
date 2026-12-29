@@ -68,7 +68,7 @@ def _similarity(a, b):
                or isinstance(b['features'].get(k), (int, float))]
     va = _numeric_vector(a, numeric)
     vb = _numeric_vector(b, numeric)
-    dot = sum(x * y for x, y in zip(va, vb))
+    dot = sum(x * y for x, y in zip(va, vb, strict=False))
     na = math.sqrt(sum(x * x for x in va))
     nb = math.sqrt(sum(y * y for y in vb))
     cosine = dot / (na * nb) if na and nb else 0.0

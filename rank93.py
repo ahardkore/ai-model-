@@ -25,7 +25,7 @@ def features(q, lex, dense):
     corpus = [choice79.terms(r[-1]) for r in rows]
     freq = Counter(t for doc in corpus for t in set(doc))
     x = []
-    for row, doc in zip(rows, corpus):
+    for row, doc in zip(rows, corpus, strict=False):
         j, s = sim.get(row, (25, 0))
         i = ranks.get(row, 25)
         common = set(doc) & terms

@@ -41,8 +41,8 @@ def features(q, rows):
                 / len(t)
             )
         for seq in (content, w):
-            pairs = set(zip(seq, seq[1:]))
-            f.append(sum(p in pairs for p in zip(t, t[1:])) / max(1, len(t) - 1))
+            pairs = set(zip(seq, seq[1:], strict=False))
+            f.append(sum(p in pairs for p in zip(t, t[1:], strict=False)) / max(1, len(t) - 1))
         counts = [content.count(x) for x in t]
         f.extend([min(counts), sum(counts) / len(t)])
         out.append(f)

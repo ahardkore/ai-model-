@@ -23,7 +23,7 @@ def features(q):
             nums.append(i)
             tokens[i] = "#"
     keys = ["count:" + str(len(nums))] * 3 + ["length:" + str(len(tokens) // 15)]
-    keys += tokens + [" ".join(p) for p in zip(tokens, tokens[1:])]
+    keys += tokens + [" ".join(p) for p in zip(tokens, tokens[1:], strict=False)]
     for j, i in enumerate(nums):
         for d in (-2, -1, 1, 2):
             if 0 <= i + d < len(tokens):

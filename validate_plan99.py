@@ -1,7 +1,7 @@
 """All WebQuestions rows, no eligibility filters. Keep returned sets and strict metrics."""
 
 from pathlib import Path
-import json, sys, tempfile, re
+import json, sys, tempfile
 from collections import Counter
 from unittest.mock import patch
 from assistant import Assistant

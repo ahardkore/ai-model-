@@ -65,7 +65,7 @@ def generate(spec):
         raise ValueError('Spec must be an object.')
     axes, total = _axes(spec)
     axis_names = sorted(axes)
-    combos = [dict(zip(axis_names, values)) for values in
+    combos = [dict(zip(axis_names, values, strict=False)) for values in
               itertools.product(*[axes[a] for a in axis_names])]
     sampled = False
     if len(combos) > MAX_COMBOS:

@@ -11,9 +11,7 @@ import json
 import random
 import tempfile
 from collections import Counter
-from contextlib import ExitStack
 from pathlib import Path
-from unittest.mock import patch
 
 from assistant import Assistant
 from lora99 import cases

@@ -69,7 +69,7 @@ def _collect(formulas):
 
 def _satisfying(formulas, atoms):
     for combo in itertools.product((False, True), repeat=len(atoms)):
-        assignment = dict(zip(atoms, combo))
+        assignment = dict(zip(atoms, combo, strict=False))
         if all(evaluate(f, assignment) for f in formulas):
             return assignment
     return None

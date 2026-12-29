@@ -7,7 +7,7 @@ import csv, hashlib, sys, json, re, tempfile, random, statistics
 import pyreadr
 from assistant import Assistant
 from benchmark09 import tally
-import geo32, travel99
+import geo32
 
 
 def questions(air, flights, n):

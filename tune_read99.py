@@ -1,6 +1,5 @@
 from pathlib import Path
 import sys, json
-from collections import Counter
 import train_adapt99, compare_adapt99, multiread99
 
 

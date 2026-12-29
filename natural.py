@@ -11,7 +11,7 @@ READ = {
     'activity': ['show recent activity', 'show tool history'],
     'tools': ['what can you do', 'list tools'],
 }
-NUMBERS = dict(zip('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(),range(21)))
+NUMBERS = dict(zip('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(),range(21), strict=False))
 FOLLOW = 'When should I remind you?'
 
 

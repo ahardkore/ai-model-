@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from assistant import Assistant
 from memory import history
-from reader import study,answer,examples,command,fit
+from reader import study, answer, examples, fit
 
 
 class Reading(unittest.TestCase):

@@ -10,7 +10,6 @@ oversized inputs are all ``ValueError``, never partial results. Tuples
 decode as lists (as in JSON). This is a library for future compact LAN /
 storage formats; nothing in Grove silently switches wire formats to it.
 """
-import math
 import struct
 
 MAX_INPUT_BYTES = 16 * 1024 * 1024

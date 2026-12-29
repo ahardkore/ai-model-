@@ -157,7 +157,7 @@ def _deterministic():
             learn(root,one);learn(root,two)
             return any(row['id']=='learned-reproduction-first' for row in active(root,'reproduction')), True
         def skill_owner_gate():
-            from skill_growth import suggest,active
+            from skill_growth import suggest
             from unittest.mock import Mock
             candidate=dict(id='learned-benchmark-rule',title='Benchmark rule',description='A bounded rule.',stage='review',guidance='Compare recorded evidence before handoff.')
             bot=Mock();bot.cfg={'models':{'model':'ollama:local'}};bot._code_completion.return_value=json.dumps(dict(skill=candidate))

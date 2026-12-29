@@ -1,7 +1,6 @@
 """Session-local project records, searchable history and portable snapshots."""
 import database
 from contextlib import contextmanager, closing
-from datetime import datetime
 from reminder_time import normalize as reminder_time
 import heapq
 import re
@@ -88,7 +87,7 @@ def restore(db,session,data):
         for row in rows:
             if not isinstance(row, (list, tuple)) or len(row) != len(fields.split(',')):
                 raise ValueError('Invalid record in ' + table)
-            for field, value in zip(fields.split(','), row):
+            for field, value in zip(fields.split(','), row, strict=False):
                 if field == 'done':
                     valid = type(value) is int and value in (0, 1)
                 elif field == 'due':

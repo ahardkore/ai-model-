@@ -1,7 +1,6 @@
 """Bounded owner configuration and checks for autonomous development workflows."""
 import ast
 import difflib
-import json
 from pathlib import Path
 import re
 import time

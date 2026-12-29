@@ -27,7 +27,7 @@ def build(path, session):
                 "INSERT INTO dense92 VALUES(?,?,?)",
                 (
                     (book, i, v.astype("<f4").tobytes())
-                    for (i, book, _), v in zip(batch, vectors)
+                    for (i, book, _), v in zip(batch, vectors, strict=False)
                 ),
             )
             count += len(batch)

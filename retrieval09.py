@@ -1,7 +1,6 @@
 """Rerank up to 40 FTS candidates with pretrained sentence and word alignment."""
 
 from functools import lru_cache
-import numpy as np
 from choice09 import encode, words, STOP
 import packs08
 

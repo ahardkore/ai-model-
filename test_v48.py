@@ -1,5 +1,5 @@
 import unittest
-import fact48, packs08
+import fact48
 
 
 class Evidence(unittest.TestCase):

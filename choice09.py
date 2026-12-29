@@ -64,7 +64,7 @@ def features(question, answers):
     shared = set.intersection(*map(set, options))
     rows = []
     vecs = []
-    for a, t in zip(answers, options):
+    for a, t in zip(answers, options, strict=False):
         unique = [w for w in t if w not in shared and w not in STOP] or t
         av, am = encode(unique)
         af, _ = encode(t)

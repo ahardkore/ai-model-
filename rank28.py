@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 import numpy as np
-import dense28, rank13, packs08
+import dense28, rank13
 
 MODEL = rank13.MODEL.with_name("Grove-Rank-v0.28.npz")
 

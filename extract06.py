@@ -45,7 +45,7 @@ def encode(text,question):
                     bool(re.search(r'\d',s)),len(s)==4 and s.isdigit(),min(len(s),12)/12,
                     not s[0].isalnum(),w in PREP,w in LINK,w in ('a','an','the'),w=='of',w=='by',
                     w in (',',';',':'),w in ('.','!','?'),w.endswith(('ed','ing')),w in ('and','or'),
-                    w in ('"','“','”','(',')'),w in ('because','due','since')] for i,(w,s) in enumerate(zip(words,raw))],dtype='f')
+                    w in ('"','“','”','(',')'),w in ('because','due','since')] for i,(w,s) in enumerate(zip(words,raw, strict=False))],dtype='f')
     pad=np.pad(base,((2,2),(0,0)))
     # Neighboring roles and question-term density on each side of every word.
     prefix=np.r_[0.,np.cumsum(match)]

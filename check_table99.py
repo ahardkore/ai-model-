@@ -1,6 +1,6 @@
 """End-to-end calculation smoke test against independently computed CSV aggregates."""
 
-import random, sys, json, csv, sqlite3
+import random, json, csv, sqlite3
 from collections import Counter
 from tempfile import TemporaryDirectory
 from pathlib import Path

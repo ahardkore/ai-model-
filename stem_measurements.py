@@ -145,14 +145,14 @@ def linear_fit(argument):
     finite(mx,my,sx,sy)
     nx=[value/sx for value in dx]
     ny=[value/sy for value in dy] if sy else [0.0]*len(dy)
-    ratio=math.fsum(x*y for x,y in zip(nx,ny))/math.fsum(x*x for x in nx)
+    ratio=math.fsum(x*y for x,y in zip(nx,ny, strict=False))/math.fsum(x*x for x in nx)
     # Apply the normalized covariance before dividing scales. The old sy/sx
     # ordering could overflow even when the final slope is finite (or zero).
     slope=(ratio*sy)/sx
     if ratio != 0 and sy != 0 and (ratio*sy == 0 or slope == 0):
         raise ValueError('Slope calculation underflowed; rescale the data units.')
     intercept=my-slope*mx
-    residuals=[(y-my)-slope*(x-mx) for x,y in zip(xs,ys)]
+    residuals=[(y-my)-slope*(x-mx) for x,y in zip(xs,ys, strict=False)]
     scale=max(abs(value) for value in residuals)
     norm=math.sqrt(math.fsum((value/scale)**2 for value in residuals)/len(xs)) if scale else 0
     rmse=scale*norm
@@ -191,12 +191,12 @@ def weighted_mean(argument):
     weights=[(minimum/error)**2 for error in errors]
     total=math.fsum(weights)
     origin=values[errors.index(minimum)]
-    mean=origin+math.fsum(w*(value-origin) for w,value in zip(weights,values))/total
+    mean=origin+math.fsum(w*(value-origin) for w,value in zip(weights,values, strict=False))/total
     uncertainty=minimum/math.sqrt(total)
     finite(mean,uncertainty)
     if uncertainty==0:
         raise ValueError('Combined uncertainty underflowed; rescale the units.')
-    scaled=[(value-mean)/error for value,error in zip(values,errors)]
+    scaled=[(value-mean)/error for value,error in zip(values,errors, strict=False)]
     reduced_chi=math.fsum(value*value for value in scaled)/(len(values)-1)
     finite(reduced_chi)
     return (f'Inverse-variance weighted mean (n = {len(values)}) = {mean:.10g} +/- {uncertainty:.10g} {target}\n'

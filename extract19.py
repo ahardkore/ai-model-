@@ -40,7 +40,7 @@ def features(body, q, pairs, x):
         add(a)
         add(b)
         add(np.maximum(a, b))
-    inner = np.stack([sim[i : j + 1].max(0) for i, j in zip(start, end)])
+    inner = np.stack([sim[i : j + 1].max(0) for i, j in zip(start, end, strict=False)])
     add(inner)
     for offset in range(3):
         for pos in [start - 1 - offset, end + 1 + offset]:

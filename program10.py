@@ -120,7 +120,7 @@ def describe(code, nums):
         len(order) - len(nums),
         len(set(ops)),
         len(nums),
-        sum(i > j for i, j in zip(order, order[1:])),
+        sum(i > j for i, j in zip(order, order[1:], strict=False)),
         value.denominator != 1,
         value <= 0,
         value == 0,

@@ -1,7 +1,6 @@
 """Selective rereading for indexed extracts. All spans retain their parent citations."""
 
 import re
-import numpy as np
 import spans94, select65, choice79
 
 

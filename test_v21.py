@@ -1,5 +1,4 @@
 import unittest, gzip, json, hashlib
-from pathlib import Path
 import manuals21 as m
 
 

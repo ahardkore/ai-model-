@@ -11,7 +11,6 @@ the processing side); no text rendering, no fonts.
 """
 import binascii
 import hashlib
-import io
 import os
 from pathlib import Path
 import struct

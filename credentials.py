@@ -78,7 +78,7 @@ def _keystream(enc_key, nonce, length):
 
 
 def _xor(data, stream):
-    return bytes(left ^ right for left, right in zip(data, stream))
+    return bytes(left ^ right for left, right in zip(data, stream, strict=False))
 
 
 def _encrypt(document, passphrase):

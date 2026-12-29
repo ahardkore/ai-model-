@@ -11,7 +11,7 @@ from time import perf_counter
 
 def features(text):
     words = re.findall(r'\w+', text.casefold())
-    return Counter(words + [a+' '+b for a,b in zip(words, words[1:])])
+    return Counter(words + [a+' '+b for a,b in zip(words, words[1:], strict=False)])
 
 
 def classify(text, examples):

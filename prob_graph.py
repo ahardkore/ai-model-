@@ -99,7 +99,7 @@ def _combo_index(parents_of, states, assignment):
     combo = tuple(assignment[p] for p in parents_of)
     lists = [states[p] for p in parents_of]
     index = 0
-    for value, options in zip(combo, lists):
+    for value, options in zip(combo, lists, strict=False):
         index = index * len(options) + options.index(value)
     return index
 
@@ -131,7 +131,7 @@ def infer(spec):
     marginal = {}
     total = 0.0
     for combo in itertools.product(*[states[v] for v in variables]):
-        assignment = dict(zip(variables, combo))
+        assignment = dict(zip(variables, combo, strict=False))
         if any(assignment[v] != s for v, s in evidence.items()):
             continue
         weight = _joint_prob(assignment, variables, states, parents, cpts)

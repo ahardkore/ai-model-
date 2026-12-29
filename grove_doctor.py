@@ -9,9 +9,10 @@ Nothing here changes a setting, a model or a file. The report covers the host
 a slow machine usually accumulates (job folders, logs, models) and whether a
 background job or a second model runtime is competing for the CPU.
 
-The recommendation lines are the point: every one of them is a variable this
-build already reads, so the fix is a copy-and-paste command rather than a
-rebuild. See docs/LOW_POWER.md.
+The recommendation lines are the point: every one of them is a setting
+the dashboard App settings panel (Conversation settings -> JSON config
+files) or a launch-environment variable already reads, so the fix is a
+settings change rather than a rebuild. See docs/LOW_POWER.md.
 """
 import argparse
 import json
@@ -137,9 +138,19 @@ def host():
 def grove_defaults():
     from hardware import report
     data = report()
+    # The dashboard App settings (settings.json "environment") win over
+    # the launch environment, exactly as when Grove starts — report the
+    # values that will actually be in effect, for the keys this report
+    # already explains.
+    try:
+        saved = json.loads((ROOT / 'settings.json').read_text()).get('environment') or {}
+        from user_settings import validate_environment
+        saved = validate_environment(saved)
+    except Exception:
+        saved = {}
     return dict(profile=data.get('profile'), low_power=data.get('low_power'),
                 hailo_hat=data.get('hailo_hat'),
-                environment={key: os.environ.get(key) for key in ENV_KEYS})
+                environment={key: saved.get(key, os.environ.get(key)) for key in ENV_KEYS})
 
 
 def models():

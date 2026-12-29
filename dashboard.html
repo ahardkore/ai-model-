@@ -742,7 +742,7 @@
                   <select id="userSearchProvider">
                     <option value="">Built-in (default)</option>
                     <option value="duckduckgo">Built-in / DuckDuckGo</option>
-                    <option value="brave">Brave (key in environment)</option>
+                    <option value="brave">Brave (key in App settings below)</option>
                     <option value="searxng">SearXNG instance</option>
                   </select>
                   <label for="userSearchKeyEnv">Brave API key environment variable</label>
@@ -771,6 +771,67 @@
                   <input id="userLabels" type="text" size="40" placeholder="labels.txt" />
                   <label for="userOllamaContext">Ollama context tokens (empty = 8192)</label>
                   <input id="userOllamaContext" type="number" min="16" max="1048576" />
+                  <p class="settings-help">
+                    App settings — everything that used to need
+                    <code>grove-local.cmd</code> or shell environment
+                    variables. Blank means not set here: the Grove default
+                    applies, and a launch-environment value still applies
+                    too, but a value saved here wins over it. Saving
+                    rewrites <code>settings.json</code>
+                    <code>environment</code> from these fields (the raw
+                    editor below shows the same data). Entries marked
+                    <em>restart</em> take effect when Grove next starts;
+                    the rest apply on save. Credential values live in the
+                    private <code>settings.json</code> like every other
+                    setting here — never commit or share that file.
+                  </p>
+                  <label for="envProfile">Resource profile (GROVE_PROFILE — restart; laptop, eco, pi5, zero, or empty = auto/default)</label>
+                  <input id="envProfile" type="text" size="32" placeholder="laptop" />
+                  <label for="envProjectRoot">Coding workspace folder (GROVE_PROJECT_ROOT — restart; empty = coding workspace off)</label>
+                  <input id="envProjectRoot" type="text" size="48" placeholder="absolute path to your project folder" />
+                  <label for="envBrowserExecutable">Browser executable (GROVE_BROWSER_EXECUTABLE — empty = built-in Chromium)</label>
+                  <input id="envBrowserExecutable" type="text" size="48" placeholder="path to Chrome or Edge" />
+                  <label><input id="envBrowserNoSandbox" type="checkbox" /> Browser: disable Chromium sandbox (GROVE_BROWSER_NO_SANDBOX)</label>
+                  <label><input id="envSpeechCache" type="checkbox" /> Speech cache (GROVE_SPEECH_CACHE — unticked stores 0)</label>
+                  <label><input id="envIdleAutonomy" type="checkbox" /> Idle autonomy allowed (GROVE_IDLE_AUTONOMY — unticked stores 0 and stops idle background work)</label>
+                  <label for="envCodeTestImage">Code test container image (GROVE_CODE_TEST_IMAGE)</label>
+                  <input id="envCodeTestImage" type="text" size="48" placeholder="trusted local image with python3" />
+                  <label for="envOllamaHost">Ollama host (GROVE_OLLAMA_HOST — restart)</label>
+                  <input id="envOllamaHost" type="text" size="32" />
+                  <label for="envOllamaPort">Ollama port (GROVE_OLLAMA_PORT — restart)</label>
+                  <input id="envOllamaPort" type="number" min="1" max="65535" />
+                  <label for="envOllamaRoot">Ollama data folder (GROVE_OLLAMA_ROOT — external storage for the managed Ollama runtime)</label>
+                  <input id="envOllamaRoot" type="text" size="48" placeholder="absolute path to a writable folder" />
+                  <label for="envOllamaTimeout">Ollama request timeout seconds (GROVE_OLLAMA_TIMEOUT)</label>
+                  <input id="envOllamaTimeout" type="number" min="30" max="7200" />
+                  <label for="envOllamaKeepAlive">Ollama keep-alive seconds (GROVE_OLLAMA_KEEP_ALIVE — empty = Ollama default)</label>
+                  <input id="envOllamaKeepAlive" type="number" min="0" max="86400" />
+                  <label for="envModelIdleSeconds">Release idle model after seconds (GROVE_MODEL_IDLE_SECONDS — restart; 0 = never)</label>
+                  <input id="envModelIdleSeconds" type="number" min="0" max="86400" />
+                  <label for="envWorkerTimeout">Worker timeout seconds (GROVE_WORKER_TIMEOUT)</label>
+                  <input id="envWorkerTimeout" type="number" min="5" max="3600" />
+                  <label for="envInferenceThreads">Inference threads (GROVE_INFERENCE_THREADS — restart)</label>
+                  <input id="envInferenceThreads" type="number" min="1" max="256" />
+                  <label for="envBackgroundNice">Background priority (GROVE_BACKGROUND_NICE — restart)</label>
+                  <input id="envBackgroundNice" type="number" min="-20" max="19" />
+                  <label for="envAllowedHosts">Allowed hosts, comma-separated (GROVE_ALLOWED_HOSTS)</label>
+                  <input id="envAllowedHosts" type="text" size="48" placeholder="pi.local, 192.168.1.5" />
+                  <label for="envBindHost">Bind host (GROVE_BIND_HOST — restart; default 127.0.0.1)</label>
+                  <input id="envBindHost" type="text" size="32" placeholder="127.0.0.1" />
+                  <label for="envHttpSlots">HTTP request slots (GROVE_HTTP_SLOTS — restart)</label>
+                  <input id="envHttpSlots" type="number" min="1" max="64" />
+                  <label for="envEventsPort">Push events port (GROVE_EVENTS_PORT — restart)</label>
+                  <input id="envEventsPort" type="number" min="0" max="65535" />
+                  <label for="envPdfPageLimit">PDF page limit (GROVE_PDF_PAGE_LIMIT — 0 = unlimited)</label>
+                  <input id="envPdfPageLimit" type="number" min="0" max="100000" />
+                  <label for="envFetchMinInterval">Web fetch minimum interval seconds (GROVE_FETCH_MIN_INTERVAL)</label>
+                  <input id="envFetchMinInterval" type="number" min="0" max="5" step="0.05" />
+                  <label for="envZimPath">Offline Wikipedia file (GROVE_ZIM — path to a .zim file)</label>
+                  <input id="envZimPath" type="text" size="48" placeholder="models/library.zim" />
+                  <label for="envBraveKey">Brave Search API key (GROVE_BRAVE_SEARCH_KEY)</label>
+                  <input id="envBraveKey" type="password" size="40" autocomplete="off" />
+                  <label for="envPreviewToken">Shared-preview token (GROVE_PREVIEW_TOKEN — restart; required to start --preview)</label>
+                  <input id="envPreviewToken" type="password" size="40" autocomplete="off" />
                   <label for="userSettingsRaw">settings.json (full)</label>
                   <textarea id="userSettingsRaw" rows="10" spellcheck="false"></textarea>
                   <label for="userImprovementRaw">improvement.json (full)</label>

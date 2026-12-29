@@ -538,6 +538,17 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('JSON settings are unavailable in shared preview')
             root = Path(__file__).resolve().parent
             payload = req.get('settings') if isinstance(req.get('settings'), dict) else {}
+            # Validate the App-settings environment before anything is
+            # written, so a bad value can never be saved and then fail
+            # to apply.
+            _files = payload.get('files') if isinstance(payload.get('files'), dict) else {}
+            _entry = _files.get('settings') if isinstance(_files.get('settings'), dict) else {}
+            _data = _entry.get('data') if isinstance(_entry.get('data'), dict) else {}
+            if 'environment' in _data:
+                try:
+                    user_settings.validate_environment(_data['environment'])
+                except ValueError as error:
+                    return self.reply(dict(error=str(error)), 400)
             try:
                 before = user_settings.load_all(root)
                 saved = user_settings.save_all(root, payload.get('files'))
@@ -554,9 +565,16 @@ class Handler(BaseHTTPRequestHandler):
                 if key not in new_settings and key not in ('studio_index', 'chat_routing_root', 'chat_runtime_root'):
                     cfg.pop(key, None)
             cfg.update(new_settings)
+            # Apply App settings to the running process as well: saved
+            # values win over the launch environment, removed keys fall
+            # back to it. Restart-marked settings still only bind at the
+            # next start (which re-applies this same section).
+            applied_env, env_error = user_settings.apply_environment(new_settings.get('environment'))
+            if env_error:
+                return self.reply(dict(error='Settings saved, but App settings were not applied: ' + env_error, files=saved), 400)
             if hasattr(bot, 'commands'):
                 bot.commands = saved['commands']['data']
-            return self.reply(dict(files=saved))
+            return self.reply(dict(files=saved, environment=applied_env))
         if action == 'saveAutonomySettings':
             if args.preview:
                 raise ValueError('Idle goals are unavailable in shared preview')
@@ -770,17 +788,29 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--preview', action='store_true')
     args = parser.parse_args()
+    cfg = json.loads(Path('settings.json').read_text())
+    ensure_default_profiles(cfg)
+    # App settings (settings.json "environment") are applied before
+    # anything reads the process environment, so the dashboard panel is
+    # the control surface — no grove-local.cmd or service-unit editing
+    # needed. A value saved in settings.json wins over the launch
+    # environment; an invalid section is reported and ignored rather
+    # than blocking startup. (cpu_policy already read its import-time
+    # knobs above; those are marked restart in the panel.)
+    applied_env, env_error = user_settings.apply_environment(cfg.get('environment'))
+    if env_error:
+        print('Grove App settings ignored: ' + env_error, flush=True)
+    elif applied_env:
+        print('Grove App settings applied: ' + ', '.join(sorted(applied_env)), flush=True)
     preview_token = os.environ.get('GROVE_PREVIEW_TOKEN', '')
     if args.preview and not preview_token:
-        parser.error('--preview requires GROVE_PREVIEW_TOKEN; use a strong random password and HTTPS')
+        parser.error('--preview requires GROVE_PREVIEW_TOKEN (dashboard App settings or launch environment); use a strong random password and HTTPS')
     if not args.preview:
         # One line in the console (the Windows launcher keeps it open) rather
         # than silently tuning a machine the operator did not ask to tune.
         hint = low_power.suggestion()
         if hint:
             print(hint, flush=True)
-    cfg = json.loads(Path('settings.json').read_text())
-    ensure_default_profiles(cfg)
     if args.preview:
         cfg = dict(packs_db='preview-packs.db',index=False, models={'Tiny demo':'demo-preview.npz'} if Path('demo-preview.npz').exists() else {}, profiles={'Default':'','Brief':'','Evidence reader':'','Reference QA':cfg['profiles'].get('Reference QA','')}, knowledge={'raspberry pi':'A Raspberry Pi is a small single-board computer.', 'training':'Run tiny.py with --checkpoint state.npz to save progress.'})
         from qwen09 import register

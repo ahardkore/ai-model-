@@ -27,7 +27,7 @@ def handle(req,*,root,bot,preview=False):
         from rea_tools import availability
         from code_runner import available
         ready,detail=available()
-        return dict(rea=availability(),tests=dict(available=ready,detail=detail),
+        return dict(rea=availability(root/'improvement'),tests=dict(available=ready,detail=detail),
                     message='Applications are created in separate development revisions. Nothing is installed, launched or deployed automatically.')
     if action=='appList':return projects.list()
     if action=='appPlan':

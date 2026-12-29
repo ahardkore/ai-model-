@@ -9,7 +9,7 @@ CODING_ACTIONS = frozenset({
     'codeInfo', 'codeRead', 'codeDraft', 'codeDraftBatch', 'codeFiles',
     'codeRun', 'codeRunDraft', 'codeCoverage', 'codeProfile', 'codeRecover', 'codeInspect', 'codeExplain',
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
-    'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
+    'reaAcknowledge', 'reaRevokeAck', 'reaAdminister', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
     'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
     'docWrite', 'mdWrite', 'pngWrite', 'wavWrite', 'convertWrite', 'buildWrite', 'templateWrite',
@@ -82,7 +82,12 @@ def handle_coding(req, *, code_workspace, bot, preview):
     action, session = req['action'], req['session']
     if action not in CODING_ACTIONS:
         raise ValueError('Unknown coding action')
-    if preview or code_workspace is None:
+    # REA administration/session actions do not touch workspace files, so
+    # they stay reachable where the coding workspace itself is unavailable
+    # (that includes Windows, where CodeWorkspace is POSIX-only).
+    # Workspace-bound actions keep the restriction.
+    _rea_admin = action in ('reaAcknowledge', 'reaRevokeAck', 'reaAdminister', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall')
+    if preview or (code_workspace is None and not _rea_admin):
         raise ValueError('Coding workspace is disabled. An administrator must configure GROVE_PROJECT_ROOT on the local dashboard.')
     if action == 'codeInfo':
         from code_runner import available
@@ -161,37 +166,56 @@ def handle_coding(req, *, code_workspace, bot, preview):
             raise ValueError('REA gated operations need your explicit legal acknowledgment first.')
         import rea_mcp
         import rea_tools
-        gated = rea_tools.acknowledge(_rea_gate_root(bot))
-        rea_mcp.unlock()
-        return dict(gated=gated, mcp=rea_mcp.status())
+        gate = _rea_gate_root(bot)
+        gated = rea_tools.acknowledge(gate)
+        admin = rea_tools.admin_status(gate)
+        if not (admin['saved'] and not admin['enabled']):
+            rea_mcp.unlock(gate)
+        return dict(gated=gated, mcp=rea_mcp.status(gate))
     if action == 'reaRevokeAck':
         import rea_mcp
         import rea_tools
         gated = rea_tools.revoke_acknowledgment(_rea_gate_root(bot))
         rea_mcp.lock()
-        return dict(gated=gated, mcp=rea_mcp.status())
+        return dict(gated=gated, mcp=rea_mcp.status(_rea_gate_root(bot)))
+    if action == 'reaAdminister':
+        # Administrator switch (owner action in the local dashboard; shared
+        # preview never reaches here). Enabling may download+install the
+        # pinned rea-agents per-user into Grove's private folder — this
+        # explicit toggle is the confirmation. The legal acknowledgment
+        # above remains a separate gate and is not touched.
+        import rea_mcp
+        import rea_tools
+        gate = _rea_gate_root(bot)
+        result = rea_tools.administer(gate, enabled=req.get('enabled') is True)
+        if not result['enabled']:
+            rea_mcp.lock()
+        elif rea_tools.acknowledgment_status(gate)['acknowledged']:
+            rea_mcp.unlock(gate)
+        return dict(admin=rea_tools.admin_status(gate), rea=result['rea'], mcp=rea_mcp.status(gate))
     if action == 'reaMcpStatus':
         import rea_mcp
         import rea_tools
-        result = rea_mcp.status()
-        result['rea'] = rea_tools.availability()
+        result = rea_mcp.status(_rea_gate_root(bot))
+        result['rea'] = rea_tools.availability(_rea_gate_root(bot))
+        result['admin'] = rea_tools.admin_status(_rea_gate_root(bot))
         result['gated'] = rea_tools.acknowledgment_status(_rea_gate_root(bot))
         return result
     if action == 'reaMcpTools':
         import rea_mcp
         import rea_tools
         rea_tools.require_acknowledged(_rea_gate_root(bot))
-        rea_mcp.unlock()
-        return rea_mcp.list_tools(refresh=req.get('refresh') is True)
+        rea_mcp.unlock(_rea_gate_root(bot))
+        return rea_mcp.list_tools(refresh=req.get('refresh') is True, gate_root=_rea_gate_root(bot))
     if action == 'reaMcpCall':
         import rea_mcp
         import rea_tools
         rea_tools.require_acknowledged(_rea_gate_root(bot))
-        rea_mcp.unlock()
+        rea_mcp.unlock(_rea_gate_root(bot))
         # The owner invoked this action explicitly, which is the per-invocation
         # confirmation installer-class tools require (see rea_mcp.INSTALLER_TOOLS).
         return rea_mcp.call_tool(req.get('tool'), req.get('arguments') or {}, timeout=req.get('timeout', 300),
-                                 installer_confirmed=True)
+                                 installer_confirmed=True, gate_root=_rea_gate_root(bot))
     if action == 'downloadQuarantine':
         # Owner-invoked action == explicit approval to land this file in
         # quarantine (see quarantine_download). Never executed or installed.
@@ -553,65 +577,66 @@ def handle_coding(req, *, code_workspace, bot, preview):
         # no downloads/setup. Static targets are limited to the owner-configured
         # workspace; gated/MCP operations require the stored legal acknowledgment.
         import rea_tools
+        gate = _rea_gate_root(bot)
         operation = req.get('operation')
         if operation == 'status':
-            result = rea_tools.status()
+            result = rea_tools.status(gate)
             result['gated'] = rea_tools.acknowledgment_status(_rea_gate_root(bot))
             result['gated_operations'] = len(rea_tools.GATED_COMMANDS)
             result['gated_commands'] = sorted(rea_tools.GATED_COMMANDS)
             import rea_mcp
-            result['mcp'] = rea_mcp.status()
+            result['mcp'] = rea_mcp.status(gate)
             return result
         if operation == 'providers':
-            return rea_tools.providers()
+            return rea_tools.providers(gate)
         if operation == 'inspect_js':
             name = req.get('path')
             content = code_workspace.read(name)
             if content is None:
                 raise ValueError('Choose an existing JavaScript file in the coding workspace.')
-            return rea_tools.inspect_javascript(content, name)
+            return rea_tools.inspect_javascript(content, name, gate_root=gate)
         if operation == 'analyze_dir':
-            return rea_tools.analyze_directory(_rea_dir(code_workspace, req.get('path')))
+            return rea_tools.analyze_directory(_rea_dir(code_workspace, req.get('path')), gate_root=gate)
         if operation == 'view':
-            return rea_tools.inspect_view(req.get('evidence'), req.get('view') or {'kind': 'summary'})
+            return rea_tools.inspect_view(req.get('evidence'), req.get('view') or {'kind': 'summary'}, gate_root=gate)
         if operation == 'capabilities':
-            return rea_tools.capabilities()
+            return rea_tools.capabilities(gate)
         if operation == 'doctor_provider':
-            return rea_tools.doctor_provider(req.get('provider'))
+            return rea_tools.doctor_provider(req.get('provider'), gate)
         if operation == 'mcp_doctor':
-            return rea_tools.mcp_doctor()
+            return rea_tools.mcp_doctor(gate)
         if operation == 'inspect_managed_artifact':
-            return rea_tools.inspect_managed_artifact(_rea_file(code_workspace, req.get('path')))
+            return rea_tools.inspect_managed_artifact(_rea_file(code_workspace, req.get('path')), gate_root=gate)
         if operation == 'inspect_managed_members':
-            return rea_tools.inspect_managed_members(_rea_file(code_workspace, req.get('path')), req.get('types') or ())
+            return rea_tools.inspect_managed_members(_rea_file(code_workspace, req.get('path')), req.get('types') or (), gate_root=gate)
         if operation == 'inspect_sqlite_database':
-            return rea_tools.inspect_sqlite_database(_rea_file(code_workspace, req.get('path')), req.get('table'), req.get('row_limit'))
+            return rea_tools.inspect_sqlite_database(_rea_file(code_workspace, req.get('path')), req.get('table'), req.get('row_limit'), gate_root=gate)
         if operation == 'inspect_go_binary':
-            return rea_tools.inspect_go_binary(_rea_file(code_workspace, req.get('path')))
+            return rea_tools.inspect_go_binary(_rea_file(code_workspace, req.get('path')), gate_root=gate)
         if operation == 'inspect_rust_binary':
-            return rea_tools.inspect_rust_binary(_rea_file(code_workspace, req.get('path')))
+            return rea_tools.inspect_rust_binary(_rea_file(code_workspace, req.get('path')), gate_root=gate)
         if operation == 'analyze_native':
-            return rea_tools.analyze_native(_rea_file(code_workspace, req.get('path')), req.get('provider'))
+            return rea_tools.analyze_native(_rea_file(code_workspace, req.get('path')), req.get('provider'), gate_root=gate)
         if operation == 'search_native':
-            return rea_tools.search_native(_rea_file(code_workspace, req.get('path')), req.get('query'), req.get('provider'))
+            return rea_tools.search_native(_rea_file(code_workspace, req.get('path')), req.get('query'), req.get('provider'), gate_root=gate)
         if operation == 'function_dossier':
-            return rea_tools.function_dossier(_rea_file(code_workspace, req.get('path')), req.get('target'), req.get('provider'))
+            return rea_tools.function_dossier(_rea_file(code_workspace, req.get('path')), req.get('target'), req.get('provider'), gate_root=gate)
         if operation == 'decompile':
-            return rea_tools.decompile(_rea_file(code_workspace, req.get('path')), req.get('address'), req.get('provider'))
+            return rea_tools.decompile(_rea_file(code_workspace, req.get('path')), req.get('address'), req.get('provider'), gate_root=gate)
         if operation == 'xrefs':
-            return rea_tools.xrefs(_rea_file(code_workspace, req.get('path')), req.get('address'), req.get('provider'))
+            return rea_tools.xrefs(_rea_file(code_workspace, req.get('path')), req.get('address'), req.get('provider'), gate_root=gate)
         if operation == 'trace':
-            return rea_tools.trace(_rea_file(code_workspace, req.get('path')), req.get('query'), req.get('provider'))
+            return rea_tools.trace(_rea_file(code_workspace, req.get('path')), req.get('query'), req.get('provider'), gate_root=gate)
         if operation == 'instructions':
-            return rea_tools.instructions(_rea_file(code_workspace, req.get('path')), req.get('address'), req.get('provider'))
+            return rea_tools.instructions(_rea_file(code_workspace, req.get('path')), req.get('address'), req.get('provider'), gate_root=gate)
         if operation == 'evidence_import':
-            return rea_tools.evidence_import(_rea_file(code_workspace, req.get('path')))
+            return rea_tools.evidence_import(_rea_file(code_workspace, req.get('path')), gate_root=gate)
         if operation == 'evidence_export':
             return rea_tools.evidence_export(_rea_file(code_workspace, req.get('path')),
-                                             _rea_destination(code_workspace, req.get('destination')))
+                                             _rea_destination(code_workspace, req.get('destination')), gate_root=gate)
         if operation == 'compare_evidence':
             return rea_tools.compare_evidence(_rea_file(code_workspace, req.get('path')),
-                                              _rea_file(code_workspace, req.get('other')))
+                                              _rea_file(code_workspace, req.get('other')), gate_root=gate)
         if operation == 'gated':
             gate = _rea_gate_root(bot)
             rea_tools.require_acknowledged(gate)
@@ -619,10 +644,10 @@ def handle_coding(req, *, code_workspace, bot, preview):
             # commands (see rea_tools.INSTALLER_COMMANDS).
             return rea_tools.gated_command(req.get('command'), req.get('args') or (),
                                            acknowledged=True, installer_confirmed=True,
-                                           timeout=req.get('timeout', 300))
+                                           timeout=req.get('timeout', 300), gate_root=gate)
         if operation == 'import_reference_source':
             return rea_tools.import_reference_source(_rea_dir(code_workspace, req.get('path'), allow_root=True),
-                                                     req.get('outline_depth', 2))
+                                                     req.get('outline_depth', 2), gate_root=gate)
         raise ValueError('Unknown REA operation.')
     if action == 'cognitionAnalyze':
         # Deep-intelligence lab (items 201-300): pure bounded compute over a

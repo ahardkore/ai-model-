@@ -439,6 +439,7 @@ window.addEventListener("beforeunload", (e) => {
     e.returnValue = "";
   }
 });
+let reaAdminBusy = false;
 async function refreshReaGate() {
   try {
     const d = await apiRequest("codeRea", { operation: "status" });
@@ -474,11 +475,46 @@ async function refreshReaMcpStatus() {
             : "; first call starts the server.")
         : "REA MCP session locked until the acknowledgment above is recorded." +
           (d && d.rea && d.rea.detail ? " " + d.rea.detail : "");
+    const admin = d && d.admin;
+    const box = $("reaAdminEnabled");
+    if (box && admin && !reaAdminBusy) box.checked = admin.enabled === true;
+    const ael = $("reaAdminStatus");
+    if (ael) {
+      ael.textContent = !admin
+        ? "REA administration: status unavailable."
+        : admin.enabled
+          ? "REA administration is on" +
+            (admin.launcher ? " (launcher: " + admin.launcher + ")" : "") +
+            "."
+          : admin.saved
+            ? "REA administration is switched off. Turn on Enable REA to install/use the pinned rea-agents 7.1.0."
+            : d.rea && d.rea.available
+              ? "REA is configured outside the dashboard switch (environment launcher)."
+              : "REA is not installed. Turn on Enable REA to install the pinned rea-agents 7.1.0 per-user into Grove's private folder (Node.js required).";
+    }
   } catch (e) {
     const el = $("reaMcpStatus");
     if (el) el.textContent = "REA MCP status unavailable: " + e.message;
   }
 }
+$("reaAdminEnabled").onchange = async () => {
+  const box = $("reaAdminEnabled");
+  reaAdminBusy = true;
+  box.disabled = true;
+  $("reaAdminStatus").textContent = box.checked
+    ? "Installing pinned rea-agents 7.1.0 per-user into Grove's private folder… this can take a few minutes."
+    : "Turning REA administration off…";
+  try {
+    await apiRequest("reaAdminister", { enabled: box.checked }, { timeoutMs: 900000 });
+  } catch (e) {
+    $("reaAdminStatus").textContent = e.message;
+    box.checked = !box.checked;
+  } finally {
+    reaAdminBusy = false;
+    box.disabled = false;
+    refreshReaGate();
+  }
+};
 $("reaAckSave").onclick = async () => {
   if (!$("reaAckCheck").checked) {
     $("reaAckStatus").textContent = "Tick the acknowledgment box first.";

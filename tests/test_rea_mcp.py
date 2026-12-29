@@ -270,12 +270,12 @@ class ReaLauncherShim(unittest.TestCase):
             self.assertFalse(state['available'])
             self.assertIn('.mjs', state['detail'])
 
-    def test_unset_env_detail_names_the_windows_steps(self):
-        with patch.dict(os.environ, {'GROVE_REA_CLI': ''}):
-            state = rea_tools.availability()
+    def test_unset_env_detail_names_the_enable_rea_switch(self):
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {'GROVE_REA_CLI': ''}):
+            state = rea_tools.availability(Path(folder) / 'gate')
         self.assertFalse(state['available'])
-        self.assertIn('npm i -g rea-agents', state['detail'])
-        self.assertIn('grove-local.cmd', state['detail'])
+        self.assertIn('Enable REA', state['detail'])
+        self.assertIn('7.1.0', state['detail'])
 
 
 if __name__ == '__main__':

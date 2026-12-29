@@ -174,6 +174,7 @@ def handle_coding(req, *, code_workspace, bot, preview):
         import rea_mcp
         import rea_tools
         result = rea_mcp.status()
+        result['rea'] = rea_tools.availability()
         result['gated'] = rea_tools.acknowledgment_status(_rea_gate_root(bot))
         return result
     if action == 'reaMcpTools':

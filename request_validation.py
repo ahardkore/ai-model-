@@ -19,7 +19,7 @@ ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTION
     'setupChatModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
     'bookJob', 'cancelBookJob', 'project', 'saveEntry', 'removeEntry', 'addTask',
-    'toggleTask', 'removeTurn', 'backup', 'restore', 'installPack', 'removePack',
+    'toggleTask', 'removeTurn', 'backup', 'restore', 'installPack', 'removePack', 'installAllPacks',
     'due', 'evaluate', 'compare', 'embedLibrary', 'index', 'readingExamples',
     'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
     'saveChatRouting', 'chatRoutingProgress',

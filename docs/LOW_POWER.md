@@ -68,7 +68,11 @@ machine into a freeze. Interactive chat likewise refuses a known Ollama
 model whose published minimum RAM exceeds the RAM currently free, saying so
 instead of thrashing. And on modest hosts the resident local engine is
 released after five idle minutes by default (`GROVE_MODEL_IDLE_SECONDS`
-overrides, including `0` to disable).
+overrides, including `0` to disable). The dashboard's **Release model**
+button now also unloads Ollama models gracefully (`keep_alive: 0`) so their
+RAM is freed without killing the Ollama server the chat depends on — ending
+the whole Ollama process tree frees memory too, but takes every loaded
+model down with it.
 
 **macOS/Linux, by hand:**
 

@@ -11,4 +11,7 @@ pypdfium2>=4.30,<6
 # Newer OpenCV requires NumPy 2, incompatible with the supported runtime.
 opencv-python-headless>=4.8,<4.12
 rapidocr==3.10.1
+# Optional embedded GGUF chat without Ollama (bundled Qwen3-0.6B in the Windows
+# installer): pip install llama-cpp-python==0.3.16 — deliberately not a hard
+# dependency here, so Pi/Linux installs that never use GGUF stay lean.
 onnxruntime>=1.20,<2

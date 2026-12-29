@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File windows\build-windows.ps1 -Archive grov
 
 This downloads the official embeddable Python 3.11, the shared `requirements.txt` (including OCR models), and Chromium, verifies OCR/browser startup, then writes `dist\GroveSetup-1.0.0.exe`. The installer is per-user (no administrator rights). The owner's `settings.json` is installed only if missing and is never removed by uninstall.
 
-The installer adds four shortcuts: **Grove** (dashboard in the default browser), **Grove app** (dashboard in its own Edge/Chrome `--app` window with a clean Grove-only profile — no tabs or extensions; falls back to the default browser if neither is installed), **Grove (low power)** (the `laptop` resource profile), and **Grove doctor** (the resource report). Setting `GROVE_APP=1` in `grove-local.cmd` makes any of them use the app window.
+The installer adds four shortcuts: **Grove** (dashboard in the default browser), **Grove app** (dashboard in its own Edge/Chrome `--app` window with a clean Grove-only profile — no tabs or extensions; falls back to the default browser if neither is installed), **Grove (low power)** (the `laptop` resource profile), and **Grove doctor** (the resource report). Setting `GROVE_APP=1` in `grove-local.cmd` makes any of them use the app window. The Windows installer also bundles a Qwen3-0.6B GGUF model with the llama.cpp runtime, so a real chat model runs locally with no Ollama installed; the bundled `Native` models need neither (tiny toy models, useful offline/smoke checks rather than general chat).
 
 ## Known gaps (need a decision or more work)
 

@@ -30,3 +30,11 @@ finally:
 assert reply.startswith('hello') and len(reply) > len('hello'), reply
 print(f'Bundled decoder and models passed: {len(native)} models, '
       f'{smallest[0]} answered {len(reply) - len("hello")} chars')
+
+# Embedded GGUF chat with no Ollama: the bundle must carry both the model
+# file and an importable llama.cpp runtime, or discover() silently skips it
+# and Windows chat falls back to Ollama-only.
+gguf = app / 'models' / 'Qwen3-0.6B-Q4_K_M.gguf'
+assert gguf.is_file(), f'no bundled GGUF at {gguf}'
+import llama_cpp  # noqa: E402
+print(f'Embedded GGUF runtime ready: llama_cpp {llama_cpp.__version__}')

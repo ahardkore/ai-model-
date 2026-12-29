@@ -472,7 +472,8 @@ async function refreshReaMcpStatus() {
           (d.running
             ? " and running (" + (d.tool_count ?? "?") + " tools)."
             : "; first call starts the server.")
-        : "REA MCP session locked until the acknowledgment above is recorded.";
+        : "REA MCP session locked until the acknowledgment above is recorded." +
+          (d && d.rea && d.rea.detail ? " " + d.rea.detail : "");
   } catch (e) {
     const el = $("reaMcpStatus");
     if (el) el.textContent = "REA MCP status unavailable: " + e.message;

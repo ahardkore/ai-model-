@@ -444,6 +444,33 @@ $("packPanel").ontoggle = () => {
 };
 $("packName").onchange = showPack;
 $("packChange").onclick = () => loadPacks(true);
+$("packInstallAll").onclick = async () => {
+  const btn = $("packInstallAll");
+  btn.disabled = true;
+  $("packMsg").textContent =
+    "Downloading all collections into the local index… this can take a few minutes.";
+  try {
+    const data = await apiRequest("installAllPacks", {}, { timeoutMs: 900000 });
+    packList = data.packs;
+    $("packName").replaceChildren(
+      ...data.packs.map(
+        (p) => new Option((p.installed ? "✓ " : "+ ") + p.slug, p.slug),
+      ),
+    );
+    const installed = data.packs.filter((p) => p.installed);
+    $("packTotal").textContent =
+      `${installed.length} of ${data.packs.length} installed · ${installed.reduce((n, p) => n + p.rows, 0).toLocaleString()} records`;
+    const failed = Object.keys(data.errors || {});
+    $("packMsg").textContent =
+      `Done: ${data.installed.length} installed or updated, ${data.unchanged.length} already current.` +
+      (failed.length ? ` Failed: ${failed.join(", ")}.` : "");
+  } catch (e) {
+    $("packMsg").textContent = e.message;
+  } finally {
+    btn.disabled = false;
+    showPack();
+  }
+};
 $("packAsk").onclick = () => run("ask", "/know " + value("packQ"));
 $("packSearch").onclick = () =>
   run("ask", "/know @" + value("packName") + " " + value("packQ"));

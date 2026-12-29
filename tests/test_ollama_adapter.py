@@ -142,6 +142,17 @@ class Adapter(unittest.TestCase):
             ollama88.complete('m', 'q', '', [])
         self.assertIn('no answer', str(caught.exception))
 
+    def test_unload_asks_the_server_to_drop_the_model(self):
+        self.assertTrue(ollama88.unload('qwen2.5:7b'))
+        self.assertEqual(Handler.seen['model'], 'qwen2.5:7b')
+        self.assertEqual(Handler.seen['keep_alive'], 0)
+        self.assertEqual(Handler.seen_timeout, 10)
+
+    def test_unload_failures_are_quiet_false(self):
+        self.assertFalse(ollama88.unload(''))
+        with patch.object(ollama88, 'HTTPConnection', side_effect=OSError('down')):
+            self.assertFalse(ollama88.unload('qwen2.5:7b'))
+
 
 if __name__ == '__main__':
     unittest.main()

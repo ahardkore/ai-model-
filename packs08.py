@@ -124,6 +124,24 @@ def install(db, name, path=None, meta=None):
     return count
 
 
+def install_all(db):
+    """Install or update every bundled catalog pack, best-effort per pack.
+
+    Returns {'installed': [changed slugs], 'unchanged': [already-current
+    slugs], 'errors': {slug: message}}. install() is savepoint-atomic per
+    pack, so one broken pack never blocks or corrupts the rest.
+    """
+    installed, unchanged, errors = [], [], {}
+    for slug in CATALOG:
+        try:
+            result = install(db, slug)
+        except Exception as error:  # per-pack isolation is the point
+            errors[slug] = str(error)[:200]
+        else:
+            (unchanged if result == "unchanged" else installed).append(slug)
+    return dict(installed=installed, unchanged=unchanged, errors=errors)
+
+
 def inventory(path):
     with connect(path) as db:
         current = {r["name"]: dict(r) for r in db.execute("SELECT * FROM packs")}

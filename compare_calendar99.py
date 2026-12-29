@@ -1,4 +1,4 @@
-import random, sqlite3, sys, json, tempfile
+import random, sqlite3, json, tempfile
 from contextlib import closing
 from collections import Counter, defaultdict
 from unittest.mock import patch

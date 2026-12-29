@@ -6,7 +6,6 @@ from collections import Counter
 import numpy as np
 from choice09 import words, STOP
 from retrieval09 import representation
-import packs08
 
 MODEL = Path(__file__).resolve().parent / "models/Grove-Rank-v0.13.npz"
 

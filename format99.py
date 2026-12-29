@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from collections import Counter
-import re, json, sys, random
+import json, sys, random
 import quality99 as suite
 
 

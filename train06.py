@@ -58,7 +58,7 @@ def optimize(data,model,epochs,rate,seed):
             logits/=len(batch)
             grads=[X.T@((logits@model[1].T)*(1-h*h)),h.T@logits]
             step+=1
-            for w,g,mean,var in zip(model,grads,m,v):
+            for w,g,mean,var in zip(model,grads,m,v, strict=False):
                 mean*=.9
                 mean+=.1*g
                 var*=.999
@@ -86,7 +86,7 @@ def evaluate(rows,model=None,old=False):
         start=perf_counter()
         answer=(span_reader.select(text,q,prior) if old else select(text,q,model))[0]
         ms=(perf_counter()-start)*1000
-        em,f1=map(max,zip(*(metrics(answer,r['text']) for r in refs)))
+        em,f1=map(max,zip(*(metrics(answer,r['text']) for r in refs), strict=False))
         details.append(dict(id=key,em=em,f1=round(f1,5),ms=ms))
     return dict(total=len(rows),exact=sum(r['em'] for r in details),mean_f1=np.mean([r['f1'] for r in details]),
                 median_ms=np.median([r['ms'] for r in details]),cases=details)
@@ -106,7 +106,7 @@ def release(train,dev):
     samples=prepare(training)
     initial=optimize(samples,None,6,.006,89)
     trial=evaluate(practice,initial)
-    faults=[row for row,score in zip(practice,trial['cases']) if not score['em']]
+    faults=[row for row,score in zip(practice,trial['cases'], strict=False) if not score['em']]
     updated=optimize(samples+prepare(faults)*3,[w.copy() for w in initial],2,.001,90)
     review=evaluate(practice,updated)
     # A separate untouched article sample decides whether to keep the update.

@@ -3,7 +3,7 @@ from pathlib import Path
 from fractions import Fraction
 from collections import Counter
 from benchmark09 import tally
-import train67, math68, school70, accuracy22
+import train67, math68, school70
 
 
 def run(paths):

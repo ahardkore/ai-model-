@@ -1,4 +1,4 @@
-import gzip, json, sys, hashlib
+import gzip, json, hashlib
 from collections import Counter
 import numpy as np
 from scipy.sparse import csr_matrix

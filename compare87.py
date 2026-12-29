@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-import json, sys, itertools, hashlib
+import json, sys, itertools
 from assistant import Assistant
 import compare26, natural87, reference86, science07
 

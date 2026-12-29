@@ -1,7 +1,7 @@
 from pathlib import Path
 from fractions import Fraction
 from collections import Counter
-import sys, json, csv, hashlib, re
+import sys, json, csv, hashlib
 from benchmark09 import tally
 import train67, math68, school70, roles71, word07, program10
 

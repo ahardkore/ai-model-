@@ -20,7 +20,7 @@ def features(question, answers):
     common = set.intersection(*map(set, choices))
     longest = max(map(len, answers))
     inputs = []
-    for s, a in zip(answers, choices):
+    for s, a in zip(answers, choices, strict=False):
         overlap = q.intersection(a) - common
         row = [
             len(s) / longest,

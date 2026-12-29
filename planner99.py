@@ -54,7 +54,7 @@ def plan(kind, goal):
             result = path + GOALS[goal][kind]
             if any(
                 a.lstrip("^") == b.lstrip("^") and a != b
-                for a, b in zip(result, result[1:])
+                for a, b in zip(result, result[1:], strict=False)
             ):
                 return
             return result

@@ -13,7 +13,7 @@ def features(q):
     content = [t for t in tokens if t not in STOP] or tokens
     v, _ = encode(content)
     u, _ = encode(tokens)
-    keys = tokens + [a + " " + b for a, b in zip(tokens, tokens[1:])]
+    keys = tokens + [a + " " + b for a, b in zip(tokens, tokens[1:], strict=False)]
     return np.concatenate([v, u]), keys
 
 

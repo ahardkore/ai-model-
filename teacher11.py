@@ -47,7 +47,7 @@ def logits(engine, q, answers):
     ids = [engine.tokenize(c.encode(), add_bos=False) for c in letters]
     if not all(len(i) == 1 for i in ids):
         raise ValueError("Expected one token per label")
-    lines = "\n".join(f"{letter}. {answer}" for letter, answer in zip(letters, answers))
+    lines = "\n".join(f"{letter}. {answer}" for letter, answer in zip(letters, answers, strict=False))
     content = f"Choose the correct answer. Reply only with the letter.\n{q}\n{lines}"
     tokens = engine.tokenize(
         prompt([dict(role="user", content=content)]).encode(),

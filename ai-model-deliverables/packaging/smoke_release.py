@@ -23,7 +23,7 @@ from reasoning import facts
 import geo32
 assert geo32.lookup('capital of Japan') == ['Tokyo']
 assert facts('capital of Japan') == 'Tokyo' and facts('iso alpha-2 code for Japan') == 'JP'
-for name in ('autonomy_settings','book_jobs','studio','daily_improvement','chat_model_worker','cluster_client','cluster_worker','cluster_history','autonomy_proposals','growth_benchmark','chat_routing',
+for name in ('autonomy_settings','book_jobs','studio','daily_improvement','chat_model_worker','cluster_client','cluster_worker','cluster_history','autonomy_proposals','growth_benchmark','chat_routing','cognition_lab','live_records','xmlsafe',
              'planner99','rank_scale99','transfer100','library93','travel99','civic99','prizes99',
              'history99','football99','calendar99','numerals99'):
     module = importlib.import_module(name)
@@ -136,7 +136,7 @@ def interpreter_path(python):
 def check(app,python):
     app=Path(app).resolve()
     python=interpreter_path(python)
-    env=dict(os.environ,PYTHONPATH='',PYTHONDONTWRITEBYTECODE='1',PYTHONOPTIMIZE='',OPENBLAS_NUM_THREADS='1',GROVE_IDLE_SECONDS='60')
+    env=dict(os.environ,PYTHONPATH='',PYTHONDONTWRITEBYTECODE='1',PYTHONOPTIMIZE='',OPENBLAS_NUM_THREADS='1',GROVE_IDLE_SECONDS='60',GROVE_PROJECT_ROOT=str(app))
     # Assert actual cross-process exclusion, including on the Windows runner.
     with tempfile.TemporaryDirectory() as folder:
         lock=Path(folder)/'smoke.lock'
@@ -182,6 +182,15 @@ def check(app,python):
                 for action in ('history','historyPage'):
                     data=api(action)
                     assert len(data['turns'])==2 and data['turns'][1]==['/calc 2 + 2','4'] and data['has_more'] is False,(action,data)
+                # The cognition lab must work in the installed tree, not
+                # just in the checkout: one tranche-12 and one tranche-13+
+                # tool through the real dashboard handler.
+                data=api('cognitionAnalyze',tool='causal',text='{"nodes":["a","b"],"edges":[["a","b"]],"interventions":{"a":2}}')
+                assert data['values']=={'a':2.0,'b':2.0},data
+                data=api('cognitionAnalyze',tool='constitution',text='{"operation":"constitution"}')
+                assert data['valid'] is True and data['hierarchy'][0]=='truth_correspondence',data
+                data=api('cognitionAnalyze',tool='live',text='{"operation":"settings_changes","lines":[]}')
+                assert data['exists'] is True and data['entries']==0,data
             finally:
                 data=api('clear')
                 assert data['turns']==[],data

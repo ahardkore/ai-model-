@@ -21,7 +21,7 @@ def pick(db, q):
     ][:16]
     if not items:
         return
-    rows, sims = zip(*items)
+    rows, sims = zip(*items, strict=False)
     scores = select65.predict(select65.features(q, rows, sims))
     i = int(scores.argmax())
     row = rows[i]

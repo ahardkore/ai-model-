@@ -2,9 +2,9 @@
 
 from fractions import Fraction
 from functools import lru_cache
-import json, re
+import re
 import numpy as np
-from choice09 import ROOT, encode, words, unit
+from choice09 import ROOT, encode, unit
 from word07 import SMALL
 
 MODEL = ROOT / "Grove-Word-v0.9.npz"
@@ -35,7 +35,7 @@ def embedding(parsed):
     nums, tokens, pos = parsed
     clean = ["number" if i in pos else w for i, w in enumerate(tokens)]
     parts = [encode(clean[:160])[0] * 1.7, encode(clean[-13:])[0]]
-    for i, n in zip(pos, nums):
+    for i, n in zip(pos, nums, strict=False):
         parts.extend(
             [
                 encode(clean[max(0, i - 3) : i] + clean[i + 1 : i + 4])[0],

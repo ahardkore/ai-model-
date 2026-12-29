@@ -55,6 +55,39 @@ class ReleasePackaging(unittest.TestCase):
         for tool, (module, _summary) in sorted(cognition_lab.TOOLS.items()):
             self.assertIn(Path(module.__file__).name, names, tool)
 
+    def test_payload_matches_golden_manifest(self):
+        # Exact-set golden: the subset assertions above catch removals
+        # of listed files, but only an exact match catches payload
+        # drift in either direction (an unlisted module silently
+        # dropped, or an unintended file swept into installers).
+        # Regenerate tests/payload_golden.txt (see its header) after
+        # any intentional payload change.
+        golden = {line.strip()
+                  for line in (ROOT/'tests'/'payload_golden.txt').read_text().splitlines()
+                  if line.strip() and not line.startswith('#')}
+        names = {name for _, name in BUILDER.release_files(ROOT)} | {'VERSION'}
+        self.assertEqual(
+            names, golden,
+            'payload drift — added: %s; removed: %s (regenerate tests/payload_golden.txt if intentional)'
+            % (sorted(names - golden)[:10], sorted(golden - names)[:10]))
+
+    def test_zero_w_payload_differs_from_main_only_by_models(self):
+        # The Zero W edition is the same payload under a different
+        # archive prefix plus bundled .grove models; pin that scope so
+        # the 32-bit edition cannot silently diverge (or drop modules).
+        with TemporaryDirectory() as folder:
+            archive, manifest = BUILDER.build(
+                ROOT, BUILDER._resolve_version(ROOT), Path(folder),
+                with_models=True, model_count=0, prefix='grove-zero-w')
+            self.assertTrue(manifest['models'])
+            with tarfile.open(archive) as tar:
+                members = set(tar.getnames())
+        golden = {line.strip()
+                  for line in (ROOT/'tests'/'payload_golden.txt').read_text().splitlines()
+                  if line.strip() and not line.startswith('#')}
+        self.assertEqual({m for m in members if not m.startswith('models/')},
+                         golden)
+
     def test_with_models_bundles_only_models_a_zero_w_can_load(self):
         with TemporaryDirectory() as folder:
             root=Path(folder);models=root/'models';models.mkdir()

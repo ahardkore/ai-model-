@@ -205,9 +205,9 @@ def compare_dna(first, second):
     first,second=sequences
     if len(first)!=len(second):
         raise ValueError('Sequences must have equal length; this tool does not perform sequence alignment.')
-    unknown=sum(a=='N' or b=='N' for a,b in zip(first,second))
+    unknown=sum(a=='N' or b=='N' for a,b in zip(first,second, strict=False))
     compared=len(first)-unknown
-    matches=sum(a==b and a!='N' for a,b in zip(first,second))
+    matches=sum(a==b and a!='N' for a,b in zip(first,second, strict=False))
     mismatches=compared-matches
     known_identity=f'{100*matches/compared:.10g} %' if compared else 'undefined (no fully known positions)'
     return (f'Length = {len(first)} bases\nKnown position matches = {matches}\nKnown position mismatches = {mismatches}\n'

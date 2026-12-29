@@ -65,7 +65,7 @@ def _cron(spec):
     if len(fields) != 5 or not all(_CRON_FIELD.fullmatch(field) for field in fields):
         raise ValueError('Schedule must be a five-field cron expression (numbers, *, /, -, ,).')
     if not all(_cron_parts_ok(field, low, high)
-               for field, (low, high) in zip(fields, _CRON_BOUNDS)):
+               for field, (low, high) in zip(fields, _CRON_BOUNDS, strict=False)):
         raise ValueError('Schedule fields are out of range (minute 0-59, hour 0-23, day-of-month 1-31, month 1-12, day-of-week 0-7).')
     user = spec.get('user', 'root')
     if not isinstance(user, str) or not _USER.fullmatch(user):

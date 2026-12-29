@@ -1,3 +1,4 @@
+import importlib.util
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,9 +23,7 @@ class Deployment(unittest.TestCase):
             self.assertNotIn(valid.strip(),train)
 
     def test_validation(self):
-        try:
-            import numpy
-        except ImportError:
+        if importlib.util.find_spec('numpy') is None:
             self.skipTest('needs numpy')
         with TemporaryDirectory() as folder:
             studio = Studio(folder, dict(models={},profiles={}))

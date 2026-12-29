@@ -4,7 +4,7 @@ import json, zipfile
 from collections import defaultdict
 import numpy as np
 from sklearn.neighbors import BallTree
-import travel99 as t, geo32
+import travel99 as t
 from build_travel99 import save
 
 

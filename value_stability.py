@@ -98,7 +98,7 @@ def drift_series(spec):
     xs = list(range(n))
     mean_x = (n - 1) / 2
     mean_y = sum(densities) / n
-    sxy = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, densities))
+    sxy = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, densities, strict=False))
     sxx = sum((x - mean_x) ** 2 for x in xs)
     slope = sxy / sxx if sxx else 0.0
     first_half = densities[:max(1, n // 2)]

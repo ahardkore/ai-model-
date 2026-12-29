@@ -15,7 +15,7 @@ def retrieve(path, session, q, *, status=None):
         pred = select65.predict(x, rank93.load())
         ordered = [rows[i] for i in np.argsort(-pred)]
         pool = list(dict.fromkeys(lex[:8] + [r for r, _ in dense[:8]] + ordered[:6]))
-        prior = {r: 0.25 * s for r, s in zip(rows, pred)}
+        prior = {r: 0.25 * s for r, s in zip(rows, pred, strict=False)}
     else:
         pool = lex[:12]
         prior = {}
@@ -28,7 +28,7 @@ def retrieve(path, session, q, *, status=None):
     except (FileNotFoundError, ImportError):
         cross = -np.arange(len(pool), dtype=float)
     ranked = sorted(
-        ((float(score + prior.get(r, 0)), r) for r, score in zip(pool, cross)),
+        ((float(score + prior.get(r, 0)), r) for r, score in zip(pool, cross, strict=False)),
         key=lambda item: -item[0],
     )
     return [

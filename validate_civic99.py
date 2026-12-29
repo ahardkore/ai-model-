@@ -5,7 +5,7 @@ from collections import defaultdict, Counter
 from pathlib import Path
 from unittest.mock import patch
 from assistant import Assistant
-import civic99, travel99
+import travel99
 from benchmark09 import tally
 
 

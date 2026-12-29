@@ -2,7 +2,7 @@
 
 from contextlib import closing
 from pathlib import Path
-import sqlite3, tempfile, re
+import sqlite3, tempfile
 import reference85, evidence16, library47, cross74, mobile20, book81
 
 INDEX = Path(__file__).with_name("reference97.db")

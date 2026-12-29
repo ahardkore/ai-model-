@@ -1,6 +1,6 @@
 """Train semantic span weights on SQuAD train only, in memory-bounded rounds."""
 
-import json, random, sys
+import random, sys
 from pathlib import Path
 import numpy as np
 import train06, extract09

@@ -6,7 +6,6 @@ from fractions import Fraction
 from collections import Counter
 import json, random
 from assistant import Assistant
-from memory import history
 
 
 def run():

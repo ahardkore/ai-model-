@@ -128,7 +128,7 @@ def calibrate(spec):
     lr = 0.1
     for _ in range(200):
         ga = gb = 0.0
-        for x, y in zip(xs, ys):
+        for x, y in zip(xs, ys, strict=False):
             z = a * x + b
             p = 1 / (1 + math.exp(-z)) if -30 < z < 30 else (1.0 if z >= 30 else 0.0)
             ga += (p - y) * x
@@ -220,7 +220,7 @@ def drift(spec):
         parsed.append(dict(at=_text(stamp, 'version stamp') if isinstance(stamp, str) else stamp,
                            values=values, capabilities=caps))
     changes = []
-    for prev, cur in zip(parsed, parsed[1:]):
+    for prev, cur in zip(parsed, parsed[1:], strict=False):
         rank_moves = []
         for name in sorted(set(prev['values']) | set(cur['values'])):
             if name in prev['values'] and name in cur['values'] \
@@ -305,7 +305,7 @@ def narrative(spec):
                            theme=_text(entry['theme'], 'theme') if entry.get('theme') else None))
     parsed.sort(key=lambda m: (str(m['at']), m['title']))
     gaps = []
-    for prev, cur in zip(parsed, parsed[1:]):
+    for prev, cur in zip(parsed, parsed[1:], strict=False):
         try:
             gap = float(cur['at']) - float(prev['at']) if isinstance(prev['at'], (int, float)) \
                 and isinstance(cur['at'], (int, float)) else None

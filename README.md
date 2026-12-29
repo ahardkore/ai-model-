@@ -2,6 +2,17 @@
 
 Three independent offline CLI modes, not a newly trained multimodal network. Use 64-bit Raspberry Pi OS. Each invocation loads just one component and reports elapsed time on stderr. For sustained use, keep models resident rather than repeatedly launching the CLI.
 
+## Which installer should I use?
+
+| Your situation | Use |
+| --- | --- |
+| 64-bit Pi (Pi 4/5, Pi 5 + AI HAT) from a checkout of this repo | `sh install.sh` |
+| 64-bit Pi from a release download (no checkout) | the `grove-v<version>` release archive, then `sh install-pi.sh` |
+| Windows | `GroveSetup-<version>.exe` from the `grove-v<version>` release |
+| Original Raspberry Pi Zero W (32-bit) | the `grove-zero-w-v<version>` release archive, then `sh install-zero-w.sh` (in a checkout it instead builds the decoder from `grove.cpp`) |
+
+Release installers bundle all models Grove ships and download nothing at install time; `install.sh` from a checkout is the developer/maintenance path (services, Hailo variants). The current version is the repo-root `VERSION` file.
+
 ## Raspberry Pi Zero W (512 MB, single-core ARMv6)
 
 The original Zero W is 32-bit only and cannot run the 64-bit stack above. It has its own edition: a stdlib-only install, an ARMv6 build of the native decoder, small `.grove` models, and a profile that switches off training, NumPy models, GGUF/Ollama chat, browser research, OCR and background jobs while answering with a reason when something asks for them.

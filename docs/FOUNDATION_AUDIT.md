@@ -659,11 +659,13 @@ dashboard action. Core principle encoded as data, not asserted as
 behavior: truth-correspondence outranks social approval,
 institutional consensus, emotional safety, and equity of outcome.
 
-> **Block 301–400:** no item list for 301–400 was ever supplied, so no
-> engines exist for that block. Recorded here as an explicit gap in the
-> 0–500 coverage rather than silently skipped; the wired ranges are
-> 1–200 (foundation audit above), 201–300 (tranche 12), and 401–500
-> (this tranche).
+> **Block 301–400 — formally closed (owner decision, 2026-12-29):** no
+> item list for 301–400 was ever supplied, and the owner has directed
+> that the block be closed rather than left as an implied gap. There
+> are no 301–400 items and no engines for them; the numbering is
+> retired and will not be backfilled. Coverage is therefore stated per
+> range — 1–200 (foundation audit above), 201–300 (tranche 12),
+> 401–500 (this tranche) — never as a continuous "0–500".
 
 - **Constitution (`epistemic_constitution.py`, 401–414/456/463/466/470)** —
   value hierarchy with hard-limit validation (core values cannot be
@@ -748,3 +750,67 @@ tool); and the arithmetic engines compute what the supplied numbers
 license — they assert no empirical conclusion of their own. No
 engine is autonomous: all run only when the owner invokes
 `cognitionAnalyze` with a JSON spec.
+
+## Post-1.5.0 audit dispositions (2026-12-29)
+
+A wiring/improvement audit after the 1.5.0 installer release produced
+the following dispositions, all implemented except where marked
+deferred/closed:
+
+- **301–400: closed by owner direction** (see tranche-13 note above).
+  No engines were fabricated for the block; coverage claims now name
+  ranges explicitly.
+- **Bayesian optimization (deferred in tranche 5): remains deferred.**
+  The shipped `evo_tuning` hill-climb covers present needs. Revisit
+  trigger: tuning objectives become expensive enough that evaluation
+  count dominates wall-clock time.
+- **Joint multi-agent planning (#266): remains partial.** Shipped at
+  negotiation/simulation scope in `tom_social`; no joint task planner
+  is built. Revisit only with a concrete multi-agent task requirement.
+- **Humor (#253): closed as a deliberate non-goal.** No incongruity
+  scorer is shipped or planned; recorded here so the row is not read
+  as an open gap.
+- **Heuristic corpora added** (`tests/test_lexical_corpora.py`):
+  labeled positives per capture category, neutral near-miss sentences
+  that must stay flag-free (including the "meet the deadline"
+  regression), one dominant text per moral foundation, both virtue
+  registers, and paraphrase variants of the benchmark markers. The
+  corpus pins specific patterns; it supports no general
+  precision/recall claim for the detectors beyond these examples.
+- **Live self-model wiring** (`live_records.py`, cognition tool
+  `live`): calibration (278) and value-drift (282) analysis now also
+  run over Grove's real record files — `settings_changes.log`
+  (drift/oscillation), hash-chained `audit_trail` JSONL (chain
+  verification + event summary), and recorded prediction files
+  (into `self_model.calibrate`) — read-only, workspace-contained,
+  `O_NOFOLLOW`, size-capped. Hypothetical-record analysis remains
+  available in `self_model` for supplied samples.
+- **Lint debt cleared, exceptions documented:** root pyflakes is
+  clean except intentional patterns (`numpy99.py` rebinding semantics
+  in an experiment shard; `test_stem07.py` try-import probe).
+  Optional-import probes in tests now use `importlib.util.find_spec`.
+  Shipped-file ruff B023 late-binding closures are bound by default
+  arguments (including the `web_access` redirect-timer capture, where
+  a stale timer could previously act on the next hop's connection);
+  B905 `zip()` calls now state `strict=False` explicitly, preserving
+  existing truncation semantics with no behavior change.
+- **`xmlsafe` centralization:** one DOCTYPE-rejecting guard
+  (`PrologGuard` / `reject_doctype` / `fromstring_no_doctype`)
+  replaces the copies formerly in `books.py`, `packs08.py`, and
+  `web_document_worker.py`.
+- **Flat-namespace freeze:** new top-level modules enter only via the
+  registry pattern (registry registration + dashboard option + smoke
+  spec + payload golden regeneration, all enforced by tests). The
+  ~760 existing root modules are grandfathered; no subpackage
+  migration is planned.
+- **Installer/CI hardening:** repo-root `VERSION` is the single
+  version source (read by `build_release.py` and both installer
+  workflows when no version input is given); GitHub Actions are on
+  current majors; the installer smoke test now exercises
+  `cognitionAnalyze` (causal, constitution, live tools) inside the
+  installed tree; the payload is pinned by an exact golden manifest
+  (`tests/payload_golden.txt`) including the Zero W scope (models-only
+  delta from the main payload).
+- **`mail_tools` DNS pinning remains an accepted risk** (host
+  allowlist + mandatory TLS); revisit only if the mail threat model
+  changes.

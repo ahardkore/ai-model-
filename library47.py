@@ -62,7 +62,7 @@ def search(q, db):
     if not terms:
         return []
     query = " OR ".join(
-        '"' + s + '"' for s in terms + [" ".join(p) for p in zip(terms, terms[1:])]
+        '"' + s + '"' for s in terms + [" ".join(p) for p in zip(terms, terms[1:], strict=False)]
     )
     subject = " ".join(
         evidence16.words(

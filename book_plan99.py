@@ -136,7 +136,7 @@ def answer(db, session, q):
     except (ImportError, FileNotFoundError):
         return "Install MiniLM per releases/v0.41/README.md or use /graph books."
     scores = {}
-    for path, s in zip(labels, sims):
+    for path, s in zip(labels, sims, strict=False):
         score = float(s) - 0.035 * (len(path) - 1)
         scores[path] = max(score, scores.get(path, -1))
     best = max(scores, key=scores.get)

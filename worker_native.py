@@ -5,7 +5,6 @@ It mirrors the local chat path in assistant.py: one resident decoder, the same
 prompt layout, and the first line of the reply. Only the model tags the owner
 enrolls are reachable, and each must be a .grove file inside the models folder.
 """
-import os
 from pathlib import Path
 import re
 import threading

@@ -1,9 +1,8 @@
 """ARC with identical four-choice inputs, FP32 compute, two weight formats."""
 
-import sys, json, random, zipfile, hashlib
+import sys, json, random, zipfile
 from pathlib import Path
 from collections import Counter
-import numpy as np
 from tokenizers import Tokenizer
 import precision99, numpy99, qwen09
 from benchmark09 import tally

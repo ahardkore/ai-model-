@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from contextlib import closing
 import sqlite3
-import expand99, verify99, train_verify99, quality99, context99
+import expand99, verify99, train_verify99, quality99
 
 
 class Foundation(TestCase):

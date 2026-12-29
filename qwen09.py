@@ -27,7 +27,7 @@ def complete(engine, messages, limit=192, handoff=False):
 
 def question_prompt(q, answers):
     labels = "ABCDEFGH"[: len(answers)]
-    lines = "\n".join(f"{letter}. {a}" for letter, a in zip(labels, answers))
+    lines = "\n".join(f"{letter}. {a}" for letter, a in zip(labels, answers, strict=False))
     return prompt(
         [
             dict(

@@ -29,7 +29,7 @@ def features(q, rows):
             sum(counts) / len(t),
         ]
         for k in (2, 3):
-            grams = set(zip(*(w[j:] for j in range(k))))
+            grams = set(zip(*(w[j:] for j in range(k)), strict=False))
             f.append(
                 sum(tuple(t[j : j + k]) in grams for j in range(len(t) - k + 1))
                 / max(1, len(t) - k + 1)

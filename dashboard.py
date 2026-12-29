@@ -32,7 +32,6 @@ def rss(pid):
 from time import perf_counter, monotonic
 from studio import Studio
 from tools import due_reminders
-import sqlite3
 import database
 from contextlib import closing
 from worker import discover

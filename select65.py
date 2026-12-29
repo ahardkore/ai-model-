@@ -19,7 +19,7 @@ def features(q, rows, sims):
     counts = Counter(labels)
     top = max(sims)
     out = []
-    for i, (row, s, label) in enumerate(zip(rows, sims, labels)):
+    for i, (row, s, label) in enumerate(zip(rows, sims, labels, strict=False)):
         t = row["subject"]
         v = words(t)
         b = set(v) - STOP
@@ -88,4 +88,4 @@ def shortlist(q, lex, dense):
 
 
 def pick(items, logits, w):
-    return max(zip(items, logits), key=lambda pair: pair[1] + w * pair[0][1])[0]
+    return max(zip(items, logits, strict=False), key=lambda pair: pair[1] + w * pair[0][1])[0]

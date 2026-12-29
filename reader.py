@@ -65,7 +65,7 @@ def features(q,card):
 
 
 def dot(w,x):
-    return sum(a*b for a,b in zip(w,x))
+    return sum(a*b for a,b in zip(w,x, strict=False))
 
 
 def fit(cards):
@@ -76,14 +76,14 @@ def fit(cards):
         for q in card[0]:
             positive=features(q,card)
             # A shuffled unrelated question is a negative even in a one-fact session.
-            pairs.append([a-b for a,b in zip(positive,features('',card))])
+            pairs.append([a-b for a,b in zip(positive,features('',card), strict=False)])
             for other in cards[max(0,i-2):i]+cards[i+1:i+3]:
                 if other[1]!=card[1]:
-                    pairs.append([a-b for a,b in zip(positive,features(q,other))])
+                    pairs.append([a-b for a,b in zip(positive,features(q,other), strict=False)])
     for _ in range(4):
         for row in pairs:
             step=.08/(1+math.exp(min(50,dot(weights,row))))
-            weights=[w+step*x for w,x in zip(weights,row)]
+            weights=[w+step*x for w,x in zip(weights,row, strict=False)]
     return weights
 
 

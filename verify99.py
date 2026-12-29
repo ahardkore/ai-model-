@@ -24,7 +24,7 @@ def windows(q, a, body):
         return
     keys = set(query) - STOP
     aset = set(answer)
-    pairs = set(zip(query, query[1:]))
+    pairs = set(zip(query, query[1:], strict=False))
     n = len(answer)
     for i, w in enumerate(tokens):
         if w != answer[0] or tokens[i : i + n] != answer:
@@ -54,7 +54,7 @@ def windows(q, a, body):
                     len(keys.intersection(before)),
                     len(keys.intersection(after)),
                     len(keys.intersection(ctx)) / max(1, len(keys)),
-                    len(pairs.intersection(zip(ctx, ctx[1:]))),
+                    len(pairs.intersection(zip(ctx, ctx[1:], strict=False))),
                     sum(t in keys for t in ctx),
                 ]
             )

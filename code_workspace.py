@@ -4,7 +4,6 @@ This is not an OS sandbox. The directory and its parents must be controlled by
 trusted local users; do not allow another process to move directories during an
 operation. Generated code is never executed here.
 """
-import ast
 import difflib
 import json
 import os

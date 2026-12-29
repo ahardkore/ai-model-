@@ -63,9 +63,9 @@ def _solve(clues=CLUES, unary=UNARY, limit=2):
             revised = False
             for clue_ga, ai, relation, clue_gb, bi in constraints:
                 if clue_ga == ga and clue_gb == gb:
-                    tests = lambda a, b: compatible(a[ai], b[bi], relation)
+                    tests = lambda a, b, ai=ai, bi=bi, relation=relation: compatible(a[ai], b[bi], relation)
                 elif clue_ga == gb and clue_gb == ga:
-                    tests = lambda a, b: compatible(b[ai], a[bi], relation)
+                    tests = lambda a, b, ai=ai, bi=bi, relation=relation: compatible(b[ai], a[bi], relation)
                 else:
                     continue
                 kept = [a for a in domains[ga] if any(tests(a, b) for b in domains[gb])]

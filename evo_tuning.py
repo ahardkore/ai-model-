@@ -120,7 +120,7 @@ def evolve(fitness, genes, *, base, seed=DEFAULT_SEED, population_size=8,
         scored = sorted(population, key=lambda row: row[1], reverse=True)
         next_population = [scored[0]]  # elitism: the champion survives unmutated
         while len(next_population) < population_size and not over_budget():
-            def tournament():
+            def tournament(scored=scored):
                 pool = rng.sample(scored, min(tournament_size, len(scored)))
                 return max(pool, key=lambda row: row[1])[0]
             parent_a, parent_b = tournament(), tournament()

@@ -9,7 +9,7 @@ import numpy as np
 
 MODEL=Path(__file__).with_name('models')/'Grove-Word-v0.7.npz'
 WIDTH=4096
-SMALL=dict(zip('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(),range(21)))
+SMALL=dict(zip('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(),range(21), strict=False))
 SMALL.update(half='1/2',twice=2,double=2,dozen=12)
 
 

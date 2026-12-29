@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 from assistant import Assistant
-import scale99, geo32
+import scale99
 
 
 def run(file):

@@ -64,10 +64,10 @@ def _read_bytes_once(url,*,headers=None,redirects=3):
         connection=HTTPSConnection(host,timeout=5)
         # TLS validates the original DNS hostname, while TCP uses an already
         # checked numeric address, not a second untrusted DNS lookup.
-        connection._create_connection=lambda address,timeout=5,source_address=None,**kw:socket.create_connection((addresses[0],443),timeout=timeout)
+        connection._create_connection=lambda address,timeout=5,source_address=None,_addresses=addresses,**kw:socket.create_connection((_addresses[0],443),timeout=timeout)
         expired=threading.Event()
         response_socket=[None]
-        def expire():
+        def expire(expired=expired,connection=connection,response_socket=response_socket):
             expired.set()
             sock=connection.sock or response_socket[0]
             if sock is not None:

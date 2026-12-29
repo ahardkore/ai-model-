@@ -26,7 +26,7 @@ def select(q, docs, joint=True):
     bodies = [content(b) for _, b in docs]
     query = content(q)
     terms = set(query)
-    sets = [set(t + b) for t, b in zip(titles, bodies)]
+    sets = [set(t + b) for t, b in zip(titles, bodies, strict=False)]
     freq = Counter(x for s in sets for x in s)
 
     def weight(x):
@@ -38,7 +38,7 @@ def select(q, docs, joint=True):
     hits = [s & terms for s in sets]
     scores = [
         mass(h) + mass(terms & set(t)) + 3 * contains(t, query)
-        for h, t in zip(hits, titles)
+        for h, t in zip(hits, titles, strict=False)
     ]
     if not joint:
         return tuple(sorted(range(len(docs)), key=scores.__getitem__, reverse=True)[:2])

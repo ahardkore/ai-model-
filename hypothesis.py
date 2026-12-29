@@ -70,7 +70,7 @@ def _basis(form, x):
 
 def _fit(form, xs, ys):
     pairs = []
-    for x, y in zip(xs, ys):
+    for x, y in zip(xs, ys, strict=False):
         basis = _basis(form, x)
         if basis is None:
             return None
@@ -125,7 +125,7 @@ def _evaluate(form, xs, ys):
     if params is None:
         return None
     residuals = []
-    for x, y in zip(xs, ys):
+    for x, y in zip(xs, ys, strict=False):
         pred = _predict(form, params, x)
         if pred is None or not math.isfinite(pred):
             return None
@@ -140,7 +140,7 @@ def _evaluate(form, xs, ys):
     for fold in range(folds):
         train_x = [x for i, x in enumerate(xs) if i % folds != fold]
         train_y = [y for i, y in enumerate(ys) if i % folds != fold]
-        test = [(x, y) for i, (x, y) in enumerate(zip(xs, ys)) if i % folds == fold]
+        test = [(x, y) for i, (x, y) in enumerate(zip(xs, ys, strict=False)) if i % folds == fold]
         fold_params = _fit(form, train_x, train_y)
         if fold_params is None:
             return None
@@ -314,7 +314,7 @@ def loop(spec):
     def holdout_rmse(entry):
         params = entry['params']
         errors = []
-        for x, y in zip(test_x, test_y):
+        for x, y in zip(test_x, test_y, strict=False):
             pred = _predict(entry['form'], params, x)
             if pred is None or not math.isfinite(pred):
                 return float('inf')

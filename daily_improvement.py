@@ -20,7 +20,7 @@ from code_workspace import CodeWorkspace, _parts, check_syntax
 from coding_strategy import OwnerReviewRequired
 from autonomy_runtime import BudgetExhausted, ModelSetupError, RunnerSetupError
 from autonomy_skills import (benchmark_issue, decision, decision_state, final_decision, ordinary_failure,
-                             prompt_attempts, prompt_json, prompt_result, test_result, test_signal)
+                             prompt_attempts, prompt_json, prompt_result, test_signal)
 from autonomy_policy import TaskBudget, acceptance, budget_preflight, diff_stats, model_task, plan_policy, prompt_telemetry, safety, scope, task_policy
 from autonomy_evidence import environment_identity, flakiness, heldout, heldout_status, retry_runner, test_counts
 from autonomy_checkpoint import Checkpoint, fingerprint, resumable
@@ -713,7 +713,7 @@ def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None
                     prompt_telemetry(report,'repair-'+str(attempt),request_without_direction+feedback+owner_text,repair_request)
                     repair_key='repair-'+str(attempt)
                     repair_cached=repair_key in journal.data['stages']
-                    revised = stage(repair_key,lambda:draft(repair_request,current,references),kind='model_stages',direction=direction)
+                    revised = stage(repair_key,lambda repair_request=repair_request,current=current:draft(repair_request,current,references),kind='model_stages',direction=direction)
                     if not isinstance(revised, dict) or set(revised) != set(targets):
                         raise ValueError('Repair must contain exactly the selected target files')
                     repairs = [(name, current[name], revised[name]) for name in targets

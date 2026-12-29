@@ -1,7 +1,7 @@
 from pathlib import Path
 from collections import Counter
 from contextlib import closing
-import json, sys, sqlite3, numpy as np
+import json, sys, sqlite3
 import dense64, select65
 import fact48 as m, library47, packs08
 from benchmark09 import normalize, tally

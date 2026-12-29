@@ -98,6 +98,6 @@ if __name__=='__main__':
     parser.add_argument('output',type=Path)
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=False)
-    for name,rows in zip(('train','validation'),curriculum()):
+    for name,rows in zip(('train','validation'),curriculum(), strict=False):
         (args.output/(name+'.jsonl')).write_text(''.join(json.dumps(row,ensure_ascii=False)+'\n' for row in rows),encoding='utf8')
         print(name,len(rows))

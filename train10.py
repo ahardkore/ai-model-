@@ -1,6 +1,6 @@
 """Five-fold cross-fitted program bank; test answers never enter model fitting."""
 
-import json, sys, random, hashlib, math
+import json, sys, random, hashlib
 from pathlib import Path
 from collections import defaultdict
 from fractions import Fraction

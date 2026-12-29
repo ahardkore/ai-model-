@@ -5,7 +5,12 @@ One dispatch point for the dashboard's cognitionAnalyze action: tool
 name -> module analyze(spec). Each module is a present-scope,
 deterministic engine with bounded inputs and JSON-safe outputs;
 specs carry an \"operation\" field routed to the module's own checks.
-Item-number mapping lives in docs/FOUNDATION_AUDIT.md (tranche 12).
+Item-number mapping lives in docs/FOUNDATION_AUDIT.md (tranches 12+).
+
+Adding a tool: register it here, add its dashboard <option>, add a
+smoke spec in tests/test_cognition_tools.py, and regenerate the
+installer payload golden (tests/payload_golden.txt) — the wiring
+tests enforce all four.
 """
 import analogy
 import argumentation
@@ -22,6 +27,7 @@ import evidence_eval
 import hypothesis
 import ideation
 import institutional_capture
+import live_records
 import logic_tools
 import meta_cognition
 import policy_sim
@@ -59,6 +65,7 @@ TOOLS = {
     'values': (value_stability, 'Moral-foundations profile, classical-virtue vs therapeutic balance, framing-drift series, constitution hierarchy check (456-470)'),
     'policy': (policy_sim, 'Truncated-normal selection effects, cohort projection, multi-horizon policy scoring, Simpson paradox detector (410/426/436/493/497)'),
     'benchmarks': (capture_benchmarks, 'Anti-capture transcript/judgment scoring and deterministic benchmark case generation (471-500)'),
+    'live': (live_records, 'Live self-audit over real Grove record files: settings-change drift/oscillation, hash-chained audit-trail verification, calibration from recorded predictions (278/282 live form)'),
 }
 
 

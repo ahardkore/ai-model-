@@ -3,7 +3,7 @@
 from pathlib import Path
 from collections import Counter, defaultdict
 from unittest.mock import patch
-import random, json, sys, tempfile, re
+import random, json, sys, tempfile
 import validate_graph99, train_plan99, planner99
 from benchmark09 import tally
 from assistant import Assistant

@@ -86,7 +86,7 @@ def _read(root, name):
 
 def load_all(root):
     """All managed files as ``{name: {data, revision}}``."""
-    return {name: dict(zip(('data', 'revision'), _read(root, name))) for name in FILES}
+    return {name: dict(zip(('data', 'revision'), _read(root, name), strict=False)) for name in FILES}
 
 
 def _int(value, low, high):

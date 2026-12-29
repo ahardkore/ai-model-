@@ -97,5 +97,5 @@ def respond(text):
         return bridge51.respond(text)
     answer, field, values = result
     return f"Suggested answer: {answer}\nCompared {field}: " + " · ".join(
-        f"{docs[i][0]} = {v}" for i, v in zip(indices, values)
+        f"{docs[i][0]} = {v}" for i, v in zip(indices, values, strict=False)
     )

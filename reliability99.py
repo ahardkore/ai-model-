@@ -17,5 +17,5 @@ def load():
 
 def band(candidate):
     model = load()
-    score = model["bias"] + sum(x * y for x, y in zip(model["weights"], candidate[1:]))
+    score = model["bias"] + sum(x * y for x, y in zip(model["weights"], candidate[1:], strict=False))
     return "stronger match" if score >= 1.5 else "tentative match"

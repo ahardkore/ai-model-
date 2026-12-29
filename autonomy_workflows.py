@@ -6,7 +6,6 @@ import posixpath
 import re
 from urllib.parse import unquote, urlsplit
 
-from code_workspace import CodeWorkspace
 
 POLICIES = {
     'coding': '',

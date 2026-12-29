@@ -647,7 +647,7 @@ class CognitionLabTests(unittest.TestCase):
         html = (ROOT / 'dashboard.html').read_text()
         for tool in cognition_lab.TOOLS:
             self.assertIn('value="%s"' % tool, html, tool)
-        self.assertEqual(len(cognition_lab.TOOLS), 25)
+        self.assertEqual(len(cognition_lab.TOOLS), 26)
 
     def test_html_options_exactly_match_registry(self):
         import re
@@ -702,6 +702,7 @@ class CognitionLabTests(unittest.TestCase):
             'values': {'text': 'care protect fairness equal rights freedom'},
             'policy': {'mean': 100, 'sd': 15, 'cutoff': 115},
             'benchmarks': {'operation': 'generate_cases', 'count': 1},
+            'live': {'operation': 'settings_changes'},
         }
         self.assertEqual(set(smoke), set(cognition_lab.TOOLS))
         for tool, spec in sorted(smoke.items()):

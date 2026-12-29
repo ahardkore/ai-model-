@@ -3,7 +3,6 @@
 This is not model deliberation, a correctness score or permission to act.
 Runner output is untrusted data; only known exit/status signals drive decisions.
 """
-import hashlib
 import json
 import re
 

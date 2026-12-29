@@ -398,7 +398,7 @@ def similarities(masked, m, semantic):
     else:
         vector = planner99.lexical(masked)
         matrix = m["lex"]
-    return dict(zip(PROMPTS, matrix @ vector))
+    return dict(zip(PROMPTS, matrix @ vector, strict=False))
 
 
 def choose(hit, semantic=True):

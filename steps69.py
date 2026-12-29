@@ -1,6 +1,5 @@
 """Alternative calculation review: preserve the current prediction first."""
 
-import re
 import word09, program10, rank69, retry69
 
 

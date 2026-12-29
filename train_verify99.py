@@ -2,7 +2,6 @@
 
 from pathlib import Path
 import sys, json, random, hashlib
-from collections import Counter
 import numpy as np
 import verify99 as m, select65
 

@@ -4,7 +4,7 @@ from pathlib import Path
 import sys, json, tempfile
 from collections import Counter
 import context99, teacher11, fetch11
-from compare89 import cases, normalize, PROFILE, Assistant, tally
+from compare89 import cases, normalize, PROFILE, Assistant
 
 
 def run(data, start, count):

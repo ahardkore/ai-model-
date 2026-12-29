@@ -1,7 +1,7 @@
 import sys, hashlib, json, re
 from collections import Counter
 from pathlib import Path
-import geo54, geo32, route53
+import geo54, route53
 from benchmark09 import tally
 
 

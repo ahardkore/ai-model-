@@ -646,6 +646,28 @@ $("chartRun").onclick = async () => {
     $("chartStatus").textContent = e.message;
   }
 };
+$("cognitionRun").onclick = async () => {
+  const tool = $("cognitionTool").value;
+  const text = $("cognitionText").value.trim();
+  if (!text) {
+    $("cognitionStatus").textContent = "Give the tool a JSON spec first.";
+    return;
+  }
+  try {
+    JSON.parse(text);
+  } catch (e) {
+    $("cognitionStatus").textContent = "Spec must be JSON: " + e.message;
+    return;
+  }
+  $("cognitionStatus").textContent = "Running " + tool + " ...";
+  try {
+    const d = await apiRequest("cognitionAnalyze", { tool, text });
+    $("cognitionOutput").textContent = JSON.stringify(d, null, 2);
+    $("cognitionStatus").textContent = tool + " done.";
+  } catch (e) {
+    $("cognitionStatus").textContent = e.message;
+  }
+};
 $("docxRun").onclick = async () => {
   const name = $("docxName").value.trim();
   const text = $("docxText").value;

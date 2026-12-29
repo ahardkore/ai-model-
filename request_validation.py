@@ -61,6 +61,7 @@ _REQUIRED = {
     'exploitPoc': ('name', 'text'), 'replicaWrite': ('name', 'target'),
     'hostModWrite': ('name', 'text', 'kind'), 'persistWrite': ('name', 'text', 'kind'),
     'credential': ('operation',), 'mail': ('operation', 'host', 'credential_name', 'passphrase', 'username'),
+    'cognitionAnalyze': ('tool', 'text'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),

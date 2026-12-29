@@ -1500,6 +1500,39 @@
           <textarea id="chartText" rows="3" placeholder='Chart JSON, e.g. {"type":"bar","title":"Sales","labels":["Q1","Q2"],"values":[3,7]}'></textarea>
           <p id="chartStatus" role="status"></p>
           <div class="row">
+            <select id="cognitionTool" aria-label="Cognition tool">
+            <option value="analogy">analogy</option>
+            <option value="argument">argument</option>
+            <option value="belief">belief</option>
+            <option value="benchmarks">benchmarks</option>
+            <option value="capture">capture</option>
+            <option value="causal">causal</option>
+            <option value="complexity">complexity</option>
+            <option value="constitution">constitution</option>
+            <option value="design">design</option>
+            <option value="episodic">episodic</option>
+            <option value="evidence">evidence</option>
+            <option value="hypothesis">hypothesis</option>
+            <option value="ideation">ideation</option>
+            <option value="institution">institution</option>
+            <option value="knowledge">knowledge</option>
+            <option value="logic">logic</option>
+            <option value="meta">meta</option>
+            <option value="physics">physics</option>
+            <option value="policy">policy</option>
+            <option value="probability">probability</option>
+            <option value="self">self</option>
+            <option value="social">social</option>
+            <option value="temporal">temporal</option>
+            <option value="values">values</option>
+            <option value="world">world</option>
+            </select>
+            <button id="cognitionRun" type="button">Run cognition tool</button>
+          </div>
+          <textarea id="cognitionText" rows="4" placeholder='Tool JSON spec, e.g. {"operation":"effects","nodes":["a","b"],"edges":[["a","b"]],"interventions":{"a":2}}'></textarea>
+          <pre id="cognitionOutput" aria-live="polite"></pre>
+          <p id="cognitionStatus" role="status"></p>
+          <div class="row">
             <input id="docxName" type="text" placeholder="Document name (DOCX)" />
             <button id="docxRun" type="button">Write DOCX</button>
           </div>

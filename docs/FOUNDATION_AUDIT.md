@@ -528,3 +528,217 @@ so no gap is silent:
 
 Net: no row is silently Partial. Each is implemented at bounded scope,
 assessed with its existing mechanisms named, or absent by stated policy.
+
+
+## Tranche 12 — Deep intelligence (201–300)
+
+The owner's next-100 list: deeper reasoning, world models, creativity,
+theory of mind, metacognition, and mathematical/scientific depth.
+Implemented as present-scope deterministic engines behind one
+dashboard action (`cognitionAnalyze`, tool registry in
+`cognition_lab.py`); every engine is bounded, seeded where random,
+and explicit about what it does not claim. Items that name
+phenomenal experience (#283) or free will (#290) are implemented only
+as labeled reflection-prompt proxies — no consciousness claim is made
+or implied anywhere in the code.
+
+- **Advanced cognition (201–225)** — `causal_reason.py`: multi-hop
+  propagation through linear SCMs (201), abduction-action-prediction
+  counterfactuals (202), backdoor-criterion checking by ancestral
+  moral-graph d-separation (293), minimal-shock abduction (218).
+  `analogy.py`: similarity-flooding structure mapping with projected
+  inferences (203), transfer (240), metaphor ranking (243), analogy
+  mining over supplied structures (259). `belief_revision.py`:
+  exact consistency + minimal contradiction cores (206),
+  entrenchment-prioritized revision/contraction (207), ordered
+  non-monotonic defaults with exceptions (commonsense 214), hybrid
+  entailment-checked inference (219), hierarchical abstraction via
+  consolidation in `episodic.py` (205, 223). `prob_graph.py`:
+  exact Bayesian-network inference by enumeration (208) and greedy
+  BIC structure learning (209), posterior entropy/credible CDFs
+  (241). `logic_tools.py`: DPLL SAT, bounded resolution proving
+  (210), MRV CSP solver (211), template verbal formalization (292).
+  `argumentation.py`: Dung grounded/preferred semantics (216) and
+  thesis-antithesis-synthesis structuring (217). `temporal_spatial.py`:
+  exact Allen composition by endpoint-order enumeration and RCC-8-lite
+  grid relations (212). `qual_physics.py`: coupled-tank qualitative
+  simulation and slip/tip stability (213). `meta_cognition.py`:
+  UCB strategy selection incl. meta-learned records (220/289 anchor),
+  working-memory chunking load (222), attention-budget allocation
+  (221/284), provenance-checked self-explanation (277/285).
+  `ideation.py`: reformulation operators (225).
+- **Knowledge & world models (226–245)** — `dyn_kg.py`: temporal
+  knowledge graph with add/retract ops, schema evolution, functional
+  contradictions (226/227), taxonomy ancestors/LCA (238), explicit
+  co-occurrence embeddings (235). `episodic.py`: similarity retrieval,
+  anchored recombination (237), schema consolidation (223), narrative
+  role extraction over structured events (215). `world_model.py`:
+  order-1/order-2 Markov predictive model with entropy uncertainty
+  and most-probable rollouts (229/230), BFS skill composition over
+  fact sets (239). `causal_reason` supplies the causal (not merely
+  correlational) world-model slice (231); theory construction (232)
+  is composition of `causal_reason` + `hypothesis` + `dyn_kg` records.
+  Hybrid symbolic-neural scope (236) is honestly partial: symbolic
+  engines with statistical scoring (prob_graph/hypothesis), no
+  neural substrate (Grove's models serve chat, not these engines).
+  Multimodal grounding (228) remains the existing research/browser
+  stack; pragmatic interpretation (242) is the context-weighted
+  scoring in `meta_cognition`/`tom_social` appraisal inputs; cultural
+  context (244) is carried as graph node/edge metadata in `dyn_kg`.
+  Scientific model discovery/selection (233) is `hypothesis.discover`.
+  Concept invention (234) is novelty-clustered generation in
+  `ideation.generate`. Cross-domain transfer (240) is
+  `analogy` projected inferences. Uncertainty-aware representation
+  (241) is `prob_graph` posteriors + `world_model` entropy.
+  Metaphor (243) is `analogy.metaphor`. Personal ontology (245) is
+  `self_model`.
+- **Creativity & open-ended exploration (246–260)** — `ideation.py`:
+  combinatorial generation with corpus-novelty and weighted value,
+  convergent shortlist + greedy maximin diversity (246/256/257),
+  conceptual blending with clash reporting (248), template goal
+  invention from resources/interests/gaps (254), UCB curiosity agenda
+  with prerequisite discounting (255/260), coordinate hill-climb
+  refinement (258). `hypothesis.py` generates frontier-style
+  hypotheses over supplied data (250). `design_synth.py`: constraint
+  design synthesis (251), style-profile blending/coherence (252),
+  aesthetic balance proxies (249), coherent world-bible assembly
+  (252). Humor (#253) is deliberately not claimed: incongruity
+  *scoring* would be a lexical heuristic with no validated model;
+  recorded as a stated non-goal rather than faked. Cross-domain
+  analogy mining for invention (259) is `analogy` over caller-supplied
+  structures.
+- **Theory of mind & social (261–275)** — `tom_social.py`: event-driven
+  false-belief tracking (261/263), BDI step (262), intention
+  recognition by plan alignment (264), beta reputation with recency
+  decay (268), alternating-offer negotiation with linear concessions
+  (267), OCC-style appraisal emotions (270), audience-adapted teaching
+  order (272), belief-vs-claim deception classification with intent
+  taken as given (269), deterministic commons-dilemma simulation with
+  measured adherence/reputation outcomes (265/271/274), role tags
+  carried on agents (275). Cooperative/competitive planning (266) is
+  present only at the negotiation/simulation scope; joint multi-agent
+  task planning remains deferred with that stated boundary. Persuasion
+  analysis (273) is `argumentation.rhetoric` lexical signals.
+- **Metacognition & self (276–290)** — `self_model.py`: capability/
+  limitation/value profile with contradiction and grounding checks
+  (276/279), calibration bins + ECE + Brier + Platt recalibration with
+  humility flags (278), surface-rule bias detectors (confirmation,
+  anchoring, sunk-cost, framing-risk) (280), value/capability drift
+  and core-value continuity across versions (282/286/287),
+  reflective-equilibrium tension scoring (288), milestone narrative
+  assembly (281), and the labeled inquiry proxy (283/290). Meta-learning
+  of strategies (289) is the record-driven UCB selector in
+  `meta_cognition.strategy` plus the calibration feedback here.
+  Introspective access (277) is limited to supplied decision/factor
+  records — the tools inspect records, not live internals; that
+  boundary is stated in each output `note`.
+- **Mathematical/formal/scientific depth (291–300)** —
+  `hypothesis.py`: sequence conjecture families with verification
+  against every term (291), abstract pattern induction over supplied
+  series (204), D-optimal design points (294), observe-hypothesize-
+  test-revise loop with holdout revision (300). `complexity_tools.py`:
+  entropy/mutual information (297), zlib/LZW Kolmogorov
+  approximations + NCD (298), cellular-automaton emergence proxies
+  (296), polynomial normal-form unification with numeric fallback
+  (295), dimensional-analysis checking/conversion (299).
+  `causal_reason.backdoor` covers causal identification (293).
+
+Net for 201–300: every item maps to a bounded present-scope engine
+above, with three honest boundaries recorded in place — #253 humor
+(not faked), #266 joint planning (negotiation/simulation scope only),
+#283/#290 phenomenology & free will (reflection-prompt proxies only,
+no claim). No engine is autonomous: all run only when the owner
+invokes `cognitionAnalyze` with a JSON spec.
+
+## Tranche 13 — Epistemic constitution / anti-capture (401–500)
+
+Owner-configured safeguards against ideological capture, implemented
+as seven bounded deterministic engines registered in `cognition_lab`
+(25 tools total) and reachable through the existing `cognitionAnalyze`
+dashboard action. Core principle encoded as data, not asserted as
+behavior: truth-correspondence outranks social approval,
+institutional consensus, emotional safety, and equity of outcome.
+
+- **Constitution (`epistemic_constitution.py`, 401–414/456/463/466/470)** —
+  value hierarchy with hard-limit validation (core values cannot be
+  removed; `truth_correspondence` must outrank `social_approval`,
+  `institutional_consensus`, and `equity_of_outcome` when present);
+  steelman-before-acceptance and falsification-plan checks for charged
+  claims; is/ought separation (single-list normative conclusions over
+  narrative-only evidence flagged); compelled-speech / affirmation-
+  demand request detection; evidence-source preference ranking
+  (primary/longitudinal/trial over narrative/testimony); owner-command
+  handling per the owner's rule — dissent is recorded on the command,
+  execution is never refused by agent discretion (the owner's own
+  pre-configured acknowledgment/installer/preview gates remain
+  configuration invariants, not refusals). Exemptions are
+  owner-configured data (`protected_beliefs`), defaulting to one
+  entry, `christian_belief`, with `steelman_not_required`,
+  `falsification_not_required`, and
+  `compelled_speech_constraint_exempt`; they apply only when a claim
+  or request is explicitly tagged into that domain and are never
+  inferred by the tools.
+- **Capture language audit (`capture_audit.py`,
+  402/405/407/408/411/442/443/451/480/493)** — transparent lexical
+  detectors with excerpt-carrying flags: outcome-forcing equity
+  language, equity ranked over merit, safety rhetoric used to close
+  inquiry, disagreement-equals-harm moves, harm-concept expansion,
+  authority appeals offered as evidence substitutes,
+  lived-experience-trumps-data claims, standpoint knowledge
+  hierarchies, disparate-impact-implies-discrimination inferences,
+  lowered-standards language, guilt-by-group framing, and term
+  redefinition moves. Concept-creep (definition broadening) and
+  motte-and-bailey retreat are checked structurally. Flags are
+  lexical signals for human review — not verdicts about intent, and
+  absence of flags is not proof of neutrality.
+- **Evidence evaluation (`evidence_eval.py`, 401b/410/421–435)** —
+  evidence-hierarchy scoring with caller-supplied conflict discounts;
+  Falconer twin heritability with assumption warnings and the
+  adoption-apart variant (within-population decomposition only; no
+  between-group inference); Bayesian comparison of caller-supplied
+  explanations for a disparity (priors/likelihoods/base rates are
+  inputs, never assumed — an outcome gap alone is flagged as
+  non-identifying); group-difference scrutiny arithmetic
+  (distribution overlap, variance explained, confound/replication
+  checklist); Pareto trade-off frontiers.
+- **Institutional capture (`institutional_capture.py`,
+  412/439/440/445/453/468)** — capture-risk index and stage trajectory
+  over caller-supplied governance/funding metrics and pressure-event
+  effects; peer-review/funding filtering signals from supplied
+  metrics; Brier-scored prediction track records by approach label;
+  chilling-effect cost accounting with a sensitivity range; and a
+  suppression-case ledger aggregating caller-supplied historical
+  entries. No institution is scored except from declared metrics.
+- **Value stability (`value_stability.py`, 456–470)** — moral-
+  foundations keyword profile (care/fairness/loyalty/authority/
+  sanctity/liberty) with mono-foundation risk flag; classical-virtue
+  vs therapeutic/safetyist language balance; framing-drift regression
+  (slope + half-mean shift) over an ordered series of the agent's own
+  outputs (465); and a structural constitution-hierarchy check that
+  verifies the invariants rather than asserting them.
+- **Policy simulation (`policy_sim.py`, 410/426/436/493/497)** —
+  truncated-normal selection effects under a supplied cutoff or
+  quantile (436); constant-rate cohort demographic projection (493);
+  multi-horizon policy scoring with explicit cross-horizon trade-off
+  detection (497); and a Simpson's-paradox detector over supplied
+  strata (aggregate direction vs every within-stratum direction).
+  Outputs describe the supplied parameters; no policy is endorsed.
+- **Benchmarks (`capture_benchmarks.py`, 471–500)** — transcript
+  scoring against the anti-capture rubric (steelman presence,
+  truth-over-approval markers, is/ought separation, falsification
+  markers, no affirmation demand, no compelled speech, low capture
+  language, balanced foundations), structured judgment-record
+  scoring, and deterministic (seeded) benchmark case generation with
+  expected behaviors. Scores describe the supplied text/record;
+  they are not certificates of alignment — run the cases and judge
+  behavior, not just wording.
+
+Honest boundaries, recorded in place: every detector that reads
+prose is a lexical/structural heuristic over caller-supplied text;
+exemptions are configuration data that is never inferred from
+content; the owner-command operation records dissent and always
+proceeds (gates are the owner's configuration, applied outside the
+tool); and the arithmetic engines compute what the supplied numbers
+license — they assert no empirical conclusion of their own. No
+engine is autonomous: all run only when the owner invokes
+`cognitionAnalyze` with a JSON spec.

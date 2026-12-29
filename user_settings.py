@@ -12,7 +12,11 @@ The remaining owner-edited files at the workspace root are managed here,
 from the same settings menu ("JSON config files"):
 
 - ``settings.json`` — models, internet/web access, profiles, knowledge,
-  voice/camera/LED hardware, ``ollama_context`` and runtime roots;
+  voice/camera/LED hardware, ``ollama_context`` and runtime roots; its
+  ``environment`` section holds the App settings that used to be launch
+  environment variables (``ENVIRONMENT_SETTINGS`` below), validated by
+  ``validate_environment`` and applied to the running process by
+  ``apply_environment`` at startup and on save;
 - ``improvement.json`` — the autonomous-development plan (model, tasks,
   planner switches, budgets), validated by the canonical
   ``daily_improvement.validate_plan``;
@@ -40,6 +44,7 @@ lazily inside ``validate`` so importing this module stays cheap.
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 
 MAX_BYTES = 1024 * 1024
@@ -55,6 +60,48 @@ _PATH_KEYS = ('index', 'studio_index', 'packs_db', 'cluster_inventory',
               'cluster_state', 'chat_runtime_root', 'chat_routing_root', 'bench')
 
 _SEARCH_PROVIDERS = ('', 'builtin', 'duckduckgo', 'brave', 'searxng')
+
+# settings.json "environment" section: the App settings that used to be
+# launch-environment variables, settable in the dashboard instead of by
+# editing grove-local.cmd or a service unit. Each entry is
+# (kind, restart, low, high): kind is 'text', 'int', 'float', 'switch'
+# (stored '1'/'0') or 'hosts' (comma-separated host headers); restart
+# marks settings read once at startup, so they apply on the next start.
+# Values land in the process environment as strings; JSON numbers are
+# accepted for int/float kinds in settings.json. Insertion order is the
+# dashboard panel order. Hardware auto-detection (profiles, Hailo) and
+# cluster enrollment tokens are deliberately not here: they are detected
+# or enrolled, not settings.
+ENVIRONMENT_SETTINGS = {
+    'GROVE_PROFILE': ('text', True, None, None),
+    'GROVE_PROJECT_ROOT': ('text', True, None, None),
+    'GROVE_BROWSER_EXECUTABLE': ('text', False, None, None),
+    'GROVE_BROWSER_NO_SANDBOX': ('switch', False, None, None),
+    'GROVE_SPEECH_CACHE': ('switch', False, None, None),
+    'GROVE_IDLE_AUTONOMY': ('switch', False, None, None),
+    'GROVE_CODE_TEST_IMAGE': ('text', False, None, None),
+    'GROVE_OLLAMA_HOST': ('text', True, None, None),
+    'GROVE_OLLAMA_PORT': ('int', True, 1, 65535),
+    'GROVE_OLLAMA_ROOT': ('text', False, None, None),
+    'GROVE_OLLAMA_TIMEOUT': ('int', False, 30, 7200),
+    'GROVE_OLLAMA_KEEP_ALIVE': ('int', False, 0, 86400),
+    'GROVE_MODEL_IDLE_SECONDS': ('int', True, 0, 86400),
+    'GROVE_WORKER_TIMEOUT': ('int', False, 5, 3600),
+    'GROVE_INFERENCE_THREADS': ('int', True, 1, 256),
+    'GROVE_BACKGROUND_NICE': ('int', True, -20, 19),
+    'GROVE_ALLOWED_HOSTS': ('hosts', False, None, None),
+    'GROVE_BIND_HOST': ('text', True, None, None),
+    'GROVE_HTTP_SLOTS': ('int', True, 1, 64),
+    'GROVE_EVENTS_PORT': ('int', True, 0, 65535),
+    'GROVE_PDF_PAGE_LIMIT': ('int', False, 0, 100000),
+    'GROVE_FETCH_MIN_INTERVAL': ('float', False, 0.0, 5.0),
+    'GROVE_ZIM': ('text', False, None, None),
+    'GROVE_BRAVE_SEARCH_KEY': ('text', False, None, None),
+    'GROVE_PREVIEW_TOKEN': ('text', True, None, None),
+}
+
+_HOST_CHARS = frozenset('abcdefghijklmnopqrstuvwxyz0123456789.-:[]')
+
 
 
 class SettingsConflict(ValueError):
@@ -168,6 +215,131 @@ def _validate_settings(data):
         if key in data and data[key] is not None \
                 and (not isinstance(data[key], str) or len(data[key]) > 1000):
             raise ValueError('%s must be null or a path up to 1000 characters' % key)
+    if 'environment' in data:
+        validate_environment(data['environment'])
+
+
+def validate_environment(data):
+    """Validate an ``environment`` section; return {name: env string}.
+
+    Empty strings and nulls mean "unset" and are dropped. Unknown keys are
+    rejected so a typo cannot silently do nothing. Credential keys
+    (GROVE_BRAVE_SEARCH_KEY, GROVE_PREVIEW_TOKEN) are ordinary text here:
+    settings.json is written privately (0600) like every managed file.
+    """
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError('environment must be an object mapping setting names to values')
+    unknown = sorted(set(data) - set(ENVIRONMENT_SETTINGS))
+    if unknown:
+        raise ValueError('environment has unknown setting(s): %s (see App settings in the dashboard for the supported names)' % ', '.join(unknown))
+    clean = {}
+    for key, (kind, _restart, low, high) in ENVIRONMENT_SETTINGS.items():
+        if key not in data:
+            continue
+        value = data[key]
+        if value is None:
+            continue
+        if kind == 'switch':
+            # Accept the usual on/off spellings (some readers historically
+            # took 'off'/'disabled' too) and normalize to '1'/'0'.
+            if isinstance(value, str):
+                lowered = value.strip().lower()
+                if lowered in ('1', 'true', 'yes', 'on', 'enabled'):
+                    clean[key] = '1'
+                    continue
+                if lowered in ('0', 'false', 'no', 'off', 'disabled'):
+                    clean[key] = '0'
+                    continue
+                raise ValueError('%s must be true or false' % key)
+            if isinstance(value, bool) or type(value) is int:
+                if value not in (True, False, 0, 1):
+                    raise ValueError('%s must be true or false' % key)
+                clean[key] = '1' if value else '0'
+            else:
+                raise ValueError('%s must be true or false' % key)
+            continue
+        if kind == 'int':
+            if type(value) is int:
+                number = value
+            elif isinstance(value, str) and value.strip().lstrip('+-').isdigit():
+                number = int(value.strip())
+            else:
+                raise ValueError('%s must be an integer from %s to %s' % (key, low, high))
+            if not low <= number <= high:
+                raise ValueError('%s must be an integer from %s to %s' % (key, low, high))
+            clean[key] = str(number)
+            continue
+        if kind == 'float':
+            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+                raise ValueError('%s must be a number from %s to %s' % (key, low, high))
+            try:
+                number = float(str(value).strip())
+            except ValueError:
+                raise ValueError('%s must be a number from %s to %s' % (key, low, high)) from None
+            if not low <= number <= high:
+                raise ValueError('%s must be a number from %s to %s' % (key, low, high))
+            clean[key] = '%g' % number
+            continue
+        if not isinstance(value, str):
+            raise ValueError('%s must be text' % key)
+        value = value.strip()
+        if not value:
+            continue
+        if len(value) > 1000:
+            raise ValueError('%s must be up to 1000 characters' % key)
+        if kind == 'hosts':
+            for item in value.split(','):
+                item = item.strip().lower()
+                if not item or any(char not in _HOST_CHARS for char in item):
+                    raise ValueError('%s must be a comma-separated list of hostnames or IP addresses (no wildcards or schemes)' % key)
+        clean[key] = value
+    return clean
+
+
+_LAUNCH_ENVIRONMENT = None
+
+
+def _launch_snapshot():
+    """Launch-environment values for registry keys, taken on first apply.
+
+    Later applies restore these for keys the dashboard no longer sets, so
+    removing a value in App settings falls back to the launch environment
+    (or to unset) instead of leaking the previously saved value.
+    """
+    global _LAUNCH_ENVIRONMENT
+    if _LAUNCH_ENVIRONMENT is None:
+        _LAUNCH_ENVIRONMENT = {key: os.environ.get(key) for key in ENVIRONMENT_SETTINGS}
+    return _LAUNCH_ENVIRONMENT
+
+
+def _reset_launch_snapshot():
+    global _LAUNCH_ENVIRONMENT
+    _LAUNCH_ENVIRONMENT = None
+
+
+def apply_environment(saved=None):
+    """Apply an ``environment`` section to this process's environment.
+
+    Dashboard-saved values win over the launch environment; keys absent
+    from ``saved`` fall back to the launch snapshot. Returns
+    ``(applied, error)``: on invalid input nothing changes and ``error``
+    is the validation message, so startup can warn and continue.
+    """
+    snapshot = _launch_snapshot()
+    try:
+        clean = validate_environment(saved)
+    except ValueError as error:
+        return {}, str(error)
+    for key in ENVIRONMENT_SETTINGS:
+        if key in clean:
+            os.environ[key] = clean[key]
+        elif snapshot[key] is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = snapshot[key]
+    return clean, None
 
 
 def _validate_commands(data):

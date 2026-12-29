@@ -12,6 +12,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import user_settings
 
@@ -134,6 +135,79 @@ class UserSettings(unittest.TestCase):
         with self.assertRaises(ValueError):
             user_settings.validate('commands', {'time': [3]})
 
+    def test_environment_validation(self):
+        good = {'GROVE_PROJECT_ROOT': '/work', 'GROVE_HTTP_SLOTS': 8,
+                'GROVE_FETCH_MIN_INTERVAL': '0.5', 'GROVE_BROWSER_NO_SANDBOX': True,
+                'GROVE_SPEECH_CACHE': '0', 'GROVE_ALLOWED_HOSTS': 'pi.local, 192.168.1.5'}
+        clean = user_settings.validate_environment(good)
+        self.assertEqual(clean['GROVE_PROJECT_ROOT'], '/work')
+        self.assertEqual(clean['GROVE_HTTP_SLOTS'], '8')
+        self.assertEqual(clean['GROVE_FETCH_MIN_INTERVAL'], '0.5')
+        self.assertEqual(clean['GROVE_BROWSER_NO_SANDBOX'], '1')
+        self.assertEqual(clean['GROVE_SPEECH_CACHE'], '0')
+        # On/off spellings the readers historically accepted normalize too.
+        self.assertEqual(user_settings.validate_environment(
+            {'GROVE_BROWSER_NO_SANDBOX': 'yes', 'GROVE_IDLE_AUTONOMY': 'off'}),
+            {'GROVE_BROWSER_NO_SANDBOX': '1', 'GROVE_IDLE_AUTONOMY': '0'})
+        self.assertEqual(user_settings.validate_environment(None), {})
+        self.assertEqual(user_settings.validate_environment(
+            {'GROVE_BIND_HOST': '  ', 'GROVE_ZIM': None}), {})
+        for bad in ({'GROVE_NOPE': 'x'}, {'GROVE_HTTP_SLOTS': 0},
+                    {'GROVE_HTTP_SLOTS': 'eight'}, {'GROVE_HTTP_SLOTS': True},
+                    {'GROVE_ALLOWED_HOSTS': '*.local'},
+                    {'GROVE_ALLOWED_HOSTS': 'https://pi.local'},
+                    {'GROVE_BROWSER_NO_SANDBOX': 'maybe'},
+                    {'GROVE_FETCH_MIN_INTERVAL': 9},
+                    {'GROVE_PROJECT_ROOT': 42}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                user_settings.validate_environment(bad)
+        with self.assertRaises(ValueError):
+            user_settings.validate_environment(['GROVE_HTTP_SLOTS'])
+
+    def test_environment_rejected_by_settings_validation(self):
+        files = self.load()
+        data = dict(files['settings']['data'])
+        data['environment'] = {'GROVE_HTTP_SLOTS': 999}
+        with self.assertRaises(ValueError):
+            user_settings.validate('settings', data)
+
+    def test_environment_roundtrip_and_invalid_save_writes_nothing(self):
+        files = self.load()
+        files['settings']['data']['environment'] = {
+            'GROVE_PROJECT_ROOT': '/work', 'GROVE_HTTP_SLOTS': 4}
+        saved = self.save(files)
+        self.assertEqual(saved['settings']['data']['environment'],
+                         {'GROVE_PROJECT_ROOT': '/work', 'GROVE_HTTP_SLOTS': 4})
+        before = (self.root / 'settings.json').read_bytes()
+        files2 = self.load()
+        files2['settings']['data']['environment'] = {'GROVE_HTTP_SLOTS': 999}
+        with self.assertRaises(ValueError):
+            self.save(files2)
+        self.assertEqual((self.root / 'settings.json').read_bytes(), before)
+
+    def test_apply_environment_overrides_launch_env_and_restores(self):
+        user_settings._reset_launch_snapshot()
+        self.addCleanup(user_settings._reset_launch_snapshot)
+        with patch.dict(os.environ, {'GROVE_HTTP_SLOTS': '3'}, clear=True):
+            applied, error = user_settings.apply_environment(
+                {'GROVE_HTTP_SLOTS': 5, 'GROVE_BIND_HOST': '0.0.0.0'})
+            self.assertIsNone(error)
+            self.assertEqual(applied, {'GROVE_HTTP_SLOTS': '5', 'GROVE_BIND_HOST': '0.0.0.0'})
+            self.assertEqual(os.environ['GROVE_HTTP_SLOTS'], '5')
+            applied, error = user_settings.apply_environment({})
+            self.assertIsNone(error)
+            self.assertEqual(os.environ['GROVE_HTTP_SLOTS'], '3')
+            self.assertNotIn('GROVE_BIND_HOST', os.environ)
+
+    def test_apply_environment_invalid_leaves_env_untouched(self):
+        user_settings._reset_launch_snapshot()
+        self.addCleanup(user_settings._reset_launch_snapshot)
+        with patch.dict(os.environ, {'GROVE_HTTP_SLOTS': '3'}, clear=True):
+            applied, error = user_settings.apply_environment({'GROVE_HTTP_SLOTS': 999})
+            self.assertEqual(applied, {})
+            self.assertTrue(error)
+            self.assertEqual(os.environ['GROVE_HTTP_SLOTS'], '3')
+
     def test_unknown_file_rejected(self):
         with self.assertRaises(ValueError):
             user_settings.validate('secrets', {})
@@ -174,6 +248,19 @@ class DashboardWiring(unittest.TestCase):
         js = (ROOT / 'web' / 'user_settings.js').read_text()
         self.assertIn('saveUserSettings', js)
         self.assertIn('/user-settings', js)
+
+
+    def test_app_settings_are_wired_end_to_end(self):
+        source = (ROOT / 'dashboard.py').read_text()
+        self.assertIn('user_settings.apply_environment', source)
+        self.assertIn('user_settings.validate_environment', source)
+        html = (ROOT / 'dashboard.html').read_text()
+        js = (ROOT / 'web' / 'user_settings.js').read_text()
+        # Every registered App setting has a labelled field and a JS mapping,
+        # so the panel cannot silently drift from the registry.
+        for key in user_settings.ENVIRONMENT_SETTINGS:
+            self.assertIn(key, html, key)
+            self.assertIn(key, js, key)
 
 
 if __name__ == '__main__':

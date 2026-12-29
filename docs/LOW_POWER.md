@@ -51,6 +51,14 @@ set GROVE_PROFILE=laptop
 `Grove.cmd` calls that file before starting, so the normal shortcut also picks
 the setting up and upgrades keep it. To undo it, delete the line or the file.
 
+Prefer the dashboard when Grove is already running: Conversation settings →
+JSON config files → App settings holds the same setting as **Resource
+profile** (`GROVE_PROFILE`) — restart-marked, because the profile is read
+once at startup — along with the other variables this guide mentions
+(inference threads, idle release, worker timeout, background priority).
+Values saved there win over launch-environment variables, including any in
+`grove-local.cmd`, so clear the script file if the two disagree.
+
 The same file can also select the dedicated app window: add `set GROVE_APP=1`
 and every launcher opens the dashboard in its own Edge/Chrome app window
 (clean Grove-only profile — no tabs, address bar, or extensions) instead of

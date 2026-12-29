@@ -59,6 +59,21 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 - **#98 Telemetry** — per-host fetch statistics recorded by all three
   fetchers, exposed as `fetch` in `/status`.
 
+## Tranche 5 (learning experiments)
+
+- **#166 Evolutionary search** — `evo_tuning.py` + `evoTune` action
+  (local-only, like `systemTune`). Genome = the two existing tuning knobs;
+  fitness = bootstrap stability of the median-of-R benchmark estimate
+  minus sampling cost, probed from the deterministic suite on this host.
+  Search is budget-capped (evaluations + wall clock), seeded, ledgered,
+  and returns a proposal only. A sensitivity audit flags genes the
+  fitness cannot observe (`ollama_context` under the deterministic suite)
+  and resets them to base — drift is never presented as a finding.
+  No numeric routing weights exist in Grove to search (tactics are a
+  heuristic ladder), so the registry covers tuning knobs today.
+- **#167 Bayesian optimization: deferred** — probe-based fitness is cheap,
+  so BO adds modeling overhead without sample-efficiency benefit yet.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -258,8 +273,8 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 163 | External knowledge base construction & retrieval (RAG+) | Present | `knowledge.py`, library embedding/indexing, grounded retrieval |
 | 164 | Tool-use learning & API discovery | Partial | `tool_growth` authoring; OpenAPI consumption (Tranche 1) |
 | 165 | Self-play & competitive multi-agent training | Missing | Multi-agent *execution* exists; self-play training does not |
-| 166 | Evolutionary algorithms & genetic programming | Missing | Roadmap candidate (bounded, pure-Python, benchmark-driven) |
-| 167 | Bayesian optimization / uncertainty-driven exploration | Missing | Deterministic recommenders only |
+| 166 | Evolutionary algorithms & genetic programming | **Present (Tranche 5)** | `evo_tuning.py`: bounded seeded evolution (tournament/crossover/mutation/elitism, eval+wall budgets, full ledger) over the tuning knobs, fitness from a benchmark probe; proposal-only behind the settings gate, with a sensitivity audit that resets unobservable genes |
+| 167 | Bayesian optimization / uncertainty-driven exploration | Deferred (assessed Tranche 5) | The one offline-measurable knob is scored from a cheap probe, so BO's sample efficiency buys nothing today; revisit if richer knobs with expensive fitness arrive |
 | 168 | Representation-learning evaluation | Partial | Benchmark checks cover representations indirectly |
 | 169 | Long-horizon planning & hierarchical RL | Partial | Goal DAGs + staged planner; no HRL |
 | 170 | Automated scientific discovery loops | Partial | Daily-improvement experiment loop (code domain) |
@@ -315,9 +330,9 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
    (#28), lint auto-fix (#45).
 4. **Runtime conveniences (done)** — #82 SSE push, #89 politeness/backoff, #98
    fetch telemetry in `/status`, all landed.
-5. **Learning experiments** — #166 bounded evolutionary search over *existing* knobs
-   (tuning parameters, routing weights) scored by the benchmark suite; #167 Bayesian
-   optimization only if #166 shows headroom. All behind the existing evidence gates.
+5. **Learning experiments (done; #167 deferred)** — #166 landed as bounded,
+   proposal-only evolution over the tuning knobs with probe fitness and a
+   sensitivity audit. #167 deferred until a knob with expensive fitness exists.
 6. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
    #73 persistence creation, #93/#100 credential handling, #175 exploit generation,
    #191 self-replication: remain absent or owner-manual by policy. Revisit only with

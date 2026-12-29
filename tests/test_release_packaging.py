@@ -44,6 +44,17 @@ class ReleasePackaging(unittest.TestCase):
         self.assertFalse(any(name.endswith(('.db','.sqlite3')) or name.startswith(('models/','grove-data/','installer-build/')) for name in names))
         self.assertEqual(len(names),len(BUILDER.release_files(ROOT)))
 
+    def test_payload_includes_every_cognition_lab_module(self):
+        # The installer payload is an import closure from dashboard.py;
+        # every module behind a cognitionAnalyze tool must survive it.
+        # Derived from the live registry so a future tool cannot be
+        # wired into the dashboard but silently dropped from installers.
+        import cognition_lab
+        names = {name for _, name in BUILDER.release_files(ROOT)}
+        self.assertIn('cognition_lab.py', names)
+        for tool, (module, _summary) in sorted(cognition_lab.TOOLS.items()):
+            self.assertIn(Path(module.__file__).name, names, tool)
+
     def test_with_models_bundles_only_models_a_zero_w_can_load(self):
         with TemporaryDirectory() as folder:
             root=Path(folder);models=root/'models';models.mkdir()

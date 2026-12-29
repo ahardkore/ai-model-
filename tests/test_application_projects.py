@@ -506,6 +506,15 @@ class ReaGateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rea_tools.gated_command('setup', timeout=5, acknowledged=True)
 
+    def test_gated_installer_requires_explicit_confirmation(self):
+        with self.assertRaisesRegex(ValueError, 'explicit owner confirmation'):
+            rea_tools.gated_command('setup', acknowledged=True)
+        with patch.object(rea_tools, '_command', return_value=['python3', '-c', 'raise SystemExit(0)']):
+            with patch.object(rea_tools, '_checked_version', return_value='rea-agents 7.1.0'):
+                with patch.object(rea_tools, '_run', return_value='{"ok": true}'):
+                    result = rea_tools.gated_command('setup', acknowledged=True, installer_confirmed=True)
+                    self.assertEqual(result['operation'], 'gated:setup')
+
     def test_dashboard_gate_flow(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as folder:

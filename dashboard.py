@@ -43,6 +43,7 @@ from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
 from dashboard_system import SYSTEM_ACTIONS, handle_system
 import system_tuning
+import rea_mcp
 from request_validation import RequestValidationError, validate_request, validate_session
 
 
@@ -97,6 +98,7 @@ def status():
     data = report()
     data['hailo_hat'] = hailo_hat.profile()
     data['system_tuning'] = system_tuning.status_summary()
+    data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
     data.update(resident=bot.loaded, worker_mib=rss(worker) if worker else None,
                 server_mib=rss(os.getpid()), requests=list(timings))
@@ -803,6 +805,14 @@ if __name__ == '__main__':
                     c['key'] + ' ' + str(c['from']) + ' -> ' + str(c['to']) for c in tuned['changes']), flush=True)
         except Exception as error:
             print('System tuning skipped (' + type(error).__name__ + '); startup continues.', flush=True)
+        try:
+            # REA MCP session: load the stored legal acknowledgment once;
+            # when active, autonomous mode has full REA access this run.
+            mcp_state = rea_mcp.startup(cfg)
+            if mcp_state.get('unlocked'):
+                print('REA MCP session unlocked (stored legal acknowledgment active).', flush=True)
+        except Exception as error:
+            print('REA MCP startup skipped (' + type(error).__name__ + '); startup continues.', flush=True)
     from model_lifecycle import idle_seconds, start_reaper
     stop_reaper = start_reaper(bot, assistant_lock, idle_seconds())
     idle_runtime_enabled = not args.preview and autonomy_enabled()

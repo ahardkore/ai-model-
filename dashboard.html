@@ -1451,6 +1451,31 @@
             <button id="reaGateRun" type="button">Run gated REA command</button>
           </div>
           <p id="reaGateResult" role="status"></p>
+          <p id="reaMcpStatus" role="status">REA MCP session: not checked yet.</p>
+          <div class="row">
+            <button id="reaMcpLoad" type="button">Load MCP tools</button>
+            <select id="reaMcpTool" aria-label="REA MCP tool"></select>
+            <input
+              id="reaMcpArgs"
+              type="text"
+              placeholder='Tool arguments as JSON object, e.g. {"path":"..."}'
+            />
+            <button id="reaMcpCallBtn" type="button">Call MCP tool</button>
+          </div>
+          <p id="reaMcpResult" role="status"></p>
+          <div class="row">
+            <input
+              id="dlUrl"
+              type="url"
+              placeholder="https://... installer or sample to quarantine"
+            />
+            <button id="dlRun" type="button">Download to quarantine</button>
+            <button id="dlListBtn" type="button">List quarantine</button>
+          </div>
+          <p id="dlStatus" role="status">
+            Downloads land in .grove-quarantine/ — never executed or installed.
+          </p>
+          <pre id="dlListOut"></pre>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

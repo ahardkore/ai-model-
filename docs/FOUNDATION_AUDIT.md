@@ -117,7 +117,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 
 ## Tranche 9 (conversion, refactoring, pins, builds, charts, templates)
 
-- **#119 conversion pipeline** — `convert.py` composes all artifact
+- **#119 conversion pipeline** — `format_convert.py` composes all artifact
   generators behind one target-format API (`convertWrite`).
 - **#32 AST rename** — `refactor.py` conservative top-level rename with
   shadow refusals; draft output for review.
@@ -311,7 +311,7 @@ acknowledgment required, installer confirmation for replication.
 | 116 | Scientific plotting & notebook export | Partial (Tranche 7) | Histogram and box-plot chart types added to `charts.py` (binned counts from values; quartile box with 1.5·IQR whiskers and outlier markers) alongside bar/line/scatter; notebook export via `nbgen.py` (#109) |
 | 117 | Accessibility & semantic markup | Partial | ARIA labeling on dashboard controls; no systematic a11y tooling |
 | 118 | Print / PDF/A archival standards | Missing | Basic PDF only (Tranche 1); PDF/A absent |
-| 119 | Multi-format conversion pipelines | Present-scope (Tranche 9) | Import side (books: txt/EPUB/text-PDF → text); export side via `convert.py` (text/JSON → PDF/DOCX/EPUB/ODT/HTML/PPTX/XLSX/PNG/WAV/IPYNB/TXT through the existing generators, `convertWrite`) |
+| 119 | Multi-format conversion pipelines | Present-scope (Tranche 9) | Import side (books: txt/EPUB/text-PDF → text); export side via `format_convert.py` (text/JSON → PDF/DOCX/EPUB/ODT/HTML/PPTX/XLSX/PNG/WAV/IPYNB/TXT through the existing generators, `convertWrite`) |
 | 120 | Template engines with strong typing | Partial (Tranche 9) | Application scaffolding templates plus `templates.py` safe mini-renderer (`buildWrite`-style `templateWrite` action): dict-traversal placeholders only, strict missing-key errors, optional HTML escaping. Strong typing/tooling deferred |
 
 ## Self-Evaluation, Monitoring & Safety (121–145)

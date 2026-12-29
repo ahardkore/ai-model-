@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 import buildgen
 import charts
-import convert
+import format_convert as convert
 import depcheck
 import refactor
 import templates

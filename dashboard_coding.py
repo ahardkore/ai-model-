@@ -362,8 +362,8 @@ def handle_coding(req, *, code_workspace, bot, preview):
         # Owner-invoked multi-format conversion into artifacts/
         # (mode 0600, data only). `target` picks the format; structured
         # targets take JSON in `text` (slides/rows/spec/notes/cells).
-        # See convert.
-        import convert as converter
+        # See format_convert.
+        import format_convert as converter
         data, suffix = converter.convert(req.get('text') or '', req.get('target'),
                                          title=req.get('title') if isinstance(req.get('title'), str) else 'Grove document')
         record = converter.write_data(_artifact_target(code_workspace, req, suffix), data)

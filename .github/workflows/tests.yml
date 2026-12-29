@@ -61,6 +61,4 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser -- --reporter=json > pw-results.json || true
-      - if: always()
-        run: python3 ci_pw_summary.py pw-results.json
+      - run: npm run test:browser

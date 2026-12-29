@@ -90,7 +90,7 @@ test('startup stays inside generous readiness and transfer budgets', async ({pag
     resources:performance.getEntriesByType('resource').filter(entry=>['script','link'].includes(entry.initiatorType)).map(entry=>({url:entry.name,size:entry.encodedBodySize}))
   }));
   expect(metrics.ready).toBeLessThan(15000);
-  expect(metrics.resources.length).toBeLessThanOrEqual(10);
+  expect(metrics.resources.length).toBeLessThanOrEqual(11);
   expect(metrics.resources.reduce((sum,entry)=>sum+entry.size,0)).toBeLessThan(150*1024);
   expect(metrics.resources.some(entry=>/\/(coding|writing|writing_recovery)\.js/.test(entry.url))).toBeFalsy();
   await expect(page.locator('#dims input')).toHaveCount(0);

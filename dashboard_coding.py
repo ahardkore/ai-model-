@@ -13,7 +13,7 @@ CODING_ACTIONS = frozenset({
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
     'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
     'docWrite', 'mdWrite', 'pngWrite', 'wavWrite', 'convertWrite', 'buildWrite', 'templateWrite',
-    'exploitPoc', 'replicaWrite', 'hostModWrite', 'persistWrite', 'credential', 'mail',
+    'exploitPoc', 'replicaWrite', 'hostModWrite', 'persistWrite', 'credential', 'mail', 'cognitionAnalyze',
 })
 
 
@@ -623,6 +623,16 @@ def handle_coding(req, *, code_workspace, bot, preview):
             return rea_tools.import_reference_source(_rea_dir(code_workspace, req.get('path'), allow_root=True),
                                                      req.get('outline_depth', 2))
         raise ValueError('Unknown REA operation.')
+    if action == 'cognitionAnalyze':
+        # Deep-intelligence lab (items 201-300): pure bounded compute over a
+        # JSON spec; the tool registry lives in cognition_lab.
+        import cognition_lab
+        import json as _json
+        try:
+            spec = _json.loads(req.get('text') or '')
+        except (ValueError, TypeError):
+            raise ValueError('Cognition spec must be valid JSON.') from None
+        return cognition_lab.analyze_tool(req.get('tool'), spec)
     if action == 'codeApply':
         return dict(path=code_workspace.apply(session, req.get('proposal')))
     code_workspace.discard(session, req.get('proposal'))

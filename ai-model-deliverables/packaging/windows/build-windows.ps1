@@ -70,11 +70,16 @@ if ($LASTEXITCODE -ne 0) { throw "pip bootstrap failed" }
 & "$staging\python\python.exe" -m pip install --no-warn-script-location -r "$staging\app\requirements.txt"
 if ($LASTEXITCODE -ne 0) { throw "Runtime dependency installation failed" }
 
-# Embedded GGUF chat with no Ollama: pinned llama.cpp runtime, then the
-# sha256-verified Qwen3-0.6B GGUF (fetch09 reassembles the pinned npm parts
-# with curl) that discover() registers when llama_cpp imports. The bundled
-# .grove models remain the zero-dependency fallback.
-& "$staging\python\python.exe" -m pip install --no-warn-script-location "llama-cpp-python==0.3.16"
+# Embedded GGUF chat with no Ollama: pinned llama.cpp runtime (the GitHub
+# release wheel — PyPI carries only the sdist, which cannot build in the
+# embeddable tree), then the sha256-verified Qwen3-0.6B GGUF (fetch09
+# reassembles the pinned npm parts with curl) that discover() registers
+# when llama_cpp imports. The bundled .grove models remain the
+# zero-dependency fallback.
+if ($PythonVersion -notlike '3.11.*') { throw "Embedded GGUF wheel is cp311; build with Python 3.11.x (got $PythonVersion)" }
+$llamaWheel = Join-Path $staging "llama_cpp_python-0.3.19-cp311-cp311-win_amd64.whl"
+Invoke-WebRequest -Uri "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.19/llama_cpp_python-0.3.19-cp311-cp311-win_amd64.whl" -OutFile $llamaWheel
+& "$staging\python\python.exe" -m pip install --no-warn-script-location $llamaWheel
 if ($LASTEXITCODE -ne 0) { throw "llama-cpp-python installation failed" }
 & "$staging\python\python.exe" -c "import fetch09; fetch09.fetch()"
 if ($LASTEXITCODE -ne 0) { throw "Embedded Qwen GGUF download failed" }

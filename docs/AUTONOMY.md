@@ -96,7 +96,7 @@ selected experiment tests. See [daily improvement documentation](DAILY_IMPROVEME
 
 Run `python growth_benchmark.py --no-save` for 43 fixed offline capability
 checks, including multi-term evidence ranking, cited numeric disagreement,
-partial/no-evidence abstention, 100 contextual coding skills, 200 general reasoning skills and guarded self-growth.
+partial/no-evidence abstention, 103 contextual coding skills, 200 general reasoning skills and guarded self-growth.
 `--set-baseline` explicitly records a passing owner baseline; ordinary runs
 persist latest results and compare against it. Earlier baselines from the same
 suite report the added checks as added. Optional `--model "Configured model"`

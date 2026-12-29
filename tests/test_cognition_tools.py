@@ -649,6 +649,14 @@ class CognitionLabTests(unittest.TestCase):
             self.assertIn('value="%s"' % tool, html, tool)
         self.assertEqual(len(cognition_lab.TOOLS), 25)
 
+    def test_html_options_exactly_match_registry(self):
+        import re
+        html = (ROOT / 'dashboard.html').read_text()
+        match = re.search(r'id="cognitionTool".*?</select>', html, re.S)
+        self.assertIsNotNone(match)
+        options = set(re.findall(r'value="([^"]+)"', match.group(0)))
+        self.assertEqual(options, set(cognition_lab.TOOLS))
+
     def test_unknown_tool_rejected(self):
         with self.assertRaises(ValueError):
             cognition_lab.analyze_tool('nope', {})

@@ -659,6 +659,12 @@ dashboard action. Core principle encoded as data, not asserted as
 behavior: truth-correspondence outranks social approval,
 institutional consensus, emotional safety, and equity of outcome.
 
+> **Block 301–400:** no item list for 301–400 was ever supplied, so no
+> engines exist for that block. Recorded here as an explicit gap in the
+> 0–500 coverage rather than silently skipped; the wired ranges are
+> 1–200 (foundation audit above), 201–300 (tranche 12), and 401–500
+> (this tranche).
+
 - **Constitution (`epistemic_constitution.py`, 401–414/456/463/466/470)** —
   value hierarchy with hard-limit validation (core values cannot be
   removed; `truth_correspondence` must outrank `social_approval`,

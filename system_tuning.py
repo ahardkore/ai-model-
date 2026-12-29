@@ -62,16 +62,18 @@ def audit(root='.'):
 def recommended_context(total_mib, hailo_llm_capable=False):
     if type(total_mib) is not int or total_mib <= 0:
         return None
+    # Chat only sends a handful of recent turns, so a context beyond the
+    # adapter's 8192-token default buys no conversation — it only inflates
+    # the Ollama server's KV cache (roughly 2 GiB at 32768 tokens for a 7B
+    # model), which on a loaded 8-16 GiB machine is the difference between
+    # answering and swapping the desktop into a freeze. Cap autotune at
+    # 8192; the Hailo hat's memory is separate, so its raise stays.
     if total_mib < 2048:
         value = 2048
     elif total_mib < 4096:
         value = 4096
-    elif total_mib < 8192:
-        value = 8192
-    elif total_mib < 16384:
-        value = 16384
     else:
-        value = 32768
+        value = 8192
     if hailo_llm_capable:
         value = max(value, 16384)
     return value

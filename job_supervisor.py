@@ -20,6 +20,13 @@ CREATE_NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
 def worker_parent_death(parent):
+    if os.name == 'nt':
+        # No PR_SET_PDEATHSIG on Windows. Supervisor-spawned workers are
+        # bound to their supervisor with a kill-on-close job object instead
+        # (see worker_job_object); direct launcher children (GGUF worker,
+        # Ollama launcher) have no safe equivalent to apply here and simply
+        # exit on their own. The prctl path below is Linux/Pi only.
+        return
     # Linux/Pi: a killed supervisor must not leave an unsupervised worker.
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.prctl(1, signal.SIGKILL, 0, 0, 0) != 0:

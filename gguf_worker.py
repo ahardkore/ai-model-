@@ -186,15 +186,32 @@ def serve(engine, source, output):
                 send({'error': str(error)[:1000]})
 
 
+def _apply_memory_limit(limit_bytes):
+    """Best-effort GGUF worker address-space cap, where the platform has one.
+
+    Windows has no ``resource`` module or RLIMIT_AS; there the worker is
+    bounded by the parent's frame limits and the model's own footprint
+    instead of dying on import before the model is even opened (which made
+    every GGUF load fail on Windows). Returns True when a limit was applied.
+    """
+    try:
+        import resource
+    except ImportError:
+        return False
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, limit_bytes))
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def main():
-    import resource
     from cpu_policy import configure_cpu_threads, inference_threads
     configure_cpu_threads()
     model, context, memory, parent = sys.argv[1:]
     from job_supervisor import worker_parent_death
     worker_parent_death(int(parent))
-    limit = int(memory) * 1024**2
-    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    _apply_memory_limit(int(memory) * 1024**2)
     # Keep native/library stdout away from the framing channel.
     with os.fdopen(os.dup(sys.stdout.fileno()), 'wb') as output:
         os.dup2(sys.stderr.fileno(), sys.stdout.fileno())

@@ -957,10 +957,42 @@ class Assistant:
         self._publish_routing(session, run)
         raise ValueError('Auto chat: no allowed model answered. Choose another model or retry.')
 
+    def _ollama_memory_error(self, path):
+        """Refuse a known Ollama model whose minimum RAM exceeds free RAM.
+
+        Loading a multi-GiB model (plus its KV cache) onto a machine that
+        cannot hold it does not fail cleanly: it swaps until the desktop
+        freezes and the chat request times out. Better to name the shortage
+        and let the owner pick a smaller model. Unknown or custom tags have
+        no published profile and stay the operator's call, and any failure
+        to measure the host must never block chat.
+        """
+        try:
+            from chat_model_setup import model_profile
+            from memory_policy import host_memory
+            profile = model_profile(path)
+            if not profile:
+                return None
+            available_mib = host_memory().get('MemAvailable')
+            if type(available_mib) is not int or available_mib <= 0:
+                return None
+            required = profile['min_memory_bytes']
+            if available_mib * 1024 * 1024 >= required:
+                return None
+            return (f'{path[7:]} needs about {required // (1024 * 1024)} MiB of free RAM, '
+                    f'but only {available_mib} MiB is available right now. Close other apps '
+                    'or choose a smaller model.')
+        except Exception:
+            return None
+
     def _model_answer(self, model, text, policy, recent, profile, grounding, handoff=False, auto=False):
         route = model
         path = self.cfg['models'][model]
         if path.startswith(('ollama:', 'cluster:')):
+            if path.startswith('ollama:'):
+                problem = self._ollama_memory_error(path)
+                if problem:
+                    raise ValueError(problem)
             if grounding:
                 policy += '\nAnswer from these excerpts and cite their filenames:\n'+grounding
             if path.startswith('ollama:'):

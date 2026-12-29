@@ -60,6 +60,16 @@ the default browser. The window choice changes only the shell: the Python
 server, its models, and the dashboard page are the same either way, so pair
 it with this profile when the machine itself is the bottleneck.
 
+Two further memory safety valves apply on every host. Startup autotune caps
+the Ollama context it assigns at 8192 tokens (16384 only for a Hailo-10H LLM
+hat, whose memory is separate): chat only sends a few recent turns, so a
+larger context buys nothing but a bigger KV cache that can swap a modest
+machine into a freeze. Interactive chat likewise refuses a known Ollama
+model whose published minimum RAM exceeds the RAM currently free, saying so
+instead of thrashing. And on modest hosts the resident local engine is
+released after five idle minutes by default (`GROVE_MODEL_IDLE_SECONDS`
+overrides, including `0` to disable).
+
 **macOS/Linux, by hand:**
 
 ```sh

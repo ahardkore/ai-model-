@@ -46,6 +46,19 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
   extraction, mixed-key/deep-nesting `TypeError`/`RecursionError` escapes
   in the audit trail, and strict-UTF8 crashes on corrupt manifest bytes.
 
+## Tranche 4 (runtime conveniences)
+
+- **#82 Push** — `push_events.py`: SSE listener on its own port (8081) so
+  streams never squat bounded main-server slots; a watcher signatures the
+  four job stores and publishes revision bumps; the dashboard's `pollJob`
+  wakes on push with its timeouts as fallback. Same Host allowlist as the
+  main server; payloads are revision counters only.
+- **#89 Politeness** — `politeness.py` shared by `internet`, `web_access`,
+  and `quarantine_download`: per-host pacing (0.25s default, env-tunable),
+  Retry-After-aware bounded backoff for retryable statuses in web reads.
+- **#98 Telemetry** — per-host fetch statistics recorded by all three
+  fetchers, exposed as `fetch` in `/status`.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -146,14 +159,14 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | # | Capability | Status | Evidence / gap |
 |---|---|---|---|
 | 81 | HTTP/HTTPS client + server stacks | Present | Dashboard HTTP server; bounded HTTPS clients |
-| 82 | WebSocket / long-lived connections | Missing | Polling + job waits today; implementable (dashboard push) |
+| 82 | WebSocket / long-lived connections | **Present (Tranche 4)** | SSE push on a side port (`push_events.py`, revision events from job-state watching); dashboard `pollJob` wakes instantly on push, polling remains the fallback when the side port is unreachable. True WebSocket framing still absent |
 | 83 | DNS resolution / custom resolvers | Partial | DNS pinned to validated global addresses (`resolve_public`); no custom resolver |
 | 84 | TLS certificate management/generation | Partial | TLS validated everywhere; generation absent |
 | 85 | SOCKS / proxy / tunneling | Missing | Deliberately no proxy following (SSRF posture) |
 | 86 | Packet crafting / low-level network analysis | Partial | REA pcap/protocol families (gated); no host packet crafting |
 | 87 | API discovery & OpenAPI consumption | **Present (Tranche 1)** | `openapi_tools.py` bounded catalog extraction, wired as the `openapiCatalog` dashboard action |
 | 88 | Web scraping & structured extraction | Present | `web_access` text extraction, research collect (bounded, SSRF-safe) |
-| 89 | Rate limiting / backoff / politeness | Partial | Timeouts, size caps, autonomy cooldowns; no general politeness engine |
+| 89 | Rate limiting / backoff / politeness | **Present (bounded, Tranche 4)** | `politeness.py`: per-host pacing shared by internet lookup, web reads, and quarantine downloads; bounded exponential backoff honoring Retry-After for retryable statuses in web reads |
 | 90 | Distributed crawling & indexing | Partial | Cluster workers + research collect/index; no crawler fleet |
 | 91 | Peer-to-peer networking (libp2p-style) | Missing | LAN cluster only |
 | 92 | Blockchain / smart-contract interfaces | Missing | — |
@@ -162,7 +175,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 95 | RPC frameworks | Partial | Custom worker HTTP queue/receipts |
 | 96 | Content-addressable storage (IPFS-like) | Partial | Content-addressed artifact cache (local); no networked CAS |
 | 97 | Anonymity / onion-routing awareness | Missing | Fixed-host public fetch only |
-| 98 | Bandwidth / latency measurement | Partial | Per-request timings in `/status` |
+| 98 | Bandwidth / latency measurement | **Present (Tranche 4)** | Per-host fetch telemetry (requests, failures, avg/last latency, bytes in; capped at 64 hosts) recorded by all fetchers and surfaced as `fetch` in `/status` |
 | 99 | Protocol reverse-engineering helpers | Present | REA pcap/protocol families (gated/MCP) |
 | 100 | Automated credential lifecycle management | Policy-gated | Absent by design: no credential storage, env-var references only |
 
@@ -300,9 +313,8 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 3. **Developer rigor (done)** — #45 lint gate, #44 trace coverage, #28/#174 seeded
    fuzzing, all landed. Remaining: mutation testing (#44), property-based framework
    (#28), lint auto-fix (#45).
-4. **Runtime conveniences** — #82 dashboard push (SSE) replacing job polling;
-   #89 general politeness/backoff engine shared by fetchers; #98 bandwidth/latency
-   surfacing in `/status`.
+4. **Runtime conveniences (done)** — #82 SSE push, #89 politeness/backoff, #98
+   fetch telemetry in `/status`, all landed.
 5. **Learning experiments** — #166 bounded evolutionary search over *existing* knobs
    (tuning parameters, routing weights) scored by the benchmark suite; #167 Bayesian
    optimization only if #166 shows headroom. All behind the existing evidence gates.

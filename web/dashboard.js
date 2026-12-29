@@ -300,13 +300,10 @@ async function pollJob(action, job, key, onProgress = null) {
     throw Error("Only job-status checks can be retried.");
   let failures = 0;
   while (true) {
-    await new Promise((resolve) =>
-      setTimeout(
-        resolve,
-        Math.max(
-          document.hidden ? 15000 : 2000,
-          failures ? Math.min(30000, 2000 * 2 ** failures) : 0,
-        ),
+    await waitForPush(
+      Math.max(
+        document.hidden ? 15000 : 2000,
+        failures ? Math.min(30000, 2000 * 2 ** failures) : 0,
       ),
     );
     let result;

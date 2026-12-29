@@ -8,7 +8,7 @@ class InternetBaseline(unittest.TestCase):
     def test_disabled_does_not_fetch(self):
         with patch('internet.get_json') as fetch:
             with self.assertRaises(ValueError):
-                internet.lookup('/online wiki computer',{})
+                internet.lookup('/online wiki computer',{'internet':False})
             fetch.assert_not_called()
 
     def test_fixed_hosts_and_paths(self):

@@ -43,7 +43,10 @@ def _escape(text):
 def _num(value):
     if isinstance(value,bool) or not isinstance(value,(int,float)):
         raise ValueError('Chart values must be numbers.')
-    number=float(value)
+    try:
+        number=float(value)
+    except OverflowError:
+        raise ValueError('Chart values must be finite.') from None
     if not math.isfinite(number):
         raise ValueError('Chart values must be finite.')
     return number
@@ -59,6 +62,13 @@ def _tick(value):
     if value==0:
         value=0.0
     return '%.4g' % value
+
+
+def _span_delta(value):
+    # A fixed +/-1.0 expansion is a no-op for large magnitudes (1e30 + 1 == 1e30),
+    # which would leave a zero span and divide by zero when plotting.
+    delta=abs(value)*0.05
+    return delta if delta and math.isfinite(delta) else 1.0
 
 
 def _checked(spec):
@@ -90,6 +100,8 @@ def _checked(spec):
     if kind in ('pie','donut'):
         if any(value<0 for value in numbers) or sum(numbers)<=0:
             raise ValueError('Pie/donut charts need non-negative values with a positive total.')
+        if labels is not None and len(labels)!=len(numbers):
+            raise ValueError('Labels must match the number of values.')
         return kind,title,labels,numbers,{}
     if kind in ('histogram','box'):
         if labels is not None:
@@ -111,7 +123,6 @@ def build_svg(spec):
     kind,title,labels,data,options=_checked(spec)
     plot_w=_WIDTH-_LEFT-_RIGHT
     plot_h=_HEIGHT-_TOP-_BOTTOM
-    top=_TOP
     bottom=_TOP+plot_h
     if kind=='scatter':
         xs=[x for x,_ in data]
@@ -137,16 +148,18 @@ def build_svg(spec):
     y_lo=min(0.0,min(ys)) if barlike else min(ys)
     y_hi=max(0.0,max(ys)) if barlike else max(ys)
     if y_lo==y_hi:
-        y_lo-=1.0
-        y_hi+=1.0
+        delta=_span_delta(y_lo)
+        y_lo-=delta
+        y_hi+=delta
     pad=(y_hi-y_lo)*0.05
     if not barlike:
         y_lo-=pad
         y_hi+=pad
     x_lo,x_hi=min(xs),max(xs)
     if x_lo==x_hi:
-        x_lo-=1.0
-        x_hi+=1.0
+        delta=_span_delta(x_lo)
+        x_lo-=delta
+        x_hi+=delta
     x_pad=(x_hi-x_lo)*0.05
     if kind=='scatter':
         x_lo-=x_pad
@@ -262,15 +275,21 @@ def build_svg(spec):
     return '\n'.join(out)
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_svg(path,spec):
     """Write a chart SVG to path (mode 0600) and return its record."""
     svg=build_svg(spec)
     data=svg.encode('utf-8')
     target=Path(path)
     target.parent.mkdir(parents=True,exist_ok=True)
-    target.write_bytes(data)
-    try:os.chmod(target,0o600)
-    except OSError:pass
+    _write_private(target,data)
     return dict(name=target.name,size=len(data),
                 sha256=hashlib.sha256(data).hexdigest(),
                 type=spec.get('type'),title=str(spec.get('title') or 'Chart')[:MAX_TITLE_CHARS])

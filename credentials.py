@@ -54,7 +54,7 @@ def _check_passphrase(passphrase):
 
 
 def _check_name(name):
-    if not isinstance(name, str) or not _NAME.match(name):
+    if not isinstance(name, str) or not _NAME.fullmatch(name):
         raise ValueError('Credential name must be 1-64 letters/digits/._- characters.')
     return name
 
@@ -118,11 +118,14 @@ def _decrypt(blob, passphrase):
 
 def _load(path, passphrase):
     target = Path(path)
-    if not target.exists():
+    try:
+        with target.open('rb') as stream:
+            blob = stream.read(MAX_VAULT_FILE_BYTES + 1)
+    except FileNotFoundError:
         return dict(entries={})
-    if target.stat().st_size > MAX_VAULT_FILE_BYTES:
+    if len(blob) > MAX_VAULT_FILE_BYTES:
         raise ValueError('Vault file exceeds the size limit.')
-    return _decrypt(target.read_bytes(), passphrase)
+    return _decrypt(blob, passphrase)
 
 
 def _save(path, document, passphrase):
@@ -130,11 +133,9 @@ def _save(path, document, passphrase):
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temp = target.parent / (target.name + '.tmp-' + secrets.token_hex(6))
-    temp.write_bytes(blob)
-    try:
-        os.chmod(temp, 0o600)
-    except OSError:
-        pass
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'wb') as stream:
+        stream.write(blob)
     os.replace(temp, target)
     try:
         os.chmod(target, 0o600)
@@ -149,6 +150,8 @@ def _audit(audit_path, event, name):
 
 
 def _expired(entry):
+    if not isinstance(entry, dict):
+        return True
     expires = entry.get('expires')
     if not expires:
         return False
@@ -190,7 +193,7 @@ def get_credential(path, name, passphrase, *, audit_path=None):
     _check_passphrase(passphrase)
     document = _load(path, passphrase)
     entry = document['entries'].get(name)
-    if entry is None:
+    if not isinstance(entry, dict) or not isinstance(entry.get('value'), str):
         raise ValueError('No credential named %s.' % name)
     if _expired(entry):
         raise ValueError('Credential %s has expired; set it again to renew.' % name)
@@ -202,8 +205,10 @@ def list_credentials(path, passphrase):
     """Names + metadata only — values never leave the vault listing."""
     _check_passphrase(passphrase)
     document = _load(path, passphrase)
-    return [dict(name=name, created=entry.get('created'),
-                 expires=entry.get('expires'), expired=_expired(entry))
+    return [dict(name=name,
+                 created=entry.get('created') if isinstance(entry, dict) else None,
+                 expires=entry.get('expires') if isinstance(entry, dict) else None,
+                 expired=_expired(entry))
             for name, entry in sorted(document['entries'].items())]
 
 

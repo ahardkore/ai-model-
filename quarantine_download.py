@@ -105,7 +105,10 @@ def _fetch_to_file(url,sink,max_bytes,deadline_seconds):
         connection=HTTPSConnection(host,timeout=30)
         connection._create_connection=lambda address,timeout=30,source_address=None,_a=addresses: socket.create_connection((_a[0],443),timeout=timeout)
         try:
-            connection.request('GET',parts.path or '/',headers={
+            target=parts.path or '/'
+            if parts.query:
+                target+='?'+parts.query
+            connection.request('GET',target,headers={
                 'User-Agent':'Grove-quarantine-download/1.0',
                 'Accept':'*/*','Accept-Encoding':'identity'})
             response=connection.getresponse()
@@ -167,7 +170,8 @@ def _append_manifest(root,record):
             prev=None
     payload={key:value for key,value in record.items() if key not in ('prev','digest')}
     record.update(audit_trail.chain_fields(prev,payload))
-    with open(path,'a',encoding='utf8') as handle:
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'a',encoding='utf8') as handle:
         handle.write(json.dumps(record,ensure_ascii=False)+'\n')
     try:os.chmod(path,0o600)
     except OSError:pass

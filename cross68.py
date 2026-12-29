@@ -28,6 +28,7 @@ def run(root):
                                 str(path),
                             ],
                             check=True,
+                        timeout=900,
                         )
                 math68.MODEL = Path(tmp) / "fold.npz"
                 math68.load.cache_clear()

@@ -38,7 +38,7 @@ def build(folder):
     folder.mkdir(parents=True, exist_ok=True)
     archive = folder / "apd21.tgz"
     if not archive.exists():
-        subprocess.run(["curl", "-fsSL", URL, "-o", str(archive)], check=True)
+        subprocess.run(["curl", "-fsSL", URL, "-o", str(archive)], check=True, timeout=900)
     if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA:
         raise ValueError("Unexpected source archive")
     data = []

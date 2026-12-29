@@ -17,6 +17,37 @@ CATALOG = json.loads((ROOT / "catalog.json").read_text())
 DEFAULT = "packs.db"
 
 
+class _PrologGuard:
+    """Stream wrapper that rejects a DOCTYPE before the XML parser sees it.
+
+    Observed bytes are scanned until the root element opens; a DOCTYPE is
+    only legal in the prolog, so comment/PI padding cannot hide one from
+    the scan. Rejecting internal entities removes the billion-laughs
+    expansion vector from stdlib XML parsing of book/pack files.
+    """
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._carry = b''
+        self._done = False
+
+    def read(self, size=-1):
+        chunk = self._stream.read(size)
+        if chunk and not self._done:
+            data = chunk.encode('utf-8', 'ignore') if isinstance(chunk, str) else chunk
+            buf = self._carry + data
+            if b'<!DOCTYPE' in buf:
+                raise ValueError('XML declares a DOCTYPE; entity declarations are not accepted')
+            if re.search(rb'<[A-Za-z_:\xc2-\xf4]', buf):
+                self._done = True
+            else:
+                self._carry = buf[-8:]
+        return chunk
+
+    def close(self):
+        self._stream.close()
+
+
 def norm(s):
     return " ".join(unicodedata.normalize("NFKC", s).casefold().split())
 
@@ -58,7 +89,7 @@ def records(path):
         elif fmt == "json":
             yield from json.load(stream)
         elif fmt == "xml":
-            for _, node in ElementTree.iterparse(stream):
+            for _, node in ElementTree.iterparse(_PrologGuard(stream)):
                 if node.tag == "fact":
                     yield {child.tag: child.text for child in node}
                     node.clear()

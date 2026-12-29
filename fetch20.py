@@ -38,6 +38,7 @@ def fetch():
                     str(folder / name),
                 ],
                 check=True,
+            timeout=900,
             )
         verify(folder)
         for name in DIGESTS:

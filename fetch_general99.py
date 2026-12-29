@@ -46,6 +46,7 @@ def fetch(path):
                     str(part),
                 ],
                 check=True,
+            timeout=900,
             )
             with part.open("rb") as stream:
                 if (

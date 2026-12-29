@@ -62,8 +62,10 @@ def _sysctl(spec):
         raise ValueError('sysctl spec needs a settings object.')
     lines = ['# Grove hostmod sysctl drop-in (#56). Apply via owner installer paths.',
              _ROLLBACK['sysctl']]
+    if not all(isinstance(key, str) for key in settings):
+        raise ValueError('sysctl keys must be text.')
     for key in sorted(settings):
-        if not isinstance(key, str) or not _SYSCTL_KEY.match(key):
+        if not isinstance(key, str) or not _SYSCTL_KEY.fullmatch(key):
             raise ValueError('Invalid sysctl key: %r' % (key,))
         value = settings[key]
         if isinstance(value, bool) or not isinstance(value, (str, int, float)):
@@ -71,14 +73,14 @@ def _sysctl(spec):
         text = _line(str(value), 'sysctl value for %s' % key, limit=200)
         lines.append('%s = %s' % (key, text))
     filename = spec.get('file_name', '99-grove.conf')
-    if not isinstance(filename, str) or not _NAME.match(filename):
+    if not isinstance(filename, str) or not _NAME.fullmatch(filename):
         raise ValueError('Invalid file_name.')
     return {filename: '\n'.join(lines) + '\n'}
 
 
 def _systemd(spec):
     unit = _line(spec.get('unit_name', ''), 'unit_name', limit=100)
-    if not _NAME.match(unit):
+    if not _NAME.fullmatch(unit):
         raise ValueError('Invalid systemd unit name.')
     if not unit.endswith('.service'):
         unit += '.service'
@@ -100,9 +102,13 @@ def _systemd(spec):
     return {unit: '\n'.join(lines)}
 
 
+def _c_string(text):
+    return text.replace('\\', '\\\\').replace('"', '\\"')
+
+
 def _kernel_module(spec):
     name = spec.get('name', '')
-    if not isinstance(name, str) or len(name) > 64 or not _MODULE_NAME.match(name):
+    if not isinstance(name, str) or len(name) > 64 or not _MODULE_NAME.fullmatch(name):
         raise ValueError('Kernel module name must be lowercase letters/digits/underscore.')
     description = _line(spec.get('description', 'Grove-managed kernel module skeleton.'), 'description', limit=200)
     license_name = _line(spec.get('license', 'GPL'), 'license', limit=32)
@@ -128,11 +134,11 @@ def _kernel_module(spec):
         'module_init(%s_init);' % name,
         'module_exit(%s_exit);' % name,
         '',
-        'MODULE_LICENSE("%s");' % license_name,
-        'MODULE_DESCRIPTION("%s");' % description.replace('"', ''),
+        'MODULE_LICENSE("%s");' % _c_string(license_name),
+        'MODULE_DESCRIPTION("%s");' % _c_string(description),
     ]
     if author:
-        source_lines.append('MODULE_AUTHOR("%s");' % _line(author, 'author', limit=100).replace('"', ''))
+        source_lines.append('MODULE_AUTHOR("%s");' % _c_string(_line(author, 'author', limit=100)))
     source_lines.append('')
     makefile = ('obj-m += %s.o\n\n'
                 'KDIR ?= /lib/modules/$(shell uname -r)/build\n'
@@ -179,7 +185,7 @@ def _bootloader(spec):
 
 def _vm(spec):
     name = spec.get('name', '')
-    if not isinstance(name, str) or not _VM_NAME.match(name):
+    if not isinstance(name, str) or not _VM_NAME.fullmatch(name):
         raise ValueError('VM name must be lowercase letters/digits/dash/underscore.')
     def bounded(key, low, high):
         value = spec.get(key)
@@ -196,8 +202,16 @@ def _vm(spec):
                 '<source file="%s"/><target dev="vda" bus="virtio"/></disk>'
                 % _escape_xml(_abs_path(image, 'image_path')))
     network = _escape_xml(_line(spec.get('network', 'default'), 'network', limit=64))
+    disk_note = ('<!-- Grove VM domain (#59). Review, then define via owner installer paths. '
+                 'Requested disk: %d GiB qcow2' % disk_gb)
+    if image:
+        disk_note += ' at %s; create with: qemu-img create -f qcow2 %s %dG. -->' % (
+            _escape_xml(_abs_path(image, 'image_path')), _escape_xml(_abs_path(image, 'image_path')), disk_gb)
+    else:
+        disk_note += (' (no image_path given; create one with qemu-img create -f qcow2 <path> %dG, '
+                      'then set image_path). -->' % disk_gb)
     xml = (
-        '<!-- Grove VM domain (#59). Review, then define via owner installer paths. -->\n'
+        disk_note + '\n'
         '<domain type="kvm"><name>%s</name><memory unit="MiB">%d</memory>'
         '<vcpu placement="static">%d</vcpu>'
         '<os><type arch="x86_64">hvm</type></os>'
@@ -206,7 +220,7 @@ def _vm(spec):
         '<model type="virtio"/></interface>'
         '<graphics type="none"/>'
         '</domain>' % (_escape_xml(name), memory_mb, vcpus, disk, network))
-    ET.fromstring(xml.split('\n', 1)[1])  # generated markup must parse
+    ET.fromstring(xml.split('\n', 1)[1])  # noqa: S314 -- parses this module's own escaped output, never untrusted input
     return {'%s.xml' % name: xml + '\n'}
 
 
@@ -221,6 +235,16 @@ def generate(kind, spec):
     if not isinstance(spec, dict):
         raise ValueError('Hostmod spec must be an object.')
     return _BUILDERS[kind](spec)
+
+
+def _write_private(target, text):
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+        stream.write(text)
+    try:
+        os.chmod(target, 0o600)
+    except OSError:
+        pass
 
 
 def write_hostmod(directory, kind, spec, *, acknowledged, installer_confirmed):
@@ -239,19 +263,11 @@ def write_hostmod(directory, kind, spec, *, acknowledged, installer_confirmed):
     written = []
     for filename in sorted(files):
         target = dest / filename
-        target.write_text(files[filename], encoding='utf-8')
-        try:
-            os.chmod(target, 0o600)
-        except OSError:
-            pass
+        _write_private(target, files[filename])
         written.append(dict(name=filename, size=target.stat().st_size,
                             sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
     manifest = dict(kind=kind, installer_class=kind in INSTALLER_KINDS, files=written)
     manifest_path = dest / 'grove-hostmod.json'
-    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + '\n', encoding='utf-8')
-    try:
-        os.chmod(manifest_path, 0o600)
-    except OSError:
-        pass
+    _write_private(manifest_path, json.dumps(manifest, indent=1, sort_keys=True) + '\n')
     return dict(name=dest.name, kind=kind, files=written,
                 manifest=manifest_path.name)

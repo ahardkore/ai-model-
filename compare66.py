@@ -28,6 +28,7 @@ def run(folder):
                         str(path),
                     ],
                     check=True,
+                timeout=900,
                 )
             report["sha256"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
             if split == "train":

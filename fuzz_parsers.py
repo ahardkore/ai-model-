@@ -168,7 +168,7 @@ def _fuzz_charts(rng, iteration):
     try:
         ET.fromstring(svg)
     except ET.ParseError as exc:
-        raise _Failure('chart output does not parse: %s :: case=%.300r' % (exc, spec))
+        raise _Failure('chart output does not parse: %s :: case=%.300r' % (exc, spec)) from None
     return repr(spec)
 
 
@@ -188,7 +188,7 @@ def _fuzz_docx(rng, iteration):
         for name in archive.namelist():
             ET.fromstring(archive.read(name))
     except (zipfile.BadZipFile, ET.ParseError) as exc:
-        raise _Failure('docx output invalid: %s :: case=%.300r' % (exc, case))
+        raise _Failure('docx output invalid: %s :: case=%.300r' % (exc, case)) from None
     return repr(case)
 
 
@@ -219,7 +219,7 @@ def _fuzz_xlsx(rng, iteration):
         for name in archive.namelist():
             ET.fromstring(archive.read(name))
     except (zipfile.BadZipFile, ET.ParseError) as exc:
-        raise _Failure('xlsx output invalid: %s :: case=%s' % (exc, case))
+        raise _Failure('xlsx output invalid: %s :: case=%s' % (exc, case)) from None
     return case
 
 
@@ -240,7 +240,7 @@ def _fuzz_epub(rng, iteration):
         for name in names[1:]:
             ET.fromstring(archive.read(name))
     except (zipfile.BadZipFile, ET.ParseError) as exc:
-        raise _Failure('epub output invalid: %s :: case=%.300r' % (exc, case))
+        raise _Failure('epub output invalid: %s :: case=%.300r' % (exc, case)) from None
     return repr(case)
 
 
@@ -267,7 +267,7 @@ def _fuzz_msgpack(rng, iteration):
     try:
         msgpack_codec.dumps(decoded)
     except ValueError as exc:
-        raise _Failure('decoded value does not re-encode: %s :: case=%r' % (exc, case))
+        raise _Failure('decoded value does not re-encode: %s :: case=%r' % (exc, case)) from None
     return repr(case)
 
 
@@ -289,7 +289,7 @@ def _fuzz_pptx(rng, iteration):
         for name in archive.namelist():
             ET.fromstring(archive.read(name))
     except (zipfile.BadZipFile, ET.ParseError) as exc:
-        raise _Failure('pptx output invalid: %s :: case=%s' % (exc, case))
+        raise _Failure('pptx output invalid: %s :: case=%s' % (exc, case)) from None
     return case
 
 
@@ -311,7 +311,7 @@ def _fuzz_odt(rng, iteration):
         for name in names[1:]:
             ET.fromstring(archive.read(name))
     except (zipfile.BadZipFile, ET.ParseError) as exc:
-        raise _Failure('odt output invalid: %s :: case=%.300r' % (exc, case))
+        raise _Failure('odt output invalid: %s :: case=%.300r' % (exc, case)) from None
     return repr(case)
 
 
@@ -327,7 +327,7 @@ def _fuzz_notebook(rng, iteration):
     try:
         notebook = json.loads(text)
     except ValueError as exc:
-        raise _Failure('notebook output is not JSON: %s :: case=%s' % (exc, case))
+        raise _Failure('notebook output is not JSON: %s :: case=%s' % (exc, case)) from None
     _check(notebook.get('nbformat') == 4 and isinstance(notebook.get('cells'), list),
            case, 'notebook structure wrong')
     _check(len(notebook['cells']) == len(cells), case, 'notebook cell count mismatch')
@@ -399,7 +399,7 @@ def _fuzz_lintfix(rng, iteration):
         try:
             _ast.parse(fixed)
         except (SyntaxError, ValueError, RecursionError) as exc:
-            raise _Failure('suggest_fixes produced unparseable source: %s :: case=%s' % (exc, case))
+            raise _Failure('suggest_fixes produced unparseable source: %s :: case=%s' % (exc, case)) from None
     else:
         _check(fixed == source, case, 'no fixes applied but source changed')
     return case
@@ -451,7 +451,7 @@ def _fuzz_refactor(rng, iteration):
     try:
         _ast.parse(renamed)
     except (SyntaxError, ValueError, RecursionError) as exc:
-        raise _Failure('rename produced unparseable source: %s :: case=%.300r' % (exc, case))
+        raise _Failure('rename produced unparseable source: %s :: case=%.300r' % (exc, case)) from None
     return repr(case)
 
 

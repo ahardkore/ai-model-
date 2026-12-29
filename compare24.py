@@ -47,6 +47,7 @@ def run(folder, tasks=TASKS, solver=track24.solve):
                         str(path),
                     ],
                     check=True,
+                timeout=900,
                 )
             digests[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
             if split == "train":

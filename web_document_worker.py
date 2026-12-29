@@ -74,6 +74,7 @@ def main():
             member=archive.getinfo('word/document.xml')
             if member.file_size>2*1024*1024 or member.file_size>max(member.compress_size,1)*100:raise ValueError('Document XML exceeds extraction limits')
             text=archive.read(member)
+            if b'<!DOCTYPE' in text:raise ValueError('Document XML declares a DOCTYPE; entity declarations are not accepted')
         root=ElementTree.fromstring(text)
         paragraphs=[''.join(element.itertext()) for element in root.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p')]
         value='\n'.join(paragraphs);limited=len(value)>12000

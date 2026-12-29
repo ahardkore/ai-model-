@@ -27,8 +27,7 @@ def fetch():
         tmp = Path(d)
         archive = tmp / "model.tgz"
         subprocess.run(
-            ["curl", "-fsSL", "--retry", "2", URL, "-o", str(archive)], check=True
-        )
+            ["curl", "-fsSL", "--retry", "2", URL, "-o", str(archive)], check=True, timeout=900)
         with tarfile.open(archive) as tar:
             for name in FILES:
                 data = tar.extractfile(

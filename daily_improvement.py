@@ -989,8 +989,8 @@ def install_timer(config, state):
         '[Unit]\nDescription=Grove daily development experiment schedule\n[Timer]\n'
         'OnCalendar=*-*-* 00:00:00 UTC\nRandomizedDelaySec=10min\nPersistent=true\n'
         '[Install]\nWantedBy=timers.target\n')
-    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
-    subprocess.run(['systemctl', '--user', 'enable', '--now', 'grove-improvement.timer'], check=True)
+    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True, timeout=60)
+    subprocess.run(['systemctl', '--user', 'enable', '--now', 'grove-improvement.timer'], check=True, timeout=60)
 
 
 def main():
@@ -1060,7 +1060,7 @@ def main():
         except (OSError,ValueError,KeyError,TypeError) as error:
             print(json.dumps(dict(day=datetime.now(timezone.utc).date().isoformat(), state='configuration_error',
                                   message=str(error)[:300]), indent=2))
-            raise SystemExit(1)
+            raise SystemExit(1) from None
         plan['_idle_run']=True
         os.environ['GROVE_IDLE_RUN']='1'
         if not plan['tasks']:
@@ -1135,7 +1135,7 @@ def main():
             print(json.dumps(dict(day=datetime.now(timezone.utc).date().isoformat(),
                                   state='needs_model_setup' if isinstance(error,ModelSetupError) else 'configuration_error',
                                   message=str(error)[:300]), indent=2))
-            raise SystemExit(1)
+            raise SystemExit(1) from None
         parser.error(str(error))
     chosen = None
     if checkpoint_task:
@@ -1176,7 +1176,8 @@ def main():
     from cpu_policy import configure_cpu_threads, lower_background_priority
     configure_cpu_threads()
     lower_background_priority()
-    from code_runner import run_tests
+    from code_runner import run_tests as docker_run_tests
+    run_tests = docker_run_tests
     cluster = None
     cluster_options = plan.get('cluster') or {}
     try:

@@ -20,8 +20,7 @@ def run():
             "-H",
             "Accept: application/vnd.github.raw+json",
             web46.URL.replace("trainmodel.json", "val.json"),
-        ]
-    )
+        ], timeout=900)
     if (
         hashlib.sha256(raw).hexdigest()
         != "eece8cddb324972d55bae4ac05eb06d728bc6e4111585509391efcff5c29e063"

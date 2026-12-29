@@ -19,7 +19,7 @@ import re
 MAX_LINES = 1000
 MAX_LINE_CHARS = 500
 _NAME = re.compile(r'^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[([^\]]*)\])?\s*(.*)$')
-_CLAUSE = re.compile(r'^(===|==|>=|<=|~=|!=|>|<)\s*([A-Za-z0-9][A-Za-z0-9.!+_-]*)$')
+_CLAUSE = re.compile(r'^(===|==|>=|<=|~=|!=|>|<)\s*([A-Za-z0-9][A-Za-z0-9.!+_-]*(?:\.\*)?)$')
 
 
 def normalize(name):
@@ -43,6 +43,11 @@ def _compare(left, right):
 
 def _satisfies(installed, op, wanted):
     have = _version_tuple(installed)
+    if wanted.endswith('.*') and op in ('==', '!='):
+        prefix = _version_tuple(wanted[:-2])
+        padded = have + (0,) * max(0, len(prefix) - len(have))
+        matched = padded[:len(prefix)] == prefix
+        return matched if op == '==' else not matched
     want = _version_tuple(wanted)
     if op in ('==', '==='):
         return _compare(have, want) == 0
@@ -87,7 +92,7 @@ def check_requirements(text, installed):
                                 installed=None, status='invalid'))
             continue
         body, marker = (line.split(';', 1) + [None])[:2] if ';' in line else (line, None)
-        match = _NAME.match(body.strip())
+        match = _NAME.fullmatch(body.strip())
         if not match:
             entries.append(dict(requirement=line, name=None, extras=[], specifiers=[],
                                 marker=marker.strip() if marker else None,
@@ -99,8 +104,11 @@ def check_requirements(text, installed):
         valid = True
         if spec_raw:
             for clause in spec_raw.split(','):
-                clause_match = _CLAUSE.match(clause.strip())
+                clause_match = _CLAUSE.fullmatch(clause.strip())
                 if not clause_match:
+                    valid = False
+                    break
+                if clause_match.group(2).endswith('.*') and clause_match.group(1) not in ('==', '!='):
                     valid = False
                     break
                 specifiers.append(dict(op=clause_match.group(1),

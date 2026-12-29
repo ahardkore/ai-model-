@@ -72,7 +72,7 @@ _STRINGS = frozenset({'url','research','current_revision','application','kind','
     'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
-    'provider','address','target','table','destination','other','command','values',
+    'provider','address','target','destination','other','command','values',
     'credential_name','secret','passphrase','new_passphrase','username','sender','subject','mailbox','recipients','host'})
 _INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id', 'sample_rate', 'port', 'ttl_days', 'limit'})

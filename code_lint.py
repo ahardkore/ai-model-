@@ -65,14 +65,47 @@ class _Walker:
         self.direct_weak = {}
         self.patterns = []
 
+    def _walk_annotation(self, node, scope):
+        # String annotations are resolved by name when evaluated, so names
+        # inside them count as uses (and must resolve). Non-string annotation
+        # nodes are walked structurally for Name loads.
+        if node is None:
+            return
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            try:
+                parsed = ast.parse(node.value, mode='eval')
+            except (SyntaxError, ValueError, RecursionError, MemoryError):
+                return
+            self._walk_annotation(parsed.body, scope)
+            return
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            self.loads.append((node.id, scope, node.lineno))
+            return
+        for child in ast.iter_child_nodes(node):
+            self._walk_annotation(child, scope)
+
+    def _walk_arguments(self, arguments, scope):
+        # Defaults evaluate in the enclosing scope; annotations resolve there
+        # too. Parameter names themselves bind in the new function scope.
+        pool = list(getattr(arguments, 'posonlyargs', [])) + list(arguments.args) \
+            + list(arguments.kwonlyargs)
+        if arguments.vararg is not None:
+            pool.append(arguments.vararg)
+        if arguments.kwarg is not None:
+            pool.append(arguments.kwarg)
+        for argument in pool:
+            self._walk_annotation(argument.annotation, scope)
+        for default in list(arguments.defaults) + list(arguments.kw_defaults):
+            if default is not None:
+                self.walk(default, scope)
+
     def walk(self, node, scope):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             scope.names.add(node.name)
             for decorator in node.decorator_list:
                 self.walk(decorator, scope)
-            self.walk(node.args, scope)
-            if node.returns is not None:
-                self.walk(node.returns, scope)
+            self._walk_arguments(node.args, scope)
+            self._walk_annotation(node.returns, scope)
             inner = _Scope('function', scope)
             _bind_params(node.args, inner)
             for statement in node.body:
@@ -91,7 +124,7 @@ class _Walker:
                 self.walk(statement, inner)
             return
         if isinstance(node, ast.Lambda):
-            self.walk(node.args, scope)
+            self._walk_arguments(node.args, scope)
             inner = _Scope('function', scope)
             _bind_params(node.args, inner)
             self.walk(node.body, inner)
@@ -158,6 +191,20 @@ class _Walker:
             for statement in node.body:
                 self.walk(statement, scope)
             return
+        if isinstance(node, (ast.MatchAs, ast.MatchStar)):
+            if node.name:
+                scope.names.add(node.name)
+            if getattr(node, 'pattern', None) is not None:
+                self.walk(node.pattern, scope)
+            return
+        if isinstance(node, ast.MatchMapping):
+            if node.rest:
+                scope.names.add(node.rest)
+            for key_node in node.keys:
+                self.walk(key_node, scope)
+            for pattern in node.patterns:
+                self.walk(pattern, scope)
+            return
         if isinstance(node, ast.NamedExpr):
             _bind_target(node.target, scope)
             self.walk(node.value, scope)
@@ -172,6 +219,12 @@ class _Walker:
                             self.exported.add(element.value)
         elif isinstance(node, ast.AnnAssign):
             _bind_target(node.target, scope)
+            if isinstance(node.target, (ast.Attribute, ast.Subscript)):
+                self.walk(node.target, scope)
+            self._walk_annotation(node.annotation, scope)
+            if node.value is not None:
+                self.walk(node.value, scope)
+            return
         elif isinstance(node, ast.AugAssign):
             if isinstance(node.target, ast.Name):
                 self.loads.append((node.target.id, scope, node.target.lineno))
@@ -321,6 +374,9 @@ def suggest_fixes(source, path='draft.py'):
                 bound = alias.asname or alias.name
             if bound != finding['detail']:
                 continue
+            segment = ast.get_source_segment(source, node)
+            if segment is None or segment.strip() != lines[node.lineno - 1].strip():
+                continue  # Line carries other code/comments; leave it alone.
             deletions.add(node.lineno - 1)
             applied.append(dict(rule='unused-import', line=node.lineno,
                                 detail=finding['detail']))

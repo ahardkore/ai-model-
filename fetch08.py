@@ -30,6 +30,7 @@ def fetch(root, names):
                     meta["url"],
                 ],
                 check=True,
+            timeout=900,
             )
             path = temp
         else:

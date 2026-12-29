@@ -19,7 +19,7 @@ def verify(data):
 def fetch():
     with tempfile.TemporaryDirectory() as folder:
         path = folder + "/model.tgz"
-        subprocess.run(["curl", "-fsSL", URL, "-o", path], check=True)
+        subprocess.run(["curl", "-fsSL", URL, "-o", path], check=True, timeout=900)
         with tarfile.open(path) as f:
             MODEL.write_bytes(verify(f.extractfile("package/model.onnx").read()))
 

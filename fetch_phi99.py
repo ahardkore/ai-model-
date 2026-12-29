@@ -13,7 +13,7 @@ def fetch(folder):
 
     folder.mkdir(parents=True, exist_ok=True)
     tree = json.loads(
-        subprocess.check_output(["curl", "-fsSL", BASE + "git/trees/" + REV])
+        subprocess.check_output(["curl", "-fsSL", BASE + "git/trees/" + REV], timeout=900)
     )
     if tree.get("sha") != REV or len(tree.get("tree", [])) != 91:
         raise ValueError("Unexpected benchmark repository tree")
@@ -46,6 +46,7 @@ def fetch(folder):
                     str(p),
                 ],
                 check=True,
+            timeout=900,
             )
         if not valid():
             raise ValueError(name)

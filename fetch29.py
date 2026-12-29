@@ -36,6 +36,7 @@ def fetch(target):
                     str(f),
                 ],
                 check=True,
+            timeout=900,
             )
             if f.stat().st_size != (20971520 if i < 15 else 19425904):
                 raise ValueError("Incomplete part")

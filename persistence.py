@@ -21,7 +21,7 @@ import re
 KINDS = ('cron', 'systemd', 'autostart')
 _NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 _USER = re.compile(r'^[a-z_][a-z0-9_-]*$')
-_CRON_FIELD = re.compile(r'^(\*|\d+)([-/]\d+)?(,\d+([-/]\d+)?)*$')
+_CRON_FIELD = re.compile(r'^(\*|\d+(?:-\d+)?)(?:/\d+)?(?:,(?:\*|\d+(?:-\d+)?)(?:/\d+)?)*$')
 
 
 def _line(value, label, limit=500):
@@ -33,18 +33,42 @@ def _line(value, label, limit=500):
 
 def _stem(spec):
     name = _line(spec.get('name', ''), 'name', limit=64)
-    if not _NAME.match(name):
+    if not _NAME.fullmatch(name):
         raise ValueError('Persistence name must be a valid file stem.')
     return name
+
+
+_CRON_BOUNDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
+
+
+def _cron_parts_ok(field, low, high):
+    for part in field.split(','):
+        base, slash, step = part.partition('/')
+        if slash and (not step.isdigit() or int(step) < 1):
+            return False
+        if base == '*':
+            continue
+        if '-' in base:
+            start, _, end = base.partition('-')
+            if not (start.isdigit() and end.isdigit()):
+                return False
+            if not (low <= int(start) <= int(end) <= high):
+                return False
+        elif not base.isdigit() or not low <= int(base) <= high:
+            return False
+    return True
 
 
 def _cron(spec):
     schedule = _line(spec.get('schedule', ''), 'schedule', limit=60)
     fields = schedule.split()
-    if len(fields) != 5 or not all(_CRON_FIELD.match(field) for field in fields):
+    if len(fields) != 5 or not all(_CRON_FIELD.fullmatch(field) for field in fields):
         raise ValueError('Schedule must be a five-field cron expression (numbers, *, /, -, ,).')
+    if not all(_cron_parts_ok(field, low, high)
+               for field, (low, high) in zip(fields, _CRON_BOUNDS)):
+        raise ValueError('Schedule fields are out of range (minute 0-59, hour 0-23, day-of-month 1-31, month 1-12, day-of-week 0-7).')
     user = spec.get('user', 'root')
-    if not isinstance(user, str) or not _USER.match(user):
+    if not isinstance(user, str) or not _USER.fullmatch(user):
         raise ValueError('Cron user must be a valid account name.')
     command = _line(spec.get('command', ''), 'command')
     name = _stem(spec)
@@ -71,7 +95,7 @@ def _systemd(spec):
                'Type=oneshot',
                'ExecStart=%s' % command]
     if user:
-        if not isinstance(user, str) or not _USER.match(user):
+        if not isinstance(user, str) or not _USER.fullmatch(user):
             raise ValueError('Service user must be a valid account name.')
         service.append('User=%s' % user)
     service += ['', '[Install]', 'WantedBy=multi-user.target', '']
@@ -113,6 +137,16 @@ def generate(kind, spec):
     return _BUILDERS[kind](spec)
 
 
+def _write_private(target, text):
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+        stream.write(text)
+    try:
+        os.chmod(target, 0o600)
+    except OSError:
+        pass
+
+
 def write_persistence(directory, kind, spec, *, acknowledged, installer_confirmed):
     """Write a gated persistence bundle (mode 0600) plus manifest; return its record."""
     if acknowledged is not True:
@@ -129,19 +163,11 @@ def write_persistence(directory, kind, spec, *, acknowledged, installer_confirme
     written = []
     for filename in sorted(files):
         target = dest / filename
-        target.write_text(files[filename], encoding='utf-8')
-        try:
-            os.chmod(target, 0o600)
-        except OSError:
-            pass
+        _write_private(target, files[filename])
         written.append(dict(name=filename, size=target.stat().st_size,
                             sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
     manifest = dict(kind=kind, installer_class=True, files=written)
     manifest_path = dest / 'grove-persistence.json'
-    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + '\n', encoding='utf-8')
-    try:
-        os.chmod(manifest_path, 0o600)
-    except OSError:
-        pass
+    _write_private(manifest_path, json.dumps(manifest, indent=1, sort_keys=True) + '\n')
     return dict(name=dest.name, kind=kind, files=written,
                 manifest=manifest_path.name)

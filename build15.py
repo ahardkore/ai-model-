@@ -51,5 +51,6 @@ if __name__ == "__main__":
                     str(path),
                 ],
                 check=True,
+            timeout=900,
             )
         build(path)

@@ -49,6 +49,7 @@ def build(source, target=INDEX):
                 str(source),
             ],
             check=True,
+        timeout=900,
         )
     if hashlib.sha256(source.read_bytes()).hexdigest() != SHA:
         raise ValueError("Source checksum mismatch")

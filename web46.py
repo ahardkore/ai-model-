@@ -13,8 +13,7 @@ URL = "https://api.github.com/repos/brmson/dataset-factoid-webquestions/contents
 
 def build():
     raw = subprocess.check_output(
-        ["curl", "-fsSL", "-H", "Accept: application/vnd.github.raw+json", URL]
-    )
+        ["curl", "-fsSL", "-H", "Accept: application/vnd.github.raw+json", URL], timeout=900)
     if (
         hashlib.sha256(raw).hexdigest()
         != "eef8b21e5b65697b643f3904c4f1122f077a8afdf3dc91a2058d3cf7d34baa50"

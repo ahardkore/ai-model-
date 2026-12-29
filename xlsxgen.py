@@ -128,17 +128,21 @@ def build_xlsx(rows):
     return buffer.getvalue()
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_xlsx(path, rows):
     """Write an XLSX workbook to path (mode 0600) and return its record."""
     checked = _checked_rows(rows)
     data = build_xlsx(checked)
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    _write_private(target,data)
     return dict(name=target.name, size=len(data),
                 sha256=hashlib.sha256(data).hexdigest(),
                 rows=len(checked),

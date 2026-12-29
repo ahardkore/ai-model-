@@ -421,7 +421,23 @@ class Shipping(unittest.TestCase):
         self.assertIn('grove_doctor.py', doctor)
         base = (folder / 'Grove.cmd').read_text()
         self.assertIn('grove-local.cmd', base, 'per-machine settings survive upgrades')
-        for name in ('Grove (low power).cmd', 'Grove doctor.cmd'):
+        # The app launcher reuses Grove.cmd with GROVE_APP set: the dashboard
+        # opens in an Edge/Chrome --app window on a clean Grove-only profile,
+        # falling back to the default browser when neither is installed.
+        app = (folder / 'Grove app.cmd').read_text()
+        self.assertIn('GROVE_APP=1', app)
+        self.assertIn('call "%~dp0Grove.cmd"', app)
+        self.assertIn('--app=http://127.0.0.1:8080/', base)
+        self.assertIn('--user-data-dir=', base)
+        self.assertIn('msedge.exe', base)
+        self.assertIn('chrome.exe', base)
+        self.assertIn('start "" http://127.0.0.1:8080/', base,
+                      'the default-browser path stays as the fallback')
+        self.assertIn('opening the default browser instead', base)
+        self.assertLess(base.index('--app=http://127.0.0.1:8080/'),
+                        base.index('dashboard.py'),
+                        'the window opens before the foreground server starts')
+        for name in ('Grove (low power).cmd', 'Grove app.cmd', 'Grove doctor.cmd'):
             self.assertIn(name, (folder / 'grove.iss').read_text())
             self.assertIn(name, (folder / 'build-windows.ps1').read_text())
 

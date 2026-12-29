@@ -810,7 +810,12 @@ deferred/closed:
   `cognitionAnalyze` (causal, constitution, live tools) inside the
   installed tree; the payload is pinned by an exact golden manifest
   (`tests/payload_golden.txt`) including the Zero W scope (models-only
-  delta from the main payload).
+  delta from the main payload). The Windows smoke exercises the lab via
+  the probe subprocess rather than `/api`: the coding workspace is
+  POSIX `dir_fd`-based, `dashboard.py` cannot construct it on Windows,
+  and startup correctly refuses `GROVE_PROJECT_ROOT` there
+  (pre-existing platform limitation, unchanged — coding actions are
+  workspace-gated on Windows installs).
 - **`mail_tools` DNS pinning remains an accepted risk** (host
   allowlist + mandatory TLS); revisit only if the mail threat model
   changes.

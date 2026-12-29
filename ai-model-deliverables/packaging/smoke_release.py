@@ -28,6 +28,10 @@ for name in ('autonomy_settings','book_jobs','studio','daily_improvement','chat_
              'history99','football99','calendar99','numerals99'):
     module = importlib.import_module(name)
     assert Path(module.__file__).resolve().parent == Path.cwd().resolve(), (name, module.__file__)
+_lab = importlib.import_module('cognition_lab')
+assert _lab.analyze_tool('causal', {'nodes':['a','b'],'edges':[['a','b']],'interventions':{'a':2}})['values'] == {'a':2.0,'b':2.0}
+assert _lab.analyze_tool('constitution', {})['valid'] is True
+assert _lab.analyze_tool('live', {'operation':'settings_changes','lines':[]})['exists'] is True
 for name in ('book_job_worker','training_data_worker','index_job_worker','analysis_job_worker','evaluation_job_worker','job_supervisor'):
     assert Path(name+'.py').is_file(), name
     if sys.platform.startswith('linux'):
@@ -136,7 +140,12 @@ def interpreter_path(python):
 def check(app,python):
     app=Path(app).resolve()
     python=interpreter_path(python)
-    env=dict(os.environ,PYTHONPATH='',PYTHONDONTWRITEBYTECODE='1',PYTHONOPTIMIZE='',OPENBLAS_NUM_THREADS='1',GROVE_IDLE_SECONDS='60',GROVE_PROJECT_ROOT=str(app))
+    env=dict(os.environ,PYTHONPATH='',PYTHONDONTWRITEBYTECODE='1',PYTHONOPTIMIZE='',OPENBLAS_NUM_THREADS='1',GROVE_IDLE_SECONDS='60')
+    if not sys.platform.startswith('win'):
+        # CodeWorkspace uses POSIX dir_fd primitives; on Windows the
+        # dashboard correctly refuses it at startup, so leave it unset
+        # there (the probe above exercises the lab in-tree instead).
+        env['GROVE_PROJECT_ROOT']=str(app)
     # Assert actual cross-process exclusion, including on the Windows runner.
     with tempfile.TemporaryDirectory() as folder:
         lock=Path(folder)/'smoke.lock'
@@ -184,13 +193,15 @@ def check(app,python):
                     assert len(data['turns'])==2 and data['turns'][1]==['/calc 2 + 2','4'] and data['has_more'] is False,(action,data)
                 # The cognition lab must work in the installed tree, not
                 # just in the checkout: one tranche-12 and one tranche-13+
-                # tool through the real dashboard handler.
-                data=api('cognitionAnalyze',tool='causal',text='{"nodes":["a","b"],"edges":[["a","b"]],"interventions":{"a":2}}')
-                assert data['values']=={'a':2.0,'b':2.0},data
-                data=api('cognitionAnalyze',tool='constitution',text='{"operation":"constitution"}')
-                assert data['valid'] is True and data['hierarchy'][0]=='truth_correspondence',data
-                data=api('cognitionAnalyze',tool='live',text='{"operation":"settings_changes","lines":[]}')
-                assert data['exists'] is True and data['entries']==0,data
+                # tool through the real dashboard handler. POSIX only:
+                # handler requires the dir_fd coding workspace (above).
+                if not sys.platform.startswith('win'):
+                    data=api('cognitionAnalyze',tool='causal',text='{"nodes":["a","b"],"edges":[["a","b"]],"interventions":{"a":2}}')
+                    assert data['values']=={'a':2.0,'b':2.0},data
+                    data=api('cognitionAnalyze',tool='constitution',text='{"operation":"constitution"}')
+                    assert data['valid'] is True and data['hierarchy'][0]=='truth_correspondence',data
+                    data=api('cognitionAnalyze',tool='live',text='{"operation":"settings_changes","lines":[]}')
+                    assert data['exists'] is True and data['entries']==0,data
             finally:
                 data=api('clear')
                 assert data['turns']==[],data

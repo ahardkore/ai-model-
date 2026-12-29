@@ -447,7 +447,7 @@ class Shipping(unittest.TestCase):
         # Qwen3-0.6B GGUF (fetch09) that discover() registers.
         script = (ROOT / 'ai-model-deliverables/packaging/windows/build-windows.ps1').read_text()
         self.assertIn('llama_cpp_python-0.3.19-cp311-cp311-win_amd64.whl', script)
-        self.assertIn('fetch09.fetch()', script)
+        self.assertIn('$staging\\app\\fetch09.py', script)
         self.assertIn('registry.npmjs.org', script)
         smoke = (ROOT / 'ai-model-deliverables/packaging/windows_native_smoke.py').read_text()
         self.assertIn('Qwen3-0.6B-Q4_K_M.gguf', smoke)

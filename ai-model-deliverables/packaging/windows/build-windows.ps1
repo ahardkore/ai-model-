@@ -81,8 +81,8 @@ $llamaWheel = Join-Path $staging "llama_cpp_python-0.3.19-cp311-cp311-win_amd64.
 Invoke-WebRequest -Uri "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.19/llama_cpp_python-0.3.19-cp311-cp311-win_amd64.whl" -OutFile $llamaWheel
 & "$staging\python\python.exe" -m pip install --no-warn-script-location $llamaWheel
 if ($LASTEXITCODE -ne 0) { throw "llama-cpp-python installation failed" }
-& "$staging\python\python.exe" -c "import fetch09; fetch09.fetch()"
-if ($LASTEXITCODE -ne 0) { throw "Embedded Qwen GGUF download failed" }
+& "$staging\python\python.exe" "$staging\app\fetch09.py" 2>&1 | ForEach-Object { Write-Host $_ }
+if ($LASTEXITCODE -ne 0) { throw "Embedded Qwen GGUF download failed (see output above)" }
 
 # Bundle the matching browser so the installed app needs no first-run download.
 # Keep it outside Python/app; the launcher selects the relocated installed path.

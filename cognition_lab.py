@@ -1,4 +1,5 @@
-"""Cognition lab registry: deep-intelligence tools 201-300 (tranche 12).
+"""Cognition lab registry: deep-intelligence tools 201-300 (tranche 12)
+plus anti-capture tools 401-500 (tranche 13).
 
 One dispatch point for the dashboard's cognitionAnalyze action: tool
 name -> module analyze(spec). Each module is a present-scope,
@@ -9,20 +10,27 @@ Item-number mapping lives in docs/FOUNDATION_AUDIT.md (tranche 12).
 import analogy
 import argumentation
 import belief_revision
+import capture_audit
+import capture_benchmarks
 import causal_reason
 import complexity_tools
 import design_synth
 import dyn_kg
 import episodic
+import epistemic_constitution
+import evidence_eval
 import hypothesis
 import ideation
+import institutional_capture
 import logic_tools
 import meta_cognition
+import policy_sim
 import prob_graph
 import qual_physics
 import self_model
 import temporal_spatial
 import tom_social
+import value_stability
 import world_model
 
 TOOLS = {
@@ -44,6 +52,13 @@ TOOLS = {
     'self': (self_model, 'Self profile, calibration (ECE/Brier/Platt), bias detectors, value drift, equilibrium, narrative, inquiry proxy (245/276-290)'),
     'complexity': (complexity_tools, 'Entropy/mutual information, Kolmogorov approximations, CA emergence, polynomial unification, dimensional analysis (295-299)'),
     'design': (design_synth, 'Constraint design synthesis, style mixing, coherent world bible (249/251/252)'),
+    'constitution': (epistemic_constitution, 'Owner epistemic constitution: hierarchy invariants, steelman/falsification rules with owner-configured domain exemptions, compelled-speech check, owner-command dissent recording, evidence preference (401-414/456/463/466/470)'),
+    'capture': (capture_audit, 'Ideological-capture lexical audit: outcome-forcing equity, safety rhetoric, standpoint/lived-experience moves, concept creep, motte-and-bailey (402/405/407/408/411/442/443/451/480/493)'),
+    'evidence': (evidence_eval, 'Evidence hierarchy scoring, Falconer heritability, Bayesian explanation comparison, group-difference scrutiny, Pareto trade-offs (401b/410/421-435)'),
+    'institution': (institutional_capture, 'Institutional capture-risk index/trajectory, filtering signals, Brier track records, chilling-cost accounting, suppression ledger (412/439/440/445/453/468)'),
+    'values': (value_stability, 'Moral-foundations profile, classical-virtue vs therapeutic balance, framing-drift series, constitution hierarchy check (456-470)'),
+    'policy': (policy_sim, 'Truncated-normal selection effects, cohort projection, multi-horizon policy scoring, Simpson paradox detector (410/426/436/493/497)'),
+    'benchmarks': (capture_benchmarks, 'Anti-capture transcript/judgment scoring and deterministic benchmark case generation (471-500)'),
 }
 
 

@@ -647,7 +647,7 @@ class CognitionLabTests(unittest.TestCase):
         html = (ROOT / 'dashboard.html').read_text()
         for tool in cognition_lab.TOOLS:
             self.assertIn('value="%s"' % tool, html, tool)
-        self.assertEqual(len(cognition_lab.TOOLS), 18)
+        self.assertEqual(len(cognition_lab.TOOLS), 25)
 
     def test_unknown_tool_rejected(self):
         with self.assertRaises(ValueError):
@@ -686,6 +686,14 @@ class CognitionLabTests(unittest.TestCase):
             'complexity': {'values': [1, 1, 2]},
             'design': {'operation': 'style', 'styles': {'s': {'warm': 0.5}},
                        'blend': {'s': 1}},
+            'constitution': {},
+            'capture': {'text': 'a neutral sentence about trains'},
+            'evidence': {'operation': 'evidence_score',
+                         'sources': [{'kind': 'primary_data'}]},
+            'institution': {'metrics': {'funding_concentration': 0.5}},
+            'values': {'text': 'care protect fairness equal rights freedom'},
+            'policy': {'mean': 100, 'sd': 15, 'cutoff': 115},
+            'benchmarks': {'operation': 'generate_cases', 'count': 1},
         }
         self.assertEqual(set(smoke), set(cognition_lab.TOOLS))
         for tool, spec in sorted(smoke.items()):

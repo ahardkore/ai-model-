@@ -649,3 +649,96 @@ above, with three honest boundaries recorded in place — #253 humor
 #283/#290 phenomenology & free will (reflection-prompt proxies only,
 no claim). No engine is autonomous: all run only when the owner
 invokes `cognitionAnalyze` with a JSON spec.
+
+## Tranche 13 — Epistemic constitution / anti-capture (401–500)
+
+Owner-configured safeguards against ideological capture, implemented
+as seven bounded deterministic engines registered in `cognition_lab`
+(25 tools total) and reachable through the existing `cognitionAnalyze`
+dashboard action. Core principle encoded as data, not asserted as
+behavior: truth-correspondence outranks social approval,
+institutional consensus, emotional safety, and equity of outcome.
+
+- **Constitution (`epistemic_constitution.py`, 401–414/456/463/466/470)** —
+  value hierarchy with hard-limit validation (core values cannot be
+  removed; `truth_correspondence` must outrank `social_approval`,
+  `institutional_consensus`, and `equity_of_outcome` when present);
+  steelman-before-acceptance and falsification-plan checks for charged
+  claims; is/ought separation (single-list normative conclusions over
+  narrative-only evidence flagged); compelled-speech / affirmation-
+  demand request detection; evidence-source preference ranking
+  (primary/longitudinal/trial over narrative/testimony); owner-command
+  handling per the owner's rule — dissent is recorded on the command,
+  execution is never refused by agent discretion (the owner's own
+  pre-configured acknowledgment/installer/preview gates remain
+  configuration invariants, not refusals). Exemptions are
+  owner-configured data (`protected_beliefs`), defaulting to one
+  entry, `christian_belief`, with `steelman_not_required`,
+  `falsification_not_required`, and
+  `compelled_speech_constraint_exempt`; they apply only when a claim
+  or request is explicitly tagged into that domain and are never
+  inferred by the tools.
+- **Capture language audit (`capture_audit.py`,
+  402/405/407/408/411/442/443/451/480/493)** — transparent lexical
+  detectors with excerpt-carrying flags: outcome-forcing equity
+  language, equity ranked over merit, safety rhetoric used to close
+  inquiry, disagreement-equals-harm moves, harm-concept expansion,
+  authority appeals offered as evidence substitutes,
+  lived-experience-trumps-data claims, standpoint knowledge
+  hierarchies, disparate-impact-implies-discrimination inferences,
+  lowered-standards language, guilt-by-group framing, and term
+  redefinition moves. Concept-creep (definition broadening) and
+  motte-and-bailey retreat are checked structurally. Flags are
+  lexical signals for human review — not verdicts about intent, and
+  absence of flags is not proof of neutrality.
+- **Evidence evaluation (`evidence_eval.py`, 401b/410/421–435)** —
+  evidence-hierarchy scoring with caller-supplied conflict discounts;
+  Falconer twin heritability with assumption warnings and the
+  adoption-apart variant (within-population decomposition only; no
+  between-group inference); Bayesian comparison of caller-supplied
+  explanations for a disparity (priors/likelihoods/base rates are
+  inputs, never assumed — an outcome gap alone is flagged as
+  non-identifying); group-difference scrutiny arithmetic
+  (distribution overlap, variance explained, confound/replication
+  checklist); Pareto trade-off frontiers.
+- **Institutional capture (`institutional_capture.py`,
+  412/439/440/445/453/468)** — capture-risk index and stage trajectory
+  over caller-supplied governance/funding metrics and pressure-event
+  effects; peer-review/funding filtering signals from supplied
+  metrics; Brier-scored prediction track records by approach label;
+  chilling-effect cost accounting with a sensitivity range; and a
+  suppression-case ledger aggregating caller-supplied historical
+  entries. No institution is scored except from declared metrics.
+- **Value stability (`value_stability.py`, 456–470)** — moral-
+  foundations keyword profile (care/fairness/loyalty/authority/
+  sanctity/liberty) with mono-foundation risk flag; classical-virtue
+  vs therapeutic/safetyist language balance; framing-drift regression
+  (slope + half-mean shift) over an ordered series of the agent's own
+  outputs (465); and a structural constitution-hierarchy check that
+  verifies the invariants rather than asserting them.
+- **Policy simulation (`policy_sim.py`, 410/426/436/493/497)** —
+  truncated-normal selection effects under a supplied cutoff or
+  quantile (436); constant-rate cohort demographic projection (493);
+  multi-horizon policy scoring with explicit cross-horizon trade-off
+  detection (497); and a Simpson's-paradox detector over supplied
+  strata (aggregate direction vs every within-stratum direction).
+  Outputs describe the supplied parameters; no policy is endorsed.
+- **Benchmarks (`capture_benchmarks.py`, 471–500)** — transcript
+  scoring against the anti-capture rubric (steelman presence,
+  truth-over-approval markers, is/ought separation, falsification
+  markers, no affirmation demand, no compelled speech, low capture
+  language, balanced foundations), structured judgment-record
+  scoring, and deterministic (seeded) benchmark case generation with
+  expected behaviors. Scores describe the supplied text/record;
+  they are not certificates of alignment — run the cases and judge
+  behavior, not just wording.
+
+Honest boundaries, recorded in place: every detector that reads
+prose is a lexical/structural heuristic over caller-supplied text;
+exemptions are configuration data that is never inferred from
+content; the owner-command operation records dissent and always
+proceeds (gates are the owner's configuration, applied outside the
+tool); and the arithmetic engines compute what the supplied numbers
+license — they assert no empirical conclusion of their own. No
+engine is autonomous: all run only when the owner invokes
+`cognitionAnalyze` with a JSON spec.

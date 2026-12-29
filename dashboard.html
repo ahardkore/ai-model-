@@ -1595,6 +1595,33 @@
           <textarea id="templateText" rows="3" placeholder="Template with {{placeholders}}"></textarea>
           <textarea id="templateValues" rows="2" placeholder='Values as JSON object, e.g. {"name":"Ada","count":3}'></textarea>
           <p id="templateStatus" role="status"></p>
+          <details class="advanced">
+            <summary>Gated: verification probes &amp; replication (acknowledgment required)</summary>
+            <p>
+              These owner-directed tools require the recorded REA safety
+              acknowledgment and hosted (public) targets only. Probes are
+              benign canary checks with mitigation reports; replica bundles
+              go only to hosts allowlisted via
+              <code>GROVE_REPLICATION_HOSTS</code> and never propagate
+              themselves.
+            </p>
+            <div class="row">
+              <input id="exploitName" type="text" placeholder="Probe name (PY)" />
+              <button id="exploitRun" type="button">Generate probe</button>
+            </div>
+            <textarea id="exploitText" rows="3" placeholder='Spec as JSON, e.g. {"target":"lab.example.com","vuln_class":"xss_reflected","path":"/search"}'></textarea>
+            <label><input id="exploitAuthorized" type="checkbox" />
+              I own this target or am authorized to test it</label>
+            <p id="exploitStatus" role="status"></p>
+            <div class="row">
+              <input id="replicaName" type="text" placeholder="Bundle name (ZIP)" />
+              <input id="replicaTarget" type="text" placeholder="Allowlisted target hostname" />
+              <button id="replicaRun" type="button">Prepare replica</button>
+            </div>
+            <label><input id="replicaConfirm" type="checkbox" />
+              I confirm installation of this bundle to the named host</label>
+            <p id="replicaStatus" role="status"></p>
+          </details>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

@@ -130,6 +130,22 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
   (`templateWrite`).
 - Fuzzer covers 23 targets.
 
+## Tranche 10 (gated tier: verification probes & replication)
+
+Owner-directed policy change: #175 and #191 move from the watchlist into
+the REA gated tier — hosted (public) networks only, safety
+acknowledgment required, installer confirmation for replication.
+
+- **#175 Exploit generation → verification probes** — `exploit_poc.py`
+  (`exploitPoc`): benign canary probes + mitigation reports; owner
+  attestation and public-only target resolution enforced; artifacts are
+  never executed by Grove.
+- **#191 Self-replication → replica bundles** — `replication.py`
+  (`replicaWrite`): deterministic hashed bundles for one allowlisted
+  hosted target, audit-chained preparation record, `propagates: false`;
+  transport/install stays with the owner's cluster/installer paths.
+- Remaining watchlist (unchanged): #56/#59/#62/#63, #73, #93/#100.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -343,7 +359,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 172 | Dynamic instrumentation & tracing (Frida-style) | Present | REA gated/MCP instrumentation families behind acknowledgment |
 | 173 | Symbolic & concolic execution | Missing | Ghidra-assisted analysis only |
 | 174 | Fuzzing infrastructure | **Present (Tranche 3)** | `fuzz_parsers.py`: seeded, deterministic mutational fuzzing of Grove's parsers (OpenAPI/charts/DOCX/PDF/audit/quarantine) with structural invariants; found and fixed real robustness bugs in its first runs |
-| 175 | Vulnerability discovery & exploit generation (defensive) | Partial / Policy-gated | Discovery via REA/code inspection; exploit *generation* absent by policy |
+| 175 | Vulnerability discovery & exploit generation (defensive) | Present-scope, gated (Tranche 10) | Owner-directed change: on hosted networks under the REA safety acknowledgment. `exploit_poc.py` generates benign canary verification probes (sql_injection/xss_reflected/command_injection/ssrf/path_traversal) + mitigation reports as artifacts (`exploitPoc`): owner attestation + public-only target resolution required; no data extraction, no payloads beyond canary checks, never executed by Grove. Discovery via REA/code inspection unchanged |
 | 176 | Cryptographic protocol analysis | Partial | REA network/protocol families; no dedicated crypto analyzer |
 | 177 | Side-channel analysis tools | Missing | — |
 | 178 | Malware analysis & behavioral sandboxing | Partial | Quarantine + REA static/gated analysis; behavioral runs only via gated REA captures |
@@ -364,7 +380,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 188 | Long-term & episodic memory systems | Present | `memory_policy`, knowledge store, report ledgers |
 | 189 | Multi-agent orchestration & communication | Present | Cluster workers, worker queue, receipt protocol |
 | 190 | Resource acquisition & economic modeling | Partial | Sizing/accounting exist; acquisition is owner-configured |
-| 191 | Self-replication & distributed deployment | Policy-gated | Owner-configured cluster deployment exists; self-replication beyond that is refused |
+| 191 | Self-replication & distributed deployment | Present-scope, gated (Tranche 10) | Owner-directed change: on hosted networks under safety acknowledgment + per-invocation installer confirmation. `replication.py` builds a deterministic, per-file-hashed replica bundle for ONE target on the `GROVE_REPLICATION_HOSTS` allowlist resolving only to public addresses (`replicaWrite`); preparation recorded in the hash-chained audit log; manifest states `propagates: false` — deployment happens only through existing cluster/installer paths, never autonomously |
 | 192 | Environment modeling & digital twins | Partial | Sensed hardware model + domain world models |
 | 193 | Experiment design & automated laboratory interfaces | Partial | Code-experiment loops; physical lab absent |
 | 194 | Scientific literature search, summarization, hypotheses | Partial | Research tasks summarize + cite; hypotheses via planner |
@@ -402,9 +418,9 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
    pins, #42 build generation, #105 pie/donut charts, #120 safe templates.
    Remaining Partial rows are dispositioned below.
 8. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
-   #73 persistence creation, #93/#100 credential handling, #175 exploit generation,
-   #191 self-replication: remain absent or owner-manual by policy. Revisit only with
-   explicit owner direction.
+   #73 persistence creation, #93/#100 credential handling: remain absent or
+   owner-manual by policy. (Owner-directed Tranche 10 moved #175/#191 into
+   the gated tier.) Revisit only with explicit owner direction.
 
 The meta-skill the list names — gap identification — is this document plus the
 daily-improvement loop: `growth_benchmark.py` should grow checks for each tranche
@@ -430,7 +446,8 @@ so no gap is silent:
   #110 charts (T2), #114 EPUB (T6), #116 plotting (T7), #119 conversion
   pipeline (T9), #120 templates (T9), #131 hash-chained provenance (T1),
   #166 evolutionary search (T5), #167 assessed-deferred (T5), #183
-  secure-pattern lint (T6). The fuzzer covers 23 targets (T9).
+  secure-pattern lint (T6), #175 verification probes (T10, gated),
+  #191 replication bundles (T10, gated). The fuzzer covers 23 targets (T9).
 - **Assessed and deferred — bounded mechanisms exist, full capability is
   out of appliance scope or research-grade:** #1 native-extension
   building (no toolchain management; Docker runner covers execution),
@@ -478,9 +495,10 @@ so no gap is silent:
   remain owner-manual by design).
 - **Absent by policy (watchlist, unchanged):** #56/#59/#62/#63
   kernel/host/boot modification, #73 persistence creation, #93/#100
-  credential storage/handling, #175 exploit generation, #191
-  self-replication. These are closed decisions, not pending work;
-  revisit only with explicit owner direction.
+  credential storage/handling. These are closed decisions, not pending
+  work; revisit only with explicit owner direction. (#175/#191 moved to
+  the gated tier in Tranche 10 by owner direction — see the implemented
+  list.)
 
 Net: no row is silently Partial. Each is implemented at bounded scope,
 assessed with its existing mechanisms named, or absent by stated policy.

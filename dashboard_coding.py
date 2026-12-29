@@ -13,6 +13,7 @@ CODING_ACTIONS = frozenset({
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
     'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
     'docWrite', 'mdWrite', 'pngWrite', 'wavWrite', 'convertWrite', 'buildWrite', 'templateWrite',
+    'exploitPoc', 'replicaWrite',
 })
 
 
@@ -398,6 +399,42 @@ def handle_coding(req, *, code_workspace, bot, preview):
         record = templates.write_template(_artifact_target(code_workspace, req, '.txt'),
                                           req.get('text') or '', values,
                                           escape_html=bool(req.get('escape_html')))
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'exploitPoc':
+        # Gated tier (owner-directed, tranche 10): safety acknowledgment
+        # required, target must be an owned/authorized hosted (public)
+        # hostname. Generates a benign canary probe + mitigation report
+        # as data artifacts; Grove never executes them. See exploit_poc.
+        import json
+        import exploit_poc
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Probe spec must be JSON text.') from exc
+        record = exploit_poc.write_poc(_artifact_target(code_workspace, req, '.py'),
+                                       spec, acknowledged=True)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'replicaWrite':
+        # Gated tier (owner-directed, tranche 10): safety acknowledgment
+        # plus per-invocation installer confirmation; target must be on
+        # the GROVE_REPLICATION_HOSTS allowlist and resolve publicly.
+        # Prepares a deterministic replica bundle + audit record; the
+        # bundle never propagates itself. See replication.
+        from pathlib import Path
+        import replication
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        source_root = Path(__file__).resolve().parent
+        log_path = Path(code_workspace.root)/'artifacts'/'replication-log.jsonl'
+        record = replication.write_replica(
+            _artifact_target(code_workspace, req, '.zip'), source_root, req.get('target'),
+            acknowledged=True,
+            installer_confirmed=req.get('installer_confirmed') is True,
+            log_path=log_path)
         record['path'] = 'artifacts/' + record['name']
         return record
     if action == 'codeRea':

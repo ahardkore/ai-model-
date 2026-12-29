@@ -814,6 +814,52 @@ $("templateRun").onclick = async () => {
     $("templateStatus").textContent = e.message;
   }
 };
+$("exploitRun").onclick = async () => {
+  const name = $("exploitName").value.trim();
+  let text = $("exploitText").value.trim();
+  if (!name || !text) {
+    $("exploitStatus").textContent = "Give the probe a name and a JSON spec first.";
+    return;
+  }
+  try {
+    const spec = JSON.parse(text);
+    spec.authorized = $("exploitAuthorized").checked;
+    text = JSON.stringify(spec);
+  } catch (e) {
+    $("exploitStatus").textContent = "Spec must be JSON: " + e.message;
+    return;
+  }
+  $("exploitStatus").textContent = "Generating probe ...";
+  try {
+    const d = await apiRequest("exploitPoc", { name, text });
+    $("exploitStatus").textContent =
+      "Wrote " + d.path + " and " + d.report_name + " for " + d.target +
+      " (" + d.vuln_class + ", canary " + d.canary + ").";
+  } catch (e) {
+    $("exploitStatus").textContent = e.message;
+  }
+};
+$("replicaRun").onclick = async () => {
+  const name = $("replicaName").value.trim();
+  const target = $("replicaTarget").value.trim();
+  if (!name || !target) {
+    $("replicaStatus").textContent = "Give the bundle a name and a target host first.";
+    return;
+  }
+  $("replicaStatus").textContent = "Preparing replica bundle ...";
+  try {
+    const d = await apiRequest("replicaWrite", {
+      name,
+      target,
+      installer_confirmed: $("replicaConfirm").checked,
+    });
+    $("replicaStatus").textContent =
+      "Wrote " + d.path + " (" + d.files + " files, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...) for " + d.target + ".";
+  } catch (e) {
+    $("replicaStatus").textContent = e.message;
+  }
+};
 $("odtRun").onclick = async () => {
   const name = $("odtName").value.trim();
   const text = $("odtText").value;

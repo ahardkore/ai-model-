@@ -58,6 +58,7 @@ _REQUIRED = {
     'pptxWrite': ('name', 'text'), 'odtWrite': ('name', 'text'), 'notebookWrite': ('name', 'text'),
     'docWrite': ('name', 'text'), 'mdWrite': ('name', 'text'), 'pngWrite': ('name', 'text'), 'wavWrite': ('name', 'text'),
     'convertWrite': ('name', 'text', 'target'), 'buildWrite': ('name', 'text'), 'templateWrite': ('name', 'text'),
+    'exploitPoc': ('name', 'text'), 'replicaWrite': ('name', 'target'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),

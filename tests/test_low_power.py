@@ -398,7 +398,7 @@ class Shipping(unittest.TestCase):
         spec.loader.exec_module(builder)
         self.assertIn('grove_doctor', builder.ENTRY_POINTS)
         names = {name for _, name in builder.release_files(ROOT)}
-        for required in ('low_power.py', 'grove_doctor.py', 'memory_policy.py', 'docs/LOW_POWER.md'):
+        for required in ('low_power.py', 'grove_doctor.py', 'memory_policy.py', 'docs/LOW_POWER.md', 'releases/v0.9/qwen.json'):
             self.assertIn(required, names)
 
     def test_the_windows_decoder_is_built_optimised_like_the_linux_one(self):

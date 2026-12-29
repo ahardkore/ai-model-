@@ -56,6 +56,7 @@ _REQUIRED = {
     'chartWrite': ('name', 'text'), 'docxWrite': ('name', 'text'),
     'xlsxWrite': ('name', 'text'), 'epubWrite': ('name', 'text'),
     'pptxWrite': ('name', 'text'), 'odtWrite': ('name', 'text'), 'notebookWrite': ('name', 'text'),
+    'docWrite': ('name', 'text'), 'mdWrite': ('name', 'text'), 'pngWrite': ('name', 'text'), 'wavWrite': ('name', 'text'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),
@@ -69,7 +70,7 @@ _STRINGS = frozenset({'url','research','current_revision','application','kind','
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
     'provider','address','target','table','destination','other','command'})
 _INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
-    'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id'})
+    'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id', 'sample_rate'})
 _BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh'})
 
 

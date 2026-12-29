@@ -719,6 +719,47 @@ for (const [prefix, action, label, field] of [
     }
   };
 }
+for (const prefix of ["doc", "md"]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value;
+    if (!name || !text.trim()) {
+      $(prefix + "Status").textContent = "Give it a name and some text first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing ...";
+    try {
+      const d = await apiRequest(prefix + "Write", { name, text });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+        String(d.sha256 || "").slice(0, 16) + "...).";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
+for (const [prefix, field, label] of [
+  ["png", "pattern", "pattern"],
+  ["wav", "seconds", "seconds"],
+]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value.trim();
+    if (!name || !text) {
+      $(prefix + "Status").textContent = "Give it a name and JSON first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing ...";
+    try {
+      const d = await apiRequest(prefix + "Write", { name, text });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.size + " bytes, " + label + " " +
+        d[field] + ", sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
 $("odtRun").onclick = async () => {
   const name = $("odtName").value.trim();
   const text = $("odtText").value;

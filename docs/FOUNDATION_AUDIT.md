@@ -104,6 +104,17 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
   (`notebookWrite`); code cells carry no fabricated outputs.
 - **#116 plotting** — histogram + box chart types in `charts.py`.
 
+## Tranche 8 (docs, markup, media synthesis, fixes, semantic diff)
+
+- **#37 doc generation** — `docgen.py` AST→Markdown API references (`docWrite`).
+- **#103 Markdown→HTML** — `mdhtml.py` bounded, escape-first converter (`mdWrite`).
+- **#106 PNG generation** — `pnggen.py` pattern specs → valid PNGs (`pngWrite`).
+- **#107 WAV synthesis** — `wavgen.py` note sequences → 16-bit mono WAV (`wavWrite`).
+- **#45 suggested lint fixes** — `code_lint.suggest_fixes` (candidate text for
+  review; single-alias unused imports, bare `except:`; never auto-applied).
+- **#48 semantic diffing** — `astdiff.py` qualified-name change summaries.
+  Fuzzer now covers 18 targets.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -149,7 +160,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 34 | Symbolic execution engines | Missing | REA/Ghidra decompilation aids only |
 | 35 | Program synthesis tools | Partial | LLM synthesis + learned skills; no formal synthesizer |
 | 36 | LLM completion & repair loops | Present | Draft → test → tactic-ladder repair (`autonomy_tactics`) |
-| 37 | Documentation generation from code | Partial | `codeExplain` action |
+| 37 | Documentation generation from code | Partial (Tranche 8) | `codeExplain` action for prose; `docgen.py` renders deterministic AST API references (module docstring, signatures via `ast.unparse`, decorators, class methods) as Markdown via `docWrite` |
 | 38 | API design & interface extraction | Partial | Coding-skill guidance; OpenAPI consumption (Tranche 1) |
 | 39 | Binary analysis & disassembly frameworks | Present | REA static/gated/MCP with owner-configured provider engines |
 | 40 | Decompilation support | Present | REA provider decompile (static + gated + MCP), provider-dependent |
@@ -157,10 +168,10 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 42 | Build system generators | Partial | Application scaffolding (incl. `package.json`); no Make/Ninja/Bazel generators |
 | 43 | Incremental compilation | Partial | Content-addressed artifact cache reuse |
 | 44 | Coverage & mutation testing | Present-scope (Tranche 6) | Line coverage via stdlib `trace` in the isolated runner (`coverage_driver.py`, `codeCoverage` action); mutation testing via `mutation_testing.py` (AST single-change mutants, baseline-must-pass guard, per-mutant timeout, score report; host/CI tooling for trusted code, not a dashboard action) |
-| 45 | Linters & style enforcers (auto-fix) | Partial→gated (Tranche 3 + 6) | `code_lint.py` AST checks gate the proposal flow via `autonomy_policy.safety` — errors (syntax, undefined-name) require owner review; warnings reported (bare-except, unused-import, insecure patterns). No auto-fix |
+| 45 | Linters & style enforcers (auto-fix) | Partial→gated (Tranche 3 + 6) | `code_lint.py` AST checks gate the proposal flow via `autonomy_policy.safety` — errors (syntax, undefined-name) require owner review; warnings reported (bare-except, unused-import, insecure patterns). `code_lint.suggest_fixes` offers candidate fixes for the two mechanical rules (single-alias unused-import removal, `except:` → `except Exception:`) — returned to the normal review flow, never auto-applied |
 | 46 | Version control internals (Git-like) | Partial | Real Git drives proposal PRs; no Git reimplementation (nor need) |
 | 47 | Patch generation & application | Present | Proposal diffs with apply/revise/discard |
-| 48 | Semantic diffing | Partial | REA evidence compare; code diffs are textual |
+| 48 | Semantic diffing | Partial (Tranche 8) | `astdiff.py` summarizes AST-level changes between two sources (functions/classes added/removed/changed by qualified name, import deltas) for review notes; textual diffs remain in the proposal flow and REA evidence compares builds |
 | 49 | Dead-code elimination / optimization passes | Missing | LLM-level suggestions only |
 | 50 | JIT specialization | Missing | CPython only |
 | 51 | DSL construction tools | Partial | Skill/planner domain languages are hand-built DSLs; no DSL workbench |
@@ -230,11 +241,11 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 |---|---|---|---|
 | 101 | PDF generation & manipulation | **Partial→Present(basic) (Tranche 1)** | Writing: `pdfgen.py` (text-only, xref-valid), wired as the `pdfWrite` dashboard action into `artifacts/`. Reading/manipulation: `web_documents` extraction, `books` import |
 | 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Present-scope (Tranche 7) | Import side in books pipeline; writing for all four: DOCX (`docxgen.py`), XLSX (`xlsxgen.py`), PPTX (`pptxgen.py` minimal PresentationML: master/layout/theme + title/bullet slides), ODT (`odtgen.py` minimal ODF text), each wired as a dashboard action into `artifacts/` (mode 0600). Rich formatting/charts/images out of scope |
-| 103 | Markdown / AsciiDoc / reStructuredText | Partial | Writing workspace documents; no full pipeline |
+| 103 | Markdown / AsciiDoc / reStructuredText | Partial (Tranche 8) | Bounded safe Markdown subset → standalone HTML via `mdhtml.py` (`mdWrite`: escape-first, link scheme allowlist, fenced code, lists/quotes/headings; no setext/nested lists/tables/images). AsciiDoc/reStructuredText still absent |
 | 104 | LaTeX / typography engines | Missing | Browser CSS layout only |
 | 105 | Vector graphics & SVG generation | Partial | Hand-rolled SVG in dashboard/charts; no graphics library |
-| 106 | Raster image processing & generation | Partial | Book-scan pipeline (OpenCV/RapidOCR optional); no image generation |
-| 107 | Video/audio encoding, decoding, synthesis | Partial | Built-in TTS voices (`listen`); no ffmpeg pipeline |
+| 106 | Raster image processing & generation | Partial (Tranche 8) | Book-scan pipeline (OpenCV/RapidOCR optional) for processing; generation via `pnggen.py` (stdlib PNG writer: solid/checker/stripes/gradient patterns from a JSON spec, `pngWrite`). No text rendering or photo manipulation |
+| 107 | Video/audio encoding, decoding, synthesis | Partial (Tranche 8) | Built-in TTS voices (`listen`); tone synthesis via `wavgen.py` (sine/square notes and rests → 16-bit mono WAV from JSON, `wavWrite`). No ffmpeg pipeline, no speech synthesis here, no decoding of existing audio |
 | 108 | 3D model & scene formats | Missing | — |
 | 109 | Interactive notebook & report generation | Partial (Tranche 7) | Writing workspace reports; notebook export via `nbgen.py` (deterministic nbformat-4 JSON, markdown/code cells, no fabricated outputs), wired as `notebookWrite`. Grove never executes notebooks |
 | 110 | Charting & data visualization | **Present (Tranche 2)** | `charts.py`: dependency-free deterministic SVG bar/line/scatter charts, wired as the `chartWrite` dashboard action into `artifacts/` |
@@ -359,7 +370,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
    charts/images in office documents.
 3. **Developer rigor (done)** — #45 lint gate + warnings, #44 trace coverage +
    mutation testing, #28 seeded fuzzing + property checking with shrinking,
-   #24 runner profiling, all landed. Remaining: lint auto-fix (#45).
+   #24 runner profiling, all landed. Remaining: lint auto-fix beyond suggested candidate fixes (#45).
 4. **Runtime conveniences (done)** — #82 SSE push, #89 politeness/backoff, #98
    fetch telemetry in `/status`, all landed.
 5. **Learning experiments (done; #167 deferred)** — #166 landed as bounded,
@@ -370,6 +381,8 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 7. **Tranche 7 (done)** — #102 PPTX+ODT (office family complete at minimal-text
    level), #28 property-based checking with shrinking, #109 notebook export,
    #116 histogram/box charts. Fuzzer now covers 12 targets.
+8. **Tranche 8 (done)** — #37 doc generation, #103 Markdown→HTML, #106 PNG
+   synthesis, #107 WAV synthesis, #45 suggested lint fixes, #48 semantic diffing.
 8. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
    #73 persistence creation, #93/#100 credential handling, #175 exploit generation,
    #191 self-replication: remain absent or owner-manual by policy. Revisit only with

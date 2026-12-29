@@ -1535,6 +1535,30 @@
           </div>
           <textarea id="notebookText" rows="3" placeholder='Cells as JSON, e.g. ["# Title", {"type":"code","source":"print(1)"}]'></textarea>
           <p id="notebookStatus" role="status"></p>
+          <div class="row">
+            <input id="docName" type="text" placeholder="Docs name (MD from Python)" />
+            <button id="docRun" type="button">Document Python</button>
+          </div>
+          <textarea id="docText" rows="4" placeholder="Python source to document (lands in artifacts/, mode 0600)"></textarea>
+          <p id="docStatus" role="status"></p>
+          <div class="row">
+            <input id="mdName" type="text" placeholder="Page name (HTML from Markdown)" />
+            <button id="mdRun" type="button">Render Markdown</button>
+          </div>
+          <textarea id="mdText" rows="4" placeholder="Markdown text (bounded subset; markup is escaped)"></textarea>
+          <p id="mdStatus" role="status"></p>
+          <div class="row">
+            <input id="pngName" type="text" placeholder="Image name (PNG)" />
+            <button id="pngRun" type="button">Write PNG</button>
+          </div>
+          <textarea id="pngText" rows="3" placeholder='Image JSON, e.g. {"width":64,"height":64,"pattern":"checker","color":[74,111,165]}'></textarea>
+          <p id="pngStatus" role="status"></p>
+          <div class="row">
+            <input id="wavName" type="text" placeholder="Track name (WAV)" />
+            <button id="wavRun" type="button">Write WAV</button>
+          </div>
+          <textarea id="wavText" rows="3" placeholder='Notes as JSON, e.g. [{"freq":440,"duration":0.5},{"rest":true,"duration":0.25}]'></textarea>
+          <p id="wavStatus" role="status"></p>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

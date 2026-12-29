@@ -18,17 +18,24 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 import zipfile
 
+import ast as _ast
+import astdiff
 import audit_trail
 import charts
+import code_lint
+import docgen
 import docxgen
 import epubgen
+import mdhtml
 import msgpack_codec
 import nbgen
 import odtgen
 import openapi_tools
 import pdfgen
+import pnggen
 import pptxgen
 import quarantine_download
+import wavgen
 import xlsxgen
 
 DEFAULT_SEED = 20261229
@@ -323,6 +330,88 @@ def _fuzz_notebook(rng, iteration):
     return case
 
 
+def _fuzz_docgen(rng, iteration):
+    base = ('"""Module docs."""\nimport os\n\n'
+            'def helper(a, b=2) -> int:\n    """Add things."""\n    return a + b\n')
+    source = _mutate_text(rng, base) if rng.random() < 0.7 else repr(_mutate_obj(rng, {'x': 1}))
+    try:
+        rendered = docgen.build_doc_markdown(source, 'fuzzmod.py')
+    except ValueError:
+        return repr(source)[:200]
+    _check(rendered.startswith('# fuzzmod.py'), source, 'docgen heading missing')
+    return repr(source)[:200]
+
+
+def _fuzz_mdhtml(rng, iteration):
+    base = '# Head & <script>\n\nPara **bold** `code <x>` [link](https://e.example).\n\n- item\n'
+    text = _mutate_text(rng, base)
+    try:
+        rendered = mdhtml.build_html(text, 'T & <x>')
+    except ValueError:
+        return repr(text)[:200]
+    _check(rendered.startswith('<!DOCTYPE html>'), text, 'mdhtml doctype missing')
+    _check('<script' not in rendered, text, 'mdhtml passed raw markup through')
+    return repr(text)[:200]
+
+
+def _fuzz_pnggen(rng, iteration):
+    base = {'width': 16, 'height': 12, 'pattern': 'checker',
+            'color': [255, 0, 0], 'color2': [0, 0, 255], 'cell': 4}
+    spec = _mutate_obj(rng, base)
+    case = repr(spec)[:300]
+    try:
+        data = pnggen.pattern_png(spec)
+    except ValueError:
+        return case
+    _check(data.startswith(pnggen._SIGNATURE), case, 'png signature missing')
+    _check(data.endswith(b'IEND\xaeB`\x82'), case, 'png IEND missing')
+    return case
+
+
+def _fuzz_wavgen(rng, iteration):
+    base = [{'freq': 440, 'duration': 0.1}, {'rest': True, 'duration': 0.05},
+            {'freq': 220, 'duration': 0.1, 'wave': 'square'}]
+    notes = _mutate_obj(rng, base)
+    case = repr(notes)[:300]
+    try:
+        data = wavgen.build_wav(notes)
+    except ValueError:
+        return case
+    _check(data[:4] == b'RIFF' and data[8:12] == b'WAVE', case, 'wav header wrong')
+    return case
+
+
+def _fuzz_lintfix(rng, iteration):
+    base = 'import os\nimport sys\nx = sys.argv\n\ntry:\n    risky()\nexcept:\n    pass\n'
+    source = _mutate_text(rng, base)
+    fixed, applied = code_lint.suggest_fixes(source)
+    case = repr(source)[:300]
+    if applied:
+        try:
+            _ast.parse(fixed)
+        except (SyntaxError, ValueError, RecursionError) as exc:
+            raise _Failure('suggest_fixes produced unparseable source: %s :: case=%s' % (exc, case))
+    else:
+        _check(fixed == source, case, 'no fixes applied but source changed')
+    return case
+
+
+def _fuzz_astdiff(rng, iteration):
+    base_a = 'import os\n\ndef load():\n    return 1\n'
+    base_b = 'import json\n\ndef load():\n    return 2\n\ndef extra():\n    pass\n'
+    before = _mutate_text(rng, base_a)
+    after = _mutate_text(rng, base_b)
+    case = (before, after)
+    try:
+        summary = astdiff.summarize(before, after)
+    except ValueError:
+        return repr(case)[:300]
+    _check(isinstance(summary, dict) and isinstance(summary.get('added_functions'), list),
+           case, 'astdiff summary shape wrong')
+    _check(isinstance(astdiff.format_summary(summary), list), case, 'astdiff format wrong')
+    return repr(case)[:300]
+
+
 def _rand_payload(rng):
     base = {'seq': 1, 'note': 'ok', 'detail': {'x': [1, 2]}}
     payload = _mutate_obj(rng, base, depth=2)
@@ -409,6 +498,12 @@ _TARGETS = (
     ('pptx', _fuzz_pptx),
     ('odt', _fuzz_odt),
     ('notebook', _fuzz_notebook),
+    ('docgen', _fuzz_docgen),
+    ('mdhtml', _fuzz_mdhtml),
+    ('pnggen', _fuzz_pnggen),
+    ('wavgen', _fuzz_wavgen),
+    ('lintfix', _fuzz_lintfix),
+    ('astdiff', _fuzz_astdiff),
 )
 
 

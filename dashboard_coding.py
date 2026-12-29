@@ -12,6 +12,7 @@ CODING_ACTIONS = frozenset({
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
     'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
+    'docWrite', 'mdWrite', 'pngWrite', 'wavWrite',
 })
 
 
@@ -296,6 +297,54 @@ def handle_coding(req, *, code_workspace, bot, preview):
         except (TypeError, ValueError) as exc:
             raise ValueError('Notebook cells must be JSON text.') from exc
         record = nbgen.write_notebook(_artifact_target(code_workspace, req, '.ipynb'), cells)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'docWrite':
+        # Owner-invoked API documentation into artifacts/ (mode 0600,
+        # data only). `text` is Python source; the optional title is
+        # the source filename shown in the heading. See docgen.
+        import docgen
+        stem = str(req.get('name') or 'module')
+        label = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else (stem if stem.endswith('.py') else stem + '.py')
+        record = docgen.write_doc(_artifact_target(code_workspace, req, '.md'), req.get('text') or '', label)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'mdWrite':
+        # Owner-invoked Markdown -> standalone HTML into artifacts/
+        # (mode 0600, data only; source markup is escaped, never
+        # passed through). See mdhtml.
+        import mdhtml
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Document'
+        record = mdhtml.write_html(_artifact_target(code_workspace, req, '.html'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'pngWrite':
+        # Owner-invoked PNG pattern image into artifacts/ (mode 0600,
+        # data only). The spec is JSON in `text`:
+        # {"width":..,"height":..,"pattern":"solid"|"checker"|"stripes"|"gradient",
+        #  "color":[r,g,b],"color2":[r,g,b],"cell":..}. See pnggen.
+        import json
+        import pnggen
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Image spec must be JSON text.') from exc
+        record = pnggen.write_png(_artifact_target(code_workspace, req, '.png'), spec)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'wavWrite':
+        # Owner-invoked synthesized tone track into artifacts/
+        # (mode 0600, data only). The notes are JSON in `text`: a list
+        # of {"freq":..,"duration":..,"wave":"sine"|"square","volume":..}
+        # or {"rest":true,"duration":..}. See wavgen.
+        import json
+        import wavgen
+        try:
+            notes = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Notes must be JSON text.') from exc
+        record = wavgen.write_wav(_artifact_target(code_workspace, req, '.wav'), notes,
+                                  req.get('sample_rate') or 8000)
         record['path'] = 'artifacts/' + record['name']
         return record
     if action == 'codeRea':

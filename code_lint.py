@@ -280,6 +280,82 @@ def lint_source(text, path=''):
     return sorted(findings, key=lambda finding: (finding['line'], finding['rule'], finding['detail']))
 
 
+def suggest_fixes(source, path='draft.py'):
+    """Candidate fixes for the two safe, mechanical lint rules (audit #45).
+
+    Returns ``(fixed_source, applied)`` where ``applied`` lists
+    ``{rule, line, detail}`` dicts. Only single-alias, single-line unused
+    imports are removed and bare ``except:`` gains ``Exception`` by
+    inserting text at the handler's own column — multi-alias/multi-line
+    imports are left untouched rather than rewritten. If the result does
+    not parse, the original source is returned unchanged with no applied
+    fixes. Nothing here is ever applied automatically; callers present
+    the candidate in the normal proposal/review flow.
+    """
+    if not isinstance(source, str):
+        raise ValueError('Lint fixes need source text.')
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return source, []
+    lines = source.splitlines()
+    import_nodes = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            import_nodes.setdefault(node.lineno, []).append(node)
+    deletions = set()
+    insertions = {}
+    applied = []
+    for finding in lint_source(source, path):
+        if finding['rule'] != 'unused-import':
+            continue
+        for node in import_nodes.get(finding['line'], []):
+            if len(node.names) != 1 or node.lineno != node.end_lineno:
+                continue
+            alias = node.names[0]
+            if isinstance(node, ast.Import):
+                bound = alias.asname or alias.name.split('.')[0]
+            elif alias.name == '*':
+                continue
+            else:
+                bound = alias.asname or alias.name
+            if bound != finding['detail']:
+                continue
+            deletions.add(node.lineno - 1)
+            applied.append(dict(rule='unused-import', line=node.lineno,
+                                detail=finding['detail']))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ExceptHandler) and node.type is None:
+            index = node.lineno - 1
+            if index in deletions or not 0 <= index < len(lines):
+                continue
+            column = node.col_offset
+            line = lines[index]
+            if line[column:column + 6] != 'except':
+                continue
+            insertions.setdefault(index, []).append((column + 6, ' Exception'))
+            applied.append(dict(rule='bare-except', line=node.lineno,
+                                detail='except:'))
+    if not applied:
+        return source, []
+    fixed_lines = []
+    for index, line in enumerate(lines):
+        if index in deletions:
+            continue
+        for column, text in sorted(insertions.get(index, []), reverse=True):
+            line = line[:column] + text + line[column:]
+        fixed_lines.append(line)
+    fixed = '\n'.join(fixed_lines)
+    if source.endswith('\n'):
+        fixed += '\n'
+    try:
+        ast.parse(fixed)
+    except (SyntaxError, ValueError, RecursionError):
+        return source, []
+    applied.sort(key=lambda item: (item['line'], item['rule']))
+    return fixed, applied
+
+
 def introduced(before, after, path=''):
     """Lint findings in ``after`` not already present in ``before`` (by rule+detail)."""
     seen = Counter((finding['rule'], finding['detail']) for finding in lint_source(before, path))

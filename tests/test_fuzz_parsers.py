@@ -18,7 +18,7 @@ class FuzzRunTests(unittest.TestCase):
     def test_seeded_run_is_clean(self):
         report = fuzz_parsers.run_fuzz(seed=99, iterations=30)
         self.assertTrue(report['ok'], report['failures'][:3])
-        self.assertEqual(report['targets'], 12)
+        self.assertEqual(report['targets'], 18)
 
 
 class FuzzerFoundRegressions(unittest.TestCase):

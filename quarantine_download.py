@@ -36,6 +36,7 @@ from http.client import HTTPSConnection, HTTPException
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
+import audit_trail
 import web_access
 
 MAX_DOWNLOAD_BYTES=512*1024*1024
@@ -147,6 +148,23 @@ def _fetch_to_file(url,sink,max_bytes,deadline_seconds):
 
 def _append_manifest(root,record):
     path=root/'manifest.jsonl'
+    prev=None
+    if path.is_file():
+        try:
+            for line in reversed(path.read_text(encoding='utf8').splitlines()):
+                if not line.strip():
+                    continue
+                try:
+                    tail=json.loads(line)
+                except ValueError:
+                    tail=None
+                if isinstance(tail,dict):
+                    prev=tail.get('digest') if isinstance(tail.get('digest'),str) else None
+                break
+        except OSError:
+            prev=None
+    payload={key:value for key,value in record.items() if key not in ('prev','digest')}
+    record.update(audit_trail.chain_fields(prev,payload))
     with open(path,'a',encoding='utf8') as handle:
         handle.write(json.dumps(record,ensure_ascii=False)+'\n')
     try:os.chmod(path,0o600)

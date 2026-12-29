@@ -1,0 +1,293 @@
+# Foundation audit: 200 foundational skills/tools vs Grove
+
+Audited against the Grove codebase on `main` after PR #35 (REA CLI+MCP,
+installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
+
+- **Present** — implemented and tested in Grove today.
+- **Partial** — a bounded/subset version exists; the gap is noted.
+- **Missing** — absent, but implementable within Grove's constraints.
+- **Policy-gated** — deliberately not autonomous-capable: needs explicit
+  owner permission per action (installs, credentials, host modification),
+  or is refused by design. Grove-specific policy from the owner: downloads
+  only into quarantine, never executed; nothing installs without explicit
+  permission; REA only behind the stored legal acknowledgment.
+- **Out of scope** — framed for hardware/cloud backends Grove (a local
+  Pi-class appliance) does not have.
+
+## Tranche 1 (this pass)
+
+- **#87 OpenAPI consumption** — `openapi_tools.py`: bounded operation
+  catalogs from OpenAPI 3.x JSON (YAML when PyYAML present); no network.
+- **#101 PDF generation** — `pdfgen.py`: dependency-free multi-page text
+  PDF writer with correct xref (wired into the dashboard as `pdfWrite`).
+- **#131 Provenance** — `audit_trail.py`: hash-chained append-only JSONL;
+  wired into the quarantine manifest (`prev`/`digest` per record).
+
+## Core Runtime, Language & Execution Environment (1–25)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 1 | Multi-language runtime (Python + extensions) | Partial | CPython core everywhere; building native extensions absent |
+| 2 | Compiled languages (Rust/C/C++/Zig) | Missing | REA *inspects* Go/Rust binaries; no compiler toolchain in the runner (owner Docker image could carry one) |
+| 3 | JIT / interpreters | Partial | CPython bytecode; JS only via REA static analysis |
+| 4 | Process isolation & sandboxing | Present | Docker `--network=none --read-only --cap-drop=ALL`, process groups, timeouts (`code_runner.py`) |
+| 5 | Memory management / custom allocators | Partial | Managed runtime only; no custom allocators |
+| 6 | Concurrent / parallel execution | Present | Threads, job workers, `worker_queue`, cluster workers |
+| 7 | Serialization formats | Partial | JSON everywhere; MessagePack/Protobuf/Cap'n Proto absent |
+| 8 | Binary packing / packaging | Present | `build_release.py`, installer pipelines (CI), release archives |
+| 9 | Cross-compilation toolchains | Partial | CI builds arm/x86_64; no cross toolchain management |
+| 10 | REPL / interactive evaluation | Present | `console_ui.py`, dashboard chat |
+| 11 | Bytecode / IR manipulation | Partial | Python AST symbol scans (`autonomy_policy`); binary IR via REA |
+| 12 | Dynamic linking / symbol resolution | Partial | REA native/managed inspectors |
+| 13 | FFI | Missing | ctypes exists in CPython but no Grove FFI tooling/policy |
+| 14 | Persistent object stores | Present | SQLite stores: knowledge, packs, ledgers, artifact cache |
+| 15 | Versioned filesystem snapshots | Present | Rollback snapshots (`autonomy_store`), content-addressed artifacts |
+| 16 | Container / lightweight VM runtime | Partial | Docker present; Firecracker-style microVM absent |
+| 17 | Hardware abstraction layer | Partial | Pi HAL sensing (`hardware.py`), Hailo detection; appliance-scoped |
+| 18 | Deterministic replay / logging | Partial | Job ledgers, timings, reports; no full deterministic replay |
+| 19 | Resource accounting (quotas) | Partial | Container CPU/mem limits, `/status` RSS/timings, `system_tuning` audits |
+| 20 | Secure multi-tenancy | Partial | Single-owner local auth + session isolation; multi-tenancy not a goal |
+| 21 | Hot-swapping modules/code | Partial | Live-apply settings callbacks; no module hot-reload |
+| 22 | Capability-based security | Partial | Fixed argv, host allowlists, acknowledgment/installer fences — capability-style, no formal tokens |
+| 23 | Formal verification hooks | Missing | Heuristic scans only |
+| 24 | Profiling / sampling | Partial | Request timings, RSS in `/status`; no profiler tooling |
+| 25 | Crash recovery / checkpoint-restore | Present | Rollback snapshots, job recovery, checkpointed autonomy state |
+
+## Software Engineering & Code Generation (26–55)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 26 | Full AST parsing/transformation (major langs) | Partial | Python AST deep; other languages via REA only |
+| 27 | Static analysis & type systems | Partial | Safety symbol scan, `code_inspection`, REA; no type-checker integration |
+| 28 | Automated testing (unit/property/fuzz) | Partial | 1,000+ unit tests; property-based/fuzz missing (roadmap) |
+| 29 | CI / build orchestration | Present | GitHub Actions: tests (x86+arm), browser, installer builds |
+| 30 | Dependency resolution & package mgmt | Partial | `project_dependencies` inventory; `requirements-dev` in CI; no resolver engine |
+| 31 | Code synthesis from specs/examples | Present | Drafting model + 103 coding skills + application scaffolding |
+| 32 | Refactoring engines | Partial | Propose/revise flows; no AST refactor engine |
+| 33 | Differential testing & regression detection | Present | Regression intake, baseline/candidate repeated measurement |
+| 34 | Symbolic execution engines | Missing | REA/Ghidra decompilation aids only |
+| 35 | Program synthesis tools | Partial | LLM synthesis + learned skills; no formal synthesizer |
+| 36 | LLM completion & repair loops | Present | Draft → test → tactic-ladder repair (`autonomy_tactics`) |
+| 37 | Documentation generation from code | Partial | `codeExplain` action |
+| 38 | API design & interface extraction | Partial | Coding-skill guidance; OpenAPI consumption (Tranche 1) |
+| 39 | Binary analysis & disassembly frameworks | Present | REA static/gated/MCP with owner-configured provider engines |
+| 40 | Decompilation support | Present | REA provider decompile (static + gated + MCP), provider-dependent |
+| 41 | Source-to-source translation | Partial | LLM-drafted translation; no transpiler engine |
+| 42 | Build system generators | Partial | Application scaffolding (incl. `package.json`); no Make/Ninja/Bazel generators |
+| 43 | Incremental compilation | Partial | Content-addressed artifact cache reuse |
+| 44 | Coverage & mutation testing | Missing | Roadmap: stdlib `trace`-based coverage in the isolated runner |
+| 45 | Linters & style enforcers (auto-fix) | Partial | Syntax validation in proposal flow; no linter (roadmap: stdlib AST checks) |
+| 46 | Version control internals (Git-like) | Partial | Real Git drives proposal PRs; no Git reimplementation (nor need) |
+| 47 | Patch generation & application | Present | Proposal diffs with apply/revise/discard |
+| 48 | Semantic diffing | Partial | REA evidence compare; code diffs are textual |
+| 49 | Dead-code elimination / optimization passes | Missing | LLM-level suggestions only |
+| 50 | JIT specialization | Missing | CPython only |
+| 51 | DSL construction tools | Partial | Skill/planner domain languages are hand-built DSLs; no DSL workbench |
+| 52 | Proof assistants / theorem provers | Missing | — |
+| 53 | Model checking for concurrent code | Missing | — |
+| 54 | HDL support for FPGA/ASIC | Missing | Hailo is a fixed accelerator, not programmable fabric |
+| 55 | Emulation layers for target architectures | Missing | REA analyzes binaries; nothing emulates them |
+
+## System, OS & Self-Modification (56–80)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 56 | Kernel module / driver loading | Policy-gated | Not implemented; host modification needs explicit owner action outside Grove |
+| 57 | Syscall interception & tracing | Partial | REA gated trace/instrumentation families behind acknowledgment |
+| 58 | Process/thread introspection | Partial | `/status` RSS/timings; REA process capture (gated) |
+| 59 | Memory mapping / VM control | Policy-gated | Absent |
+| 60 | Filesystem internals / custom filesystems | Out of scope | Appliance filesystem only |
+| 61 | Network stack access / custom protocols | Partial | Bounded sockets for fixed hosts (`internet.py`); cluster LAN protocol |
+| 62 | Device driver frameworks | Policy-gated | Absent |
+| 63 | Bootloader / early-init modification | Policy-gated | Absent |
+| 64 | Live kernel patching | Out of scope | — |
+| 65 | Hardware performance counters | Partial | Load/RSS/temperature surfaces; no perf-counter tooling |
+| 66 | Power & thermal management | Partial | `low_power` profiles, temperature in hardware report |
+| 67 | Secure boot / measured boot awareness | Partial | Board/boot awareness (`pi_zero`, hardware report); no enforcement |
+| 68 | Hypervisor / nested virtualization | Out of scope | Docker on Pi-class hardware |
+| 69 | Container orchestration primitives | Partial | Worker queue + cluster inventory + Docker runner; no k8s-class orchestrator |
+| 70 | Distributed consensus (Raft/Paxos) | Missing | Leader-coordinator with receipts; implementable as an experiment over cluster workers |
+| 71 | Self-recompilation of the entire stack | Partial | Self-modification proposals + rollback; full-stack rebuild absent |
+| 72 | Binary rewriting & instrumentation | Present | REA gated/MCP families (Frida, project writers) behind acknowledgment |
+| 73 | Rootkit persistence: detection / creation | Partial / Policy-gated | Detection via safety scans + REA evidence; creation absent by policy |
+| 74 | Hardware root-of-trust interaction | Partial | Hailo device detection only |
+| 75 | Firmware analysis / update mechanisms | Partial | REA uefi analysis (gated); firmware *update* installs are installer-fenced |
+| 76 | Real-time scheduling / priority control | Partial | Thread-cap env recommends, idle-scheduler yields; no RT scheduling |
+| 77 | Interrupt/exception customization | Out of scope | — |
+| 78 | NUMA / multi-socket awareness | Partial | Core/RAM-aware tuning; single-board appliance |
+| 79 | GPU/accelerator programming | Partial | Hailo LLM endpoint (opt-in), Ollama; no CUDA/ROCm/Vulkan tooling |
+| 80 | Custom instruction-set extension | Out of scope | Fixed silicon |
+
+## Internet, Networking & External Interaction (81–100)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 81 | HTTP/HTTPS client + server stacks | Present | Dashboard HTTP server; bounded HTTPS clients |
+| 82 | WebSocket / long-lived connections | Missing | Polling + job waits today; implementable (dashboard push) |
+| 83 | DNS resolution / custom resolvers | Partial | DNS pinned to validated global addresses (`resolve_public`); no custom resolver |
+| 84 | TLS certificate management/generation | Partial | TLS validated everywhere; generation absent |
+| 85 | SOCKS / proxy / tunneling | Missing | Deliberately no proxy following (SSRF posture) |
+| 86 | Packet crafting / low-level network analysis | Partial | REA pcap/protocol families (gated); no host packet crafting |
+| 87 | API discovery & OpenAPI consumption | **Present (Tranche 1)** | `openapi_tools.py` bounded catalog extraction, wired as the `openapiCatalog` dashboard action |
+| 88 | Web scraping & structured extraction | Present | `web_access` text extraction, research collect (bounded, SSRF-safe) |
+| 89 | Rate limiting / backoff / politeness | Partial | Timeouts, size caps, autonomy cooldowns; no general politeness engine |
+| 90 | Distributed crawling & indexing | Partial | Cluster workers + research collect/index; no crawler fleet |
+| 91 | Peer-to-peer networking (libp2p-style) | Missing | LAN cluster only |
+| 92 | Blockchain / smart-contract interfaces | Missing | — |
+| 93 | Email / messaging protocols | Missing | Policy-gated by credentials if built (smtplib/imaplib are stdlib) |
+| 94 | Cloud provider SDKs | Partial | Local Ollama + cluster HTTP; no AWS/GCP/Azure SDKs |
+| 95 | RPC frameworks | Partial | Custom worker HTTP queue/receipts |
+| 96 | Content-addressable storage (IPFS-like) | Partial | Content-addressed artifact cache (local); no networked CAS |
+| 97 | Anonymity / onion-routing awareness | Missing | Fixed-host public fetch only |
+| 98 | Bandwidth / latency measurement | Partial | Per-request timings in `/status` |
+| 99 | Protocol reverse-engineering helpers | Present | REA pcap/protocol families (gated/MCP) |
+| 100 | Automated credential lifecycle management | Policy-gated | Absent by design: no credential storage, env-var references only |
+
+## Document, Media & Artifact Generation (101–120)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 101 | PDF generation & manipulation | **Partial→Present(basic) (Tranche 1)** | Writing: `pdfgen.py` (text-only, xref-valid), wired as the `pdfWrite` dashboard action into `artifacts/`. Reading/manipulation: `web_documents` extraction, `books` import |
+| 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Partial | Import side in books pipeline; generation absent |
+| 103 | Markdown / AsciiDoc / reStructuredText | Partial | Writing workspace documents; no full pipeline |
+| 104 | LaTeX / typography engines | Missing | Browser CSS layout only |
+| 105 | Vector graphics & SVG generation | Partial | Hand-rolled SVG in dashboard/charts; no graphics library |
+| 106 | Raster image processing & generation | Partial | Book-scan pipeline (OpenCV/RapidOCR optional); no image generation |
+| 107 | Video/audio encoding, decoding, synthesis | Partial | Built-in TTS voices (`listen`); no ffmpeg pipeline |
+| 108 | 3D model & scene formats | Missing | — |
+| 109 | Interactive notebook & report generation | Partial | Writing workspace reports; no Jupyter nbformat |
+| 110 | Charting & data visualization | Missing | Roadmap: dependency-free SVG charts (fits the aesthetic + no deps) |
+| 111 | Font & layout engines | Partial | Browser/CSS does layout; no font engine |
+| 112 | OCR & document understanding | Present | `scan_book` + RapidOCR (optional dep, honest fallback message) |
+| 113 | Form filling & structured extraction | Partial | Research/books structured extraction |
+| 114 | EPUB / e-book packaging | Partial | EPUB import supported; export via books pipeline partial |
+| 115 | CAD / technical drawing generation | Missing | — |
+| 116 | Scientific plotting & notebook export | Partial | Stem/electronics text results; plotting absent (see #110) |
+| 117 | Accessibility & semantic markup | Partial | ARIA labeling on dashboard controls; no systematic a11y tooling |
+| 118 | Print / PDF/A archival standards | Missing | Basic PDF only (Tranche 1); PDF/A absent |
+| 119 | Multi-format conversion pipelines | Partial | Books import (txt/EPUB/text-PDF → text); quarantine downloads |
+| 120 | Template engines with strong typing | Partial | Application scaffolding templates; untyped |
+
+## Self-Evaluation, Monitoring & Safety (121–145)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 121 | Introspection of own graph/weights | Partial | `planner99` causal nets are inspectable by design; LLM internals no |
+| 122 | Runtime performance modeling & prediction | Partial | `system_tuning` recommenders, benchmark sizing |
+| 123 | Anomaly detection on own behavior | Partial | Failure-kind tactics ladder, regression intake |
+| 124 | Goal/utility specification languages | Partial | Declarative `improvement.json` plan + goal DAGs |
+| 125 | Value alignment & preference learning | Partial | Owner settings, handoffs, evidence-gated learned skills |
+| 126 | Uncertainty quantification & calibration | Partial | Reasoning-skill calibration + numeric-disagreement benchmark checks |
+| 127 | Adversarial robustness testing | Partial | Audit-regression suites, safety scans |
+| 128 | Red-teaming & attack-surface enumeration | Partial | `grove_doctor` host surface reporting; safety test suites |
+| 129 | Formal specification of intended behavior | Partial | Invariants encoded in docs + 1,000+ tests; no spec language |
+| 130 | Runtime verification monitors | Partial | Proposal checks, `autonomy_policy.safety`, transport validation |
+| 131 | Logging, auditing & provenance tracking | **Partial→strengthened (Tranche 1)** | Ledgers/reports/manifest exist; `audit_trail` hash-chain now wires quarantine manifest |
+| 132 | Sandboxed self-experimentation | Present | Isolated Docker experiments; draft proposals never live-run on host |
+| 133 | Rollback & versioning of self-modifications | Present | Rollback snapshots (`autonomy_store`), quarantine `rejected/` |
+| 134 | Resource usage forecasting | Partial | Sizing recommenders (RAM/cores → context/repetitions) |
+| 135 | Catastrophic forgetting detection | Missing | Evidence-gated promotion bounds damage; no forgetting metric |
+| 136 | Capability evaluation benchmarks (self-administered) | Present | `growth_benchmark.py` (43 checks), `reasoning_eval.py` |
+| 137 | Interpretability (attribution / circuits) | Partial | Causal-net inspection; LLM internals out of reach |
+| 138 | Debate / multi-agent self-critique | Partial | Model-alternative repair step, review actions, cluster workers |
+| 139 | Constitutional / rule-based override layers | Partial | `autonomy_policy`, REA acknowledgment, installer fence, owner switches |
+| 140 | Kill-switch & containment protocols | Present | Pause/stop autonomy, revocable acknowledgment locks, isolated runners |
+| 141 | External oversight interfaces | Present | Dashboard approvals, handoffs, settings menu |
+| 142 | Honesty & truthfulness scoring | Partial | Evidence/citation machinery, disagreement checks |
+| 143 | Deception detection in own outputs | Partial | Same evidence machinery; no dedicated detector |
+| 144 | Long-term coherence checkers | Partial | Memory/knowledge consistency, skill-evidence rules |
+| 145 | Impact assessment & side-effect modeling | Partial | Handoff risk classification (`needs_permission` etc.) |
+
+## Learning, Self-Training & Expansion (146–170)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 146 | Online / continual learning | Partial | Learned skills + memory update online; weights do not |
+| 147 | Meta-learning / learning-to-learn | Partial | Heuristic meta-tuning (`system_tuning`, tactics ladder) |
+| 148 | Curriculum generation & difficulty adjustment | Partial | Staged plan→draft→reproduction→review; benchmark tiers |
+| 149 | Synthetic data generation pipelines | Present | Training-data workers, benchmark corpus builders |
+| 150 | Self-supervised pre-training loops | Partial | Bounded small-model training (`studio_train`, book jobs) |
+| 151 | Reinforcement learning from environment | Partial | Success-recorded routing/allocation adaptation |
+| 152 | Imitation learning / behavioral cloning | Partial | Successful drafts promote to learned skills (skill-level cloning) |
+| 153 | Knowledge distillation & compression | Missing | Quantized models are consumed, not produced |
+| 154 | Model merging & weight-space operations | Missing | — |
+| 155 | Neural architecture search | Missing | Parameter *sizing* exists; architecture search does not |
+| 156 | Hyperparameter optimization at scale | Partial | Deterministic recommenders; no search loops |
+| 157 | Experience replay & memory systems | Present | `memory_policy`, knowledge store, episodic reports |
+| 158 | World-model / predictive model learning | Partial | Domain causal/world models (`planner99` family) |
+| 159 | Causal discovery & intervention tools | Partial | Causal reasoning skills + nets; no discovery algorithms |
+| 160 | Active learning & query selection | Partial | Planner priority scoping from failure intake |
+| 161 | Multi-task & transfer learning infrastructure | Partial | Shared skill catalogs transfer across tasks |
+| 162 | Sparse / modular network expansion | Partial | Modular skill growth (tool/skill authoring); no network surgery |
+| 163 | External knowledge base construction & retrieval (RAG+) | Present | `knowledge.py`, library embedding/indexing, grounded retrieval |
+| 164 | Tool-use learning & API discovery | Partial | `tool_growth` authoring; OpenAPI consumption (Tranche 1) |
+| 165 | Self-play & competitive multi-agent training | Missing | Multi-agent *execution* exists; self-play training does not |
+| 166 | Evolutionary algorithms & genetic programming | Missing | Roadmap candidate (bounded, pure-Python, benchmark-driven) |
+| 167 | Bayesian optimization / uncertainty-driven exploration | Missing | Deterministic recommenders only |
+| 168 | Representation-learning evaluation | Partial | Benchmark checks cover representations indirectly |
+| 169 | Long-horizon planning & hierarchical RL | Partial | Goal DAGs + staged planner; no HRL |
+| 170 | Automated scientific discovery loops | Partial | Daily-improvement experiment loop (code domain) |
+
+## Reverse Engineering, Security & Hardening (171–185)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 171 | Binary analysis frameworks (disassembly, CFG) | Present | REA + owner-configured provider engines (static/gated/MCP) |
+| 172 | Dynamic instrumentation & tracing (Frida-style) | Present | REA gated/MCP instrumentation families behind acknowledgment |
+| 173 | Symbolic & concolic execution | Missing | Ghidra-assisted analysis only |
+| 174 | Fuzzing infrastructure | Missing | Roadmap: seeded grammar fuzzing for Grove's own parsers in-container |
+| 175 | Vulnerability discovery & exploit generation (defensive) | Partial / Policy-gated | Discovery via REA/code inspection; exploit *generation* absent by policy |
+| 176 | Cryptographic protocol analysis | Partial | REA network/protocol families; no dedicated crypto analyzer |
+| 177 | Side-channel analysis tools | Missing | — |
+| 178 | Malware analysis & behavioral sandboxing | Partial | Quarantine + REA static/gated analysis; behavioral runs only via gated REA captures |
+| 179 | Hardware reverse-engineering interfaces | Partial | REA environment/uefi families (gated); Pi HAL read-only |
+| 180 | Firmware extraction & analysis | Present | REA gated families + quarantine downloads |
+| 181 | Network protocol reverse engineering | Present | REA pcap/protocol families (gated/MCP) |
+| 182 | Obfuscation / de-obfuscation techniques | Partial | REA managed/native analysis aids |
+| 183 | Secure coding pattern libraries | Partial | Coding-skill security guidance; no pattern library |
+| 184 | Supply-chain integrity verification | Partial | Pinned versions everywhere; SHA-256 in update/quarantine flows; hash-chained manifest (Tranche 1) |
+| 185 | Formal methods for security properties | Missing | — |
+
+## High-Level Autonomy, Planning & Growth (186–200)
+
+| # | Capability | Status | Evidence / gap |
+|---|---|---|---|
+| 186 | Hierarchical task networks & automated planning | Present | Goal DAGs, staged planner (`daily_improvement`) |
+| 187 | Goal decomposition & sub-goal generation | Present | Planner decomposition with evidence checks |
+| 188 | Long-term & episodic memory systems | Present | `memory_policy`, knowledge store, report ledgers |
+| 189 | Multi-agent orchestration & communication | Present | Cluster workers, worker queue, receipt protocol |
+| 190 | Resource acquisition & economic modeling | Partial | Sizing/accounting exist; acquisition is owner-configured |
+| 191 | Self-replication & distributed deployment | Policy-gated | Owner-configured cluster deployment exists; self-replication beyond that is refused |
+| 192 | Environment modeling & digital twins | Partial | Sensed hardware model + domain world models |
+| 193 | Experiment design & automated laboratory interfaces | Partial | Code-experiment loops; physical lab absent |
+| 194 | Scientific literature search, summarization, hypotheses | Partial | Research tasks summarize + cite; hypotheses via planner |
+| 195 | Ethical/legal constraint modeling & compliance | Partial | REA legal acknowledgment, installer fence, quarantine policy, safety scans — concrete but not a general compliance engine |
+| 196 | Human preference elicitation & alignment interfaces | Present | Settings menu, handoffs, explicit owner switches |
+| 197 | Open-ended exploration & curiosity objectives | Partial | Failure-intake-driven planner priorities |
+| 198 | Capability bootstrapping & recursive self-improvement | Partial | Bounded, evidence-gated loops (skills, tools, tactics, tuning) |
+| 199 | Cross-domain transfer & analogy engines | Partial | Shared catalogs + reasoning analogies |
+| 200 | Meta-cognitive monitoring & strategy selection | Partial | Tactic ladder + system tuning select strategies from evidence |
+
+## Roadmap (implementable tranches, in order)
+
+1. **Tranche 1 (done)** — #87 OpenAPI, #101 PDF writing, #131 hash-chained provenance.
+2. **Artifact generation** — #110 dependency-free SVG charts; #102 DOCX *writing* (minimal
+   OOXML zip) if wanted.
+3. **Developer rigor** — #45 stdlib AST lint gate in the proposal flow; #44 coverage via
+   stdlib `trace` in the isolated runner; #28/#174 seeded property/fuzz checks for
+   Grove's own parsers (internet, quarantine, OpenAPI, PDF).
+4. **Runtime conveniences** — #82 dashboard push (SSE) replacing job polling;
+   #89 general politeness/backoff engine shared by fetchers; #98 bandwidth/latency
+   surfacing in `/status`.
+5. **Learning experiments** — #166 bounded evolutionary search over *existing* knobs
+   (tuning parameters, routing weights) scored by the benchmark suite; #167 Bayesian
+   optimization only if #166 shows headroom. All behind the existing evidence gates.
+6. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
+   #73 persistence creation, #93/#100 credential handling, #175 exploit generation,
+   #191 self-replication: remain absent or owner-manual by policy. Revisit only with
+   explicit owner direction.
+
+The meta-skill the list names — gap identification — is this document plus the
+daily-improvement loop: `growth_benchmark.py` should grow checks for each tranche
+landing (PDF xref validity, OpenAPI catalog, audit-chain verification) so the
+audit and the benchmark stay the same shape.

@@ -10,7 +10,7 @@ CODING_ACTIONS = frozenset({
     'codeRun', 'codeRunDraft', 'codeRecover', 'codeInspect', 'codeExplain',
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
-    'downloadQuarantine', 'quarantineList',
+    'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
 })
 
 
@@ -171,6 +171,37 @@ def handle_coding(req, *, code_workspace, bot, preview):
         from pathlib import Path
         import quarantine_download
         return quarantine_download.list_quarantine(Path(code_workspace.root)/'.grove-quarantine')
+    if action == 'openapiCatalog':
+        # Bounded, read-only inspection of an OpenAPI 3.x spec: inline text
+        # or a workspace file (e.g. a quarantined download). No network calls.
+        import openapi_tools
+        path = req.get('path')
+        if isinstance(path, str) and path.strip():
+            from pathlib import Path
+            raw = Path(_rea_file(code_workspace, path)).read_bytes()
+            if len(raw) > openapi_tools.MAX_SPEC_BYTES:
+                raise ValueError('Spec exceeds the 2 MiB limit.')
+            text = raw.decode('utf-8', 'replace')
+        elif isinstance(req.get('text'), str) and req['text'].strip():
+            text = req['text']
+        else:
+            raise ValueError('Provide spec text or a workspace path.')
+        return openapi_tools.extract_operations(openapi_tools.load_spec_text(text))
+    if action == 'pdfWrite':
+        # Owner-invoked document generation into artifacts/ (mode 0600,
+        # data only — never executed). See pdfgen.
+        from pathlib import Path
+        import pdfgen
+        stem = Path(str(req.get('name') or '')).name.strip()
+        if stem.endswith('.pdf'):
+            stem = stem[:-4].strip()
+        if not stem or stem in ('.', '..'):
+            raise ValueError('Give the document a name.')
+        target = Path(code_workspace.root)/'artifacts'/(stem + '.pdf')
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        record = pdfgen.write_pdf(target, req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
     if action == 'codeRea':
         # Bounded REA operations only (rea_tools): pinned version, fixed argv,
         # no downloads/setup. Static targets are limited to the owner-configured

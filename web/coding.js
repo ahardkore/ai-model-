@@ -592,6 +592,43 @@ $("dlListBtn").onclick = async () => {
     $("dlStatus").textContent = e.message;
   }
 };
+$("specRun").onclick = async () => {
+  const path = $("specPath").value.trim();
+  const text = $("specText").value.trim();
+  if (!path && !text) {
+    $("specStatus").textContent = "Give a workspace path or paste a spec first.";
+    return;
+  }
+  $("specStatus").textContent = "Cataloging operations ...";
+  try {
+    const d = await apiRequest("openapiCatalog", path ? { path } : { text });
+    $("specStatus").textContent =
+      "Found " + d.count + " operations" +
+      (d.truncated ? " (truncated at the cap)" : "") + ".";
+    $("specOut").textContent = (d.operations || [])
+      .map((o) => o.method + " " + o.path + "  " + o.operation_id)
+      .join("\n");
+  } catch (e) {
+    $("specStatus").textContent = e.message;
+  }
+};
+$("pdfRun").onclick = async () => {
+  const name = $("pdfName").value.trim();
+  const text = $("pdfText").value;
+  if (!name || !text.trim()) {
+    $("pdfStatus").textContent = "Give the document a name and some text first.";
+    return;
+  }
+  $("pdfStatus").textContent = "Writing PDF ...";
+  try {
+    const d = await apiRequest("pdfWrite", { name, text });
+    $("pdfStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.pages +
+      " pages, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("pdfStatus").textContent = e.message;
+  }
+};
 $("reaAckRevoke").onclick = async () => {
   try {
     await apiRequest("reaRevokeAck");

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import audit_trail
 import quarantine_download
 import web_access
 from dashboard_coding import handle_coding
@@ -92,6 +93,8 @@ class QuarantineDownloadTests(unittest.TestCase):
         manifest = [json.loads(line) for line in
                     (self.root / 'manifest.jsonl').read_text().splitlines()]
         self.assertEqual(manifest[-1]['sha256'], record['sha256'])
+        self.assertIsNone(manifest[-1]['prev'])
+        self.assertTrue(audit_trail.verify_records(manifest))
         listed = quarantine_download.list_quarantine(self.root)
         self.assertEqual(listed['count'], 1)
         self.assertEqual(listed['files'][0]['name'], 'setup.exe')

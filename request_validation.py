@@ -52,6 +52,7 @@ _REQUIRED = {
     'reaAcknowledge': ('acknowledge',),
     'reaMcpCall': ('tool',),
     'downloadQuarantine': ('url',),
+    'pdfWrite': ('name', 'text'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),

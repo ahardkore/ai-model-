@@ -1476,6 +1476,23 @@
             Downloads land in .grove-quarantine/ — never executed or installed.
           </p>
           <pre id="dlListOut"></pre>
+          <div class="row">
+            <input
+              id="specPath"
+              type="text"
+              placeholder="OpenAPI spec path in workspace"
+            />
+            <button id="specRun" type="button">Catalog OpenAPI spec</button>
+          </div>
+          <textarea id="specText" rows="4" placeholder="...or paste OpenAPI JSON/YAML here"></textarea>
+          <p id="specStatus" role="status"></p>
+          <pre id="specOut"></pre>
+          <div class="row">
+            <input id="pdfName" type="text" placeholder="Document name (PDF)" />
+            <button id="pdfRun" type="button">Write PDF</button>
+          </div>
+          <textarea id="pdfText" rows="4" placeholder="Text for a generated PDF (lands in artifacts/, mode 0600)"></textarea>
+          <p id="pdfStatus" role="status"></p>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

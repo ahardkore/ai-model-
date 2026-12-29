@@ -15,7 +15,8 @@ Privacy and permission switches (internet access, autonomy on/off, model
 choices, budgets) are never touched. Changes are written through
 ``user_settings.save_all`` (validated, revision-checked, atomic), applied to
 the running dashboard when a live callback is supplied, and logged to
-``grove-data/improvement/system-tuning.json``. Disable with
+``<data_root>/improvement/system-tuning.json`` (data_root from settings.json or
+GROVE_DATA_ROOT). Disable with
 ``"autotune": false`` in improvement.json. Tuning is best-effort: failures are
 reported to the caller, never fatal to startup.
 """
@@ -28,13 +29,14 @@ _LOG_NAME = 'system-tuning.json'
 _cache = {}
 
 
-def audit(root='.'):
+def audit(root='.', data=None):
     """Read-only host sensing built on hardware.report() and grove_doctor.collect()."""
     root = Path(root)
     from grove_doctor import collect, recommend as doctor_recommendations
     from hardware import report as hardware_report
+    from user_settings import data_root_path
     sensed = hardware_report()
-    doctor = collect(probe=True, root=root/'grove-data')
+    doctor = collect(probe=True, root=Path(data) if data is not None else data_root_path(root))
     memory = sensed.get('memory_mib') or {}
     hailo = sensed.get('hailo_hat') or {}
     low = sensed.get('low_power') or {}
@@ -128,14 +130,17 @@ def current_parameters(root='.'):
             'autotune': improvement.get('autotune')}
 
 
-def _log_path(root):
-    return Path(root)/'grove-data'/'improvement'/_LOG_NAME
+def _log_path(root, data=None):
+    if data is not None:
+        return Path(data)/'improvement'/_LOG_NAME
+    from user_settings import data_root_path
+    return data_root_path(root)/'improvement'/_LOG_NAME
 
 
-def _write_log(root, result):
+def _write_log(root, result, data=None):
     try:
         from cluster_setup import private_json
-        private_json(_log_path(root), dict(
+        private_json(_log_path(root, data), dict(
             time=(result.get('audit') or {}).get('time'),
             applied=result.get('applied'), disabled=result.get('disabled'),
             changes=result.get('changes') or []))
@@ -143,10 +148,10 @@ def _write_log(root, result):
         pass
 
 
-def apply(root='.', live=None):
+def apply(root='.', live=None, data=None):
     """Audit, then adjust performance parameters through the settings path."""
     root = Path(root)
-    sensed = audit(root)
+    sensed = audit(root, data=data)
     import user_settings
     files = user_settings.load_all(root)
     settings = files['settings']['data']
@@ -154,7 +159,7 @@ def apply(root='.', live=None):
     if improvement.get('autotune') is False:
         result = dict(applied=False, disabled=True, changes=[], audit=sensed,
                       recommendations=sensed.get('recommendations'))
-        _write_log(root, result)
+        _write_log(root, result, data=data)
         return result
     changes = recommend(sensed, settings, improvement)
     if changes:
@@ -165,13 +170,13 @@ def apply(root='.', live=None):
             live(changes)
     result = dict(applied=bool(changes), disabled=False, changes=changes, audit=sensed,
                   recommendations=sensed.get('recommendations'))
-    _write_log(root, result)
+    _write_log(root, result, data=data)
     return result
 
 
-def status_summary(root='.'):
+def status_summary(root='.', data=None):
     """Last tuning outcome for status responses; cached by log mtime."""
-    path = _log_path(root)
+    path = _log_path(root, data)
     try:
         stamp = path.stat().st_mtime
     except OSError:

@@ -66,6 +66,7 @@
     $("userSpeaker").checked = settings.speaker === true;
     $("userVosk").value = typeof settings.vosk === "string" ? settings.vosk : "";
     $("userLabels").value = typeof settings.labels === "string" ? settings.labels : "";
+    $("userDataRoot").value = typeof settings.data_root === "string" ? settings.data_root : "";
     $("userOllamaContext").value = settings.ollama_context ?? "";
     const appEnv = isObject(settings.environment) ? settings.environment : {};
     const envField = (id, key) => { const value = appEnv[key]; $(id).value = (typeof value === "string" || typeof value === "number") ? String(value) : ""; };
@@ -110,6 +111,8 @@
     settings.speaker = $("userSpeaker").checked;
     settings.vosk = $("userVosk").value.trim() || null;
     settings.labels = $("userLabels").value.trim() || null;
+    if ($("userDataRoot").value.trim()) settings.data_root = $("userDataRoot").value.trim();
+    else delete settings.data_root;
     if ($("userOllamaContext").value === "") delete settings.ollama_context;
     else settings.ollama_context = Number($("userOllamaContext").value);
     const appEnv = {};

@@ -440,6 +440,15 @@ def summary(report):
     return lines
 
 
+def _configured_data_root():
+    """Data folder from settings.json data_root / GROVE_DATA_ROOT, else grove-data."""
+    try:
+        from user_settings import data_root_path
+        return data_root_path(ROOT)
+    except Exception:
+        return Path('grove-data')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -450,7 +459,7 @@ def main(argv=None):
                         help='Grove data folder (default: grove-data)')
     args = parser.parse_args(argv)
     try:
-        report = collect(probe=not args.no_probe, root=args.data)
+        report = collect(probe=not args.no_probe, root=args.data or _configured_data_root())
         report['recommendations'] = recommend(report)
     except Exception as error:  # A diagnostic must never fail with a traceback.
         if args.json:

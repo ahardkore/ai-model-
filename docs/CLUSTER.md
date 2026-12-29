@@ -203,6 +203,33 @@ small `.grove` files the Zero W profile allows. The worker uses the same prompt 
 board's own chat. Check your first replies on the board itself: the bundled models are tiny and
 not chat-tuned (see `docs/PI_ZERO_W.md`).
 
+## Where files live: central storage on one machine
+
+The coordinator's generated state — applications, documents index, job
+folders, chat routing, improvement state, the worker dispatch ledger —
+lives under one data folder (default `grove-data` beside the program).
+Point it at a hard drive on another machine (for example the GPU desktop)
+by mounting that drive on the coordinator (NFS preferred) and setting
+**Data folder** in Conversation settings → JSON config files (or
+`data_root` in `settings.json`, or `GROVE_DATA_ROOT` in the launch
+environment), then restarting Grove. The daily-improvement timer and
+`grove_doctor.py` honor the same setting.
+
+Machines keep only what must be local:
+
+- the program and its private config (`settings.json`, token env names);
+- models (each worker loads its own; nothing is served from the share);
+- the shipped reference packs (read-only data in the program folder);
+- each worker's small local state (job ledger, pause files, test image).
+
+Caveats, plainly: the mount must be present when Grove starts (automount
+with retry, or start the service only after the mount); SQLite databases
+live under the data folder, so prefer NFS over SMB and a wired LAN; and
+exactly one coordinator may use a data folder — never point two dashboards
+at the same folder, and workers never mount it. Back up the drive like any
+other single copy. Existing installs keep their history database beside the
+program (`assistant.db`); new installs put it in the data folder.
+
 ## Pause, inspect, and limits
 
 Coordinator Pause stops **new dispatch at checkpoints**, not an already-running

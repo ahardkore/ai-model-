@@ -769,6 +769,8 @@
                   <input id="userVosk" type="text" size="48" placeholder="path to a local Vosk model" />
                   <label for="userLabels">Camera labels file (empty = none)</label>
                   <input id="userLabels" type="text" size="40" placeholder="labels.txt" />
+                  <label for="userDataRoot">Data folder (settings.json data_root — restart; empty = grove-data in the Grove folder. Point at a mounted storage drive to keep apps, documents and state there)</label>
+                  <input id="userDataRoot" type="text" size="48" placeholder="absolute path, e.g. /mnt/grove-data" />
                   <label for="userOllamaContext">Ollama context tokens (empty = 8192)</label>
                   <input id="userOllamaContext" type="number" min="16" max="1048576" />
                   <label for="mainMachineSelect">Main Grove machine (coordinator — every other enrolled machine is a worker)</label>

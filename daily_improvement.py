@@ -996,7 +996,8 @@ def install_timer(config, state):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=HERE/'improvement.json')
-    parser.add_argument('--state', type=Path, default=HERE/'grove-data/improvement')
+    parser.add_argument('--state', type=Path, default=None,
+                        help='state folder (default: <data_root>/improvement from settings.json data_root or GROVE_DATA_ROOT)')
     parser.add_argument('--install-timer', action='store_true')
     parser.add_argument('--idle', action='store_true', help='Use owner idle goals and yield at user-activity checkpoints')
     parser.add_argument('--plan', action='store_true', help='Preview host-aware priorities without model calls or Docker')
@@ -1013,7 +1014,10 @@ def main():
     parser.add_argument('--search-history', metavar='TEXT', help='Search recorded experiment goals and outcomes')
     parser.add_argument('--status', action='store_true', help='Read the last experiment report')
     args = parser.parse_args()
-    config, state = args.config.resolve(), args.state.resolve()
+    from user_settings import data_root_path
+    config = args.config.resolve()
+    state = (args.state or data_root_path(HERE) / 'improvement').resolve()
+    data_root = state.parent
     if args.pause or args.resume or args.instruction is not None:
         from autonomy_control import update_control
         print(json.dumps(update_control(state, paused=True if args.pause else False if args.resume else None,
@@ -1089,7 +1093,7 @@ def main():
         from improvement_planner import host_profile, read_history, select_task
         host = host_profile(HERE)
         choose, model_error, profiles = None, None, {}
-        data_root = state.parent if args.idle else HERE/'grove-data'
+        data_root = state.parent
         if plan.get('model') or plan.get('review_model') or plan.get('routing_models') or (plan.get('cluster') or {}).get('model'):
             try:
                 settings, choose, _ = model_admission(HERE, state, plan, data_root)
@@ -1129,7 +1133,7 @@ def main():
         print(json.dumps(output, indent=2))
         return
     try:
-        settings, choose, memory = model_admission(HERE, state, plan, state.parent if args.idle else HERE/'grove-data')
+        settings, choose, memory = model_admission(HERE, state, plan, data_root)
     except (OSError, ValueError) as error:
         if args.idle:
             print(json.dumps(dict(day=datetime.now(timezone.utc).date().isoformat(),
@@ -1221,7 +1225,8 @@ def main():
                 return cluster.complete(path[8:], prompt, policy, max_tokens=max_tokens)
             if path.startswith('ollama:'):
                 import grove_ollama
-                grove_ollama.ensure(HERE/'grove-data')  # Existing runtime only.
+                from user_settings import data_root_path
+                grove_ollama.ensure(data_root_path(HERE))  # Existing runtime only.
             if max_tokens is not None:
                 return super()._code_completion(selected, path, policy, prompt, max_tokens=max_tokens)
             return super()._code_completion(selected, path, policy, prompt)

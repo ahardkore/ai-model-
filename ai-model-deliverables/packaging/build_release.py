@@ -27,7 +27,10 @@ STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improve
           'countries.json', 'evaluation.jsonl', 'example.txt', 'conversations.jsonl', 'cluster.example.json',
           # The Raspberry Pi Zero W edition: its installer, stdlib-only
           # requirements notes and docs must travel with the same archive.
-          'install-zero-w.sh', 'requirements-zero.txt', 'requirements-zero-extras.txt']
+          'install-zero-w.sh', 'requirements-zero.txt', 'requirements-zero-extras.txt',
+          # fetch09 reads releases/v0.9/qwen.json (pinned Qwen3 GGUF parts the
+          # Windows installer downloads for embedded chat without Ollama).
+          'releases/v0.9/qwen.json']
 # packs08 reads packs/catalog.json; fetch11 (imported by teacher11) reads releases/v0.11/coder.json.
 # geo32 reads releases/v0.32/atlas.json; web/ and docs/ are shipped as trees.
 STATIC_TREES = ['packs', 'releases/v0.11', 'releases/v0.32', 'web', 'docs']

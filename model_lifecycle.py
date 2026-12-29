@@ -5,10 +5,21 @@ import threading
 
 
 def idle_seconds():
-    try:
-        value = int(os.environ.get('GROVE_MODEL_IDLE_SECONDS', '0'))
+    raw = os.environ.get('GROVE_MODEL_IDLE_SECONDS')
+    if raw is not None:
+        try:
+            value = int(raw)
+        except ValueError:
+            return 0
         return value if 0 <= value <= 86400 else 0
-    except ValueError:
+    # Modest hosts hand the resident engine's RAM back after five idle
+    # minutes by default; larger hosts keep the never-release default so
+    # repeat turns never pay a reload. An explicit env value (including 0
+    # to opt out) wins on every host.
+    try:
+        import low_power
+        return 300 if low_power.modest() else 0
+    except Exception:
         return 0
 
 

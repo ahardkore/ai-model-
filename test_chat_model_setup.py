@@ -112,7 +112,7 @@ class ModelSetup(unittest.TestCase):
                 name, tag = setup.MODELS[key]
                 bot = Assistant({'models':{name:'ollama:'+tag}, 'profiles':{'Default':''}, 'chat_runtime_root':folder,
                                  'packs_db':str(Path(folder)/'packs.db'), 'index':False}, Path(folder)/'assistant.db')
-                with self.subTest(key=key), patch('grove_ollama.ensure') as start, patch('ollama88.complete', return_value='ok') as complete:
+                with self.subTest(key=key), patch('grove_ollama.ensure') as start, patch('ollama88.complete', return_value='ok') as complete, patch('memory_policy.host_memory', return_value={'MemAvailable': 1 << 20}):
                     self.assertEqual(bot.ask('hello', 'owner', name, 'Default')[1], 'ok')
                     self.assertEqual(complete.call_args.args[0], tag)
                     start.assert_called_once_with(Path(folder))
@@ -162,7 +162,7 @@ class ModelSetup(unittest.TestCase):
             config = {'models':{name:'ollama:'+tag,'Custom':'ollama:custom'},'profiles':{'Default':''},
                       'chat_runtime_root':folder,'packs_db':str(Path(folder)/'packs.db'),'index':False}
             bot = Assistant(config, Path(folder)/'assistant.db')
-            with patch('grove_ollama.ensure') as start, patch('ollama88.complete',return_value='ok'):
+            with patch('grove_ollama.ensure') as start, patch('ollama88.complete',return_value='ok'), patch('memory_policy.host_memory', return_value={'MemAvailable': 1 << 20}):
                 self.assertEqual(bot.ask('hello','owner',name,'Default')[1], 'ok')
                 start.assert_called_once_with(Path(folder))
                 start.reset_mock()

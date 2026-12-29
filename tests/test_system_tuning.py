@@ -20,8 +20,10 @@ class Recommendations(unittest.TestCase):
         self.assertEqual(recommended_context(1024), 2048)
         self.assertEqual(recommended_context(3072), 4096)
         self.assertEqual(recommended_context(4096), 8192)
-        self.assertEqual(recommended_context(8192), 16384)
-        self.assertEqual(recommended_context(65536), 32768)
+        # Capped at the adapter default: larger contexts only inflate the
+        # server KV cache (see system_tuning.recommended_context).
+        self.assertEqual(recommended_context(8192), 8192)
+        self.assertEqual(recommended_context(65536), 8192)
         self.assertIsNone(recommended_context(None))
         self.assertIsNone(recommended_context('lots'))
 
@@ -35,15 +37,19 @@ class Recommendations(unittest.TestCase):
         self.assertEqual(recommended_repetitions(None, None), 3)
 
     def test_default_context_sized_to_host(self):
-        changes = recommend(sensed_audit(), {}, {})
+        # A small host sizes the unset (8192-default) context down; a large
+        # host now leaves it at the cap, so no change is proposed there.
+        changes = recommend(sensed_audit(total=3072), {}, {})
         by_key = {c['key']: c for c in changes}
-        self.assertEqual(by_key['ollama_context']['to'], 32768)
+        self.assertEqual(by_key['ollama_context']['to'], 4096)
         self.assertIsNone(by_key['ollama_context']['from'])
-        explicit = recommend(sensed_audit(), {'ollama_context': 4096}, {})
+        self.assertNotIn('ollama_context',
+                         {c['key'] for c in recommend(sensed_audit(), {}, {})})
+        explicit = recommend(sensed_audit(total=3072), {'ollama_context': 2048}, {})
         ctx = [c for c in explicit if c['key'] == 'ollama_context']
         self.assertEqual(len(ctx), 1)
-        self.assertEqual(ctx[0]['from'], 4096)
-        self.assertEqual(ctx[0]['to'], 32768)
+        self.assertEqual(ctx[0]['from'], 2048)
+        self.assertEqual(ctx[0]['to'], 4096)
 
     def test_oversized_context_brought_back_to_ram_safe_size(self):
         changes = recommend(sensed_audit(total=4096, cores=4), {'ollama_context': 262144}, {})
@@ -89,12 +95,15 @@ class AuditAndApply(unittest.TestCase):
 
     def test_apply_adjusts_and_logs(self):
         before = json.loads((self.root/'settings.json').read_text())
+        # Diverge from the sensed host's 8192 target so a change is due.
+        before['ollama_context'] = 4096
+        (self.root/'settings.json').write_text(json.dumps(before, indent=2))
         result = apply(self.root)
         self.assertTrue(result['applied'])
         keys = {c['key'] for c in result['changes']}
         self.assertIn('ollama_context', keys)
         after = json.loads((self.root/'settings.json').read_text())
-        self.assertEqual(after.get('ollama_context'), 32768)
+        self.assertEqual(after.get('ollama_context'), 8192)
         self.assertEqual(before.get('internet'), after.get('internet'))
         log = json.loads((self.root/'grove-data'/'improvement'/'system-tuning.json').read_text())
         self.assertTrue(log['applied'])
@@ -110,7 +119,7 @@ class AuditAndApply(unittest.TestCase):
         ctx = [c for c in result['changes'] if c['key'] == 'ollama_context']
         self.assertEqual(len(ctx), 1)
         self.assertEqual(ctx[0]['from'], 4096)
-        self.assertEqual(json.loads((self.root/'settings.json').read_text())['ollama_context'], 32768)
+        self.assertEqual(json.loads((self.root/'settings.json').read_text())['ollama_context'], 8192)
         log = json.loads((self.root/'grove-data'/'improvement'/'system-tuning.json').read_text())
         self.assertTrue(any(c['key'] == 'ollama_context' for c in log['changes']))
 
@@ -157,9 +166,12 @@ class SystemDashboard(unittest.TestCase):
                         low_power={'name': 'default', 'enabled': False, 'modest_host': False})
         with patch('hardware.report', return_value=hardware), \
                 patch('grove_doctor.collect', return_value=dict(host={}, grove={}, models={}, state={}, autonomy={})):
+            settings = json.loads((self.root/'settings.json').read_text())
+            settings['ollama_context'] = 4096
+            (self.root/'settings.json').write_text(json.dumps(settings, indent=2))
             result = handle_system(dict(action='systemTune'), self.root, bot, False)
         self.assertTrue(result['applied'])
-        self.assertEqual(bot.cfg.get('ollama_context'), 32768)
+        self.assertEqual(bot.cfg.get('ollama_context'), 8192)
 
 
 if __name__ == '__main__':

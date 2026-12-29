@@ -1442,6 +1442,18 @@
             <button id="reaAckRevoke" type="button">Revoke acknowledgment</button>
           </div>
           <p id="reaAckStatus" role="status">REA gated operations: not checked yet.</p>
+          <label class="row"
+            ><input type="checkbox" id="reaAdminEnabled" /> Enable REA
+            (administrator setting)</label
+          >
+          <p id="reaAdminStatus" role="status">
+            REA administration: not checked yet. Turning this on installs the
+            pinned rea-agents 7.1.0 per-user into Grove's private folder
+            (Node.js 22.23.4+ required, no administrator rights, nothing
+            global). The
+            legal acknowledgment above is still required separately for gated
+            operations.
+          </p>
           <div class="row">
             <select id="reaGateCommand" aria-label="REA gated command"></select>
             <input

@@ -27,7 +27,7 @@ unlock**: installing/uninstalling software (``INSTALLER_TOOLS``) additionally
 requires explicit per-invocation confirmation (``installer_confirmed=True``),
 which the owner dashboard action supplies and programmatic callers do not
 get by default — the startup acknowledgment alone never installs anything.
-Nothing here downloads or installs REA.
+REA itself is installed only when the owner turns on the Enable REA administrator switch in Conversation settings, which installs the pinned rea-agents into Grove's private folder (rea_tools.administer); nothing installs automatically otherwise.
 """
 import atexit
 import json
@@ -94,6 +94,7 @@ class _Session:
     def __init__(self):
         self._lock=threading.Lock()
         self.unlocked=False
+        self.gate_root=None
         self.process=None
         self._queue=None
         self._reader=None
@@ -108,7 +109,8 @@ class _Session:
 
     # -- lifecycle ---------------------------------------------------------
 
-    def unlock(self):
+    def unlock(self,gate_root=None):
+        if gate_root is not None:self.gate_root=gate_root
         self.unlocked=True
 
     def lock(self):
@@ -164,7 +166,7 @@ class _Session:
         if self._alive():
             return
         self._stop_locked()
-        command=rea_tools._command()
+        command=rea_tools._command(self.gate_root)
         with tempfile.TemporaryDirectory(prefix='grove-rea-mcp-') as folder:
             rea_tools._checked_version(command,folder)
         try:
@@ -416,12 +418,13 @@ _session=_Session()
 atexit.register(_session.stop)
 
 
-def status():
+def status(gate_root=None):
+    if gate_root is not None:_session.gate_root=gate_root
     return _session.status()
 
 
-def unlock():
-    _session.unlock()
+def unlock(gate_root=None):
+    _session.unlock(gate_root)
 
 
 def lock():
@@ -440,11 +443,16 @@ def startup(cfg=None,gate_root=None):
     re-acceptance. The server itself starts lazily on first tool use.
     Never raises: startup problems leave the session locked.
     """
+    root=None
     try:
-        ack=rea_tools.acknowledgment_status(_gate_root(cfg,gate_root))
+        root=_gate_root(cfg,gate_root)
+        ack=rea_tools.acknowledgment_status(root)
+        admin=rea_tools.admin_status(root)
     except Exception:  # noqa: BLE001 - startup must never block on REA state
         ack=dict(acknowledged=False,version=rea_tools.ACK_VERSION,at=None)
-    if ack.get('acknowledged') is True:
+        admin=dict(enabled=False,saved=False,launcher=None,version=rea_tools.VERSION)
+    if root is not None:_session.gate_root=root
+    if ack.get('acknowledged') is True and not (admin['saved'] and not admin['enabled']):
         _session.unlock()
     result=_session.status()
     result['acknowledged']=ack.get('acknowledged') is True
@@ -456,11 +464,13 @@ def require_unlocked():
     _session._require_unlocked()
 
 
-def list_tools(refresh=False,timeout=300):
+def list_tools(refresh=False,timeout=300,gate_root=None):
+    if gate_root is not None:_session.gate_root=gate_root
     return _session.list_tools(refresh=refresh,timeout=timeout)
 
 
-def call_tool(name,arguments=None,timeout=300,installer_confirmed=False):
+def call_tool(name,arguments=None,timeout=300,installer_confirmed=False,gate_root=None):
+    if gate_root is not None:_session.gate_root=gate_root
     return _session.call_tool(name,arguments,timeout,installer_confirmed=installer_confirmed)
 
 

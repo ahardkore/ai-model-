@@ -305,7 +305,8 @@ class ApplicationProjects:
             if not data['revision']:raise ValueError('Generate the application before inspecting it')
             files=self.files(identifier,data)
             if name not in files:raise ValueError('Choose an existing application file')
-            evidence=(inspector or inspect_javascript)(files[name],name)
+            gate_root=self.root.parent.parent/'improvement'
+            evidence=(inspector or (lambda content,filename: inspect_javascript(content,filename,gate_root=gate_root)))(files[name],name)
             # Full evidence is returned to this request, not copied into every
             # project-list response or fed to a model automatically.
             private_json(project/'rea-evidence.json',dict(revision=data['revision'],result=evidence))

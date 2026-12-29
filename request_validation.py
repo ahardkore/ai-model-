@@ -49,7 +49,7 @@ _REQUIRED = {
     'codeExplain': ('model', 'report'), 'codeImprove': ('model', 'proposal', 'feedback'),
     'codeApply': ('proposal',), 'codeDiscard': ('proposal',),
     'codeRevise': ('proposal', 'content'), 'codeRea': ('operation',), 'codeCommand': ('command',),
-    'reaAcknowledge': ('acknowledge',),
+    'reaAcknowledge': ('acknowledge',), 'reaAdminister': ('enabled',),
     'reaMcpCall': ('tool',),
     'downloadQuarantine': ('url',),
     'pdfWrite': ('name', 'text'),
@@ -77,7 +77,7 @@ _STRINGS = frozenset({'url','research','current_revision','application','kind','
     'credential_name','secret','passphrase','new_passphrase','username','sender','subject','mailbox','recipients','host'})
 _INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id', 'sample_rate', 'port', 'ttl_days', 'limit'})
-_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh'})
+_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh', 'enabled'})
 
 
 def validate_session(session):

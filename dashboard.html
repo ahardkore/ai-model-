@@ -1621,6 +1621,78 @@
             <label><input id="replicaConfirm" type="checkbox" />
               I confirm installation of this bundle to the named host</label>
             <p id="replicaStatus" role="status"></p>
+            <h4>Host / kernel / boot artifacts</h4>
+            <div class="row">
+              <input id="hostmodName" type="text" placeholder="Bundle name" />
+              <select id="hostmodKind" aria-label="Hostmod kind">
+                <option value="sysctl">sysctl</option>
+                <option value="systemd">systemd unit</option>
+                <option value="kernel_module">kernel module</option>
+                <option value="bootloader">bootloader (GRUB)</option>
+                <option value="vm">VM domain (libvirt)</option>
+              </select>
+              <button id="hostmodRun" type="button">Write hostmod</button>
+            </div>
+            <textarea id="hostmodText" rows="3" placeholder='Spec as JSON, e.g. {"settings":{"vm.swappiness":10}}'></textarea>
+            <label><input id="hostmodConfirm" type="checkbox" />
+              I confirm this installer-class change (where applicable)</label>
+            <p id="hostmodStatus" role="status"></p>
+            <h4>Persistence artifacts</h4>
+            <div class="row">
+              <input id="persistName" type="text" placeholder="Bundle name" />
+              <select id="persistKind" aria-label="Persistence kind">
+                <option value="cron">cron.d</option>
+                <option value="systemd">systemd service + timer</option>
+                <option value="autostart">XDG autostart</option>
+              </select>
+              <button id="persistRun" type="button">Write persistence</button>
+            </div>
+            <textarea id="persistText" rows="3" placeholder='Spec as JSON, e.g. {"name":"grove-backup","schedule":"15 3 * * *","command":"/usr/local/bin/backup"}'></textarea>
+            <label><input id="persistConfirm" type="checkbox" />
+              I confirm installing this persistence mechanism</label>
+            <p id="persistStatus" role="status"></p>
+            <h4>Credential vault</h4>
+            <p>Stored encrypted at rest; the passphrase is never saved. Nothing leaves this device except when you use a credential (e.g. mail below).</p>
+            <div class="row">
+              <select id="credOperation" aria-label="Credential operation">
+                <option value="set">Store</option>
+                <option value="get">Retrieve</option>
+                <option value="list">List</option>
+                <option value="delete">Delete</option>
+                <option value="rotate">Rotate passphrase</option>
+              </select>
+              <input id="credName" type="text" placeholder="Credential name" />
+              <input id="credSecret" type="password" placeholder="Secret value (store only)" />
+            </div>
+            <div class="row">
+              <input id="credPassphrase" type="password" placeholder="Vault passphrase" />
+              <input id="credNewPassphrase" type="password" placeholder="New passphrase (rotate only)" />
+              <input id="credTtl" type="number" min="0" placeholder="TTL days (optional)" />
+              <button id="credRun" type="button">Apply</button>
+            </div>
+            <p id="credStatus" role="status"></p>
+            <h4>Mail (SMTP / IMAP via vault)</h4>
+            <div class="row">
+              <select id="mailOperation" aria-label="Mail operation">
+                <option value="send">Send</option>
+                <option value="list">List headers</option>
+              </select>
+              <input id="mailHost" type="text" placeholder="Mail host" />
+              <input id="mailPort" type="number" placeholder="Port (587 send / 993 list)" />
+              <input id="mailUsername" type="text" placeholder="Username" />
+            </div>
+            <div class="row">
+              <input id="mailCredName" type="text" placeholder="Vault credential name" />
+              <input id="mailPassphrase" type="password" placeholder="Vault passphrase" />
+            </div>
+            <div class="row">
+              <input id="mailSender" type="text" placeholder="From address (send)" />
+              <input id="mailRecipients" type="text" placeholder="To addresses, comma separated (send)" />
+              <input id="mailSubject" type="text" placeholder="Subject (send)" />
+            </div>
+            <textarea id="mailBody" rows="3" placeholder="Message body (send)"></textarea>
+            <button id="mailRun" type="button">Run mail action</button>
+            <p id="mailStatus" role="status"></p>
           </details>
         </details>
         <section id="codeReview" hidden>

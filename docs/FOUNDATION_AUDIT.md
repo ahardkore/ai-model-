@@ -144,7 +144,30 @@ acknowledgment required, installer confirmation for replication.
   (`replicaWrite`): deterministic hashed bundles for one allowlisted
   hosted target, audit-chained preparation record, `propagates: false`;
   transport/install stays with the owner's cluster/installer paths.
-- Remaining watchlist (unchanged): #56/#59/#62/#63, #73, #93/#100.
+- Remaining watchlist (unchanged at Tranche 10): #56/#59/#62/#63, #73,
+  #93/#100 — all moved to the gated tier in Tranche 11 by further owner
+  direction (see below).
+
+## Tranche 11 (gated tier completed: host mods, persistence, credentials, mail)
+
+- **#56/#62/#63/#59 host/kernel/boot/VM artifacts** — `hostmods.py`
+  (`hostModWrite`): sysctl drop-ins, systemd units, kernel-module
+  skeletons (C/Makefile/DKMS), GRUB fragments, libvirt domains.
+  Acknowledgment-gated; installer-class kinds need per-call installer
+  confirmation; bundles carry manifests and rollback headers. Grove
+  writes nothing to /etc, /boot, or a hypervisor itself.
+- **#73 persistence creation** — `persistence.py` (`persistWrite`):
+  cron.d, systemd service+timer, XDG autostart artifacts with rollback
+  instructions; installs nothing itself.
+- **#100 credential lifecycle** — `credentials.py` (`credential`):
+  encrypted vault (PBKDF2-HMAC-SHA256 key split, HMAC-CTR stream,
+  encrypt-then-MAC), TTL expiry, rotation, hash-chained access audit
+  that never records values or passphrases.
+- **#93 email** — `mail_tools.py` (`mail`): STARTTLS SMTP send and
+  IMAP-SSL header listing using vault credentials fetched per call;
+  public hosted mail hosts only; passwords never logged/returned.
+- The former watchlist is now empty: every item is implemented at
+  bounded scope, assessed, or in the gated tier above.
 
 ## Core Runtime, Language & Execution Environment (1–25)
 
@@ -215,14 +238,14 @@ acknowledgment required, installer confirmation for replication.
 
 | # | Capability | Status | Evidence / gap |
 |---|---|---|---|
-| 56 | Kernel module / driver loading | Policy-gated | Not implemented; host modification needs explicit owner action outside Grove |
+| 56 | Kernel module / driver loading | Present-scope, gated (Tranche 11) | Owner-directed change: `hostmods.py` renders kernel-module skeletons (C + Makefile + DKMS config) under the safety acknowledgment as artifacts (`hostModWrite`); building/loading stays an owner installer action. Host config (sysctl/systemd) likewise generated, never applied by Grove |
 | 57 | Syscall interception & tracing | Partial | REA gated trace/instrumentation families behind acknowledgment |
 | 58 | Process/thread introspection | Partial | `/status` RSS/timings; REA process capture (gated) |
-| 59 | Memory mapping / VM control | Policy-gated | Absent |
+| 59 | Memory mapping / VM control | Present-scope, gated (Tranche 11) | `hostmods.py` generates validated libvirt VM domain XML (vcpus/memory/disk/image/network) under acknowledgment + installer confirmation (`hostModWrite`); hypervisor control itself stays with the owner's libvirt tooling |
 | 60 | Filesystem internals / custom filesystems | Out of scope | Appliance filesystem only |
 | 61 | Network stack access / custom protocols | Partial | Bounded sockets for fixed hosts (`internet.py`); cluster LAN protocol |
-| 62 | Device driver frameworks | Policy-gated | Absent |
-| 63 | Bootloader / early-init modification | Policy-gated | Absent |
+| 62 | Device driver frameworks | Present-scope, gated (Tranche 11) | Kernel-module skeleton generation in `hostmods.py` (init/exit, MODULE_* metadata, build + DKMS files) as reviewed artifacts under acknowledgment |
+| 63 | Bootloader / early-init modification | Present-scope, gated (Tranche 11) | `hostmods.py` generates GRUB fragments (timeout/default/menuentries with kernel/initrd/cmdline) with rollback headers under acknowledgment + installer confirmation; merging into grub.cfg is an owner installer action |
 | 64 | Live kernel patching | Out of scope | — |
 | 65 | Hardware performance counters | Partial | Load/RSS/temperature surfaces; no perf-counter tooling |
 | 66 | Power & thermal management | Partial | `low_power` profiles, temperature in hardware report |
@@ -232,7 +255,7 @@ acknowledgment required, installer confirmation for replication.
 | 70 | Distributed consensus (Raft/Paxos) | Missing | Leader-coordinator with receipts; implementable as an experiment over cluster workers |
 | 71 | Self-recompilation of the entire stack | Partial | Self-modification proposals + rollback; full-stack rebuild absent |
 | 72 | Binary rewriting & instrumentation | Present | REA gated/MCP families (Frida, project writers) behind acknowledgment |
-| 73 | Rootkit persistence: detection / creation | Partial / Policy-gated | Detection via safety scans + REA evidence; creation absent by policy |
+| 73 | Rootkit persistence: detection / creation | Present-scope, gated (Tranche 11) | Detection via safety scans + REA evidence unchanged; creation (owner-directed) via `persistence.py` — inspectable cron.d / systemd service+timer / XDG autostart artifacts with rollback headers (`persistWrite`, acknowledgment + installer confirmation). Grove installs nothing itself |
 | 74 | Hardware root-of-trust interaction | Partial | Hailo device detection only |
 | 75 | Firmware analysis / update mechanisms | Partial | REA uefi analysis (gated); firmware *update* installs are installer-fenced |
 | 76 | Real-time scheduling / priority control | Partial | Thread-cap env recommends, idle-scheduler yields; no RT scheduling |
@@ -257,14 +280,14 @@ acknowledgment required, installer confirmation for replication.
 | 90 | Distributed crawling & indexing | Partial | Cluster workers + research collect/index; no crawler fleet |
 | 91 | Peer-to-peer networking (libp2p-style) | Missing | LAN cluster only |
 | 92 | Blockchain / smart-contract interfaces | Missing | — |
-| 93 | Email / messaging protocols | Missing | Policy-gated by credentials if built (smtplib/imaplib are stdlib) |
+| 93 | Email / messaging protocols | Present-scope, gated (Tranche 11) | `mail_tools.py`: SMTP send (STARTTLS-required) and IMAP header listing (SSL, headers only) using a vault credential fetched by name+passphrase (`mail` action, acknowledgment-gated, public hosted mail hosts only). Passwords are never logged or returned |
 | 94 | Cloud provider SDKs | Partial | Local Ollama + cluster HTTP; no AWS/GCP/Azure SDKs |
 | 95 | RPC frameworks | Partial | Custom worker HTTP queue/receipts |
 | 96 | Content-addressable storage (IPFS-like) | Partial | Content-addressed artifact cache (local); no networked CAS |
 | 97 | Anonymity / onion-routing awareness | Missing | Fixed-host public fetch only |
 | 98 | Bandwidth / latency measurement | **Present (Tranche 4)** | Per-host fetch telemetry (requests, failures, avg/last latency, bytes in; capped at 64 hosts) recorded by all fetchers and surfaced as `fetch` in `/status` |
 | 99 | Protocol reverse-engineering helpers | Present | REA pcap/protocol families (gated/MCP) |
-| 100 | Automated credential lifecycle management | Policy-gated | Absent by design: no credential storage, env-var references only |
+| 100 | Automated credential lifecycle management | Present-scope, gated (Tranche 11) | Owner-directed change: `credentials.py` encrypted vault (PBKDF2 + HMAC-CTR/encrypt-then-MAC, mode 0600, atomic writes) with set/get/list/delete, TTL expiry, passphrase rotation, and hash-chained access audit (`credential` action, acknowledgment-gated). Env-var references remain supported for non-vault deployments |
 
 ## Document, Media & Artifact Generation (101–120)
 
@@ -417,10 +440,11 @@ acknowledgment required, installer confirmation for replication.
 9. **Tranche 9 (done)** — #119 conversion pipeline, #32 AST rename, #30 dependency
    pins, #42 build generation, #105 pie/donut charts, #120 safe templates.
    Remaining Partial rows are dispositioned below.
-8. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
-   #73 persistence creation, #93/#100 credential handling: remain absent or
-   owner-manual by policy. (Owner-directed Tranche 10 moved #175/#191 into
-   the gated tier.) Revisit only with explicit owner direction.
+8. **Watchlist (resolved)** — empty. Tranches 10–11 moved every former
+   watchlist item (#56/#59/#62/#63, #73, #93/#100, #175, #191) into the
+   acknowledgment-gated tier on hosted networks by explicit owner
+   direction; see the tranche 10/11 sections. Nothing remains absent by
+   policy.
 
 The meta-skill the list names — gap identification — is this document plus the
 daily-improvement loop: `growth_benchmark.py` should grow checks for each tranche
@@ -447,7 +471,10 @@ so no gap is silent:
   pipeline (T9), #120 templates (T9), #131 hash-chained provenance (T1),
   #166 evolutionary search (T5), #167 assessed-deferred (T5), #183
   secure-pattern lint (T6), #175 verification probes (T10, gated),
-  #191 replication bundles (T10, gated). The fuzzer covers 23 targets (T9).
+  #191 replication bundles (T10, gated), #56/#59/#62/#63 host/kernel/
+  boot/VM artifacts (T11, gated), #73 persistence artifacts (T11, gated),
+  #93 mail (T11, gated), #100 credential vault (T11, gated). The fuzzer
+  covers 23 targets (T9).
 - **Assessed and deferred — bounded mechanisms exist, full capability is
   out of appliance scope or research-grade:** #1 native-extension
   building (no toolchain management; Docker runner covers execution),
@@ -493,12 +520,11 @@ so no gap is silent:
   evidence-gated loops are the supported shape; unbounded autonomy,
   physical lab interfaces #193, and economic resource acquisition #190
   remain owner-manual by design).
-- **Absent by policy (watchlist, unchanged):** #56/#59/#62/#63
-  kernel/host/boot modification, #73 persistence creation, #93/#100
-  credential storage/handling. These are closed decisions, not pending
-  work; revisit only with explicit owner direction. (#175/#191 moved to
-  the gated tier in Tranche 10 by owner direction — see the implemented
-  list.)
+- **Absent by policy:** none. The former watchlist (#56/#59/#62/#63,
+  #73, #93/#100, #175, #191) moved entirely into the acknowledgment-
+  gated tier in Tranches 10–11 by explicit owner direction (hosted
+  networks only; installer confirmation for install-class operations).
+  See the implemented list.
 
 Net: no row is silently Partial. Each is implemented at bounded scope,
 assessed with its existing mechanisms named, or absent by stated policy.

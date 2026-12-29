@@ -13,7 +13,7 @@ CODING_ACTIONS = frozenset({
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
     'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
     'docWrite', 'mdWrite', 'pngWrite', 'wavWrite', 'convertWrite', 'buildWrite', 'templateWrite',
-    'exploitPoc', 'replicaWrite',
+    'exploitPoc', 'replicaWrite', 'hostModWrite', 'persistWrite', 'credential', 'mail',
 })
 
 
@@ -58,6 +58,16 @@ def _artifact_target(code_workspace, req, suffix):
     if not stem or stem in ('.', '..'):
         raise ValueError('Give the artifact a name.')
     return Path(code_workspace.root)/'artifacts'/(stem + suffix)
+
+
+def _artifact_dir(code_workspace, req):
+    # Bundle kinds (hostmods/persistence) land in a named subdirectory of
+    # artifacts/; same sanitization as _artifact_target, no suffix.
+    from pathlib import Path
+    stem = Path(str(req.get('name') or '')).name.strip()
+    if not stem or stem in ('.', '..'):
+        raise ValueError('Give the artifact a name.')
+    return Path(code_workspace.root)/'artifacts'/stem
 
 
 def _rea_gate_root(bot):
@@ -437,6 +447,106 @@ def handle_coding(req, *, code_workspace, bot, preview):
             log_path=log_path)
         record['path'] = 'artifacts/' + record['name']
         return record
+    if action == 'hostModWrite':
+        # Gated tier (owner-directed, tranche 11): acknowledgment
+        # required; installer-class kinds additionally need per-call
+        # installer confirmation. Renders reviewed config bundles as
+        # artifacts — Grove never writes /etc, /boot, or a hypervisor
+        # itself. See hostmods.
+        import json
+        import hostmods
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Hostmod spec must be JSON text.') from exc
+        record = hostmods.write_hostmod(
+            _artifact_dir(code_workspace, req), req.get('kind'), spec,
+            acknowledged=True,
+            installer_confirmed=req.get('installer_confirmed') is True)
+        record['path'] = 'artifacts/' + record['name'] + '/'
+        return record
+    if action == 'persistWrite':
+        # Gated tier (owner-directed, tranche 11): acknowledgment +
+        # installer confirmation. Renders inspectable persistence
+        # artifacts (cron/systemd timer/autostart) with rollback notes;
+        # installs nothing itself. See persistence.
+        import json
+        import persistence
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Persistence spec must be JSON text.') from exc
+        record = persistence.write_persistence(
+            _artifact_dir(code_workspace, req), req.get('kind'), spec,
+            acknowledged=True,
+            installer_confirmed=req.get('installer_confirmed') is True)
+        record['path'] = 'artifacts/' + record['name'] + '/'
+        return record
+    if action == 'credential':
+        # Gated tier (owner-directed, tranche 11): acknowledgment
+        # required for every operation. Values live only in the
+        # encrypted vault (gate root); audit events name credentials
+        # but never carry values or passphrases. See credentials.
+        import credentials
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        gate = _rea_gate_root(bot)
+        vault = gate/'credential-vault.enc'
+        audit = gate/'credential-audit.jsonl'
+        operation, passphrase = req.get('operation'), req.get('passphrase')
+        if operation == 'set':
+            return credentials.set_credential(
+                vault, req.get('credential_name'), req.get('secret'), passphrase,
+                ttl_days=req.get('ttl_days'), audit_path=audit)
+        if operation == 'get':
+            value = credentials.get_credential(
+                vault, req.get('credential_name'), passphrase, audit_path=audit)
+            return dict(name=req.get('credential_name'), value=value)
+        if operation == 'list':
+            return dict(credentials=credentials.list_credentials(vault, passphrase))
+        if operation == 'delete':
+            return credentials.delete_credential(
+                vault, req.get('credential_name'), passphrase, audit_path=audit)
+        if operation == 'rotate':
+            return credentials.rotate_passphrase(
+                vault, passphrase, req.get('new_passphrase'), audit_path=audit)
+        raise ValueError("Credential operation must be 'set', 'get', 'list', 'delete', or 'rotate'.")
+    if action == 'mail':
+        # Gated tier (owner-directed, tranche 11): acknowledgment
+        # required; the SMTP/IMAP password is fetched from the vault
+        # with the owner-supplied passphrase and used for one TLS
+        # connection only. See mail_tools.
+        import json
+        import credentials
+        import mail_tools
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        gate = _rea_gate_root(bot)
+        password = credentials.get_credential(
+            gate/'credential-vault.enc', req.get('credential_name'),
+            req.get('passphrase'), audit_path=gate/'credential-audit.jsonl')
+        operation = req.get('operation')
+        if operation == 'send':
+            try:
+                recipients = json.loads(req.get('recipients') or '[]')
+            except (TypeError, ValueError) as exc:
+                raise ValueError('Recipients must be a JSON list of addresses.') from exc
+            return mail_tools.send_mail(
+                host=req.get('host'), port=req.get('port'),
+                username=req.get('username'), password=password,
+                sender=req.get('sender'), recipients=recipients,
+                subject=req.get('subject') or '', body=req.get('text') or '')
+        if operation == 'list':
+            return mail_tools.list_mail_headers(
+                host=req.get('host'), port=req.get('port'),
+                username=req.get('username'), password=password,
+                mailbox=req.get('mailbox') or 'INBOX',
+                limit=req.get('limit') or 25)
+        raise ValueError("Mail operation must be 'send' or 'list'.")
     if action == 'codeRea':
         # Bounded REA operations only (rea_tools): pinned version, fixed argv,
         # no downloads/setup. Static targets are limited to the owner-configured

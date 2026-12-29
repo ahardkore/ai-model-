@@ -860,6 +860,83 @@ $("replicaRun").onclick = async () => {
     $("replicaStatus").textContent = e.message;
   }
 };
+for (const [prefix, action] of [
+  ["hostmod", "hostModWrite"],
+  ["persist", "persistWrite"],
+]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value.trim();
+    const kind = $(prefix + "Kind").value;
+    if (!name || !text) {
+      $(prefix + "Status").textContent = "Give it a bundle name and a JSON spec first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing bundle ...";
+    try {
+      const d = await apiRequest(action, {
+        name, text, kind,
+        installer_confirmed: $(prefix + "Confirm").checked,
+      });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.files.length + " files: " +
+        d.files.map((f) => f.name).join(", ") + ").";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
+$("credRun").onclick = async () => {
+  const operation = $("credOperation").value;
+  const payload = {
+    operation,
+    credential_name: $("credName").value.trim(),
+    secret: $("credSecret").value,
+    passphrase: $("credPassphrase").value,
+    new_passphrase: $("credNewPassphrase").value,
+  };
+  const ttl = $("credTtl").value.trim();
+  if (ttl) payload.ttl_days = Number(ttl);
+  $("credStatus").textContent = "Working ...";
+  try {
+    const d = await apiRequest("credential", payload);
+    $("credStatus").textContent =
+      operation === "list"
+        ? "Credentials: " + (d.credentials.map((c) => c.name).join(", ") || "(none)")
+        : operation === "get"
+          ? "Retrieved (shown once): " + d.value
+          : "Done: " + JSON.stringify(d);
+  } catch (e) {
+    $("credStatus").textContent = e.message;
+  }
+};
+$("mailRun").onclick = async () => {
+  const operation = $("mailOperation").value;
+  const port = $("mailPort").value.trim();
+  const payload = {
+    operation,
+    host: $("mailHost").value.trim(),
+    username: $("mailUsername").value.trim(),
+    credential_name: $("mailCredName").value.trim(),
+    passphrase: $("mailPassphrase").value,
+    sender: $("mailSender").value.trim(),
+    subject: $("mailSubject").value,
+    text: $("mailBody").value,
+    recipients: JSON.stringify(
+      $("mailRecipients").value.split(",").map((s) => s.trim()).filter(Boolean)),
+  };
+  if (port) payload.port = Number(port);
+  $("mailStatus").textContent = "Working ...";
+  try {
+    const d = await apiRequest("mail", payload);
+    $("mailStatus").textContent =
+      operation === "send"
+        ? "Sent to " + d.sent + " recipient(s)" + (d.refused.length ? "; refused: " + d.refused.join(", ") : "") + "."
+        : d.messages.map((m) => m.date + " — " + m.from + " — " + m.subject).join("\n") || "(no messages)";
+  } catch (e) {
+    $("mailStatus").textContent = e.message;
+  }
+};
 $("odtRun").onclick = async () => {
   const name = $("odtName").value.trim();
   const text = $("odtText").value;

@@ -459,6 +459,24 @@ async function refreshReaGate() {
   } catch (e) {
     $("reaAckStatus").textContent = "REA gated status unavailable: " + e.message;
   }
+  refreshReaMcpStatus();
+}
+async function refreshReaMcpStatus() {
+  try {
+    const d = await apiRequest("reaMcpStatus");
+    const el = $("reaMcpStatus");
+    if (!el) return;
+    el.textContent =
+      d && d.unlocked
+        ? "REA MCP session unlocked" +
+          (d.running
+            ? " and running (" + (d.tool_count ?? "?") + " tools)."
+            : "; first call starts the server.")
+        : "REA MCP session locked until the acknowledgment above is recorded.";
+  } catch (e) {
+    const el = $("reaMcpStatus");
+    if (el) el.textContent = "REA MCP status unavailable: " + e.message;
+  }
 }
 $("reaAckSave").onclick = async () => {
   if (!$("reaAckCheck").checked) {
@@ -495,6 +513,83 @@ $("reaGateRun").onclick = async () => {
       "Done: " + JSON.stringify(result.evidence).slice(0, 500);
   } catch (e) {
     $("reaGateResult").textContent = e.message;
+  }
+};
+$("reaMcpLoad").onclick = async () => {
+  try {
+    const d = await apiRequest("reaMcpTools");
+    const picker = $("reaMcpTool");
+    picker.replaceChildren();
+    for (const tool of (d && d.tools) || []) {
+      const option = document.createElement("option");
+      option.value = tool.name;
+      option.textContent = tool.name;
+      picker.append(option);
+    }
+    $("reaMcpResult").textContent = "Loaded " + ((d && d.count) || 0) + " MCP tools.";
+    await refreshReaMcpStatus();
+  } catch (e) {
+    $("reaMcpResult").textContent = e.message;
+  }
+};
+$("reaMcpCallBtn").onclick = async () => {
+  let args = {};
+  const raw = $("reaMcpArgs").value.trim();
+  if (raw) {
+    try {
+      args = JSON.parse(raw);
+    } catch (e) {
+      $("reaMcpResult").textContent = "Arguments must be a JSON object.";
+      return;
+    }
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      $("reaMcpResult").textContent = "Arguments must be a JSON object.";
+      return;
+    }
+  }
+  try {
+    const result = await apiRequest("reaMcpCall", {
+      tool: $("reaMcpTool").value,
+      arguments: args,
+    });
+    $("reaMcpResult").textContent =
+      "Done: " + JSON.stringify(result.result).slice(0, 500);
+  } catch (e) {
+    $("reaMcpResult").textContent = e.message;
+  }
+};
+$("dlRun").onclick = async () => {
+  const url = $("dlUrl").value.trim();
+  if (!url) {
+    $("dlStatus").textContent = "Paste a public HTTPS URL first.";
+    return;
+  }
+  $("dlStatus").textContent = "Downloading to quarantine ...";
+  try {
+    const d = await apiRequest("downloadQuarantine", { url });
+    $("dlStatus").textContent =
+      "Quarantined " +
+      d.name +
+      " (" +
+      d.size +
+      " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) +
+      "..., scan: " +
+      d.verdict +
+      "). Never executed or installed.";
+  } catch (e) {
+    $("dlStatus").textContent = e.message;
+  }
+};
+$("dlListBtn").onclick = async () => {
+  try {
+    const d = await apiRequest("quarantineList");
+    const files = (d && d.files) || [];
+    $("dlListOut").textContent = files.length
+      ? files.map((f) => f.name + "  " + f.size + " bytes  scan:" + f.verdict).join("\n")
+      : "Quarantine is empty.";
+  } catch (e) {
+    $("dlStatus").textContent = e.message;
   }
 };
 $("reaAckRevoke").onclick = async () => {

@@ -50,6 +50,8 @@ _REQUIRED = {
     'codeApply': ('proposal',), 'codeDiscard': ('proposal',),
     'codeRevise': ('proposal', 'content'), 'codeRea': ('operation',), 'codeCommand': ('command',),
     'reaAcknowledge': ('acknowledge',),
+    'reaMcpCall': ('tool',),
+    'downloadQuarantine': ('url',),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),
@@ -62,9 +64,9 @@ _STRINGS = frozenset({'url','research','current_revision','application','kind','
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
     'provider','address','target','table','destination','other','command'})
-_INTS = frozenset({'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
+_INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id'})
-_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge'})
+_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh'})
 
 
 def validate_session(session):
@@ -104,7 +106,7 @@ def validate_request(req, config=None):
         if field in ('paths', 'references', 'names', 'proposals','research_ids'):
             if not isinstance(value, list) or len(value) > 128 or not all(isinstance(item, str) for item in value):
                 raise RequestValidationError(field, f'{field} must be a list of names (at most 128).')
-        if field in ('data', 'report','files','plan','settings') and not isinstance(value, dict):
+        if field in ('data', 'report','files','plan','settings','arguments') and not isinstance(value, dict):
             raise RequestValidationError(field, f'{field} must be an object.')
         if field == 'routing_id' and not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', value):
             raise RequestValidationError(field, 'routing_id must be 1–64 letters, digits, underscores or hyphens.')

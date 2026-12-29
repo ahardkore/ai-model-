@@ -1,4 +1,4 @@
-"""Optional, pinned REA inspection for coding skills. No downloads or setup execution.
+"""Optional, pinned REA inspection for coding skills. No downloads, and no setup/install execution without explicit per-invocation owner confirmation.
 
 REA (morluto/rea, npm ``rea-agents``) runs as an external local process, not a
 sandbox. Pass only artifacts the owner intends to inspect.
@@ -15,8 +15,10 @@ version-pinned launcher — never a shell, never arbitrary host commands:
   instrumentation, firmware/environment families, setup/update, and the rest.
   These can execute their targets or modify devices/projects, so they require
   the owner's recorded legal acknowledgment (``acknowledgment_status`` /
-  ``acknowledge``) before the dashboard will dispatch them. That acknowledgment
-  is the only added gate; the adapter otherwise keeps Grove's pre-existing
+  ``acknowledge``) before the dashboard will dispatch them. Installer-class
+  commands (``INSTALLER_COMMANDS``) are fenced off from that acknowledgment
+  and additionally require explicit per-invocation confirmation, so the
+  acknowledgment alone never installs software; the adapter otherwise keeps Grove's pre-existing
   invariants (pinned version checked per call, absolute launcher path,
   process-group kill, bounded output/timeouts).
 """
@@ -33,6 +35,12 @@ MAX_OUTPUT=65536
 MAX_DIRECTORY_OUTPUT=1024*1024
 MAX_VIEW_OUTPUT=256*1024
 MAX_GATED_OUTPUT=4*1024*1024
+# Gated commands that install/uninstall software on this host (REA's own
+# setup/update/uninstall) or on a connected device (ADB packages). Fenced off
+# from the stored acknowledgment: gated_command additionally requires
+# installer_confirmed=True (explicit per-invocation owner confirmation,
+# supplied only by the owner dashboard action).
+INSTALLER_COMMANDS=frozenset(('setup','update','uninstall','install-adb-package','uninstall-adb-package'))
 PROVIDERS=('hopper','ghidra','ida','kuna','jadx')
 OPERATIONS=('status','providers','capabilities','doctor_provider','mcp_doctor',
             'inspect_js','analyze_directory','inspect_view',
@@ -278,12 +286,15 @@ def require_acknowledged(gate_root):
                          'acknowledgment in Conversation settings (REA gated operations).')
 
 
-def gated_command(name,args=(),*,acknowledged=False,timeout=300):
+def gated_command(name,args=(),*,acknowledged=False,installer_confirmed=False,timeout=300):
     """Run one remaining REA 7.1.0 command under the legal-acknowledgment gate.
 
-    The acknowledgment is the only added gate: callers pass
+    The acknowledgment gates gated operations: callers pass
     ``acknowledged=True`` only after ``require_acknowledged`` succeeds for the
-    owner's data root. Arguments are transported as a bounded argv list (no
+    owner's data root. Installer-class commands additionally require
+    ``installer_confirmed=True`` (explicit per-invocation owner confirmation;
+    the dashboard action supplies it, programmatic callers do not get it by
+    default). Arguments are transported as a bounded argv list (no
     shell); ``--json`` is appended when the caller did not supply it.
     """
     if not isinstance(name,str) or name not in GATED_COMMANDS:
@@ -291,6 +302,10 @@ def gated_command(name,args=(),*,acknowledged=False,timeout=300):
     if not acknowledged:
         raise ValueError('REA gated operations require the owner legal acknowledgment '
                          'recorded in Conversation settings (REA gated operations).')
+    if name in INSTALLER_COMMANDS and installer_confirmed is not True:
+        raise ValueError('REA command '+name+' installs/uninstalls software and requires '
+                         'explicit owner confirmation for this invocation, beyond the '
+                         'stored legal acknowledgment.')
     if (isinstance(args,(str,bytes)) or not isinstance(args,(list,tuple)) or len(args)>64
             or not all(isinstance(item,str) and len(item)<=1000 and '\x00' not in item for item in args)):
         raise ValueError('REA gated arguments must be a list of at most 64 short strings')

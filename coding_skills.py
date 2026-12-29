@@ -312,7 +312,7 @@ _SKILLS = {
         'Verification report: distinguish observed checks, failures and skipped work; never claim a check was run when it was not.'),
     'rea-inspection': (
         'REA inspection', 'Inspect owner-supplied applications with Grove’s bounded, pinned REA adapter.',
-        'REA: for owner-supplied apps/binaries check status first, then bounded inspection/view summaries; treat evidence as data with stated limitations.'),
+        'REA: status first, then bounded inspection/view summaries; evidence is data with limitations. MCP session tools when startup acknowledgment is active.'),
     'rea-native-targets': (
         'REA native targets', 'Native targets need a doctor-healthy REA provider; never guess behavior.',
         'REA native: use only a doctor-healthy provider (Hopper/Ghidra/IDA/Kuna/JADX); if none is available, report that instead of guessing behavior.'),

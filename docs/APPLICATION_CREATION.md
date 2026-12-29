@@ -120,7 +120,9 @@ model instructions or proof of correctness.
 
 The adapter never installs tools. Static operations are fixed argv; gated
 operations are limited to commands registered by the pinned version and require
-the owner's recorded legal acknowledgment. It bounds input,
+the owner's recorded legal acknowledgment; the MCP server (`rea mcp`) is
+reachable through Grove's session layer under that same acknowledgment,
+unlocked once at dashboard startup. It bounds input,
 output and elapsed time. REA still runs as an external local tool, **not an OS
 sandbox**. Unix process-group cleanup terminates descendants; on Windows only the
 started process is directly terminated. Output polling is not a filesystem quota.

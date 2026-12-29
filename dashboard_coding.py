@@ -9,7 +9,8 @@ CODING_ACTIONS = frozenset({
     'codeInfo', 'codeRead', 'codeDraft', 'codeDraftBatch', 'codeFiles',
     'codeRun', 'codeRunDraft', 'codeRecover', 'codeInspect', 'codeExplain',
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
-    'reaAcknowledge', 'reaRevokeAck',
+    'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
+    'downloadQuarantine', 'quarantineList',
 })
 
 
@@ -123,15 +124,57 @@ def handle_coding(req, *, code_workspace, bot, preview):
     if action == 'reaAcknowledge':
         if req.get('acknowledge') is not True:
             raise ValueError('REA gated operations need your explicit legal acknowledgment first.')
+        import rea_mcp
         import rea_tools
-        return dict(gated=rea_tools.acknowledge(_rea_gate_root(bot)))
+        gated = rea_tools.acknowledge(_rea_gate_root(bot))
+        rea_mcp.unlock()
+        return dict(gated=gated, mcp=rea_mcp.status())
     if action == 'reaRevokeAck':
+        import rea_mcp
         import rea_tools
-        return dict(gated=rea_tools.revoke_acknowledgment(_rea_gate_root(bot)))
+        gated = rea_tools.revoke_acknowledgment(_rea_gate_root(bot))
+        rea_mcp.lock()
+        return dict(gated=gated, mcp=rea_mcp.status())
+    if action == 'reaMcpStatus':
+        import rea_mcp
+        import rea_tools
+        result = rea_mcp.status()
+        result['gated'] = rea_tools.acknowledgment_status(_rea_gate_root(bot))
+        return result
+    if action == 'reaMcpTools':
+        import rea_mcp
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        rea_mcp.unlock()
+        return rea_mcp.list_tools(refresh=req.get('refresh') is True)
+    if action == 'reaMcpCall':
+        import rea_mcp
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        rea_mcp.unlock()
+        # The owner invoked this action explicitly, which is the per-invocation
+        # confirmation installer-class tools require (see rea_mcp.INSTALLER_TOOLS).
+        return rea_mcp.call_tool(req.get('tool'), req.get('arguments') or {}, timeout=req.get('timeout', 300),
+                                 installer_confirmed=True)
+    if action == 'downloadQuarantine':
+        # Owner-invoked action == explicit approval to land this file in
+        # quarantine (see quarantine_download). Never executed or installed.
+        from pathlib import Path
+        import quarantine_download
+        root = Path(code_workspace.root)/'.grove-quarantine'
+        record = quarantine_download.download(
+            req.get('url'), root, approved_by_owner=True,
+            max_bytes=req.get('max_bytes') or quarantine_download.MAX_DOWNLOAD_BYTES)
+        record['path'] = '.grove-quarantine/' + record['name']
+        return record
+    if action == 'quarantineList':
+        from pathlib import Path
+        import quarantine_download
+        return quarantine_download.list_quarantine(Path(code_workspace.root)/'.grove-quarantine')
     if action == 'codeRea':
         # Bounded REA operations only (rea_tools): pinned version, fixed argv,
-        # no downloads/setup, no target execution. REA itself runs outside the
-        # sandbox, so targets are limited to the owner-configured workspace.
+        # no downloads/setup. Static targets are limited to the owner-configured
+        # workspace; gated/MCP operations require the stored legal acknowledgment.
         import rea_tools
         operation = req.get('operation')
         if operation == 'status':
@@ -139,6 +182,8 @@ def handle_coding(req, *, code_workspace, bot, preview):
             result['gated'] = rea_tools.acknowledgment_status(_rea_gate_root(bot))
             result['gated_operations'] = len(rea_tools.GATED_COMMANDS)
             result['gated_commands'] = sorted(rea_tools.GATED_COMMANDS)
+            import rea_mcp
+            result['mcp'] = rea_mcp.status()
             return result
         if operation == 'providers':
             return rea_tools.providers()
@@ -193,8 +238,11 @@ def handle_coding(req, *, code_workspace, bot, preview):
         if operation == 'gated':
             gate = _rea_gate_root(bot)
             rea_tools.require_acknowledged(gate)
+            # Owner-invoked action == explicit confirmation for installer-class
+            # commands (see rea_tools.INSTALLER_COMMANDS).
             return rea_tools.gated_command(req.get('command'), req.get('args') or (),
-                                           acknowledged=True, timeout=req.get('timeout', 300))
+                                           acknowledged=True, installer_confirmed=True,
+                                           timeout=req.get('timeout', 300))
         if operation == 'import_reference_source':
             return rea_tools.import_reference_source(_rea_dir(code_workspace, req.get('path'), allow_root=True),
                                                      req.get('outline_depth', 2))

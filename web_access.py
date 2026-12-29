@@ -12,12 +12,20 @@ import os
 import re
 import socket
 import subprocess
+import politeness
 import sys
 import threading
+import time
 from urllib.parse import urlsplit,urlunsplit,urljoin,urlencode,quote,parse_qs
 
 MAX_BYTES=4*1024*1024
+_MAX_RETRIES=2
 MAX_TEXT=12000
+
+
+class _RetryableStatus(Exception):
+    def __init__(self,status,retry_after):
+        super().__init__('HTTP '+str(status));self.status=status;self.retry_after=retry_after
 
 
 def public_url(url):
@@ -47,11 +55,12 @@ def resolve_public(host):
     except (ValueError,OSError,subprocess.SubprocessError):raise ValueError('Host resolution failed or included a non-public address') from None
 
 
-def read_bytes(url,*,headers=None,redirects=3):
+def _read_bytes_once(url,*,headers=None,redirects=3):
     url=public_url(url)
     for hop in range(redirects+1):
         parts=urlsplit(url);host=parts.hostname
         addresses=resolve_public(host)
+        politeness.PACER.wait(host)
         connection=HTTPSConnection(host,timeout=5)
         # TLS validates the original DNS hostname, while TCP uses an already
         # checked numeric address, not a second untrusted DNS lookup.
@@ -78,7 +87,10 @@ def read_bytes(url,*,headers=None,redirects=3):
                 # Never forward provider credentials to a redirect destination.
                 url=public_url(urljoin(url,destination));headers=None
                 continue
-            if response.status!=200:raise ValueError('Web source returned HTTP '+str(response.status))
+            if response.status!=200:
+                if politeness.is_retryable_status(response.status):
+                    raise _RetryableStatus(response.status,politeness.parse_retry_after(response.getheader('Retry-After')))
+                raise ValueError('Web source returned HTTP '+str(response.status))
             if response.getheader('Content-Encoding','identity').lower() not in ('','identity'):raise ValueError('Unsupported compressed web response')
             raw=response.read(MAX_BYTES+1)
             if expired.is_set():raise ValueError('Web read timed out')
@@ -88,6 +100,34 @@ def read_bytes(url,*,headers=None,redirects=3):
         except (OSError,HTTPException):raise ValueError('Public web source could not be read') from None
         finally:timer.cancel();connection.close()
     raise ValueError('Web read did not complete')
+
+
+def read_bytes(url,*,headers=None,redirects=3):
+    """Read a public URL with per-host pacing and bounded status retries.
+
+    Retryable statuses (408/425/429/5xx) retry up to twice, honoring
+    Retry-After (bounded); every attempt revalidates DNS and redirects in
+    _read_bytes_once. Outcomes are recorded in politeness telemetry.
+    """
+    url=public_url(url)
+    started=time.monotonic()
+    host=urlsplit(url).hostname or ''
+    attempt=0
+    while True:
+        try:
+            result=_read_bytes_once(url,headers=headers,redirects=redirects)
+        except _RetryableStatus as retry:
+            if attempt>=_MAX_RETRIES:
+                politeness.record_fetch(host,False,(time.monotonic()-started)*1000)
+                raise ValueError('Web source returned HTTP '+str(retry.status)) from None
+            politeness.PACER.pause(politeness.backoff_seconds(attempt,retry.retry_after))
+            attempt+=1
+            continue
+        except ValueError:
+            politeness.record_fetch(host,False,(time.monotonic()-started)*1000)
+            raise
+        politeness.record_fetch(host,True,(time.monotonic()-started)*1000,len(result['body']))
+        return result
 
 
 class Article(HTMLParser):

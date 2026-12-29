@@ -94,6 +94,49 @@ async function apiRequest(action, extra = {}, options = {}) {
     options.allowJobError ?? false,
   );
 }
+// Push wake-ups (push_events.py): the server streams revision events on a
+// side port (8081); job polling waits on these instead of pure timers.
+// When push is unreachable (single-port deployments, previews), the
+// existing timeouts remain the fallback and behavior is unchanged.
+const pushWaiters = new Set();
+function wakePushWaiters() {
+  for (const wake of [...pushWaiters]) {
+    pushWaiters.delete(wake);
+    wake();
+  }
+}
+function waitForPush(ms) {
+  return new Promise((resolve) => {
+    if (!(ms > 0)) {
+      resolve();
+      return;
+    }
+    const wake = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      pushWaiters.delete(wake);
+      resolve();
+    }, ms);
+    pushWaiters.add(wake);
+  });
+}
+function startPush() {
+  if (typeof EventSource === "undefined") return;
+  let source;
+  try {
+    source = new EventSource(
+      `${location.protocol}//${location.hostname}:8081/events`,
+    );
+  } catch {
+    return;
+  }
+  source.onmessage = () => wakePushWaiters();
+  // onerror needs no handling: EventSource retries by itself, and the
+  // polling timeouts remain correct without push.
+}
+startPush();
 function downloadFile(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");

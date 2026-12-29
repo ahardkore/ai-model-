@@ -15,6 +15,7 @@ import socket
 import threading
 import subprocess
 import sys
+import politeness
 import time
 from urllib.parse import urlencode, quote
 
@@ -55,6 +56,10 @@ def bounded_connection(address, timeout=5, source_address=None, **kwargs):
 def get_json(host, path):
     if host not in HOSTS or not path.startswith('/') or path.startswith('//'):
         raise ValueError('Unsupported internet source')
+    politeness.PACER.wait(host)
+    started = time.monotonic()
+    ok = False
+    nbytes = 0
     connection = HTTPSConnection(host, timeout=5)
     connection._create_connection = bounded_connection
     response_socket = [None]
@@ -78,14 +83,17 @@ def get_json(host, path):
         if response.getheader('Content-Encoding', 'identity').lower() not in ('identity', ''):
             raise ValueError('Internet source returned unsupported compression.')
         data = response.read(MAX_BYTES + 1)
+        nbytes = len(data)
         if expired.is_set(): raise ValueError('Internet lookup timed out.')
         if len(data) > MAX_BYTES: raise ValueError('Internet response exceeded the 512 KiB limit.')
         result = json.loads(data)
         if not isinstance(result, dict): raise ValueError('Internet source returned an unexpected response.')
+        ok = True
         return result
     except (OSError, HTTPException, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError('Cannot read the internet source. Check network access and try again later.') from error
     finally:
+        politeness.record_fetch(host, ok, (time.monotonic() - started) * 1000, nbytes)
         timer.cancel(); connection.close()
 
 

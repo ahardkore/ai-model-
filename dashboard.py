@@ -44,6 +44,8 @@ from dashboard_research import RESEARCH_ACTIONS
 from dashboard_system import SYSTEM_ACTIONS, handle_system
 import system_tuning
 import rea_mcp
+import politeness
+from push_events import Hub, RevisionWatcher, bare_host, start_events_server
 from request_validation import RequestValidationError, validate_request, validate_session
 
 
@@ -78,6 +80,12 @@ def allowed_hosts():
             item += ':8080'  # A bare hostname or bare [IPv6] implies the default port.
         hosts.add(item)
     return hosts
+
+
+def events_host_allowed(host_header):
+    """Host check for the push listener: the same allowlist, port-insensitive."""
+    allowed = {bare_host(item) for item in allowed_hosts()}
+    return bare_host(host_header) in allowed
 
 
 def http_slots():
@@ -387,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
                         pass  # The dedicated settings endpoint reports the precise error.
                 payload = dict(**status(), studio=state, models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
                                profiles=list(cfg['profiles']), auto_chat=auto_chat,
-                               mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker'))
+                               mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker'), fetch=politeness.snapshot())
             return self.reply(payload)
         self.send_error(404)
 
@@ -839,6 +847,34 @@ if __name__ == '__main__':
               'names no extra hosts, so network requests will be refused. '
               'List this Pi\'s names or use --lan in install-zero-w.sh.', flush=True)
     server = BoundedHTTPServer((bind_host, 8080), Handler)
+    def _push_signature():
+        parts = []
+        for store in ('book-jobs', 'evaluation-jobs', 'analysis-jobs', 'chat-model-jobs'):
+            base = root/store
+            try:
+                entries = sorted(base.iterdir(), key=lambda p: p.name)[:160]
+            except OSError:
+                continue
+            for job in entries:
+                try:
+                    result_stat = (job/'worker-result.json').stat()
+                    parts.append((store, job.name, result_stat.st_mtime_ns, result_stat.st_size))
+                except OSError:
+                    parts.append((store, job.name, 0, 0))
+        return tuple(parts)
+    push_watcher = push_server = None
+    if not args.preview:
+        # Side-port SSE push (push_events): wakes dashboard job polling the
+        # moment a job state changes. An unavailable port = polling
+        # fallback, never a startup failure. Preview keeps it off (its
+        # basic-auth check cannot ride a cross-port EventSource anyway).
+        push_hub = Hub()
+        started_push = start_events_server(push_hub, events_host_allowed, bind_host)
+        if started_push is not None:
+            push_server, _push_thread = started_push
+            push_watcher = RevisionWatcher(push_hub, _push_signature)
+            push_watcher.start()
+            print('Grove push events listening on port ' + str(push_server.server_address[1]) + '.', flush=True)
     try:
         server.serve_forever()
     finally:
@@ -846,6 +882,11 @@ if __name__ == '__main__':
         if idle_stop:
             idle_stop.set()
             idle_thread.join(timeout=5)
+        if push_watcher is not None:
+            push_watcher.stop()
+        if push_server is not None:
+            push_server.shutdown()
+            push_server.server_close()
         server.server_close()
         # A request thread can still be finishing: do not release its engine.
         if assistant_lock.acquire(blocking=False):

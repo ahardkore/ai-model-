@@ -184,14 +184,20 @@ def _symbols(text):
 
 
 def safety(before, after):
+    import code_lint
     findings = []
+    lint_findings = []
     for name in sorted(set(before) & set(after)):
         if not name.endswith('.py'):
             continue
         for symbol in sorted(_symbols(after[name]) - _symbols(before[name])):
             findings.append(dict(path=name, symbol=symbol))
-    return dict(findings=findings, requires_owner_permission=bool(findings),
-                note='New risky Python calls are flagged; this static scan is not a security guarantee.')
+        introduced = code_lint.introduced(before[name], after[name], name)
+        lint_findings.extend(introduced)
+        findings.extend(finding for finding in introduced if finding['severity'] == 'error')
+    return dict(findings=findings, lint_findings=lint_findings,
+                requires_owner_permission=bool(findings),
+                note='New risky Python calls and lint errors are flagged; warnings are reported in lint_findings. This static scan is not a security guarantee.')
 
 
 def acceptance(task, report):

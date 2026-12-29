@@ -7,10 +7,13 @@ locks. Workspace methods retain their path, session and proposal checks.
 
 CODING_ACTIONS = frozenset({
     'codeInfo', 'codeRead', 'codeDraft', 'codeDraftBatch', 'codeFiles',
-    'codeRun', 'codeRunDraft', 'codeRecover', 'codeInspect', 'codeExplain',
+    'codeRun', 'codeRunDraft', 'codeCoverage', 'codeProfile', 'codeRecover', 'codeInspect', 'codeExplain',
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
-    'downloadQuarantine', 'quarantineList',
+    'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
+    'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
+    'docWrite', 'mdWrite', 'pngWrite', 'wavWrite', 'convertWrite', 'buildWrite', 'templateWrite',
+    'exploitPoc', 'replicaWrite', 'hostModWrite', 'persistWrite', 'credential', 'mail',
 })
 
 
@@ -43,6 +46,28 @@ def _rea_destination(code_workspace, relative):
     if target == root or target.exists() or target.parent.is_symlink() or not target.parent.is_dir():
         raise ValueError('Choose a new destination file inside the coding workspace.')
     return str(target)
+
+
+def _artifact_target(code_workspace, req, suffix):
+    # Generated artifacts land mode 0600 under artifacts/ with a sanitized
+    # basename; the requested name can never escape the workspace.
+    from pathlib import Path
+    stem = Path(str(req.get('name') or '')).name.strip()
+    if stem.endswith(suffix):
+        stem = stem[:-len(suffix)].strip()
+    if not stem or stem in ('.', '..'):
+        raise ValueError('Give the artifact a name.')
+    return Path(code_workspace.root)/'artifacts'/(stem + suffix)
+
+
+def _artifact_dir(code_workspace, req):
+    # Bundle kinds (hostmods/persistence) land in a named subdirectory of
+    # artifacts/; same sanitization as _artifact_target, no suffix.
+    from pathlib import Path
+    stem = Path(str(req.get('name') or '')).name.strip()
+    if not stem or stem in ('.', '..'):
+        raise ValueError('Give the artifact a name.')
+    return Path(code_workspace.root)/'artifacts'/stem
 
 
 def _rea_gate_root(bot):
@@ -80,6 +105,16 @@ def handle_coding(req, *, code_workspace, bot, preview):
         from code_runner import run_tests
         drafts = code_workspace.draft_changes(session, req.get('proposals'))
         return run_tests(code_workspace, drafts=drafts)
+    if action == 'codeProfile':
+        # Owner-invoked only: same isolated snapshot as codeRun, plus
+        # cProfile timings of the project files. See code_runner.
+        from code_runner import run_profile
+        return run_profile(code_workspace)
+    if action == 'codeCoverage':
+        # Owner-invoked only: same isolated snapshot as codeRun, plus
+        # stdlib-trace line coverage of the project files. See code_runner.
+        from code_runner import run_coverage
+        return run_coverage(code_workspace)
     if action == 'codeCommand':
         # Owner-invoked only: one bounded argv in the same isolated,
         # network-none, read-only snapshot container as tests. Models never
@@ -171,6 +206,347 @@ def handle_coding(req, *, code_workspace, bot, preview):
         from pathlib import Path
         import quarantine_download
         return quarantine_download.list_quarantine(Path(code_workspace.root)/'.grove-quarantine')
+    if action == 'openapiCatalog':
+        # Bounded, read-only inspection of an OpenAPI 3.x spec: inline text
+        # or a workspace file (e.g. a quarantined download). No network calls.
+        import openapi_tools
+        path = req.get('path')
+        if isinstance(path, str) and path.strip():
+            from pathlib import Path
+            raw = Path(_rea_file(code_workspace, path)).read_bytes()
+            if len(raw) > openapi_tools.MAX_SPEC_BYTES:
+                raise ValueError('Spec exceeds the 2 MiB limit.')
+            text = raw.decode('utf-8', 'replace')
+        elif isinstance(req.get('text'), str) and req['text'].strip():
+            text = req['text']
+        else:
+            raise ValueError('Provide spec text or a workspace path.')
+        return openapi_tools.extract_operations(openapi_tools.load_spec_text(text))
+    if action == 'pdfWrite':
+        # Owner-invoked document generation into artifacts/ (mode 0600,
+        # data only — never executed). See pdfgen.
+        import pdfgen
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        record = pdfgen.write_pdf(_artifact_target(code_workspace, req, '.pdf'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'chartWrite':
+        # Owner-invoked SVG chart into artifacts/ (mode 0600, data only).
+        # The spec is JSON in `text`: {"type": "bar"|"line"|"scatter", ...}.
+        # See charts.
+        import json
+        import charts
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Chart spec must be JSON text.') from exc
+        record = charts.write_svg(_artifact_target(code_workspace, req, '.svg'), spec)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'docxWrite':
+        # Owner-invoked Word document into artifacts/ (mode 0600, data
+        # only — never executed). See docxgen.
+        import docxgen
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        record = docxgen.write_docx(_artifact_target(code_workspace, req, '.docx'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'xlsxWrite':
+        # Owner-invoked spreadsheet into artifacts/ (mode 0600, data
+        # only — never executed). The rows are JSON in `text`: a list of
+        # row lists of str/int/float/bool/null cells. See xlsxgen.
+        import json
+        import xlsxgen
+        try:
+            rows = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Spreadsheet rows must be JSON text.') from exc
+        record = xlsxgen.write_xlsx(_artifact_target(code_workspace, req, '.xlsx'), rows)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'epubWrite':
+        # Owner-invoked ebook into artifacts/ (mode 0600, data only).
+        # Lines starting with "# " become chapters. See epubgen.
+        import epubgen
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        author = req.get('author') if isinstance(req.get('author'), str) and req['author'].strip() else 'Grove'
+        record = epubgen.write_epub(_artifact_target(code_workspace, req, '.epub'), req.get('text') or '', title, author)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'pptxWrite':
+        # Owner-invoked presentation into artifacts/ (mode 0600, data
+        # only — never executed). The slides are JSON in `text`: a list
+        # of {"title": ..., "bullets": [...]} objects (or title strings).
+        # See pptxgen.
+        import json
+        import pptxgen
+        try:
+            slides = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Slides must be JSON text.') from exc
+        record = pptxgen.write_pptx(_artifact_target(code_workspace, req, '.pptx'), slides)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'odtWrite':
+        # Owner-invoked ODF text document into artifacts/ (mode 0600,
+        # data only — never executed). Lines starting with "# " become
+        # headings. See odtgen.
+        import odtgen
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        record = odtgen.write_odt(_artifact_target(code_workspace, req, '.odt'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'notebookWrite':
+        # Owner-invoked Jupyter notebook into artifacts/ (mode 0600,
+        # data only — never executed by Grove). The cells are JSON in
+        # `text`: a list of {"type": "markdown"|"code", "source": ...}
+        # objects (or bare markdown strings). See nbgen.
+        import json
+        import nbgen
+        try:
+            cells = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Notebook cells must be JSON text.') from exc
+        record = nbgen.write_notebook(_artifact_target(code_workspace, req, '.ipynb'), cells)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'docWrite':
+        # Owner-invoked API documentation into artifacts/ (mode 0600,
+        # data only). `text` is Python source; the optional title is
+        # the source filename shown in the heading. See docgen.
+        import docgen
+        stem = str(req.get('name') or 'module')
+        label = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else (stem if stem.endswith('.py') else stem + '.py')
+        record = docgen.write_doc(_artifact_target(code_workspace, req, '.md'), req.get('text') or '', label)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'mdWrite':
+        # Owner-invoked Markdown -> standalone HTML into artifacts/
+        # (mode 0600, data only; source markup is escaped, never
+        # passed through). See mdhtml.
+        import mdhtml
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Document'
+        record = mdhtml.write_html(_artifact_target(code_workspace, req, '.html'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'pngWrite':
+        # Owner-invoked PNG pattern image into artifacts/ (mode 0600,
+        # data only). The spec is JSON in `text`:
+        # {"width":..,"height":..,"pattern":"solid"|"checker"|"stripes"|"gradient",
+        #  "color":[r,g,b],"color2":[r,g,b],"cell":..}. See pnggen.
+        import json
+        import pnggen
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Image spec must be JSON text.') from exc
+        record = pnggen.write_png(_artifact_target(code_workspace, req, '.png'), spec)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'wavWrite':
+        # Owner-invoked synthesized tone track into artifacts/
+        # (mode 0600, data only). The notes are JSON in `text`: a list
+        # of {"freq":..,"duration":..,"wave":"sine"|"square","volume":..}
+        # or {"rest":true,"duration":..}. See wavgen.
+        import json
+        import wavgen
+        try:
+            notes = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Notes must be JSON text.') from exc
+        record = wavgen.write_wav(_artifact_target(code_workspace, req, '.wav'), notes,
+                                  req.get('sample_rate') or 8000)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'convertWrite':
+        # Owner-invoked multi-format conversion into artifacts/
+        # (mode 0600, data only). `target` picks the format; structured
+        # targets take JSON in `text` (slides/rows/spec/notes/cells).
+        # See format_convert.
+        import format_convert as converter
+        data, suffix = converter.convert(req.get('text') or '', req.get('target'),
+                                         title=req.get('title') if isinstance(req.get('title'), str) else 'Grove document')
+        record = converter.write_data(_artifact_target(code_workspace, req, suffix), data)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'buildWrite':
+        # Owner-invoked build-file generation into artifacts/
+        # (mode 0600, data only). `text` is a JSON spec; `kind` selects
+        # pyproject.toml or Makefile. See buildgen.
+        import json
+        import buildgen
+        kind = req.get('kind')
+        if kind not in ('pyproject', 'makefile'):
+            raise ValueError("Build kind must be 'pyproject' or 'makefile'.")
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Build spec must be JSON text.') from exc
+        if kind == 'makefile':
+            from pathlib import Path
+            stem = Path(str(req.get('name') or '')).name.strip()
+            if not stem or stem in ('.', '..'):
+                raise ValueError('Give the artifact a name.')
+            target = Path(code_workspace.root)/'artifacts'/stem
+        else:
+            target = _artifact_target(code_workspace, req, '.toml')
+        record = buildgen.write_build(target, spec, kind)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'templateWrite':
+        # Owner-invoked safe template rendering into artifacts/ (mode
+        # 0600, data only). `text` is the template; `values` is a JSON
+        # object of scalars (dotted keys traverse nested objects).
+        # See templates.
+        import json
+        import templates
+        try:
+            values = json.loads(req.get('values') or '{}')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Template values must be a JSON object.') from exc
+        if not isinstance(values, dict):
+            raise ValueError('Template values must be a JSON object.')
+        record = templates.write_template(_artifact_target(code_workspace, req, '.txt'),
+                                          req.get('text') or '', values,
+                                          escape_html=bool(req.get('escape_html')))
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'exploitPoc':
+        # Gated tier (owner-directed, tranche 10): safety acknowledgment
+        # required, target must be an owned/authorized hosted (public)
+        # hostname. Generates a benign canary probe + mitigation report
+        # as data artifacts; Grove never executes them. See exploit_poc.
+        import json
+        import exploit_poc
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Probe spec must be JSON text.') from exc
+        record = exploit_poc.write_poc(_artifact_target(code_workspace, req, '.py'),
+                                       spec, acknowledged=True)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'replicaWrite':
+        # Gated tier (owner-directed, tranche 10): safety acknowledgment
+        # plus per-invocation installer confirmation; target must be on
+        # the GROVE_REPLICATION_HOSTS allowlist and resolve publicly.
+        # Prepares a deterministic replica bundle + audit record; the
+        # bundle never propagates itself. See replication.
+        from pathlib import Path
+        import replication
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        source_root = Path(__file__).resolve().parent
+        log_path = Path(code_workspace.root)/'artifacts'/'replication-log.jsonl'
+        record = replication.write_replica(
+            _artifact_target(code_workspace, req, '.zip'), source_root, req.get('target'),
+            acknowledged=True,
+            installer_confirmed=req.get('installer_confirmed') is True,
+            log_path=log_path)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'hostModWrite':
+        # Gated tier (owner-directed, tranche 11): acknowledgment
+        # required; installer-class kinds additionally need per-call
+        # installer confirmation. Renders reviewed config bundles as
+        # artifacts — Grove never writes /etc, /boot, or a hypervisor
+        # itself. See hostmods.
+        import json
+        import hostmods
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Hostmod spec must be JSON text.') from exc
+        record = hostmods.write_hostmod(
+            _artifact_dir(code_workspace, req), req.get('kind'), spec,
+            acknowledged=True,
+            installer_confirmed=req.get('installer_confirmed') is True)
+        record['path'] = 'artifacts/' + record['name'] + '/'
+        return record
+    if action == 'persistWrite':
+        # Gated tier (owner-directed, tranche 11): acknowledgment +
+        # installer confirmation. Renders inspectable persistence
+        # artifacts (cron/systemd timer/autostart) with rollback notes;
+        # installs nothing itself. See persistence.
+        import json
+        import persistence
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Persistence spec must be JSON text.') from exc
+        record = persistence.write_persistence(
+            _artifact_dir(code_workspace, req), req.get('kind'), spec,
+            acknowledged=True,
+            installer_confirmed=req.get('installer_confirmed') is True)
+        record['path'] = 'artifacts/' + record['name'] + '/'
+        return record
+    if action == 'credential':
+        # Gated tier (owner-directed, tranche 11): acknowledgment
+        # required for every operation. Values live only in the
+        # encrypted vault (gate root); audit events name credentials
+        # but never carry values or passphrases. See credentials.
+        import credentials
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        gate = _rea_gate_root(bot)
+        vault = gate/'credential-vault.enc'
+        audit = gate/'credential-audit.jsonl'
+        operation, passphrase = req.get('operation'), req.get('passphrase')
+        if operation == 'set':
+            return credentials.set_credential(
+                vault, req.get('credential_name'), req.get('secret'), passphrase,
+                ttl_days=req.get('ttl_days'), audit_path=audit)
+        if operation == 'get':
+            value = credentials.get_credential(
+                vault, req.get('credential_name'), passphrase, audit_path=audit)
+            return dict(name=req.get('credential_name'), value=value)
+        if operation == 'list':
+            return dict(credentials=credentials.list_credentials(vault, passphrase))
+        if operation == 'delete':
+            return credentials.delete_credential(
+                vault, req.get('credential_name'), passphrase, audit_path=audit)
+        if operation == 'rotate':
+            return credentials.rotate_passphrase(
+                vault, passphrase, req.get('new_passphrase'), audit_path=audit)
+        raise ValueError("Credential operation must be 'set', 'get', 'list', 'delete', or 'rotate'.")
+    if action == 'mail':
+        # Gated tier (owner-directed, tranche 11): acknowledgment
+        # required; the SMTP/IMAP password is fetched from the vault
+        # with the owner-supplied passphrase and used for one TLS
+        # connection only. See mail_tools.
+        import json
+        import credentials
+        import mail_tools
+        import rea_tools
+        rea_tools.require_acknowledged(_rea_gate_root(bot))
+        gate = _rea_gate_root(bot)
+        password = credentials.get_credential(
+            gate/'credential-vault.enc', req.get('credential_name'),
+            req.get('passphrase'), audit_path=gate/'credential-audit.jsonl')
+        operation = req.get('operation')
+        if operation == 'send':
+            try:
+                recipients = json.loads(req.get('recipients') or '[]')
+            except (TypeError, ValueError) as exc:
+                raise ValueError('Recipients must be a JSON list of addresses.') from exc
+            return mail_tools.send_mail(
+                host=req.get('host'), port=req.get('port'),
+                username=req.get('username'), password=password,
+                sender=req.get('sender'), recipients=recipients,
+                subject=req.get('subject') or '', body=req.get('text') or '')
+        if operation == 'list':
+            return mail_tools.list_mail_headers(
+                host=req.get('host'), port=req.get('port'),
+                username=req.get('username'), password=password,
+                mailbox=req.get('mailbox') or 'INBOX',
+                limit=req.get('limit') or 25)
+        raise ValueError("Mail operation must be 'send' or 'list'.")
     if action == 'codeRea':
         # Bounded REA operations only (rea_tools): pinned version, fixed argv,
         # no downloads/setup. Static targets are limited to the owner-configured

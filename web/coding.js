@@ -592,6 +592,368 @@ $("dlListBtn").onclick = async () => {
     $("dlStatus").textContent = e.message;
   }
 };
+$("specRun").onclick = async () => {
+  const path = $("specPath").value.trim();
+  const text = $("specText").value.trim();
+  if (!path && !text) {
+    $("specStatus").textContent = "Give a workspace path or paste a spec first.";
+    return;
+  }
+  $("specStatus").textContent = "Cataloging operations ...";
+  try {
+    const d = await apiRequest("openapiCatalog", path ? { path } : { text });
+    $("specStatus").textContent =
+      "Found " + d.count + " operations" +
+      (d.truncated ? " (truncated at the cap)" : "") + ".";
+    $("specOut").textContent = (d.operations || [])
+      .map((o) => o.method + " " + o.path + "  " + o.operation_id)
+      .join("\n");
+  } catch (e) {
+    $("specStatus").textContent = e.message;
+  }
+};
+$("pdfRun").onclick = async () => {
+  const name = $("pdfName").value.trim();
+  const text = $("pdfText").value;
+  if (!name || !text.trim()) {
+    $("pdfStatus").textContent = "Give the document a name and some text first.";
+    return;
+  }
+  $("pdfStatus").textContent = "Writing PDF ...";
+  try {
+    const d = await apiRequest("pdfWrite", { name, text });
+    $("pdfStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.pages +
+      " pages, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("pdfStatus").textContent = e.message;
+  }
+};
+$("chartRun").onclick = async () => {
+  const name = $("chartName").value.trim();
+  const text = $("chartText").value.trim();
+  if (!name || !text) {
+    $("chartStatus").textContent = "Give the chart a name and JSON spec first.";
+    return;
+  }
+  $("chartStatus").textContent = "Writing chart ...";
+  try {
+    const d = await apiRequest("chartWrite", { name, text });
+    $("chartStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("chartStatus").textContent = e.message;
+  }
+};
+$("docxRun").onclick = async () => {
+  const name = $("docxName").value.trim();
+  const text = $("docxText").value;
+  if (!name || !text.trim()) {
+    $("docxStatus").textContent = "Give the document a name and some text first.";
+    return;
+  }
+  $("docxStatus").textContent = "Writing DOCX ...";
+  try {
+    const d = await apiRequest("docxWrite", { name, text });
+    $("docxStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("docxStatus").textContent = e.message;
+  }
+};
+$("xlsxRun").onclick = async () => {
+  const name = $("xlsxName").value.trim();
+  const text = $("xlsxText").value.trim();
+  if (!name || !text) {
+    $("xlsxStatus").textContent = "Give the spreadsheet a name and JSON rows first.";
+    return;
+  }
+  $("xlsxStatus").textContent = "Writing XLSX ...";
+  try {
+    const d = await apiRequest("xlsxWrite", { name, text });
+    $("xlsxStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.rows +
+      " rows, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("xlsxStatus").textContent = e.message;
+  }
+};
+$("epubRun").onclick = async () => {
+  const name = $("epubName").value.trim();
+  const text = $("epubText").value;
+  if (!name || !text.trim()) {
+    $("epubStatus").textContent = "Give the book a name and some text first.";
+    return;
+  }
+  $("epubStatus").textContent = "Writing EPUB ...";
+  try {
+    const d = await apiRequest("epubWrite", { name, text });
+    $("epubStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.chapters +
+      " chapters, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("epubStatus").textContent = e.message;
+  }
+};
+for (const [prefix, action, label, field] of [
+  ["pptx", "pptxWrite", "slides", "slides"],
+  ["notebook", "notebookWrite", "cells", "cells"],
+]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value.trim();
+    if (!name || !text) {
+      $(prefix + "Status").textContent = "Give it a name and JSON first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing ...";
+    try {
+      const d = await apiRequest(action, { name, text });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.size + " bytes, " + d[field] +
+        " " + label + ", sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
+for (const prefix of ["doc", "md"]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value;
+    if (!name || !text.trim()) {
+      $(prefix + "Status").textContent = "Give it a name and some text first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing ...";
+    try {
+      const d = await apiRequest(prefix + "Write", { name, text });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+        String(d.sha256 || "").slice(0, 16) + "...).";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
+for (const [prefix, field, label] of [
+  ["png", "pattern", "pattern"],
+  ["wav", "seconds", "seconds"],
+]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value.trim();
+    if (!name || !text) {
+      $(prefix + "Status").textContent = "Give it a name and JSON first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing ...";
+    try {
+      const d = await apiRequest(prefix + "Write", { name, text });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.size + " bytes, " + label + " " +
+        d[field] + ", sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
+$("convertRun").onclick = async () => {
+  const name = $("convertName").value.trim();
+  const text = $("convertText").value;
+  const target = $("convertTarget").value;
+  if (!name || !text.trim()) {
+    $("convertStatus").textContent = "Give it a name and some input first.";
+    return;
+  }
+  $("convertStatus").textContent = "Converting ...";
+  try {
+    const d = await apiRequest("convertWrite", { name, text, target });
+    $("convertStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("convertStatus").textContent = e.message;
+  }
+};
+$("buildRun").onclick = async () => {
+  const name = $("buildName").value.trim();
+  const text = $("buildText").value.trim();
+  const kind = $("buildKind").value;
+  if (!name || !text) {
+    $("buildStatus").textContent = "Give it a name and a JSON spec first.";
+    return;
+  }
+  $("buildStatus").textContent = "Writing build file ...";
+  try {
+    const d = await apiRequest("buildWrite", { name, text, kind });
+    $("buildStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("buildStatus").textContent = e.message;
+  }
+};
+$("templateRun").onclick = async () => {
+  const name = $("templateName").value.trim();
+  const text = $("templateText").value;
+  const values = $("templateValues").value.trim();
+  if (!name || !text.trim()) {
+    $("templateStatus").textContent = "Give it a name and a template first.";
+    return;
+  }
+  $("templateStatus").textContent = "Rendering ...";
+  try {
+    const d = await apiRequest("templateWrite", { name, text, values });
+    $("templateStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.substitutions +
+      " substitutions, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("templateStatus").textContent = e.message;
+  }
+};
+$("exploitRun").onclick = async () => {
+  const name = $("exploitName").value.trim();
+  let text = $("exploitText").value.trim();
+  if (!name || !text) {
+    $("exploitStatus").textContent = "Give the probe a name and a JSON spec first.";
+    return;
+  }
+  try {
+    const spec = JSON.parse(text);
+    spec.authorized = $("exploitAuthorized").checked;
+    text = JSON.stringify(spec);
+  } catch (e) {
+    $("exploitStatus").textContent = "Spec must be JSON: " + e.message;
+    return;
+  }
+  $("exploitStatus").textContent = "Generating probe ...";
+  try {
+    const d = await apiRequest("exploitPoc", { name, text });
+    $("exploitStatus").textContent =
+      "Wrote " + d.path + " and " + d.report_name + " for " + d.target +
+      " (" + d.vuln_class + ", canary " + d.canary + ").";
+  } catch (e) {
+    $("exploitStatus").textContent = e.message;
+  }
+};
+$("replicaRun").onclick = async () => {
+  const name = $("replicaName").value.trim();
+  const target = $("replicaTarget").value.trim();
+  if (!name || !target) {
+    $("replicaStatus").textContent = "Give the bundle a name and a target host first.";
+    return;
+  }
+  $("replicaStatus").textContent = "Preparing replica bundle ...";
+  try {
+    const d = await apiRequest("replicaWrite", {
+      name,
+      target,
+      installer_confirmed: $("replicaConfirm").checked,
+    });
+    $("replicaStatus").textContent =
+      "Wrote " + d.path + " (" + d.files + " files, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...) for " + d.target + ".";
+  } catch (e) {
+    $("replicaStatus").textContent = e.message;
+  }
+};
+for (const [prefix, action] of [
+  ["hostmod", "hostModWrite"],
+  ["persist", "persistWrite"],
+]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value.trim();
+    const kind = $(prefix + "Kind").value;
+    if (!name || !text) {
+      $(prefix + "Status").textContent = "Give it a bundle name and a JSON spec first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing bundle ...";
+    try {
+      const d = await apiRequest(action, {
+        name, text, kind,
+        installer_confirmed: $(prefix + "Confirm").checked,
+      });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.files.length + " files: " +
+        d.files.map((f) => f.name).join(", ") + ").";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
+$("credRun").onclick = async () => {
+  const operation = $("credOperation").value;
+  const payload = {
+    operation,
+    credential_name: $("credName").value.trim(),
+    secret: $("credSecret").value,
+    passphrase: $("credPassphrase").value,
+    new_passphrase: $("credNewPassphrase").value,
+  };
+  const ttl = $("credTtl").value.trim();
+  if (ttl) payload.ttl_days = Number(ttl);
+  $("credStatus").textContent = "Working ...";
+  try {
+    const d = await apiRequest("credential", payload);
+    $("credStatus").textContent =
+      operation === "list"
+        ? "Credentials: " + (d.credentials.map((c) => c.name).join(", ") || "(none)")
+        : operation === "get"
+          ? "Retrieved (shown once): " + d.value
+          : "Done: " + JSON.stringify(d);
+  } catch (e) {
+    $("credStatus").textContent = e.message;
+  }
+};
+$("mailRun").onclick = async () => {
+  const operation = $("mailOperation").value;
+  const port = $("mailPort").value.trim();
+  const payload = {
+    operation,
+    host: $("mailHost").value.trim(),
+    username: $("mailUsername").value.trim(),
+    credential_name: $("mailCredName").value.trim(),
+    passphrase: $("mailPassphrase").value,
+    sender: $("mailSender").value.trim(),
+    subject: $("mailSubject").value,
+    text: $("mailBody").value,
+    recipients: JSON.stringify(
+      $("mailRecipients").value.split(",").map((s) => s.trim()).filter(Boolean)),
+  };
+  if (port) payload.port = Number(port);
+  $("mailStatus").textContent = "Working ...";
+  try {
+    const d = await apiRequest("mail", payload);
+    $("mailStatus").textContent =
+      operation === "send"
+        ? "Sent to " + d.sent + " recipient(s)" + (d.refused.length ? "; refused: " + d.refused.join(", ") : "") + "."
+        : d.messages.map((m) => m.date + " — " + m.from + " — " + m.subject).join("\n") || "(no messages)";
+  } catch (e) {
+    $("mailStatus").textContent = e.message;
+  }
+};
+$("odtRun").onclick = async () => {
+  const name = $("odtName").value.trim();
+  const text = $("odtText").value;
+  if (!name || !text.trim()) {
+    $("odtStatus").textContent = "Give the document a name and some text first.";
+    return;
+  }
+  $("odtStatus").textContent = "Writing ODT ...";
+  try {
+    const d = await apiRequest("odtWrite", { name, text });
+    $("odtStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("odtStatus").textContent = e.message;
+  }
+};
 $("reaAckRevoke").onclick = async () => {
   try {
     await apiRequest("reaRevokeAck");

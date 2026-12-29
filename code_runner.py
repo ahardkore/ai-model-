@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import time
 import secrets
+import json
 from code_workspace import MAX_FILE, _parts
 
 MAX_OUTPUT = 64 * 1024
@@ -255,6 +256,134 @@ def run_tests(workspace, drafts=None, *, image_id=None):
     return _result(invocation, image, draft_files, status, output_text, reason,
                    'grove-isolated-unittest-v1',
                    'Tests finished successfully.', 'Tests failed or the container could not start.')
+
+
+COVERAGE_MARKER = 'GROVE_COVERAGE_JSON '  # must match coverage_driver.MARKER
+PROFILE_MARKER = 'GROVE_PROFILE_JSON '  # must match profile_driver.MARKER
+
+
+def _parse_coverage(output_text):
+    """Extract the driver's coverage JSON line; anything malformed -> None."""
+    payload = None
+    for line in str(output_text).splitlines():
+        if line.startswith(COVERAGE_MARKER):
+            try:
+                payload = json.loads(line[len(COVERAGE_MARKER):])
+            except ValueError:
+                payload = None
+    if not isinstance(payload, dict):
+        return None
+    files = payload.get('files')
+    if not isinstance(files, dict) or len(files) > 512:
+        return None
+    cleaned = {}
+    for name, row in files.items():
+        if not isinstance(name, str) or len(name) > 300 or not isinstance(row, dict):
+            continue
+        executable, covered = row.get('executable'), row.get('covered')
+        if type(executable) is int and type(covered) is int and 0 <= covered <= executable <= 100000:
+            cleaned[name] = dict(executable=executable, covered=covered,
+                                 percent=round(100.0 * covered / executable, 1) if executable else 100.0)
+    tests = payload.get('tests')
+    return dict(tests=tests if type(tests) is int and 0 <= tests <= 100000 else 0, files=cleaned)
+
+
+def run_coverage(workspace, drafts=None, *, image_id=None):
+    """Run the isolated unittest harness under stdlib trace (coverage_driver).
+
+    The trusted coverage driver is injected as a snapshot draft, so a
+    workspace file of the same name can never substitute it. Owner-invoked
+    only (dashboard action); same isolation as run_tests. The returned
+    record gains a coverage key: per-file executable/covered line counts
+    for project Python files, or None when no valid coverage line arrived.
+    """
+    image = _resolve_image(image_id)
+    drafts = dict(drafts or {})
+    driver_path = Path(__file__).resolve().parent / 'coverage_driver.py'
+    try:
+        driver_source = driver_path.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise ValueError('Coverage driver is unavailable in this Grove installation.') from exc
+    if len(driver_source.encode('utf-8')) > MAX_FILE:
+        raise ValueError('Coverage driver exceeds the snapshot file limit.')
+    existing = workspace.read('grove_coverage_driver.py')
+    drafts['grove_coverage_driver.py'] = (existing if isinstance(existing, str) else None, driver_source)
+    with tempfile.TemporaryDirectory(prefix='grove-test-') as folder:
+        root = Path(folder)
+        draft_files = _prepare(root, workspace, drafts)
+        name = 'grove-coverage-' + secrets.token_hex(12)
+        invocation = command(image, folder, name, argv=['python3', '-I', '-B', 'grove_coverage_driver.py'])
+        status, output_text, reason = _execute(invocation, name)
+    result = _result(invocation, image, draft_files, status, output_text, reason,
+                     'grove-isolated-coverage-v1',
+                     'Tests finished successfully.', 'Tests failed or the container could not start.')
+    result['coverage'] = _parse_coverage(output_text)
+    return result
+
+
+def _parse_profile(output_text):
+    """Extract the profile driver's JSON line; anything malformed -> None."""
+    payload = None
+    for line in str(output_text).splitlines():
+        if line.startswith(PROFILE_MARKER):
+            try:
+                payload = json.loads(line[len(PROFILE_MARKER):])
+            except ValueError:
+                payload = None
+    if not isinstance(payload, dict):
+        return None
+    functions = payload.get('functions')
+    if not isinstance(functions, list) or len(functions) > 25:
+        return None
+    cleaned = []
+    for row in functions:
+        if not isinstance(row, dict):
+            continue
+        func, calls = row.get('func'), row.get('calls')
+        tottime, cumtime = row.get('tottime'), row.get('cumtime')
+        if (isinstance(func, str) and 1 <= len(func) <= 300 and type(calls) is int
+                and 0 <= calls <= 10 ** 9
+                and isinstance(tottime, (int, float)) and not isinstance(tottime, bool)
+                and isinstance(cumtime, (int, float)) and not isinstance(cumtime, bool)
+                and 0 <= tottime and 0 <= cumtime):
+            cleaned.append(dict(func=func, calls=calls,
+                                tottime=round(float(tottime), 4), cumtime=round(float(cumtime), 4)))
+    tests = payload.get('tests')
+    return dict(tests=tests if type(tests) is int and 0 <= tests <= 100000 else 0,
+                functions=cleaned)
+
+
+def run_profile(workspace, drafts=None, *, image_id=None):
+    """Run the isolated unittest harness under cProfile (profile_driver).
+
+    The trusted profile driver is injected as a snapshot draft, so a
+    workspace file of the same name can never substitute it. Owner-invoked
+    only (dashboard action); same isolation as run_tests. The returned
+    record gains a profile key: the top project functions by cumulative
+    time, or None when no valid profile line arrived.
+    """
+    image = _resolve_image(image_id)
+    drafts = dict(drafts or {})
+    driver_path = Path(__file__).resolve().parent / 'profile_driver.py'
+    try:
+        driver_source = driver_path.read_text(encoding='utf-8')
+    except OSError as exc:
+        raise ValueError('Profile driver is unavailable in this Grove installation.') from exc
+    if len(driver_source.encode('utf-8')) > MAX_FILE:
+        raise ValueError('Profile driver exceeds the snapshot file limit.')
+    existing = workspace.read('grove_profile_driver.py')
+    drafts['grove_profile_driver.py'] = (existing if isinstance(existing, str) else None, driver_source)
+    with tempfile.TemporaryDirectory(prefix='grove-test-') as folder:
+        root = Path(folder)
+        draft_files = _prepare(root, workspace, drafts)
+        name = 'grove-profile-' + secrets.token_hex(12)
+        invocation = command(image, folder, name, argv=['python3', '-I', '-B', 'grove_profile_driver.py'])
+        status, output_text, reason = _execute(invocation, name)
+    result = _result(invocation, image, draft_files, status, output_text, reason,
+                     'grove-isolated-profile-v1',
+                     'Tests finished successfully.', 'Tests failed or the container could not start.')
+    result['profile'] = _parse_profile(output_text)
+    return result
 
 
 def run_command(workspace, argv, drafts=None, *, image_id=None):

@@ -36,6 +36,8 @@ from http.client import HTTPSConnection, HTTPException
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
+import audit_trail
+import politeness
 import web_access
 
 MAX_DOWNLOAD_BYTES=512*1024*1024
@@ -99,6 +101,7 @@ def _fetch_to_file(url,sink,max_bytes,deadline_seconds):
         parts=urlsplit(url)
         host=parts.hostname
         addresses=web_access.resolve_public(host)
+        politeness.PACER.wait(host)
         connection=HTTPSConnection(host,timeout=30)
         connection._create_connection=lambda address,timeout=30,source_address=None,_a=addresses: socket.create_connection((_a[0],443),timeout=timeout)
         try:
@@ -147,6 +150,23 @@ def _fetch_to_file(url,sink,max_bytes,deadline_seconds):
 
 def _append_manifest(root,record):
     path=root/'manifest.jsonl'
+    prev=None
+    if path.is_file():
+        try:
+            for line in reversed(path.read_bytes().decode('utf8', 'replace').splitlines()):
+                if not line.strip():
+                    continue
+                try:
+                    tail=json.loads(line)
+                except ValueError:
+                    tail=None
+                if isinstance(tail,dict):
+                    prev=tail.get('digest') if isinstance(tail.get('digest'),str) else None
+                break
+        except OSError:
+            prev=None
+    payload={key:value for key,value in record.items() if key not in ('prev','digest')}
+    record.update(audit_trail.chain_fields(prev,payload))
     with open(path,'a',encoding='utf8') as handle:
         handle.write(json.dumps(record,ensure_ascii=False)+'\n')
     try:os.chmod(path,0o600)
@@ -175,13 +195,16 @@ def download(url,root,*,approved_by_owner=False,max_bytes=MAX_DOWNLOAD_BYTES,
     except OSError:pass
     descriptor,partial_name=tempfile.mkstemp(prefix='.partial-',dir=root)
     partial=Path(partial_name)
+    started=time.monotonic()
     try:
         with os.fdopen(descriptor,'wb') as sink:
             size,sha256,content_type,final_url=_fetch_to_file(validated,sink,max_bytes,deadline_seconds)
     except BaseException:
+        politeness.record_fetch(urlsplit(validated).hostname,False,(time.monotonic()-started)*1000)
         try:partial.unlink()
         except OSError:pass
         raise
+    politeness.record_fetch(urlsplit(validated).hostname,True,(time.monotonic()-started)*1000,size)
     final=_unique_name(root,_safe_name(final_url))
     if final.resolve().parent!=root.resolve():
         try:partial.unlink()
@@ -215,7 +238,7 @@ def list_quarantine(root):
     manifest=root/'manifest.jsonl'
     if manifest.is_file():
         try:
-            for line in manifest.read_text(encoding='utf8').splitlines():
+            for line in manifest.read_bytes().decode('utf8', 'replace').splitlines():
                 try:
                     entry=json.loads(line)
                 except ValueError:

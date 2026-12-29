@@ -1476,6 +1476,224 @@
             Downloads land in .grove-quarantine/ — never executed or installed.
           </p>
           <pre id="dlListOut"></pre>
+          <div class="row">
+            <input
+              id="specPath"
+              type="text"
+              placeholder="OpenAPI spec path in workspace"
+            />
+            <button id="specRun" type="button">Catalog OpenAPI spec</button>
+          </div>
+          <textarea id="specText" rows="4" placeholder="...or paste OpenAPI JSON/YAML here"></textarea>
+          <p id="specStatus" role="status"></p>
+          <pre id="specOut"></pre>
+          <div class="row">
+            <input id="pdfName" type="text" placeholder="Document name (PDF)" />
+            <button id="pdfRun" type="button">Write PDF</button>
+          </div>
+          <textarea id="pdfText" rows="4" placeholder="Text for a generated PDF (lands in artifacts/, mode 0600)"></textarea>
+          <p id="pdfStatus" role="status"></p>
+          <div class="row">
+            <input id="chartName" type="text" placeholder="Chart name (SVG)" />
+            <button id="chartRun" type="button">Write SVG chart</button>
+          </div>
+          <textarea id="chartText" rows="3" placeholder='Chart JSON, e.g. {"type":"bar","title":"Sales","labels":["Q1","Q2"],"values":[3,7]}'></textarea>
+          <p id="chartStatus" role="status"></p>
+          <div class="row">
+            <input id="docxName" type="text" placeholder="Document name (DOCX)" />
+            <button id="docxRun" type="button">Write DOCX</button>
+          </div>
+          <textarea id="docxText" rows="4" placeholder="Text for a generated Word document (lands in artifacts/, mode 0600)"></textarea>
+          <p id="docxStatus" role="status"></p>
+          <div class="row">
+            <input id="xlsxName" type="text" placeholder="Spreadsheet name (XLSX)" />
+            <button id="xlsxRun" type="button">Write XLSX</button>
+          </div>
+          <textarea id="xlsxText" rows="3" placeholder='Rows as JSON, e.g. [["Name","Score"],["Ada",9.5]]'></textarea>
+          <p id="xlsxStatus" role="status"></p>
+          <div class="row">
+            <input id="epubName" type="text" placeholder="Book name (EPUB)" />
+            <button id="epubRun" type="button">Write EPUB</button>
+          </div>
+          <textarea id="epubText" rows="4" placeholder="Book text; lines starting with # become chapters (lands in artifacts/, mode 0600)"></textarea>
+          <p id="epubStatus" role="status"></p>
+          <div class="row">
+            <input id="pptxName" type="text" placeholder="Presentation name (PPTX)" />
+            <button id="pptxRun" type="button">Write PPTX</button>
+          </div>
+          <textarea id="pptxText" rows="3" placeholder='Slides as JSON, e.g. [{"title":"Plan","bullets":["Step 1","Step 2"]}]'></textarea>
+          <p id="pptxStatus" role="status"></p>
+          <div class="row">
+            <input id="odtName" type="text" placeholder="Document name (ODT)" />
+            <button id="odtRun" type="button">Write ODT</button>
+          </div>
+          <textarea id="odtText" rows="4" placeholder="Text for an ODT document; lines starting with # become headings (lands in artifacts/, mode 0600)"></textarea>
+          <p id="odtStatus" role="status"></p>
+          <div class="row">
+            <input id="notebookName" type="text" placeholder="Notebook name (IPYNB)" />
+            <button id="notebookRun" type="button">Write notebook</button>
+          </div>
+          <textarea id="notebookText" rows="3" placeholder='Cells as JSON, e.g. ["# Title", {"type":"code","source":"print(1)"}]'></textarea>
+          <p id="notebookStatus" role="status"></p>
+          <div class="row">
+            <input id="docName" type="text" placeholder="Docs name (MD from Python)" />
+            <button id="docRun" type="button">Document Python</button>
+          </div>
+          <textarea id="docText" rows="4" placeholder="Python source to document (lands in artifacts/, mode 0600)"></textarea>
+          <p id="docStatus" role="status"></p>
+          <div class="row">
+            <input id="mdName" type="text" placeholder="Page name (HTML from Markdown)" />
+            <button id="mdRun" type="button">Render Markdown</button>
+          </div>
+          <textarea id="mdText" rows="4" placeholder="Markdown text (bounded subset; markup is escaped)"></textarea>
+          <p id="mdStatus" role="status"></p>
+          <div class="row">
+            <input id="pngName" type="text" placeholder="Image name (PNG)" />
+            <button id="pngRun" type="button">Write PNG</button>
+          </div>
+          <textarea id="pngText" rows="3" placeholder='Image JSON, e.g. {"width":64,"height":64,"pattern":"checker","color":[74,111,165]}'></textarea>
+          <p id="pngStatus" role="status"></p>
+          <div class="row">
+            <input id="wavName" type="text" placeholder="Track name (WAV)" />
+            <button id="wavRun" type="button">Write WAV</button>
+          </div>
+          <textarea id="wavText" rows="3" placeholder='Notes as JSON, e.g. [{"freq":440,"duration":0.5},{"rest":true,"duration":0.25}]'></textarea>
+          <p id="wavStatus" role="status"></p>
+          <div class="row">
+            <input id="convertName" type="text" placeholder="Converted name" />
+            <select id="convertTarget" aria-label="Target format">
+              <option value="pdf">PDF</option>
+              <option value="docx">DOCX</option>
+              <option value="epub">EPUB</option>
+              <option value="odt">ODT</option>
+              <option value="html">HTML (Markdown)</option>
+              <option value="pptx">PPTX (JSON slides)</option>
+              <option value="xlsx">XLSX (JSON rows)</option>
+              <option value="png">PNG (JSON spec)</option>
+              <option value="wav">WAV (JSON notes)</option>
+              <option value="ipynb">Notebook (JSON cells)</option>
+              <option value="txt">Text</option>
+            </select>
+            <button id="convertRun" type="button">Convert</button>
+          </div>
+          <textarea id="convertText" rows="4" placeholder="Text to convert (JSON for slides/rows/image/notes/notebook targets)"></textarea>
+          <p id="convertStatus" role="status"></p>
+          <div class="row">
+            <input id="buildName" type="text" placeholder="Build file name" />
+            <select id="buildKind" aria-label="Build file kind">
+              <option value="pyproject">pyproject.toml</option>
+              <option value="makefile">Makefile</option>
+            </select>
+            <button id="buildRun" type="button">Write build file</button>
+          </div>
+          <textarea id="buildText" rows="3" placeholder='Spec as JSON, e.g. {"name":"my-tool","dependencies":["requests>=2.0"]}'></textarea>
+          <p id="buildStatus" role="status"></p>
+          <div class="row">
+            <input id="templateName" type="text" placeholder="Rendered name (TXT)" />
+            <button id="templateRun" type="button">Render template</button>
+          </div>
+          <textarea id="templateText" rows="3" placeholder="Template with {{placeholders}}"></textarea>
+          <textarea id="templateValues" rows="2" placeholder='Values as JSON object, e.g. {"name":"Ada","count":3}'></textarea>
+          <p id="templateStatus" role="status"></p>
+          <details class="advanced">
+            <summary>Gated: verification probes &amp; replication (acknowledgment required)</summary>
+            <p>
+              These owner-directed tools require the recorded REA safety
+              acknowledgment and hosted (public) targets only. Probes are
+              benign canary checks with mitigation reports; replica bundles
+              go only to hosts allowlisted via
+              <code>GROVE_REPLICATION_HOSTS</code> and never propagate
+              themselves.
+            </p>
+            <div class="row">
+              <input id="exploitName" type="text" placeholder="Probe name (PY)" />
+              <button id="exploitRun" type="button">Generate probe</button>
+            </div>
+            <textarea id="exploitText" rows="3" placeholder='Spec as JSON, e.g. {"target":"lab.example.com","vuln_class":"xss_reflected","path":"/search"}'></textarea>
+            <label><input id="exploitAuthorized" type="checkbox" />
+              I own this target or am authorized to test it</label>
+            <p id="exploitStatus" role="status"></p>
+            <div class="row">
+              <input id="replicaName" type="text" placeholder="Bundle name (ZIP)" />
+              <input id="replicaTarget" type="text" placeholder="Allowlisted target hostname" />
+              <button id="replicaRun" type="button">Prepare replica</button>
+            </div>
+            <label><input id="replicaConfirm" type="checkbox" />
+              I confirm installation of this bundle to the named host</label>
+            <p id="replicaStatus" role="status"></p>
+            <h4>Host / kernel / boot artifacts</h4>
+            <div class="row">
+              <input id="hostmodName" type="text" placeholder="Bundle name" />
+              <select id="hostmodKind" aria-label="Hostmod kind">
+                <option value="sysctl">sysctl</option>
+                <option value="systemd">systemd unit</option>
+                <option value="kernel_module">kernel module</option>
+                <option value="bootloader">bootloader (GRUB)</option>
+                <option value="vm">VM domain (libvirt)</option>
+              </select>
+              <button id="hostmodRun" type="button">Write hostmod</button>
+            </div>
+            <textarea id="hostmodText" rows="3" placeholder='Spec as JSON, e.g. {"settings":{"vm.swappiness":10}}'></textarea>
+            <label><input id="hostmodConfirm" type="checkbox" />
+              I confirm this installer-class change (where applicable)</label>
+            <p id="hostmodStatus" role="status"></p>
+            <h4>Persistence artifacts</h4>
+            <div class="row">
+              <input id="persistName" type="text" placeholder="Bundle name" />
+              <select id="persistKind" aria-label="Persistence kind">
+                <option value="cron">cron.d</option>
+                <option value="systemd">systemd service + timer</option>
+                <option value="autostart">XDG autostart</option>
+              </select>
+              <button id="persistRun" type="button">Write persistence</button>
+            </div>
+            <textarea id="persistText" rows="3" placeholder='Spec as JSON, e.g. {"name":"grove-backup","schedule":"15 3 * * *","command":"/usr/local/bin/backup"}'></textarea>
+            <label><input id="persistConfirm" type="checkbox" />
+              I confirm installing this persistence mechanism</label>
+            <p id="persistStatus" role="status"></p>
+            <h4>Credential vault</h4>
+            <p>Stored encrypted at rest; the passphrase is never saved. Nothing leaves this device except when you use a credential (e.g. mail below).</p>
+            <div class="row">
+              <select id="credOperation" aria-label="Credential operation">
+                <option value="set">Store</option>
+                <option value="get">Retrieve</option>
+                <option value="list">List</option>
+                <option value="delete">Delete</option>
+                <option value="rotate">Rotate passphrase</option>
+              </select>
+              <input id="credName" type="text" placeholder="Credential name" />
+              <input id="credSecret" type="password" placeholder="Secret value (store only)" />
+            </div>
+            <div class="row">
+              <input id="credPassphrase" type="password" placeholder="Vault passphrase" />
+              <input id="credNewPassphrase" type="password" placeholder="New passphrase (rotate only)" />
+              <input id="credTtl" type="number" min="0" placeholder="TTL days (optional)" />
+              <button id="credRun" type="button">Apply</button>
+            </div>
+            <p id="credStatus" role="status"></p>
+            <h4>Mail (SMTP / IMAP via vault)</h4>
+            <div class="row">
+              <select id="mailOperation" aria-label="Mail operation">
+                <option value="send">Send</option>
+                <option value="list">List headers</option>
+              </select>
+              <input id="mailHost" type="text" placeholder="Mail host" />
+              <input id="mailPort" type="number" placeholder="Port (587 send / 993 list)" />
+              <input id="mailUsername" type="text" placeholder="Username" />
+            </div>
+            <div class="row">
+              <input id="mailCredName" type="text" placeholder="Vault credential name" />
+              <input id="mailPassphrase" type="password" placeholder="Vault passphrase" />
+            </div>
+            <div class="row">
+              <input id="mailSender" type="text" placeholder="From address (send)" />
+              <input id="mailRecipients" type="text" placeholder="To addresses, comma separated (send)" />
+              <input id="mailSubject" type="text" placeholder="Subject (send)" />
+            </div>
+            <textarea id="mailBody" rows="3" placeholder="Message body (send)"></textarea>
+            <button id="mailRun" type="button">Run mail action</button>
+            <p id="mailStatus" role="status"></p>
+          </details>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

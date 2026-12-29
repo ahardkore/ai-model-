@@ -52,6 +52,15 @@ _REQUIRED = {
     'reaAcknowledge': ('acknowledge',),
     'reaMcpCall': ('tool',),
     'downloadQuarantine': ('url',),
+    'pdfWrite': ('name', 'text'),
+    'chartWrite': ('name', 'text'), 'docxWrite': ('name', 'text'),
+    'xlsxWrite': ('name', 'text'), 'epubWrite': ('name', 'text'),
+    'pptxWrite': ('name', 'text'), 'odtWrite': ('name', 'text'), 'notebookWrite': ('name', 'text'),
+    'docWrite': ('name', 'text'), 'mdWrite': ('name', 'text'), 'pngWrite': ('name', 'text'), 'wavWrite': ('name', 'text'),
+    'convertWrite': ('name', 'text', 'target'), 'buildWrite': ('name', 'text'), 'templateWrite': ('name', 'text'),
+    'exploitPoc': ('name', 'text'), 'replicaWrite': ('name', 'target'),
+    'hostModWrite': ('name', 'text', 'kind'), 'persistWrite': ('name', 'text', 'kind'),
+    'credential': ('operation',), 'mail': ('operation', 'host', 'credential_name', 'passphrase', 'username'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),
@@ -63,9 +72,10 @@ _STRINGS = frozenset({'url','research','current_revision','application','kind','
     'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
-    'provider','address','target','table','destination','other','command'})
+    'provider','address','target','table','destination','other','command','values',
+    'credential_name','secret','passphrase','new_passphrase','username','sender','subject','mailbox','recipients','host'})
 _INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
-    'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id'})
+    'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id', 'sample_rate', 'port', 'ttl_days', 'limit'})
 _BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh'})
 
 

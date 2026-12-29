@@ -21,7 +21,7 @@ import re
 import tarfile
 from pathlib import Path
 
-ENTRY_POINTS = ['research_runtime_setup','browser_worker','web_document_worker','application_cli','dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'autonomy_proposals', 'growth_benchmark', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'index_job_worker', 'analysis_job_worker', 'evaluation_job_worker', 'chat_model_worker', 'studio_train', 'gguf_worker', 'peripheral_process', 'grove_doctor', 'coverage_driver', 'fuzz_parsers', 'profile_driver', 'mutation_testing', 'msgpack_codec', 'proptest', 'astdiff', 'refactor', 'depcheck']
+ENTRY_POINTS = ['research_runtime_setup','browser_worker','web_document_worker','application_cli','dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'autonomy_proposals', 'growth_benchmark', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'index_job_worker', 'analysis_job_worker', 'evaluation_job_worker', 'chat_model_worker', 'studio_train', 'gguf_worker', 'peripheral_process', 'grove_doctor', 'grove_handover', 'coverage_driver', 'fuzz_parsers', 'profile_driver', 'mutation_testing', 'msgpack_codec', 'proptest', 'astdiff', 'refactor', 'depcheck']
 BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
 STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improvement.json', 'requirements.txt', 'README.md',
           'countries.json', 'evaluation.jsonl', 'example.txt', 'conversations.jsonl', 'cluster.example.json',
@@ -32,8 +32,8 @@ STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improve
           # Windows installer downloads for embedded chat without Ollama).
           'releases/v0.9/qwen.json']
 # packs08 reads packs/catalog.json; fetch11 (imported by teacher11) reads releases/v0.11/coder.json.
-# geo32 reads releases/v0.32/atlas.json; web/ and docs/ are shipped as trees.
-STATIC_TREES = ['packs', 'releases/v0.11', 'releases/v0.32', 'web', 'docs']
+# geo32 reads releases/v0.32/atlas.json; web/, docs/ and wiki/ are shipped as trees.
+STATIC_TREES = ['packs', 'releases/v0.11', 'releases/v0.32', 'web', 'docs', 'wiki']
 EXCLUDE_DIRS = {'experiments', 'releases', 'models', 'data', 'voice-venv', '__pycache__'}
 
 

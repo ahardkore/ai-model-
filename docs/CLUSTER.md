@@ -231,6 +231,50 @@ other single copy. Existing installs keep their databases beside the program
 (`assistant.db`, `knowledge.db`, `packs.db`, and the cluster ledger under
 `grove-data/improvement`); new installs put them in the data folder.
 
+## Moving Grove to another machine
+
+Grove does not migrate while it is running — a live dashboard holds open
+SQLite databases, listeners and in-flight jobs, and copying state from
+underneath it risks corruption. The supported move is a short **cold
+handover**, made simple by the data folder: stop, bundle, verify, restore,
+start.
+
+On the old main machine (dashboard stopped):
+
+```sh
+python grove_handover.py export ../grove-handover-bundle
+```
+
+The bundle holds the program configuration files
+(`settings.json`, `improvement.json`, `commands.json`, `cluster.json`)
+and a copy of the whole data folder, every file checksummed in
+`manifest.json`. Secret values in the settings `environment` section
+(`GROVE_PREVIEW_TOKEN`, `GROVE_BRAVE_SEARCH_KEY`) are redacted in the
+bundle — re-enter them after the move; the bundle is safe to carry on a
+USB drive. Transient lock files and rollback snapshots are skipped.
+
+On the new machine: install Grove, copy the bundle across, check it,
+install it, then start:
+
+```sh
+python grove_handover.py verify ../grove-handover-bundle
+python grove_handover.py restore ../grove-handover-bundle
+python dashboard.py
+```
+
+Restore refuses a non-empty target data folder or a bundle that fails
+verification unless `--force` is passed, keeps any replaced configuration
+as `<name>.pre-handover`, and clears the main-machine designation so the
+new machine is main. Afterwards, enroll the old machine as a worker if it
+stays in the cluster.
+
+This is also the growth path in reverse: add machines by enrollment,
+designate a new main, and move state with a handover when the old main
+retires or fails. What Grove deliberately does **not** do is move or
+enroll itself automatically — enrollment crosses a trust boundary (a
+machine holding a cluster token can run models and jobs), so it always
+needs an operator's explicit action.
+
 ## Pause, inspect, and limits
 
 Coordinator Pause stops **new dispatch at checkpoints**, not an already-running

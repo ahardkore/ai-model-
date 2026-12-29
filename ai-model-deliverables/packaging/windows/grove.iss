@@ -44,6 +44,7 @@ Name: "{group}\Grove"; Filename: "{app}\Grove.cmd"; WorkingDir: "{app}"
 ; Same app, conservative defaults: one inference thread, idle model release and
 ; no background autonomy jobs. See docs/LOW_POWER.md.
 Name: "{group}\Grove (low power)"; Filename: "{app}\Grove (low power).cmd"; WorkingDir: "{app}"
+Name: "{group}\Grove app"; Filename: "{app}\Grove app.cmd"; WorkingDir: "{app}"
 Name: "{group}\Grove doctor"; Filename: "{app}\Grove doctor.cmd"; WorkingDir: "{app}"
 Name: "{group}\Uninstall Grove"; Filename: "{uninstallexe}"
 

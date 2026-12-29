@@ -51,6 +51,15 @@ set GROVE_PROFILE=laptop
 `Grove.cmd` calls that file before starting, so the normal shortcut also picks
 the setting up and upgrades keep it. To undo it, delete the line or the file.
 
+The same file can also select the dedicated app window: add `set GROVE_APP=1`
+and every launcher opens the dashboard in its own Edge/Chrome app window
+(clean Grove-only profile — no tabs, address bar, or extensions) instead of
+the default browser. The installer adds a **Grove app** shortcut that does
+this for one launch; with neither Edge nor Chrome installed it falls back to
+the default browser. The window choice changes only the shell: the Python
+server, its models, and the dashboard page are the same either way, so pair
+it with this profile when the machine itself is the bottleneck.
+
 **macOS/Linux, by hand:**
 
 ```sh

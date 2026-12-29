@@ -147,6 +147,14 @@ adjustment previously did nothing. See [docs/LOW_POWER.md](docs/LOW_POWER.md) fo
 every value, how to override it and what to try next; these are responsiveness
 defaults, not speed guarantees and not a different decoding result.
 
+On Windows the installer also adds a **Grove app** shortcut that opens the
+dashboard in its own app window (Edge/Chrome `--app` mode with a clean
+Grove-only profile — no tabs, address bar, or extensions) instead of the
+default browser. `GROVE_APP=1` in `grove-local.cmd` makes every launcher
+behave that way; with neither Edge nor Chrome installed it falls back to the
+default browser. The shell changes, not the load profile — pair it with the
+low-power shortcut above when the machine itself is the bottleneck.
+
 When every request slot is busy, the dashboard now answers `503` with
 `Retry-After` instead of dropping the connection, so a saturated machine shows a
 retryable error rather than a failed page load. RAM reporting also works on

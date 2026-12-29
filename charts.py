@@ -1,10 +1,10 @@
-"""Dependency-free SVG chart generation (foundation audit #110).
+"""Dependency-free SVG chart generation (foundation audit #110/#116).
 
-``build_svg`` renders a bar, line, or scatter chart from a plain spec dict
-into a deterministic standalone SVG string; ``write_svg`` writes it mode
-0600. No plotting library, no browser, no network. Charts are data, never
-executed. Specs are bounded: at most 512 points, short labels, finite
-numbers only.
+``build_svg`` renders a bar, line, scatter, histogram, or box chart from a
+plain spec dict into a deterministic standalone SVG string; ``write_svg``
+writes it mode 0600. No plotting library, no browser, no network. Charts
+are data, never executed. Specs are bounded: at most 512 points, short
+labels, finite numbers only.
 """
 import hashlib
 import math
@@ -65,8 +65,8 @@ def _checked(spec):
     if not isinstance(spec,dict):
         raise ValueError('Chart spec must be an object.')
     kind=spec.get('type')
-    if kind not in ('bar','line','scatter'):
-        raise ValueError("Chart type must be 'bar', 'line', or 'scatter'.")
+    if kind not in ('bar','line','scatter','histogram','box'):
+        raise ValueError("Chart type must be 'bar', 'line', 'scatter', 'histogram', or 'box'.")
     title=str(spec.get('title') or 'Chart')[:MAX_TITLE_CHARS]
     labels=spec.get('labels')
     if labels is not None:
@@ -82,19 +82,29 @@ def _checked(spec):
             if not isinstance(point,(list,tuple)) or len(point)!=2:
                 raise ValueError('Each scatter point must be [x, y].')
             pairs.append((_num(point[0]),_num(point[1])))
-        return kind,title,labels,pairs
+        return kind,title,labels,pairs,{}
     values=spec.get('values')
     if not isinstance(values,list) or not values or len(values)>MAX_POINTS:
-        raise ValueError('Bar/line charts need 1 to 512 values.')
+        raise ValueError('Bar/line/histogram/box charts need 1 to 512 values.')
     numbers=[_num(value) for value in values]
+    if kind in ('histogram','box'):
+        if labels is not None:
+            raise ValueError('Histogram/box charts do not take labels.')
+        options={}
+        if kind=='histogram':
+            bins=spec.get('bins',10)
+            if isinstance(bins,bool) or not isinstance(bins,int) or not 1<=bins<=50:
+                raise ValueError('Histogram bins must be an integer between 1 and 50.')
+            options['bins']=bins
+        return kind,title,None,numbers,options
     if labels is not None and len(labels)!=len(numbers):
         raise ValueError('Labels must match the number of values.')
-    return kind,title,labels,numbers
+    return kind,title,labels,numbers,{}
 
 
 def build_svg(spec):
     """Render a chart spec dict to a deterministic SVG string."""
-    kind,title,labels,data=_checked(spec)
+    kind,title,labels,data,options=_checked(spec)
     plot_w=_WIDTH-_LEFT-_RIGHT
     plot_h=_HEIGHT-_TOP-_BOTTOM
     top=_TOP
@@ -105,13 +115,28 @@ def build_svg(spec):
     else:
         xs=list(range(len(data)))
         ys=list(data)
-    y_lo=min(0.0,min(ys)) if kind=='bar' else min(ys)
-    y_hi=max(0.0,max(ys)) if kind=='bar' else max(ys)
+    if kind=='histogram':
+        bins=options['bins']
+        lo_v,hi_v=min(data),max(data)
+        if lo_v==hi_v:
+            lo_v-=0.5
+            hi_v+=0.5
+        width=(hi_v-lo_v)/bins
+        counts=[0]*bins
+        for value in data:
+            counts[min(int((value-lo_v)/width),bins-1)]+=1
+        labels=[_tick(lo_v+width*i) for i in range(bins)]
+        data=counts
+        xs=list(range(bins))
+        ys=list(counts)
+    barlike=kind in ('bar','histogram')
+    y_lo=min(0.0,min(ys)) if barlike else min(ys)
+    y_hi=max(0.0,max(ys)) if barlike else max(ys)
     if y_lo==y_hi:
         y_lo-=1.0
         y_hi+=1.0
     pad=(y_hi-y_lo)*0.05
-    if kind!='bar':
+    if not barlike:
         y_lo-=pad
         y_hi+=pad
     x_lo,x_hi=min(xs),max(xs)
@@ -143,7 +168,7 @@ def build_svg(spec):
         out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#dddddd" stroke-width="1"/>' % (_coord(_LEFT),_coord(y),_coord(_LEFT+plot_w),_coord(y)))
         out.append('<text x="%s" y="%s" font-family="sans-serif" font-size="10" fill="#444444" text-anchor="end">%s</text>' % (_coord(_LEFT-6),_coord(y+3),_escape(_tick(tick))))
     out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#333333" stroke-width="1"/>' % (_coord(_LEFT),_coord(bottom),_coord(_LEFT+plot_w),_coord(bottom)))
-    if kind=='bar':
+    if barlike:
         slot=plot_w/len(data)
         width=max(1.0,slot*0.7)
         zero=ypix(0.0)
@@ -160,6 +185,32 @@ def build_svg(spec):
         out.append('<polyline fill="none" stroke="%s" stroke-width="2" points="%s"/>' % (_LINE_COLOR,points))
         for i,value in enumerate(data):
             out.append('<circle cx="%s" cy="%s" r="2.5" fill="%s"/>' % (_coord(xpix(i)),_coord(ypix(value)),_LINE_COLOR))
+    elif kind=='box':
+        ordered=sorted(data)
+        def pct(p):
+            if len(ordered)==1:
+                return ordered[0]
+            rank=p*(len(ordered)-1)
+            lo=int(rank)
+            hi=min(lo+1,len(ordered)-1)
+            frac=rank-lo
+            return ordered[lo]*(1-frac)+ordered[hi]*frac
+        q1,med,q3=pct(0.25),pct(0.5),pct(0.75)
+        iqr=q3-q1
+        flo,fhi=q1-1.5*iqr,q3+1.5*iqr
+        inside=[v for v in ordered if flo<=v<=fhi]
+        outliers=[v for v in ordered if v<flo or v>fhi]
+        cx=_LEFT+plot_w/2
+        bw=plot_w*0.3
+        yq1,ymed,yq3=ypix(q1),ypix(med),ypix(q3)
+        y_lo_w,y_hi_w=ypix(inside[-1]),ypix(inside[0])
+        out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="1.5"/>' % (_coord(cx),_coord(y_hi_w),_coord(cx),_coord(y_lo_w),_LINE_COLOR))
+        out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="1.5"/>' % (_coord(cx-bw/4),_coord(y_hi_w),_coord(cx+bw/4),_coord(y_hi_w),_LINE_COLOR))
+        out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="1.5"/>' % (_coord(cx-bw/4),_coord(y_lo_w),_coord(cx+bw/4),_coord(y_lo_w),_LINE_COLOR))
+        out.append('<rect class="box" x="%s" y="%s" width="%s" height="%s" fill="none" stroke="%s" stroke-width="2"/>' % (_coord(cx-bw/2),_coord(min(yq1,yq3)),_coord(bw),_coord(max(1.0,abs(yq3-yq1))),_LINE_COLOR))
+        out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#333333" stroke-width="2"/>' % (_coord(cx-bw/2),_coord(ymed),_coord(cx+bw/2),_coord(ymed)))
+        for value in outliers:
+            out.append('<circle class="outlier" cx="%s" cy="%s" r="3" fill="%s"/>' % (_coord(cx),_coord(ypix(value)),_SCATTER_COLOR))
     else:
         for x,y in data:
             out.append('<circle cx="%s" cy="%s" r="3" fill="%s"/>' % (_coord(xpix(x)),_coord(ypix(y)),_SCATTER_COLOR))

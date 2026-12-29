@@ -55,6 +55,7 @@ _REQUIRED = {
     'pdfWrite': ('name', 'text'),
     'chartWrite': ('name', 'text'), 'docxWrite': ('name', 'text'),
     'xlsxWrite': ('name', 'text'), 'epubWrite': ('name', 'text'),
+    'pptxWrite': ('name', 'text'), 'odtWrite': ('name', 'text'), 'notebookWrite': ('name', 'text'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),

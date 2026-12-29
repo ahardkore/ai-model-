@@ -1517,6 +1517,24 @@
           </div>
           <textarea id="epubText" rows="4" placeholder="Book text; lines starting with # become chapters (lands in artifacts/, mode 0600)"></textarea>
           <p id="epubStatus" role="status"></p>
+          <div class="row">
+            <input id="pptxName" type="text" placeholder="Presentation name (PPTX)" />
+            <button id="pptxRun" type="button">Write PPTX</button>
+          </div>
+          <textarea id="pptxText" rows="3" placeholder='Slides as JSON, e.g. [{"title":"Plan","bullets":["Step 1","Step 2"]}]'></textarea>
+          <p id="pptxStatus" role="status"></p>
+          <div class="row">
+            <input id="odtName" type="text" placeholder="Document name (ODT)" />
+            <button id="odtRun" type="button">Write ODT</button>
+          </div>
+          <textarea id="odtText" rows="4" placeholder="Text for an ODT document; lines starting with # become headings (lands in artifacts/, mode 0600)"></textarea>
+          <p id="odtStatus" role="status"></p>
+          <div class="row">
+            <input id="notebookName" type="text" placeholder="Notebook name (IPYNB)" />
+            <button id="notebookRun" type="button">Write notebook</button>
+          </div>
+          <textarea id="notebookText" rows="3" placeholder='Cells as JSON, e.g. ["# Title", {"type":"code","source":"print(1)"}]'></textarea>
+          <p id="notebookStatus" role="status"></p>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

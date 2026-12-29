@@ -23,8 +23,11 @@ import charts
 import docxgen
 import epubgen
 import msgpack_codec
+import nbgen
+import odtgen
 import openapi_tools
 import pdfgen
+import pptxgen
 import quarantine_download
 import xlsxgen
 
@@ -252,6 +255,74 @@ def _fuzz_msgpack(rng, iteration):
     return repr(case)
 
 
+def _fuzz_pptx(rng, iteration):
+    base = [{'title': 'Plan & <Goals>', 'bullets': ['Step <one>', 'Step & two']},
+            {'title': 'Second', 'bullets': []}, 'Title only']
+    slides = _mutate_obj(rng, base)
+    case = repr(slides)[:300]
+    try:
+        data = pptxgen.build_pptx(slides)
+    except ValueError:
+        return case
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+        _check(archive.testzip() is None, case, 'pptx zip corrupt')
+        slide_parts = [n for n in archive.namelist()
+                       if n.startswith('ppt/slides/slide') and n.endswith('.xml')]
+        _check(len(slide_parts) == len(slides), case, 'pptx slide count mismatch')
+        for name in archive.namelist():
+            ET.fromstring(archive.read(name))
+    except (zipfile.BadZipFile, ET.ParseError) as exc:
+        raise _Failure('pptx output invalid: %s :: case=%s' % (exc, case))
+    return case
+
+
+def _fuzz_odt(rng, iteration):
+    text = _mutate_text(rng, 'Intro & <stuff>.\n\n# Heading\nBody text.\n\n## Sub\nEnd.')
+    title = _mutate_text(rng, 'Title')
+    case = (text, title)
+    try:
+        data = odtgen.build_odt(text, title)
+    except ValueError:
+        return repr(case)
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+        names = archive.namelist()
+        _check(names[0] == 'mimetype'
+               and archive.read('mimetype') == b'application/vnd.oasis.opendocument.text',
+               case, 'odt mimetype wrong')
+        _check(archive.testzip() is None, case, 'odt zip corrupt')
+        for name in names[1:]:
+            ET.fromstring(archive.read(name))
+    except (zipfile.BadZipFile, ET.ParseError) as exc:
+        raise _Failure('odt output invalid: %s :: case=%.300r' % (exc, case))
+    return repr(case)
+
+
+def _fuzz_notebook(rng, iteration):
+    base = ['# Title', {'type': 'code', 'source': 'print(1)'},
+            {'type': 'markdown', 'source': 'notes & <stuff>'}]
+    cells = _mutate_obj(rng, base)
+    case = repr(cells)[:300]
+    try:
+        text = nbgen.build_notebook(cells)
+    except ValueError:
+        return case
+    try:
+        notebook = json.loads(text)
+    except ValueError as exc:
+        raise _Failure('notebook output is not JSON: %s :: case=%s' % (exc, case))
+    _check(notebook.get('nbformat') == 4 and isinstance(notebook.get('cells'), list),
+           case, 'notebook structure wrong')
+    _check(len(notebook['cells']) == len(cells), case, 'notebook cell count mismatch')
+    for cell in notebook['cells']:
+        _check(cell.get('cell_type') in ('markdown', 'code'), case, 'bad cell type')
+        if cell.get('cell_type') == 'code':
+            _check(cell.get('outputs') == [] and cell.get('execution_count') is None,
+                   case, 'code cell fabricates outputs')
+    return case
+
+
 def _rand_payload(rng):
     base = {'seq': 1, 'note': 'ok', 'detail': {'x': [1, 2]}}
     payload = _mutate_obj(rng, base, depth=2)
@@ -335,6 +406,9 @@ _TARGETS = (
     ('xlsx', _fuzz_xlsx),
     ('epub', _fuzz_epub),
     ('msgpack', _fuzz_msgpack),
+    ('pptx', _fuzz_pptx),
+    ('odt', _fuzz_odt),
+    ('notebook', _fuzz_notebook),
 )
 
 

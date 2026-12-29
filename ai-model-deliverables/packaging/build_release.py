@@ -21,7 +21,7 @@ import re
 import tarfile
 from pathlib import Path
 
-ENTRY_POINTS = ['research_runtime_setup','browser_worker','web_document_worker','application_cli','dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'autonomy_proposals', 'growth_benchmark', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'index_job_worker', 'analysis_job_worker', 'evaluation_job_worker', 'chat_model_worker', 'studio_train', 'gguf_worker', 'peripheral_process', 'grove_doctor', 'coverage_driver', 'fuzz_parsers', 'profile_driver', 'mutation_testing', 'msgpack_codec']
+ENTRY_POINTS = ['research_runtime_setup','browser_worker','web_document_worker','application_cli','dashboard', 'voice_service', 'grove_update', 'autonomy_admin', 'autonomy_proposals', 'growth_benchmark', 'cluster_worker', 'cluster_setup', 'daily_improvement', 'book_job_worker', 'training_data_worker', 'index_job_worker', 'analysis_job_worker', 'evaluation_job_worker', 'chat_model_worker', 'studio_train', 'gguf_worker', 'peripheral_process', 'grove_doctor', 'coverage_driver', 'fuzz_parsers', 'profile_driver', 'mutation_testing', 'msgpack_codec', 'proptest']
 BENCH = Path('experiments/ai-model-patch/bench')  # the dashboard puts this folder on sys.path (settings key 'bench')
 STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improvement.json', 'requirements.txt', 'README.md',
           'countries.json', 'evaluation.jsonl', 'example.txt', 'conversations.jsonl', 'cluster.example.json',

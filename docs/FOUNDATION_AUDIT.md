@@ -91,6 +91,19 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 - **#45/#183 lint warnings** — `code_lint` now also reports unused imports
   and insecure call patterns as warnings (never gating by themselves).
 
+## Tranche 7 (formats completed, property checking, plotting)
+
+- **#102 PPTX + ODT** — `pptxgen.py` (PresentationML with master/layout/theme,
+  title+bullet slides) and `odtgen.py` (ODF text, `#` headings), wired as
+  `pptxWrite`/`odtWrite`. With DOCX/XLSX the office-format family is complete
+  at the minimal-text level.
+- **#28 property-based checking** — `proptest.py`: seeded strategies with
+  greedy counterexample shrinking (ints, bools, texts, lists, sampled);
+  exceptions fail the property. Library for test suites, like the fuzzer.
+- **#109 notebook export** — `nbgen.py` deterministic nbformat-4 writer
+  (`notebookWrite`); code cells carry no fabricated outputs.
+- **#116 plotting** — histogram + box chart types in `charts.py`.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -127,7 +140,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 |---|---|---|---|
 | 26 | Full AST parsing/transformation (major langs) | Partial | Python AST deep; other languages via REA only |
 | 27 | Static analysis & type systems | Partial | Safety symbol scan, `code_inspection`, REA; no type-checker integration |
-| 28 | Automated testing (unit/property/fuzz) | Partial→strengthened (Tranche 3) | 1,000+ unit tests plus seeded property/fuzz invariants (`fuzz_parsers.py`, run in `tests/test_fuzz_parsers.py`); full property-based framework still absent |
+| 28 | Automated testing (unit/property/fuzz) | Present-scope (Tranche 7) | 1,000+ unit tests, seeded mutation fuzzing (`fuzz_parsers.py`), and property-based checking with shrinking (`proptest.py`: seeded strategies for ints/bools/texts/lists/sampled values, exceptions count as failures, deterministic counterexamples) |
 | 29 | CI / build orchestration | Present | GitHub Actions: tests (x86+arm), browser, installer builds |
 | 30 | Dependency resolution & package mgmt | Partial | `project_dependencies` inventory; `requirements-dev` in CI; no resolver engine |
 | 31 | Code synthesis from specs/examples | Present | Drafting model + 103 coding skills + application scaffolding |
@@ -216,21 +229,21 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | # | Capability | Status | Evidence / gap |
 |---|---|---|---|
 | 101 | PDF generation & manipulation | **Partial→Present(basic) (Tranche 1)** | Writing: `pdfgen.py` (text-only, xref-valid), wired as the `pdfWrite` dashboard action into `artifacts/`. Reading/manipulation: `web_documents` extraction, `books` import |
-| 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Partial (Tranche 6) | Import side in books pipeline; DOCX writing via `docxgen.py` (Tranche 2) and XLSX writing via `xlsxgen.py` minimal SpreadsheetML (cells str/int/finite-float/bool/null, caps 5000×64), both wired as dashboard actions. PPTX/ODF generation still absent |
+| 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Present-scope (Tranche 7) | Import side in books pipeline; writing for all four: DOCX (`docxgen.py`), XLSX (`xlsxgen.py`), PPTX (`pptxgen.py` minimal PresentationML: master/layout/theme + title/bullet slides), ODT (`odtgen.py` minimal ODF text), each wired as a dashboard action into `artifacts/` (mode 0600). Rich formatting/charts/images out of scope |
 | 103 | Markdown / AsciiDoc / reStructuredText | Partial | Writing workspace documents; no full pipeline |
 | 104 | LaTeX / typography engines | Missing | Browser CSS layout only |
 | 105 | Vector graphics & SVG generation | Partial | Hand-rolled SVG in dashboard/charts; no graphics library |
 | 106 | Raster image processing & generation | Partial | Book-scan pipeline (OpenCV/RapidOCR optional); no image generation |
 | 107 | Video/audio encoding, decoding, synthesis | Partial | Built-in TTS voices (`listen`); no ffmpeg pipeline |
 | 108 | 3D model & scene formats | Missing | — |
-| 109 | Interactive notebook & report generation | Partial | Writing workspace reports; no Jupyter nbformat |
+| 109 | Interactive notebook & report generation | Partial (Tranche 7) | Writing workspace reports; notebook export via `nbgen.py` (deterministic nbformat-4 JSON, markdown/code cells, no fabricated outputs), wired as `notebookWrite`. Grove never executes notebooks |
 | 110 | Charting & data visualization | **Present (Tranche 2)** | `charts.py`: dependency-free deterministic SVG bar/line/scatter charts, wired as the `chartWrite` dashboard action into `artifacts/` |
 | 111 | Font & layout engines | Partial | Browser/CSS does layout; no font engine |
 | 112 | OCR & document understanding | Present | `scan_book` + RapidOCR (optional dep, honest fallback message) |
 | 113 | Form filling & structured extraction | Partial | Research/books structured extraction |
 | 114 | EPUB / e-book packaging | Partial (Tranche 6) | EPUB import supported; export via `epubgen.py` minimal EPUB3 (stored-first mimetype, container/OPF/nav, one XHTML chapter per `# Heading`, caps 1M chars/200 chapters), wired as `epubWrite` |
 | 115 | CAD / technical drawing generation | Missing | — |
-| 116 | Scientific plotting & notebook export | Partial | Stem/electronics text results; plotting absent (see #110) |
+| 116 | Scientific plotting & notebook export | Partial (Tranche 7) | Histogram and box-plot chart types added to `charts.py` (binned counts from values; quartile box with 1.5·IQR whiskers and outlier markers) alongside bar/line/scatter; notebook export via `nbgen.py` (#109) |
 | 117 | Accessibility & semantic markup | Partial | ARIA labeling on dashboard controls; no systematic a11y tooling |
 | 118 | Print / PDF/A archival standards | Missing | Basic PDF only (Tranche 1); PDF/A absent |
 | 119 | Multi-format conversion pipelines | Partial | Books import (txt/EPUB/text-PDF → text); quarantine downloads |
@@ -340,12 +353,13 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 
 1. **Tranche 1 (done)** — #87 OpenAPI, #101 PDF writing, #131 hash-chained provenance.
 2. **Artifact generation (done)** — #110 SVG charts (`charts.py`), #102 minimal
-   DOCX (`docxgen.py`) and XLSX (`xlsxgen.py`) writing, #114 EPUB export
-   (`epubgen.py`), all wired as dashboard actions. Remaining in this
-   family: PPTX/ODF generation (#102), scientific plotting exports (#116).
+   DOCX (`docxgen.py`), XLSX (`xlsxgen.py`), PPTX (`pptxgen.py`) and ODT
+   (`odtgen.py`) writing, #114 EPUB export (`epubgen.py`), all wired as
+   dashboard actions. Remaining in this family: rich formatting, embedded
+   charts/images in office documents.
 3. **Developer rigor (done)** — #45 lint gate + warnings, #44 trace coverage +
-   mutation testing, #28/#174 seeded fuzzing, #24 runner profiling, all landed.
-   Remaining: property-based framework (#28), lint auto-fix (#45).
+   mutation testing, #28 seeded fuzzing + property checking with shrinking,
+   #24 runner profiling, all landed. Remaining: lint auto-fix (#45).
 4. **Runtime conveniences (done)** — #82 SSE push, #89 politeness/backoff, #98
    fetch telemetry in `/status`, all landed.
 5. **Learning experiments (done; #167 deferred)** — #166 landed as bounded,
@@ -353,7 +367,10 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
    sensitivity audit. #167 deferred until a knob with expensive fitness exists.
 6. **Tranche 6 (done)** — #102 XLSX, #114 EPUB, #7 MessagePack codec, #44 mutation
    testing, #24 runner profiling, #45/#183 lint warnings.
-7. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
+7. **Tranche 7 (done)** — #102 PPTX+ODT (office family complete at minimal-text
+   level), #28 property-based checking with shrinking, #109 notebook export,
+   #116 histogram/box charts. Fuzzer now covers 12 targets.
+8. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
    #73 persistence creation, #93/#100 credential handling, #175 exploit generation,
    #191 self-replication: remain absent or owner-manual by policy. Revisit only with
    explicit owner direction.

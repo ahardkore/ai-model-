@@ -697,6 +697,45 @@ $("epubRun").onclick = async () => {
     $("epubStatus").textContent = e.message;
   }
 };
+for (const [prefix, action, label, field] of [
+  ["pptx", "pptxWrite", "slides", "slides"],
+  ["notebook", "notebookWrite", "cells", "cells"],
+]) {
+  $(prefix + "Run").onclick = async () => {
+    const name = $(prefix + "Name").value.trim();
+    const text = $(prefix + "Text").value.trim();
+    if (!name || !text) {
+      $(prefix + "Status").textContent = "Give it a name and JSON first.";
+      return;
+    }
+    $(prefix + "Status").textContent = "Writing ...";
+    try {
+      const d = await apiRequest(action, { name, text });
+      $(prefix + "Status").textContent =
+        "Wrote " + d.path + " (" + d.size + " bytes, " + d[field] +
+        " " + label + ", sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+    } catch (e) {
+      $(prefix + "Status").textContent = e.message;
+    }
+  };
+}
+$("odtRun").onclick = async () => {
+  const name = $("odtName").value.trim();
+  const text = $("odtText").value;
+  if (!name || !text.trim()) {
+    $("odtStatus").textContent = "Give the document a name and some text first.";
+    return;
+  }
+  $("odtStatus").textContent = "Writing ODT ...";
+  try {
+    const d = await apiRequest("odtWrite", { name, text });
+    $("odtStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("odtStatus").textContent = e.message;
+  }
+};
 $("reaAckRevoke").onclick = async () => {
   try {
     await apiRequest("reaRevokeAck");

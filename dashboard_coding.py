@@ -11,7 +11,7 @@ CODING_ACTIONS = frozenset({
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
-    'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite',
+    'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite', 'pptxWrite', 'odtWrite', 'notebookWrite',
 })
 
 
@@ -259,6 +259,43 @@ def handle_coding(req, *, code_workspace, bot, preview):
         title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
         author = req.get('author') if isinstance(req.get('author'), str) and req['author'].strip() else 'Grove'
         record = epubgen.write_epub(_artifact_target(code_workspace, req, '.epub'), req.get('text') or '', title, author)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'pptxWrite':
+        # Owner-invoked presentation into artifacts/ (mode 0600, data
+        # only — never executed). The slides are JSON in `text`: a list
+        # of {"title": ..., "bullets": [...]} objects (or title strings).
+        # See pptxgen.
+        import json
+        import pptxgen
+        try:
+            slides = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Slides must be JSON text.') from exc
+        record = pptxgen.write_pptx(_artifact_target(code_workspace, req, '.pptx'), slides)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'odtWrite':
+        # Owner-invoked ODF text document into artifacts/ (mode 0600,
+        # data only — never executed). Lines starting with "# " become
+        # headings. See odtgen.
+        import odtgen
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        record = odtgen.write_odt(_artifact_target(code_workspace, req, '.odt'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'notebookWrite':
+        # Owner-invoked Jupyter notebook into artifacts/ (mode 0600,
+        # data only — never executed by Grove). The cells are JSON in
+        # `text`: a list of {"type": "markdown"|"code", "source": ...}
+        # objects (or bare markdown strings). See nbgen.
+        import json
+        import nbgen
+        try:
+            cells = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Notebook cells must be JSON text.') from exc
+        record = nbgen.write_notebook(_artifact_target(code_workspace, req, '.ipynb'), cells)
         record['path'] = 'artifacts/' + record['name']
         return record
     if action == 'codeRea':

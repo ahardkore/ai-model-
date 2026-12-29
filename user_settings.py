@@ -16,7 +16,9 @@ from the same settings menu ("JSON config files"):
   ``environment`` section holds the App settings that used to be launch
   environment variables (``ENVIRONMENT_SETTINGS`` below), validated by
   ``validate_environment`` and applied to the running process by
-  ``apply_environment`` at startup and on save;
+  ``apply_environment`` at startup and on save; ``data_root`` in the
+    same file chooses where generated state lives (see
+    ``data_root_path``);
 - ``improvement.json`` — the autonomous-development plan (model, tasks,
   planner switches, budgets), validated by the canonical
   ``daily_improvement.validate_plan``;
@@ -57,7 +59,8 @@ FILES = {
 
 # settings.json keys whose values are filesystem paths (or null).
 _PATH_KEYS = ('index', 'studio_index', 'packs_db', 'cluster_inventory',
-              'cluster_state', 'chat_runtime_root', 'chat_routing_root', 'bench')
+              'cluster_state', 'chat_runtime_root', 'chat_routing_root', 'bench',
+              'data_root')
 
 _SEARCH_PROVIDERS = ('', 'builtin', 'duckduckgo', 'brave', 'searxng')
 
@@ -348,6 +351,29 @@ def apply_environment(saved=None):
         else:
             os.environ[key] = snapshot[key]
     return clean, None
+
+
+def data_root_path(root):
+    """The configured Grove data folder for app directory ``root``.
+
+    Precedence: ``data_root`` in settings.json, then the GROVE_DATA_ROOT
+    launch variable, then ``<root>/grove-data``. Relative values resolve
+    beside the program. This is where generated state lives (documents
+    index, applications, job folders, improvement state); it may point
+    at a mounted storage drive on another machine.
+    """
+    raw = None
+    try:
+        data, _revision = _read(root, 'settings')
+        raw = data.get('data_root')
+    except (OSError, ValueError):
+        raw = None
+    if not (isinstance(raw, str) and raw.strip()):
+        raw = os.environ.get('GROVE_DATA_ROOT', '')
+    if isinstance(raw, str) and raw.strip():
+        path = Path(os.path.expandvars(raw.strip()))
+        return path if path.is_absolute() else Path(root) / path
+    return Path(root) / 'grove-data'
 
 
 def _validate_commands(data):

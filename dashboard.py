@@ -61,6 +61,36 @@ upload_slots = threading.BoundedSemaphore(2)
 LOOPBACK_HOSTS = frozenset({'localhost:8080', '127.0.0.1:8080', '[::1]:8080'})
 
 
+
+def resolve_data_root(cfg):
+    """Where generated state lives: settings.json data_root wins, then
+    GROVE_DATA_ROOT, then ./grove-data (the historical cwd-relative
+    default). Configured relative values resolve beside the program, so
+    a mounted storage drive is normally named by absolute path."""
+    home = Path(__file__).resolve().parent
+    raw = cfg.get('data_root') if isinstance(cfg, dict) else None
+    if not (isinstance(raw, str) and raw.strip()):
+        raw = os.environ.get('GROVE_DATA_ROOT', '')
+    if isinstance(raw, str) and raw.strip():
+        path = Path(os.path.expandvars(raw.strip()))
+        return path if path.is_absolute() else home / path
+    return Path('grove-data')
+
+
+def assistant_db_path(root_dir):
+    """Chat-history database location.
+
+    New installs put it under the data root; an existing legacy
+    ./assistant.db beside the program keeps winning so upgrades never
+    strand history. Once the data-root file exists it takes over.
+    """
+    candidate = Path(root_dir) / 'assistant.db'
+    if candidate.exists():
+        return str(candidate)
+    legacy = Path('assistant.db')
+    return str(legacy) if legacy.exists() else str(candidate)
+
+
 def enrolled_machines(cfg):
     """Machines for the Main-machine dropdown: this dashboard + enrolled workers.
 
@@ -857,7 +887,7 @@ if __name__ == '__main__':
                         cfg['models'][f'Grove {size} · {version}'] = str(path)
     else:
         discover(cfg)
-    root = Path('preview-data' if args.preview else 'grove-data')
+    root = Path('preview-data') if args.preview else resolve_data_root(cfg)
     cfg['studio_index'] = str(root/'documents.db')
     cfg['chat_routing_root'] = str(root.resolve())
     cfg['chat_runtime_root'] = str(root.resolve())
@@ -875,13 +905,13 @@ if __name__ == '__main__':
         from code_workspace import CodeWorkspace
         code_workspace = CodeWorkspace(os.environ['GROVE_PROJECT_ROOT'])
     timings = []
-    bot = Assistant(cfg, 'preview.db' if args.preview else 'assistant.db')
+    bot = Assistant(cfg, 'preview.db' if args.preview else assistant_db_path(root))
     if not args.preview:
         # Best-effort host tuning: audit this machine and adjust performance
         # parameters (never privacy/permission switches). Failures are
         # reported on the console and never block startup.
         try:
-            tuned = system_tuning.apply(Path('.'), live=lambda changes: [cfg.__setitem__('ollama_context', c['to']) for c in changes if c['key'] == 'ollama_context'])
+            tuned = system_tuning.apply(Path('.'), data=root, live=lambda changes: [cfg.__setitem__('ollama_context', c['to']) for c in changes if c['key'] == 'ollama_context'])
             if tuned.get('changes'):
                 print('Grove system tuning: ' + '; '.join(
                     c['key'] + ' ' + str(c['from']) + ' -> ' + str(c['to']) for c in tuned['changes']), flush=True)

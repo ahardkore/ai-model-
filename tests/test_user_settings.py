@@ -112,6 +112,7 @@ class UserSettings(unittest.TestCase):
         broken(lambda d: d.update(voice_service={'volume': 'loud'}))
         broken(lambda d: d.update(coordinator_machine=42))
         broken(lambda d: d.update(coordinator_machine=''))
+        broken(lambda d: d.update(data_root=42))
         # And the shipped document itself validates.
         user_settings.validate('settings', files['settings']['data'])
         designated = dict(files['settings']['data'])
@@ -249,10 +250,11 @@ class DashboardWiring(unittest.TestCase):
         for element_id in ('userInternetEnabled', 'userAutonomyPlanner',
                            'userSettingsRaw', 'userImprovementRaw',
                            'userCommandsRaw', 'saveUserJson', 'loadUserJson',
-                           'mainMachineSelect', 'mainMachineStatus'):
+                           'mainMachineSelect', 'mainMachineStatus', 'userDataRoot'):
             self.assertIn('id="%s"' % element_id, html, element_id)
         js = (ROOT / 'web' / 'user_settings.js').read_text()
         self.assertIn('coordinator_machine', js)
+        self.assertIn('data_root', js)
         self.assertIn('mainMachineSelect', js)
         self.assertIn('saveUserSettings', js)
         self.assertIn('/user-settings', js)
@@ -288,6 +290,49 @@ class DashboardWiring(unittest.TestCase):
             self.assertEqual(machines[1]['host'], 'pi-1.local')
             self.assertTrue(machines[0]['this'])
             self.assertFalse(machines[1]['this'])
+
+
+    def test_resolve_data_root_precedence(self):
+        import dashboard
+        home = Path(dashboard.__file__).resolve().parent
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(dashboard.resolve_data_root({}), Path('grove-data'))
+            self.assertEqual(dashboard.resolve_data_root({'data_root': '  '}), Path('grove-data'))
+            self.assertEqual(dashboard.resolve_data_root({'data_root': '/mnt/grove-data'}), Path('/mnt/grove-data'))
+            self.assertEqual(dashboard.resolve_data_root({'data_root': 'rel-data'}), home / 'rel-data')
+        with patch.dict(os.environ, {'GROVE_DATA_ROOT': '/srv/grove'}, clear=True):
+            self.assertEqual(dashboard.resolve_data_root({}), Path('/srv/grove'))
+            self.assertEqual(dashboard.resolve_data_root({'data_root': '/mnt/grove-data'}), Path('/mnt/grove-data'))
+
+    def test_assistant_db_path_prefers_existing_locations(self):
+        import dashboard
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            data = base / 'data'
+            data.mkdir()
+            try:
+                os.chdir(base)
+                self.assertEqual(dashboard.assistant_db_path(data), str(data / 'assistant.db'))
+                (base / 'assistant.db').touch()
+                self.assertEqual(dashboard.assistant_db_path(data), 'assistant.db')
+                (data / 'assistant.db').touch()
+                self.assertEqual(dashboard.assistant_db_path(data), str(data / 'assistant.db'))
+            finally:
+                os.chdir(previous)
+
+    def test_data_root_path_reads_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(user_settings.data_root_path(root), root / 'grove-data')
+            (root / 'settings.json').write_text(json.dumps({'data_root': '/mnt/grove-data'}))
+            self.assertEqual(user_settings.data_root_path(root), Path('/mnt/grove-data'))
+            (root / 'settings.json').write_text(json.dumps({'data_root': 'rel'}))
+            self.assertEqual(user_settings.data_root_path(root), root / 'rel')
+            (root / 'settings.json').write_text(json.dumps({'data_root': 42}))
+            with patch.dict(os.environ, {'GROVE_DATA_ROOT': '/srv/grove'}, clear=True):
+                self.assertEqual(user_settings.data_root_path(root), Path('/srv/grove'))
 
 
 if __name__ == '__main__':

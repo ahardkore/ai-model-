@@ -1,12 +1,12 @@
 # Grove reasoning skills
 
 Grove includes **200 fixed, advisory reasoning skills** in two sets of 100,
-separate from its **100 fixed coding skills**. The first set is authored in
+separate from its **103 fixed coding skills**. The first set is authored in
 `reasoning_skills.py`; the second, **Applied reasoning methods**, is in
 `reasoning_skills_applied.py`. They are not executable tools, plugins, model
 weights or permission to act. They are intended for general questions, research,
-writing and decision-making—not just coding. Activity reports 300 fixed skills
-in total (100 coding and 200 reasoning).
+writing and decision-making—not just coding. Activity reports 303 fixed skills
+in total (103 coding and 200 reasoning).
 
 ## Where they are used
 

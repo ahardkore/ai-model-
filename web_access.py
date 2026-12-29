@@ -211,7 +211,8 @@ def search(query,config):
     enabled(config)
     if not isinstance(query,str) or not query.strip() or len(query)>400:raise ValueError('Enter a search query up to 400 characters')
     query=' '.join(query.split())
-    options=config['internet'].get('search',{})
+    internet=config.get('internet') if isinstance(config,dict) else None
+    options=internet.get('search',{}) if isinstance(internet,dict) else {}
     if not isinstance(options,dict):raise ValueError('Configure an internet.search provider')
     provider=options.get('provider') or 'duckduckgo'
     if provider in ('builtin','duckduckgo'):return builtin_search(query)

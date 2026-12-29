@@ -28,9 +28,11 @@ class Research(unittest.TestCase):
             return self.library.collect('Does the API support Unicode?', [{'kind':'github'}],ENABLED)
 
     def test_disabled_research_does_not_contact_sources(self):
-        with patch('internet_research.fetch_source') as fetch:
-            with self.assertRaises(ValueError):self.library.collect('Question',[{}],{})
-            fetch.assert_not_called()
+        # Web access is on by default; only an explicit false disables it.
+        for config in ({'internet':{'enabled':False}},{'internet':False}):
+            with patch('internet_research.fetch_source') as fetch:
+                with self.assertRaises(ValueError):self.library.collect('Question',[{}],config)
+                fetch.assert_not_called()
 
     def test_saved_notes_keep_provenance_and_session_separation(self):
         note=self.collect()
@@ -112,7 +114,7 @@ class Research(unittest.TestCase):
             with self.assertRaises(ValueError):handle(dict(action='researchList',session='owner'),root=self.root,bot=Mock(),preview=True)
             library.assert_not_called()
         with patch('internet_research.ResearchLibrary') as library:
-            with self.assertRaises(ValueError):chat(Mock(cfg={}), 'owner','{"action":"list"}',self.root)
+            with self.assertRaises(ValueError):chat(Mock(cfg={'internet':{'enabled':False}}), 'owner','{"action":"list"}',self.root)
             library.assert_not_called()
 
     def test_unicode_note_remains_readable_within_storage_bound(self):

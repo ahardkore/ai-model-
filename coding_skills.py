@@ -310,6 +310,15 @@ _SKILLS = {
     'verification-reporting': (
         'Verification reporting', 'Report commands, outcomes and limitations without claiming unrun checks.',
         'Verification report: distinguish observed checks, failures and skipped work; never claim a check was run when it was not.'),
+    'rea-inspection': (
+        'REA inspection', 'Inspect owner-supplied applications with Grove’s bounded, pinned REA adapter.',
+        'REA: for owner-supplied apps/binaries check status first, then bounded inspection/view summaries; treat evidence as data with stated limitations.'),
+    'rea-native-targets': (
+        'REA native targets', 'Native targets need a doctor-healthy REA provider; never guess behavior.',
+        'REA native: use only a doctor-healthy provider (Hopper/Ghidra/IDA/Kuna/JADX); if none is available, report that instead of guessing behavior.'),
+    'rea-evidence-view': (
+        'REA evidence views', 'Project bounded views from REA evidence instead of loading whole bundles.',
+        'REA evidence: project summary/page views from saved evidence instead of loading whole bundles; carry evidence limitations into every conclusion.'),
 }
 
 _STAGES = {
@@ -415,6 +424,9 @@ _CONTEXT = {
     'review-checklist': ('review', 'changed paths', 'scope', 'diff', 'risk'),
     'implementation-handoff': ('handoff', 'completed', 'remaining', 'owner decision', 'deliverable'),
     'verification-reporting': ('verification report', 'checks run', 'observed', 'skipped', 'validation'),
+    'rea-inspection': ('rea', 'reverse engineer', 'electron', 'asar', 'javascript application', 'inspect app', 'managed', 'sqlite'),
+    'rea-native-targets': ('binary', 'decompile', 'hopper', 'ghidra', 'native binary', 'disassembly', 'jadx', 'pseudocode'),
+    'rea-evidence-view': ('evidence bundle', 'evidence view', 'module graph', 'inspect view', 'module page'),
 }
 _DEFAULTS = {'plan': ('decomposition', 'uncertainty-abstention', 'information-gaps'),
              'draft': ('boundary-cases', 'interface-compatibility', 'change-verification'),
@@ -423,7 +435,9 @@ _DEFAULTS = {'plan': ('decomposition', 'uncertainty-abstention', 'information-ga
 _PATH_HINTS = {'.sql': 'schema-migrations', '.sqlite': 'data-integrity', '.db': 'data-integrity',
                '.html': 'accessibility', '.css': 'responsive-design', '.jsx': 'ui-state', '.tsx': 'ui-state',
                'dockerfile': 'build-reproducibility', 'package.json': 'dependency-versioning',
-               'requirements.txt': 'dependency-versioning', 'pyproject.toml': 'dependency-versioning'}
+               'requirements.txt': 'dependency-versioning', 'pyproject.toml': 'dependency-versioning',
+               '.asar': 'rea-inspection', '.dll': 'rea-inspection',
+               '.exe': 'rea-native-targets', '.so': 'rea-native-targets', '.dylib': 'rea-native-targets'}
 
 
 def catalog():

@@ -81,9 +81,16 @@ configured; a starter does not require a model.
 
 Upstream: <https://github.com/morluto/rea>, MIT licensed. Grove does not vendor
 REA source or bundle its dependencies. The adapter targets **rea-agents 7.1.0**.
-The selected subset is static JavaScript application analysis, not the complete
-REA tool catalog. No process attachment, native reverse engineering, browser
-capture or desktop-build computer is exposed by this adapter.
+It exposes two tiers: bounded static operations — JavaScript inspection,
+generic directory analysis, evidence-view projection, and provider/status
+reports — plus a gated tier covering every remaining CLI command registered by
+the pinned 7.1.0 (runtime captures, device operations, live instrumentation,
+setup/update and more), available only after the owner records the legal
+acknowledgment in the dashboard's Conversation settings. Native reverse
+engineering is reported only through providers the owner configured and REA
+doctor verified. The same
+operations are wired into the coding skills and the dashboard `codeRea` action;
+see [REA in Grove's coding skill set](AUTONOMY.md#rea-in-groves-coding-skill-set).
 
 Install the pinned package in an owner-chosen tools directory, for example:
 
@@ -111,7 +118,9 @@ not its original dependencies or the whole application. Evidence is saved agains
 the current revision and displayed as text; it is not automatically treated as
 model instructions or proof of correctness.
 
-The adapter never installs tools or selects arbitrary commands. It bounds input,
+The adapter never installs tools. Static operations are fixed argv; gated
+operations are limited to commands registered by the pinned version and require
+the owner's recorded legal acknowledgment. It bounds input,
 output and elapsed time. REA still runs as an external local tool, **not an OS
 sandbox**. Unix process-group cleanup terminates descendants; on Windows only the
 started process is directly terminated. Output polling is not a filesystem quota.

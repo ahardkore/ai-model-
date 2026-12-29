@@ -11,6 +11,8 @@ from cpu_policy import configure_cpu_threads
 configure_cpu_threads()  # Before assistant.py imports NumPy; applies the resource profiles.
 import low_power
 import pi_zero
+import hailo_hat
+import user_settings
 import threading
 import socket
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -39,6 +41,8 @@ from dashboard_assets import dashboard_page, dashboard_assets
 from dashboard_coding import CODING_ACTIONS, handle_coding
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
+from dashboard_system import SYSTEM_ACTIONS, handle_system
+import system_tuning
 from request_validation import RequestValidationError, validate_request, validate_session
 
 
@@ -91,6 +95,8 @@ def autonomy_enabled():
 
 def status():
     data = report()
+    data['hailo_hat'] = hailo_hat.profile()
+    data['system_tuning'] = system_tuning.status_summary()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
     data.update(resident=bot.loaded, worker_mib=rss(worker) if worker else None,
                 server_mib=rss(os.getpid()), requests=list(timings))
@@ -335,6 +341,13 @@ class Handler(BaseHTTPRequestHandler):
                                   tasks=[dict(id=task_id(task),label=', '.join(task['targets'])) for task in plan['tasks']]))
             except (OSError,ValueError,KeyError,TypeError) as error:
                 return self.reply(dict(error='Autonomy settings unavailable: '+str(error)),400)
+        if self.path == '/user-settings':
+            if args.preview:
+                return self.reply(dict(disabled=True,message='JSON settings are local-only'))
+            try:
+                return self.reply(dict(files=user_settings.load_all(Path(__file__).resolve().parent)))
+            except (OSError,ValueError) as error:
+                return self.reply(dict(error='JSON settings unavailable: '+str(error)),400)
         if self.path == '/chat-routing':
             from chat_routing import defaults, snapshot
             if args.preview:
@@ -453,7 +466,7 @@ class Handler(BaseHTTPRequestHandler):
                 note_activity(studio.root)
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
-                          'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings',
+                          'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
                           'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
@@ -488,6 +501,8 @@ class Handler(BaseHTTPRequestHandler):
         if action in ('skillInfo','skillReview','skillSuggest'):
             from dashboard_skills import handle_skills
             return self.reply(handle_skills(req,studio.root/'improvement',bot,args.preview))
+        if action in SYSTEM_ACTIONS:
+            return self.reply(handle_system(req,Path('.'),bot,args.preview))
         if action in ('pauseAutonomy', 'resumeAutonomy', 'directAutonomy'):
             if args.preview:
                 raise ValueError('Autonomy controls are unavailable in shared preview')
@@ -509,6 +524,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(dict(error=str(error), conflict=True), 409)
         if action == 'userActivity':
             return self.reply(dict(recorded=True))
+        if action == 'saveUserSettings':
+            if args.preview:
+                raise ValueError('JSON settings are unavailable in shared preview')
+            root = Path(__file__).resolve().parent
+            payload = req.get('settings') if isinstance(req.get('settings'), dict) else {}
+            try:
+                before = user_settings.load_all(root)
+                saved = user_settings.save_all(root, payload.get('files'))
+            except user_settings.SettingsConflict as error:
+                return self.reply(dict(error=str(error), conflict=True), 409)
+            # Apply settings.json to the running config (the same dict the
+            # assistant holds) so web access, models and hardware switches
+            # take effect without a restart; keys the dashboard itself
+            # injected at startup are left alone. The voice service reads
+            # its file at startup, and improvement.json is re-read by the
+            # idle loop, so neither needs this.
+            new_settings = saved['settings']['data']
+            for key in before['settings']['data']:
+                if key not in new_settings and key not in ('studio_index', 'chat_routing_root', 'chat_runtime_root'):
+                    cfg.pop(key, None)
+            cfg.update(new_settings)
+            if hasattr(bot, 'commands'):
+                bot.commands = saved['commands']['data']
+            return self.reply(dict(files=saved))
         if action == 'saveAutonomySettings':
             if args.preview:
                 raise ValueError('Idle goals are unavailable in shared preview')
@@ -753,6 +792,17 @@ if __name__ == '__main__':
         code_workspace = CodeWorkspace(os.environ['GROVE_PROJECT_ROOT'])
     timings = []
     bot = Assistant(cfg, 'preview.db' if args.preview else 'assistant.db')
+    if not args.preview:
+        # Best-effort host tuning: audit this machine and adjust performance
+        # parameters (never privacy/permission switches). Failures are
+        # reported on the console and never block startup.
+        try:
+            tuned = system_tuning.apply(Path('.'), live=lambda changes: [cfg.__setitem__('ollama_context', c['to']) for c in changes if c['key'] == 'ollama_context'])
+            if tuned.get('changes'):
+                print('Grove system tuning: ' + '; '.join(
+                    c['key'] + ' ' + str(c['from']) + ' -> ' + str(c['to']) for c in tuned['changes']), flush=True)
+        except Exception as error:
+            print('System tuning skipped (' + type(error).__name__ + '); startup continues.', flush=True)
     from model_lifecycle import idle_seconds, start_reaper
     stop_reaper = start_reaper(bot, assistant_lock, idle_seconds())
     idle_runtime_enabled = not args.preview and autonomy_enabled()

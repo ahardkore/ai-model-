@@ -5,6 +5,7 @@ from dashboard_coding import CODING_ACTIONS
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
 from dashboard_skills import SKILL_ACTIONS
+from dashboard_system import SYSTEM_ACTIONS
 
 
 class RequestValidationError(ValueError):
@@ -13,14 +14,14 @@ class RequestValidationError(ValueError):
         super().__init__(message)
 
 
-ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | frozenset({
+ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | SYSTEM_ACTIONS | frozenset({
     'ask', 'listen', 'history', 'historyPage', 'clear', 'releaseModel', 'writePassage',
     'setupChatModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
     'bookJob', 'cancelBookJob', 'project', 'saveEntry', 'removeEntry', 'addTask',
     'toggleTask', 'removeTurn', 'backup', 'restore', 'installPack', 'removePack',
     'due', 'evaluate', 'compare', 'embedLibrary', 'index', 'readingExamples',
-    'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings',
+    'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
     'saveChatRouting', 'chatRoutingProgress',
     'feedback', 'train', 'stop', 'resume', 'profile',
 })
@@ -47,20 +48,23 @@ _REQUIRED = {
     'codeDraftBatch': ('model', 'request', 'paths'),
     'codeExplain': ('model', 'report'), 'codeImprove': ('model', 'proposal', 'feedback'),
     'codeApply': ('proposal',), 'codeDiscard': ('proposal',),
-    'codeRevise': ('proposal', 'content'),
+    'codeRevise': ('proposal', 'content'), 'codeRea': ('operation',), 'codeCommand': ('command',),
+    'reaAcknowledge': ('acknowledge',),
+    'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),
     'restore': ('data',), 'installPack': ('slug',), 'removePack': ('slug',),
     'compare': ('names', 'reference'), 'train': ('steps', 'width', 'heads', 'layers', 'context', 'merges'),
-    'resume': ('steps',), 'saveChatRouting': ('settings',),
+    'resume': ('steps',), 'saveChatRouting': ('settings',), 'saveUserSettings': ('settings',),
 }
 _STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
     'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
-    'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision'})
-_INTS = frozenset({'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
+    'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
+    'provider','address','target','table','destination','other','command'})
+_INTS = frozenset({'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id'})
-_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source'})
+_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge'})
 
 
 def validate_session(session):
@@ -94,6 +98,9 @@ def validate_request(req, config=None):
             raise RequestValidationError(field, f'{field} must be true or false.')
         if field == 'rate' and (type(value) not in (int, float) or not math.isfinite(value)):
             raise RequestValidationError(field, 'rate must be a finite number.')
+        if field == 'args':
+            if not isinstance(value, list) or len(value) > 64 or not all(isinstance(item, str) and len(item) <= 1000 for item in value):
+                raise RequestValidationError(field, 'args must be a list of at most 64 short text arguments.')
         if field in ('paths', 'references', 'names', 'proposals','research_ids'):
             if not isinstance(value, list) or len(value) > 128 or not all(isinstance(item, str) for item in value):
                 raise RequestValidationError(field, f'{field} must be a list of names (at most 128).')

@@ -722,6 +722,64 @@
                 </fieldset>
                 <p id="autoChatStatus" role="status">Open this section to load settings. Select Auto in Chat option after enabling it.</p>
               </details>
+              <details id="userJsonSettings">
+                <summary>JSON config files (settings.json, improvement.json, commands.json)</summary>
+                <p>
+                  Every user-changeable JSON setting in one place. Autonomy and
+                  web access are on by default; unchecking a switch here (or
+                  setting it to <code>false</code> in the raw JSON) turns it off.
+                  The switches below mirror the highlighted keys; the raw JSON
+                  editors cover everything else — models, profiles, voice,
+                  tasks and any future key. Chat and research settings apply
+                  immediately when saved; the voice service reads
+                  <code>settings.json</code> when it starts.
+                </p>
+                <button id="loadUserJson" type="button">Load JSON settings</button>
+                <fieldset id="userJsonControls" disabled>
+                  <label><input id="userInternetEnabled" type="checkbox" /> Web access (internet.enabled) — on by default</label>
+                  <label for="userSearchProvider">Search provider</label>
+                  <select id="userSearchProvider">
+                    <option value="">Built-in (default)</option>
+                    <option value="duckduckgo">Built-in / DuckDuckGo</option>
+                    <option value="brave">Brave (key in environment)</option>
+                    <option value="searxng">SearXNG instance</option>
+                  </select>
+                  <label for="userSearchKeyEnv">Brave API key environment variable</label>
+                  <input id="userSearchKeyEnv" type="text" size="32" placeholder="GROVE_BRAVE_SEARCH_KEY" />
+                  <label for="userSearchUrl">SearXNG search URL</label>
+                  <input id="userSearchUrl" type="url" size="48" placeholder="https://your-instance.example/search" />
+                  <label><input id="userAutonomyPlanner" type="checkbox" /> Autonomous planner (improvement.json autonomous_planner) — on by default</label>
+                  <label for="userImprovementModel">Autonomous coding model (name from settings.json models)</label>
+                  <input id="userImprovementModel" type="text" size="40" list="userModelOptions" placeholder="empty = not configured" />
+                  <datalist id="userModelOptions"></datalist>
+                  <label><input id="userEvidenceWorkflow" type="checkbox" /> Evidence workflow (improvement.json evidence_workflow)</label>
+                  <label><input id="userResumeCheckpoints" type="checkbox" /> Resume checkpoints (resume_checkpoints)</label>
+                  <label><input id="userRetryTransient" type="checkbox" /> Retry transient failures (retry_transient)</label>
+                  <label><input id="userPreflightBudgets" type="checkbox" /> Preflight budgets (preflight_budgets)</label>
+                  <label><input id="userSkillGrowth" type="checkbox" /> Skill growth (skill_growth)</label>
+                  <label><input id="userSkillSuggestions" type="checkbox" /> Skill suggestions (skill_suggestions)</label>
+                  <label><input id="userProposalPr" type="checkbox" /> Automatic draft PRs (proposal_pr.enabled; needs evidence workflow)</label>
+                  <label for="userMaxAttempts">Max attempts per experiment (1–3, empty = default)</label>
+                  <input id="userMaxAttempts" type="number" min="1" max="3" />
+                  <label for="userBenchmarkRepetitions">Benchmark repetitions (2–5, empty = default)</label>
+                  <input id="userBenchmarkRepetitions" type="number" min="2" max="5" />
+                  <label><input id="userSpeaker" type="checkbox" /> Speaker output (settings.json speaker)</label>
+                  <label for="userVosk">Vosk model directory (empty = none)</label>
+                  <input id="userVosk" type="text" size="48" placeholder="path to a local Vosk model" />
+                  <label for="userLabels">Camera labels file (empty = none)</label>
+                  <input id="userLabels" type="text" size="40" placeholder="labels.txt" />
+                  <label for="userOllamaContext">Ollama context tokens (empty = 8192)</label>
+                  <input id="userOllamaContext" type="number" min="16" max="1048576" />
+                  <label for="userSettingsRaw">settings.json (full)</label>
+                  <textarea id="userSettingsRaw" rows="10" spellcheck="false"></textarea>
+                  <label for="userImprovementRaw">improvement.json (full)</label>
+                  <textarea id="userImprovementRaw" rows="10" spellcheck="false"></textarea>
+                  <label for="userCommandsRaw">commands.json (full)</label>
+                  <textarea id="userCommandsRaw" rows="6" spellcheck="false"></textarea>
+                  <button id="saveUserJson" type="button">Save JSON settings</button>
+                </fieldset>
+                <p id="userJsonStatus" role="status">Load the JSON settings to manage autonomy, web access and every other key from here.</p>
+              </details>
               <details>
                 <summary>Install a chat model</summary>
                 <p>
@@ -1166,7 +1224,7 @@
         <p id="codeRoot" role="status">Checking project folder…</p>
         <details class="advanced">
           <summary>Grove coding skills</summary>
-          <p>100 fixed, advisory Grove skills; they cannot execute tools or authorize changes.</p>
+          <p>103 fixed, advisory Grove skills; they cannot execute tools or authorize changes.</p>
           <ul id="codeSkills">
             <li>Scope and plan: Keep changes small; state observable acceptance checks and limitations.</li>
             <li>Systematic debugging: Compare failures to source and test one minimal hypothesis at a time.</li>
@@ -1360,6 +1418,40 @@
         </p>
         <button id="codeDraft" type="button">Draft changes</button>
         <p id="codeMessage" role="status"></p>
+        <details id="reaGate">
+          <summary>REA gated operations (legal acknowledgment)</summary>
+          <p>
+            Beyond static inspection, REA offers runtime captures, device
+            operations, live instrumentation, setup/update and more. Those run
+            only after you record this acknowledgment. I understand that
+            reverse-engineering software may be restricted by law, contract
+            (EULA/ToS), or anti-circumvention rules (for example DMCA Section
+            1201), and that some REA operations execute target programs or
+            modify connected devices and projects. I confirm I have the right
+            to inspect the targets I select, I accept responsibility for how I
+            use these tools, and I understand Grove accepts no liability for
+            that use.
+          </p>
+          <label
+            ><input type="checkbox" id="reaAckCheck" /> I have read and accept
+            the above for this Grove installation.</label
+          >
+          <div class="row">
+            <button id="reaAckSave" type="button">Record acknowledgment</button>
+            <button id="reaAckRevoke" type="button">Revoke acknowledgment</button>
+          </div>
+          <p id="reaAckStatus" role="status">REA gated operations: not checked yet.</p>
+          <div class="row">
+            <select id="reaGateCommand" aria-label="REA gated command"></select>
+            <input
+              id="reaGateArgs"
+              type="text"
+              placeholder='Arguments as JSON array, e.g. ["path/to/target"]'
+            />
+            <button id="reaGateRun" type="button">Run gated REA command</button>
+          </div>
+          <p id="reaGateResult" role="status"></p>
+        </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>
           <p id="codeReviewPath"></p>
@@ -1831,6 +1923,7 @@
     <script src="/assets/navigation.js" defer></script>
     <script src="/assets/activity.js" defer></script>
     <script src="/assets/autonomy_settings.js" defer></script>
+    <script src="/assets/user_settings.js" defer></script>
     <script src="/assets/bootstrap.js" defer></script>
   </body>
 </html>

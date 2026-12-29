@@ -1,21 +1,32 @@
-"""Opt-in public-source lookups, fixed egress and bounded response handling."""
+"""Public-source lookups (on by default), fixed egress and bounded handling."""
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from internet import get_json, lookup, MAX_BYTES
+from internet import get_json, is_enabled, lookup, MAX_BYTES
 
 ENABLED={'internet':{'enabled':True}}
 
 
 class Internet(unittest.TestCase):
     def test_disabled_is_network_free(self):
-        for config in ({}, {'internet':{'enabled':False}}, {'internet':True}):
+        # Only an explicit false disables web access; it stays network-free.
+        for config in ({'internet':{'enabled':False}}, {'internet':False}):
             with patch('internet.HTTPSConnection') as connection:
                 with self.assertRaisesRegex(ValueError,'off'):lookup('/online wiki Pi',config)
                 connection.assert_not_called()
+
+    def test_web_access_is_on_by_default(self):
+        # Missing key, shorthand true and an object without "enabled" are
+        # all on; the shipped settings.json turns it on explicitly too.
+        for config in ({}, {'internet':True}, {'internet':{}}, {'internet':{'enabled':True}}, ENABLED):
+            self.assertTrue(is_enabled(config), config)
+        with patch('internet.get_json',return_value={'items':[]}):
+            self.assertIn('No public-source results', lookup('/online github Pi', {}))
+        shipped=json.loads(Path('settings.json').read_text())
+        self.assertTrue(is_enabled(shipped), 'the stock settings.json enables web access')
 
     def test_explicit_query_only_is_url_encoded_and_cited(self):
         with patch('internet.get_json',return_value={'items':[{'full_name':'owner/repo','description':'<b>Pi audio</b>',

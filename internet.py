@@ -1,6 +1,11 @@
-"""Explicit, opt-in public-source lookup; never an agent/browser execution tool.
+"""Explicit public-source lookup; never an agent/browser execution tool.
 
-Only fixed HTTPS API hosts/paths are contacted. No arbitrary URL fetching,
+Web access is on by default: only an explicit ``internet.enabled=false``
+(or ``"internet": false``) in settings.json turns it off, which the owner
+can also manage from Conversation settings in the dashboard. Being on
+does not mean background browsing: only explicit operator requests
+(``/online``, cited research) go online. Only fixed HTTPS API
+hosts/paths are contacted by this module. No arbitrary URL fetching,
 redirect following, proxy environment, credentials or conversation upload.
 """
 from html.parser import HTMLParser
@@ -94,10 +99,28 @@ def text(value, limit):
     return ' '.join(' '.join(parser.parts).split())[:limit]
 
 
+def is_enabled(config):
+    """Whether web access is on for this settings mapping.
+
+    On by default: a missing ``internet`` key, ``"internet": true``, or an
+    internet object without ``enabled`` all mean on. Only an explicit
+    ``false`` — ``"internet": false`` or ``internet.enabled=false`` —
+    turns it off. This is the one predicate every web gate shares, so the
+    default cannot drift between lookup, search and research.
+    """
+    if not isinstance(config, dict):
+        return True
+    internet = config.get('internet', True)
+    if internet is False:
+        return False
+    if isinstance(internet, dict):
+        return internet.get('enabled') is not False
+    return True
+
+
 def lookup(command, config):
-    options = config.get('internet', {})
-    if not isinstance(options, dict) or options.get('enabled') is not True:
-        raise ValueError('Internet lookup is off. Set internet.enabled to true in settings.json and restart. Only explicit /online requests go online.')
+    if not is_enabled(config):
+        raise ValueError('Internet lookup is off (internet.enabled is false in settings.json). Only explicit /online requests go online.')
     name, _, rest = command.partition(' ')
     if name == '/online-read':
         title = rest.strip()

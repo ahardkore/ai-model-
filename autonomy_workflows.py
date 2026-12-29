@@ -121,7 +121,7 @@ def inspect(task, workspace):
             elif not quoted:
                 result['issues'].append(name+': cite an exact quotation from an owner-provided local reference.')
     if kind == 'research' and not task.get('references'):
-        result['issues'].append('Research requires owner-provided local references; internet is not enabled.')
+        result['issues'].append('Research requires owner-provided local references.')
     return result
 
 

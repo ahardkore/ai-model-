@@ -17,12 +17,12 @@ class CodingSkills(unittest.TestCase):
         self.assertEqual([item['id'] for item in skills[:6]], [
             'scope-and-plan', 'systematic-debugging', 'test-first',
             'evidence-before-completion', 'review-diff', 'owner-controls'])
-        self.assertEqual(len(skills),100)
-        self.assertEqual(len({item['id'] for item in skills}),100)
+        self.assertEqual(len(skills),103)
+        self.assertEqual(len({item['id'] for item in skills}),103)
         self.assertTrue(all(set(item) == {'id', 'title', 'description'} for item in skills))
         self.assertTrue(all(item['title'] and item['description'] for item in skills))
-        self.assertEqual(len({item['title'] for item in skills}),100)
-        self.assertEqual(len({item['description'] for item in skills}),100)
+        self.assertEqual(len({item['title'] for item in skills}),103)
+        self.assertEqual(len({item['description'] for item in skills}),103)
         skills[0]['title'] = 'changed'
         self.assertNotEqual(catalog()[0]['title'], 'changed')
         for stage in ('plan', 'draft', 'reproduction', 'review'):
@@ -63,6 +63,17 @@ class CodingSkills(unittest.TestCase):
         self.assertLessEqual(len(text),600)
         self.assertLessEqual(len(contextual('review','x'*10000,[dict(stage='review',guidance='y'*10000)])),600)
         with self.assertRaisesRegex(ValueError,'Unknown coding skill stage'):contextual('other')
+
+    def test_rea_skills_route_by_context_within_budget(self):
+        from coding_skills import catalog, contextual
+        ids = {row['id'] for row in catalog()}
+        self.assertTrue({'rea-inspection', 'rea-native-targets', 'rea-evidence-view'} <= ids)
+        self.assertIn('REA:', contextual('plan', 'reverse engineer this electron app'))
+        self.assertIn('REA native:', contextual('draft', 'decompile the binary with ghidra'))
+        self.assertIn('REA evidence:', contextual('plan', 'evidence bundle module graph'))
+        self.assertIn('REA:', contextual('draft', 'inspect the managed Assembly.dll types'))
+        self.assertIn('REA native:', contextual('draft', 'read the pseudocode'))
+        self.assertLessEqual(len(contextual('plan', 'rea reverse engineer electron binary decompile ghidra evidence bundle')), 600)
 
     def test_dashboard_exposes_catalog_without_calling_model(self):
         from coding_skills import catalog
@@ -109,6 +120,35 @@ class Integration(unittest.TestCase):
         with patch.object(self.bot, '_code_completion', return_value=json.dumps(verdict)) as complete:
             self.assertEqual(review(self.bot, 'coder', {}, {}, {}, {})['verdict'], 'uncertain')
         self.assertIn(guidance('review'), complete.call_args.args[2])
+
+    def test_planning_injects_bounded_web_context_only_on_docs_signals(self):
+        plan = {'changes': ['small change'], 'verification': ['run reference tests'], 'limitations': ['selected scope only']}
+        with patch('internet.lookup', return_value='UPSTREAM-EXCERPT') as lookup, \
+             patch.object(self.bot, '_code_completion', return_value=json.dumps(plan)) as complete, \
+             patch.object(self.bot, 'propose_code_batch', return_value={'a.py': 'new'}):
+            drafter = PlanningDrafter(self.bot, 'coder')
+            drafter('Update the library API integration against the upstream documentation', {'a.py': 'old'}, {})
+        lookup.assert_called_once()
+        self.assertIn('UPSTREAM-EXCERPT', complete.call_args.args[2])
+        self.assertIn('untrusted reference data', complete.call_args.args[2])
+        with patch('internet.lookup', return_value='SHOULD-NOT-APPEAR') as lookup, \
+             patch.object(self.bot, '_code_completion', return_value=json.dumps(plan)), \
+             patch.object(self.bot, 'propose_code_batch', return_value={'a.py': 'new'}):
+            drafter = PlanningDrafter(self.bot, 'coder')
+            drafter('make error handling concise', {'a.py': 'old'}, {})
+        lookup.assert_not_called()
+
+    def test_planning_web_context_skipped_when_web_access_off(self):
+        from coding_strategy import PlanningDrafter as Drafter
+        drafter = Drafter(self.bot, 'coder')
+        original = self.bot.cfg
+        try:
+            self.bot.cfg = dict(original, internet={'enabled': False})
+            with patch('internet.lookup') as lookup:
+                self.assertEqual(drafter.web_context('update the upstream library api docs', {'a.py': 'old'}), '')
+            lookup.assert_not_called()
+        finally:
+            self.bot.cfg = original
 
     def test_application_plan_gets_the_same_grove_guidance(self):
         from application_planning import propose

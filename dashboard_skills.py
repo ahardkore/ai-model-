@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-SKILL_ACTIONS = frozenset(('skillInfo','skillReview','skillSuggest'))
+SKILL_ACTIONS = frozenset(('skillInfo','skillReview','skillSuggest','toolInfo','toolRevoke'))
 
 
 def handle_skills(req, root, bot, preview=False):
@@ -15,6 +15,12 @@ def handle_skills(req, root, bot, preview=False):
         from reasoning_skills import catalog as reasoning_catalog
         return dict(snapshot(root),catalog=catalog(),reasoning_catalog=reasoning_catalog())
     if action=='skillReview':return dict(skill=review(root,req['skill'],req['decision']))
+    if action=='toolInfo':
+        from tool_growth import snapshot as tool_snapshot
+        return tool_snapshot(root)
+    if action=='toolRevoke':
+        from tool_growth import revoke
+        return dict(tool=revoke(root,req['tool']))
     if action!='skillSuggest':raise ValueError('Unknown skill action.')
     path=Path(root)/'latest.json'
     if path.is_symlink():raise ValueError('Latest experiment report must not be a symlink.')

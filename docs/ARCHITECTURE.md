@@ -472,9 +472,11 @@ failures outside the dialogs so chat remains available.
 
 ## Explicit public-source internet access
 
-`internet.py` is imported only for `/online` and `/online-read`. A strict
-`internet.enabled == true` configuration opt-in is required. The built-in
-preview configuration omits it. The fixed API host/path construction supports
+`internet.py` is imported only for `/online` and `/online-read`. Web access
+is on by default: only an explicit `internet.enabled=false` (or
+`"internet": false`) disables it, via the one shared predicate
+`internet.is_enabled` that every web gate uses. The built-in preview
+configuration omits the key, which under that rule means on. The fixed API host/path construction supports
 Wikipedia search/introduction extracts and GitHub public-repository search,
 not general URL retrieval. HTTPSConnection uses normal TLS verification and
 no environment proxy or browser credentials. Response sizes are bounded,

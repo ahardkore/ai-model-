@@ -921,9 +921,9 @@ test('activity skill growth shows evidence and requires explicit owner review',a
     if(data.action==='skillReview') { skill={...skill,status:data.decision==='approve'?'active':'rejected'};await route.fulfill({json:{skill}});return true; }
     if(data.action==='skillSuggest') { await route.fulfill({json:{skill}});return true; }
   });
-  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],skills:{fixed:300,coding_fixed:100,reasoning_fixed:200,active:skill.status==='active'?1:0,proposed:skill.status==='proposed'?1:0,skills:[skill]}}}));
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],skills:{fixed:303,coding_fixed:103,reasoning_fixed:200,active:skill.status==='active'?1:0,proposed:skill.status==='proposed'?1:0,skills:[skill]}}}));
   await ready(page);await page.locator('#openActivity').click();await page.locator('#skillPanel > summary').click();
-  await expect(page.locator('#skillStatus')).toContainText('300 fixed skills (100 coding · 200 reasoning)');
+  await expect(page.locator('#skillStatus')).toContainText('303 fixed skills (103 coding · 200 reasoning)');
   await expect(page.locator('#skillList')).toContainText('<img src=x');
   expect(await page.evaluate(()=>window.skillInjected)).toBeUndefined();
   await expect(page.locator('#suggestSkill')).toBeDisabled();await page.locator('#skillModel').selectOption('Chat');

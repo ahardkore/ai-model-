@@ -394,6 +394,7 @@ async function openCodingEditor() {
     }
     codeTestReady = !!d.test_ready;
     codeEnabled = true;
+    refreshReaGate();
     if (!codeProposals.length) await recoverCodeDrafts();
   } catch (e) {
     $("codeRoot").textContent = e.message;
@@ -438,6 +439,73 @@ window.addEventListener("beforeunload", (e) => {
     e.returnValue = "";
   }
 });
+async function refreshReaGate() {
+  try {
+    const d = await apiRequest("codeRea", { operation: "status" });
+    const gated = d && d.gated;
+    const picker = $("reaGateCommand");
+    if (picker && d && Array.isArray(d.gated_commands) && !picker.options.length) {
+      for (const name of d.gated_commands) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        picker.append(option);
+      }
+    }
+    $("reaAckStatus").textContent =
+      gated && gated.acknowledged
+        ? "REA gated operations are unlocked (acknowledged " + (gated.at || "previously") + ")."
+        : "REA gated operations are locked until the acknowledgment above is recorded.";
+  } catch (e) {
+    $("reaAckStatus").textContent = "REA gated status unavailable: " + e.message;
+  }
+}
+$("reaAckSave").onclick = async () => {
+  if (!$("reaAckCheck").checked) {
+    $("reaAckStatus").textContent = "Tick the acknowledgment box first.";
+    return;
+  }
+  try {
+    await apiRequest("reaAcknowledge", { acknowledge: true });
+    await refreshReaGate();
+  } catch (e) {
+    $("reaAckStatus").textContent = e.message;
+  }
+};
+$("reaGateRun").onclick = async () => {
+  const command = $("reaGateCommand").value;
+  let args = [];
+  const raw = $("reaGateArgs").value.trim();
+  if (raw) {
+    try {
+      args = JSON.parse(raw);
+    } catch (e) {
+      $("reaGateResult").textContent = "Arguments must be a JSON array of strings.";
+      return;
+    }
+    if (!Array.isArray(args) || !args.every((item) => typeof item === "string")) {
+      $("reaGateResult").textContent = "Arguments must be a JSON array of strings.";
+      return;
+    }
+  }
+  $("reaGateResult").textContent = "Running " + command + " ...";
+  try {
+    const result = await apiRequest("codeRea", { operation: "gated", command, args });
+    $("reaGateResult").textContent =
+      "Done: " + JSON.stringify(result.evidence).slice(0, 500);
+  } catch (e) {
+    $("reaGateResult").textContent = e.message;
+  }
+};
+$("reaAckRevoke").onclick = async () => {
+  try {
+    await apiRequest("reaRevokeAck");
+    $("reaAckCheck").checked = false;
+    await refreshReaGate();
+  } catch (e) {
+    $("reaAckStatus").textContent = e.message;
+  }
+};
 for (const [id, action] of [
   ["codeRead", "codeRead"],
   ["codeFiles", "codeFiles"],

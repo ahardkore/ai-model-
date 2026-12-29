@@ -8,9 +8,12 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock,patch
 import zipfile
+import tempfile
+from types import SimpleNamespace
 
 from application_projects import ApplicationProjects,scaffolding,validate_files
 from dashboard_applications import handle
+from dashboard_coding import handle_coding
 from request_validation import validate_request,RequestValidationError
 import rea_tools
 
@@ -247,6 +250,161 @@ class REA(unittest.TestCase):
             with self.assertRaises(ValueError):rea_tools.inspect_javascript('let x=1')
         with self.assertRaises(ValueError):rea_tools.inspect_javascript('x','program.exe')
 
+    def test_status_reports_doctor_providers(self):
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            if 'doctor' in command:return 0,json.dumps({'native_analysis':{'available_providers':['ghidra','hopper']}})
+            raise AssertionError(command)
+        with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+            result=rea_tools.status()
+        self.assertTrue(result['available']);self.assertTrue(result['healthy'])
+        self.assertEqual(result['providers'],['ghidra','hopper'])
+
+    def test_status_version_mismatch_and_doctor_failure(self):
+        with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',return_value='8.0.0'):
+            result=rea_tools.status()
+        self.assertFalse(result['available']);self.assertFalse(result['version_ok'])
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            return 1,'{}'
+        with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+            result=rea_tools.status()
+        self.assertTrue(result['available']);self.assertFalse(result['healthy'])
+
+    def test_providers_lists_reported_ids(self):
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            self.assertEqual(command[1],'providers')
+            return '[{"id":"ghidra"},{"name":"kuna"},42]'
+        with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+            self.assertEqual(rea_tools.providers()['providers'],['ghidra','kuna'])
+
+    def test_analyze_directory_uses_fixed_generic_command(self):
+        from tempfile import TemporaryDirectory
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            self.assertEqual(command[1],'analyze');self.assertEqual(command[-1],'--json')
+            return '{"modules":[{"name":"main"}]}'
+        with TemporaryDirectory() as folder:
+            target=Path(folder)/'extracted-app';target.mkdir()
+            with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+                result=rea_tools.analyze_directory(str(target))
+            self.assertEqual(result['operation'],'analyze')
+            self.assertEqual(result['target_name'],'extracted-app')
+            with self.assertRaises(ValueError):rea_tools.analyze_directory('relative/path')
+            with self.assertRaises(ValueError):rea_tools.analyze_directory(str(Path(folder)/'missing'))
+
+    def test_inspect_view_projects_saved_evidence_with_fixed_command(self):
+        seen={}
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            self.assertEqual(command[1],'inspect-analysis-view')
+            seen.update(json.loads(Path(command[2]).read_text()))
+            return '{"summary":"two modules"}'
+        with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+            result=rea_tools.inspect_view({'modules':[]},{'kind':'summary'})
+        self.assertEqual(seen['view'],{'kind':'summary'})
+        self.assertEqual(seen['source']['kind'],'inline')
+        self.assertEqual(result['evidence']['summary'],'two modules')
+        for view in ({'kind':'dump'},{'kind':'page','collection':'files'},{'kind':'page','limit':999},{'kind':'page','offset':-1}):
+            with self.assertRaises(ValueError,msg=str(view)):rea_tools.inspect_view({},view)
+        with self.assertRaises(ValueError):rea_tools.inspect_view({'blob':'x'*2_000_000},{'kind':'summary'})
+
+    def test_capabilities_and_doctor_variants(self):
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            if 'capabilities' in command:return '{"providers":["ghidra"],"operations":["analyze"]}'
+            if 'doctor' in command and '--provider' in command:return 0,'{"native_analysis":{"available_providers":["ghidra"]}}'
+            if 'mcp' in command:return 1,'{"startup":"failed"}'
+            raise AssertionError(command)
+        with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+            caps=rea_tools.capabilities()
+            self.assertEqual(caps['capabilities']['providers'],['ghidra'])
+            doctor=rea_tools.doctor_provider('ghidra')
+            self.assertTrue(doctor['healthy']);self.assertEqual(doctor['providers'],['ghidra'])
+            mcp=rea_tools.mcp_doctor()
+            self.assertFalse(mcp['healthy']);self.assertEqual(mcp['report_keys'],['startup'])
+        with self.assertRaises(ValueError):rea_tools.doctor_provider('not-a-provider')
+
+    def test_static_inspectors_use_fixed_commands(self):
+        from tempfile import TemporaryDirectory
+        seen=[]
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            seen.append(list(command))
+            return '{"ok":true}'
+        with TemporaryDirectory() as folder:
+            target=Path(folder)/'sample.bin';target.write_bytes(b'x'*16)
+            with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+                rea_tools.inspect_managed_artifact(str(target))
+                rea_tools.inspect_managed_members(str(target),['Example.Parser'])
+                rea_tools.inspect_sqlite_database(str(target),table='users',row_limit=20)
+                rea_tools.inspect_go_binary(str(target))
+                rea_tools.inspect_rust_binary(str(target))
+            ops=[call[1] for call in seen]
+            self.assertEqual(ops,['inspect-managed-artifact','inspect-managed-members','inspect-sqlite-database','inspect-go-binary','inspect-rust-binary'])
+            members=seen[1]
+            self.assertEqual(members[members.index('--type')+1],'Example.Parser')
+            sqlite=seen[2]
+            self.assertEqual(sqlite[sqlite.index('--table')+1],'users')
+            self.assertEqual(sqlite[sqlite.index('--row-limit')+1],'20')
+            for call in seen:self.assertEqual(call[-1],'--json')
+            with self.assertRaises(ValueError):rea_tools.inspect_sqlite_database(str(target),table='bad;drop')
+            with self.assertRaises(ValueError):rea_tools.inspect_sqlite_database(str(target),row_limit=100000)
+            with self.assertRaises(ValueError):rea_tools.inspect_managed_members(str(target),['bad name'])
+            with self.assertRaises(ValueError):rea_tools.inspect_go_binary('relative/path')
+            with self.assertRaises(ValueError):rea_tools.inspect_go_binary(folder)
+
+    def test_native_one_shot_queries_validate_inputs(self):
+        from tempfile import TemporaryDirectory
+        seen=[]
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            seen.append(list(command))
+            return '{"ok":true}'
+        with TemporaryDirectory() as folder:
+            target=Path(folder)/'program';target.write_bytes(b'x'*16)
+            with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+                rea_tools.analyze_native(str(target),'ghidra')
+                rea_tools.search_native(str(target),'token','hopper')
+                rea_tools.function_dossier(str(target),'main','ghidra')
+                rea_tools.decompile(str(target),'0x1000','ida')
+                rea_tools.xrefs(str(target),'0x1000','kuna')
+                rea_tools.trace(str(target),'token','ghidra')
+                rea_tools.instructions(str(target),'0x1000','jadx')
+            ops=[call[1] for call in seen]
+            self.assertEqual(ops,['analyze','search','function','decompile','xrefs','trace','instructions'])
+            for call in seen:
+                self.assertIn('--provider',call);self.assertEqual(call[-1],'--json')
+            with self.assertRaises(ValueError):rea_tools.analyze_native(str(target),'unknown-engine')
+            with self.assertRaises(ValueError):rea_tools.decompile(str(target),'main','ghidra')
+            with self.assertRaises(ValueError):rea_tools.search_native(str(target),'-rf','ghidra')
+            with self.assertRaises(ValueError):rea_tools.function_dossier(str(target),'','ghidra')
+
+    def test_evidence_and_reference_source_operations(self):
+        from tempfile import TemporaryDirectory
+        def respond(command,cwd,timeout,**kw):
+            if '--version' in command:return '7.1.0'
+            if 'evidence-export' in command:
+                Path(command[3]).write_text('{"canonical":true}')
+                return '{"exported":true}'
+            return '{"ok":true}'
+        with TemporaryDirectory() as folder:
+            base=Path(folder)
+            bundle=base/'bundle.json';bundle.write_text('{"evidence":1}')
+            other=base/'other.json';other.write_text('{"evidence":2}')
+            destination=base/'canonical.json'
+            with patch('rea_tools._command',return_value=['/installed/rea']),patch('rea_tools._run',side_effect=respond):
+                self.assertEqual(rea_tools.evidence_import(str(bundle))['operation'],'evidence-import')
+                result=rea_tools.evidence_export(str(bundle),str(destination))
+                self.assertEqual(result['destination_bytes'],len('{"canonical":true}'))
+                self.assertEqual(rea_tools.compare_evidence(str(bundle),str(other))['operation'],'compare')
+                rea_tools.import_reference_source(folder,outline_depth=1)
+            with self.assertRaises(ValueError):rea_tools.evidence_export(str(bundle),str(destination))
+            with self.assertRaises(ValueError):rea_tools.evidence_export(str(bundle),str(base/'out.txt'))
+            with self.assertRaises(ValueError):rea_tools.import_reference_source(folder,outline_depth=99)
+            with self.assertRaises(ValueError):rea_tools.compare_evidence(str(bundle),str(base/'missing.json'))
+
 
 class Planning(unittest.TestCase):
     def plan(self):
@@ -313,3 +471,58 @@ class Planning(unittest.TestCase):
             projects.generate(data['id'])
             self.assertEqual(json.loads(projects.files(data['id'])['package.json']),{})
             with self.assertRaises(ValueError):projects.create('web','A web app',paths=['other.py'],plan=plan)
+
+
+class ReaGateTests(unittest.TestCase):
+    def test_acknowledgment_lifecycle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertFalse(rea_tools.acknowledgment_status(folder)['acknowledged'])
+            rea_tools.acknowledge(folder)
+            self.assertTrue(rea_tools.acknowledgment_status(folder)['acknowledged'])
+            rea_tools.require_acknowledged(folder)
+            rea_tools.revoke_acknowledgment(folder)
+            self.assertFalse(rea_tools.acknowledgment_status(folder)['acknowledged'])
+            with self.assertRaises(ValueError):
+                rea_tools.require_acknowledged(folder)
+
+    def test_gated_set_is_disjoint_and_complete(self):
+        self.assertEqual(len(rea_tools.GATED_COMMANDS), 207)
+        self.assertFalse(rea_tools.GATED_COMMANDS & rea_tools.STATIC_COMMANDS)
+        for name in ('capture-process', 'setup', 'inspect-apktool-client'):
+            self.assertIn(name, rea_tools.GATED_COMMANDS)
+        self.assertIn('analyze', rea_tools.STATIC_COMMANDS)
+
+    def test_gated_command_requires_acknowledgment(self):
+        with self.assertRaises(ValueError):
+            rea_tools.gated_command('setup')
+
+    def test_gated_command_rejects_unknown_and_bad_args(self):
+        with self.assertRaises(ValueError):
+            rea_tools.gated_command('not-a-rea-command', acknowledged=True)
+        with self.assertRaises(ValueError):
+            rea_tools.gated_command('setup', 'oops', acknowledged=True)
+        with self.assertRaises(ValueError):
+            rea_tools.gated_command('setup', ['a' * 1001], acknowledged=True)
+        with self.assertRaises(ValueError):
+            rea_tools.gated_command('setup', timeout=5, acknowledged=True)
+
+    def test_dashboard_gate_flow(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            bot = SimpleNamespace(cfg={'chat_routing_root': folder})
+            with patch.object(rea_tools, '_command', return_value=['python3', '-c', 'raise SystemExit(0)']):
+                with patch.object(rea_tools, '_checked_version', return_value='rea-agents 7.1.0'):
+                    with patch.object(rea_tools, '_run', return_value='{"ok": true}'):
+                        with self.assertRaises(ValueError):
+                            handle_coding({'session': 'gate-test', 'action': 'codeRea', 'operation': 'gated', 'command': 'setup'},
+                                          code_workspace=folder, bot=bot, preview=False)
+                        handle_coding({'session': 'gate-test', 'action': 'reaAcknowledge', 'acknowledge': True},
+                                      code_workspace=folder, bot=bot, preview=False)
+                        result = handle_coding({'session': 'gate-test', 'action': 'codeRea', 'operation': 'gated', 'command': 'setup'},
+                                               code_workspace=folder, bot=bot, preview=False)
+                        self.assertEqual(result['operation'], 'gated:setup')
+                        handle_coding({'session': 'gate-test', 'action': 'reaRevokeAck'},
+                                      code_workspace=folder, bot=bot, preview=False)
+                        with self.assertRaises(ValueError):
+                            handle_coding({'session': 'gate-test', 'action': 'codeRea', 'operation': 'gated', 'command': 'setup'},
+                                          code_workspace=folder, bot=bot, preview=False)

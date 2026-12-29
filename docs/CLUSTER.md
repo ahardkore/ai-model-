@@ -227,8 +227,9 @@ with retry, or start the service only after the mount); SQLite databases
 live under the data folder, so prefer NFS over SMB and a wired LAN; and
 exactly one coordinator may use a data folder — never point two dashboards
 at the same folder, and workers never mount it. Back up the drive like any
-other single copy. Existing installs keep their history database beside the
-program (`assistant.db`); new installs put it in the data folder.
+other single copy. Existing installs keep their databases beside the program
+(`assistant.db`, `knowledge.db`, `packs.db`, and the cluster ledger under
+`grove-data/improvement`); new installs put them in the data folder.
 
 ## Pause, inspect, and limits
 

@@ -90,6 +90,22 @@ def assistant_db_path(root_dir):
     legacy = Path('assistant.db')
     return str(legacy) if legacy.exists() else str(candidate)
 
+def data_file_defaults(cfg, root):
+    """Point the documents/packs databases at the data folder for new installs.
+
+    An existing knowledge.db / packs.db beside the program keeps winning
+    (upgrades never move history); otherwise new databases are created
+    under the data root so generated storage lives with the rest of the
+    data folder. Explicit settings.json values (index / packs_db) always
+    win, as do the preview-mode sentinels (index=False).
+    """
+    if cfg.get('index') is None:
+        cfg['index'] = 'knowledge.db' if Path('knowledge.db').exists() else str(Path(root) / 'knowledge.db')
+    if cfg.get('packs_db') is None:
+        cfg['packs_db'] = 'packs.db' if Path('packs.db').exists() else str(Path(root) / 'packs.db')
+    return cfg
+
+
 
 def enrolled_machines(cfg):
     """Machines for the Main-machine dropdown: this dashboard + enrolled workers.
@@ -889,6 +905,7 @@ if __name__ == '__main__':
         discover(cfg)
     root = Path('preview-data') if args.preview else resolve_data_root(cfg)
     cfg['studio_index'] = str(root/'documents.db')
+    data_file_defaults(cfg, root)
     cfg['chat_routing_root'] = str(root.resolve())
     cfg['chat_runtime_root'] = str(root.resolve())
     studio = Studio(root, cfg, args.preview)

@@ -1,6 +1,7 @@
 """REA MCP client/session layer: startup acknowledgment unlock, stdio JSON-RPC
 round-trips against a fake REA MCP server, dashboard gate flow."""
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -239,6 +240,42 @@ class ReaMcpTests(unittest.TestCase):
             self.assertFalse(revoked['mcp']['running'])
             with self.assertRaises(ValueError):
                 call({'action': 'reaMcpCall', 'tool': 'session_count'})
+
+
+class ReaLauncherShim(unittest.TestCase):
+    def _shim(self, folder, with_target=True):
+        folder = Path(folder)
+        target = folder / 'node_modules' / 'rea-agents' / 'dist' / 'cli.mjs'
+        if with_target:
+            target.parent.mkdir(parents=True)
+            target.write_text('// fake rea launcher\n')
+        shim = folder / 'rea.cmd'
+        shim.write_text('@ECHO off\r\n"%~dp0\\node.exe" "%~dp0\\node_modules\\rea-agents\\dist\\cli.mjs" %*\r\n')
+        return shim, target
+
+    def test_cmd_shim_resolves_to_its_node_launcher_without_a_shell(self):
+        with TemporaryDirectory() as folder:
+            shim, target = self._shim(folder)
+            with patch.dict(os.environ, {'GROVE_REA_CLI': str(shim)}):
+                self.assertTrue(rea_tools.availability()['available'])
+                command = rea_tools._command()
+            self.assertTrue(Path(command[0]).name.startswith('node'))
+            self.assertEqual(Path(command[1]), target)
+
+    def test_unresolvable_shim_points_at_the_mjs_instead(self):
+        with TemporaryDirectory() as folder:
+            shim, _ = self._shim(folder, with_target=False)
+            with patch.dict(os.environ, {'GROVE_REA_CLI': str(shim)}):
+                state = rea_tools.availability()
+            self.assertFalse(state['available'])
+            self.assertIn('.mjs', state['detail'])
+
+    def test_unset_env_detail_names_the_windows_steps(self):
+        with patch.dict(os.environ, {'GROVE_REA_CLI': ''}):
+            state = rea_tools.availability()
+        self.assertFalse(state['available'])
+        self.assertIn('npm i -g rea-agents', state['detail'])
+        self.assertIn('grove-local.cmd', state['detail'])
 
 
 if __name__ == '__main__':

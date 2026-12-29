@@ -113,25 +113,58 @@ GATED_COMMANDS=frozenset((
 ))
 
 
+def _shim_target(path):
+    """Resolve an npm .cmd/.bat shim to the Node .mjs/.js it launches.
+
+    Windows npm installs ``rea`` as a .cmd shim beside the real launcher in
+    node_modules. Running the shim through cmd.exe would put a shell
+    between Grove and the tool (and let %VAR% expansion mangle arguments),
+    so the shim text is read and its fixed Node target executed directly,
+    keeping the no-shell invariant. Returns the resolved Path, or None.
+    """
+    try:
+        text=Path(path).read_text(errors='ignore')
+    except OSError:
+        return None
+    base=Path(path).parent
+    candidates=re.findall(r'"([^"\r\n]+?\.(?:mjs|js))"',text,re.I)
+    candidates+=re.findall(r'node(?:\.exe)?\s+"?([^\s"\r\n]+?\.(?:mjs|js))',text,re.I)
+    candidates.sort(key=lambda c:('node_modules' not in c.replace('\\','/'),len(c)))
+    for candidate in candidates:
+        candidate=candidate.replace('%~dp0',str(base)+'\\')
+        resolved=Path(candidate.replace('\\','/'))
+        if not resolved.is_absolute():resolved=base/resolved
+        if resolved.is_file():return resolved
+    return None
+
+
 def availability():
-    executable=os.environ.get('GROVE_REA_CLI','')
-    if not executable:return dict(available=False,version=VERSION,detail='REA is optional. Set GROVE_REA_CLI to the absolute path of an installed rea launcher. No automatic installation.')
+    executable=os.path.expandvars(os.environ.get('GROVE_REA_CLI',''))
+    if not executable:return dict(available=False,version=VERSION,detail='REA is optional and never auto-installed. To enable it: run npm i -g rea-agents (per-user; no administrator needed), then set GROVE_REA_CLI in grove-local.cmd beside Grove.cmd to the absolute launcher path — the npm rea.cmd shim or its .mjs target both work — and restart Grove.')
     path=Path(executable)
-    if not path.is_absolute() or not path.is_file() or path.suffix.lower() in ('.cmd','.bat'):
-        return dict(available=False,version=VERSION,detail='Use an absolute executable path, or a rea .mjs/.js launcher with Node.js on PATH.')
+    if path.suffix.lower() in ('.cmd','.bat'):
+        if path.is_absolute() and path.is_file() and _shim_target(path) is not None:
+            return dict(available=True,version=VERSION,detail='Configured via npm shim; its Node launcher is resolved and run directly (no shell). Pinned version is checked on use. REA is an external local process, not a sandbox.')
+        return dict(available=False,version=VERSION,detail='GROVE_REA_CLI points at a .cmd/.bat shim whose Node launcher could not be found. Point it directly at the rea .mjs/.js file inside your rea-agents install (absolute path), or reinstall rea-agents so the shim resolves.')
+    if not path.is_absolute() or not path.is_file():
+        return dict(available=False,version=VERSION,detail='Use an absolute executable path, or a rea .mjs/.js launcher with Node.js on PATH. On Windows the npm rea.cmd shim also works.')
     return dict(available=True,version=VERSION,detail='Configured; pinned version is checked on use. REA is an external local process, not a sandbox.')
 
 
 def _command():
     state=availability()
     if not state['available']:raise ValueError(state['detail'])
-    path=os.environ['GROVE_REA_CLI']
-    if Path(path).suffix.lower() in ('.mjs','.js'):
+    path=Path(os.path.expandvars(os.environ['GROVE_REA_CLI']))
+    if path.suffix.lower() in ('.cmd','.bat'):
+        resolved=_shim_target(path)
+        if resolved is None:raise ValueError(state['detail'])
+        path=resolved
+    if path.suffix.lower() in ('.mjs','.js'):
         import shutil
         node=shutil.which('node')
         if not node:raise ValueError('REA requires an installed compatible Node.js runtime')
-        return [node,path]
-    return [path]
+        return [node,str(path)]
+    return [str(path)]
 
 
 def _run(arguments,cwd,timeout,*,label='REA',max_output=MAX_OUTPUT,tolerant=False):

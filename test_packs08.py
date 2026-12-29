@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 from assistant import Assistant
 import packs08 as kb
 
@@ -114,6 +115,24 @@ class Packs(unittest.TestCase):
         with kb.connect(self.db) as db:
             self.assertEqual(kb.related(db, "what is the"), [])
             self.assertEqual(kb.related(db, "where is Paris"), [])
+
+    def test_install_all_installs_subset_and_isolates_failures(self):
+        slugs = ("rdkit", "adafruit")
+        for slug in slugs:
+            self.assertIn(slug, kb.CATALOG)
+        catalog = {slug: kb.CATALOG[slug] for slug in slugs}
+        catalog["boguspack"] = dict(
+            title="Bogus", source="unit test", license="CC0", version="1", sha256="0" * 64
+        )
+        with mock.patch.object(kb, "CATALOG", catalog), kb.connect(self.db) as db:
+            first = kb.install_all(db)
+            self.assertEqual(sorted(first["installed"]), sorted(slugs))
+            self.assertEqual(first["unchanged"], [])
+            self.assertEqual(sorted(first["errors"]), ["boguspack"])
+            second = kb.install_all(db)
+            self.assertEqual(second["installed"], [])
+            self.assertEqual(sorted(second["unchanged"]), sorted(slugs))
+            self.assertEqual(sorted(second["errors"]), ["boguspack"])
 
 
 if __name__ == "__main__":

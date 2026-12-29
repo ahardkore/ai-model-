@@ -31,7 +31,7 @@ if (-not (Get-Command tar.exe -ErrorAction SilentlyContinue)) { throw 'Windows t
 if ($GroveExe -and -not (Test-Path $GroveExe)) { throw "No decoder to bundle: $GroveExe" }
 $drive = Get-PSDrive -Name ([System.IO.Path]::GetPathRoot($here).Substring(0,1))
 if ($drive.Free -lt 6GB) { throw 'At least 6 GiB free space is required for the Windows build' }
-foreach ($hostName in @('www.python.org','bootstrap.pypa.io','pypi.org','cdn.playwright.dev')) {
+foreach ($hostName in @('www.python.org','bootstrap.pypa.io','pypi.org','cdn.playwright.dev','registry.npmjs.org')) {
   [System.Net.Dns]::GetHostAddresses($hostName) | Out-Null
 }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
@@ -69,6 +69,15 @@ Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile "$staging
 if ($LASTEXITCODE -ne 0) { throw "pip bootstrap failed" }
 & "$staging\python\python.exe" -m pip install --no-warn-script-location -r "$staging\app\requirements.txt"
 if ($LASTEXITCODE -ne 0) { throw "Runtime dependency installation failed" }
+
+# Embedded GGUF chat with no Ollama: pinned llama.cpp runtime, then the
+# sha256-verified Qwen3-0.6B GGUF (fetch09 reassembles the pinned npm parts
+# with curl) that discover() registers when llama_cpp imports. The bundled
+# .grove models remain the zero-dependency fallback.
+& "$staging\python\python.exe" -m pip install --no-warn-script-location "llama-cpp-python==0.3.16"
+if ($LASTEXITCODE -ne 0) { throw "llama-cpp-python installation failed" }
+& "$staging\python\python.exe" -c "import fetch09; fetch09.fetch()"
+if ($LASTEXITCODE -ne 0) { throw "Embedded Qwen GGUF download failed" }
 
 # Bundle the matching browser so the installed app needs no first-run download.
 # Keep it outside Python/app; the launcher selects the relocated installed path.

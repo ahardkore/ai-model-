@@ -42,6 +42,31 @@ def request_timeout():
     return seconds
 
 
+def unload(tag):
+    """Ask Ollama to unload a model now (keep_alive 0); True on HTTP 200.
+
+    Killing the Ollama process tree also frees the RAM, but takes the server
+    — and every loaded model, including the one chat is using — down with
+    it. This is the graceful equivalent for models Grove was asked to use:
+    the runner exits, the server stays up for the next request.
+    """
+    if not isinstance(tag, str) or not tag.strip():
+        return False
+    host, port = hailo_hat.ollama_endpoint()
+    body = json.dumps(dict(model=tag, prompt='', stream=False, keep_alive=0)).encode()
+    try:
+        conn = HTTPConnection(host, port, timeout=10)
+        try:
+            conn.request('POST', '/api/generate', body, {'Content-Type': 'application/json'})
+            response = conn.getresponse()
+            response.read(65536)
+            return response.status == 200
+        finally:
+            conn.close()
+    except (OSError, HTTPException):
+        return False
+
+
 def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_chunk=None):
     if not tag.strip():
         raise ValueError("Specify an installed model after ollama:")

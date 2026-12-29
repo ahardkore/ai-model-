@@ -591,7 +591,20 @@ class Handler(BaseHTTPRequestHandler):
             bot.release_engine()
             from devices import release_speech_model
             release_speech_model()
-            return self.reply(dict(message='Local inference and cached speech models released. Ollama models use their own keep-alive policy. No model files or conversations were deleted.'))
+            unloaded=[]
+            try:
+                import ollama88
+                for location in dict.fromkeys(bot.cfg.get('models', {}).values()):
+                    if isinstance(location, str) and location.startswith('ollama:'):
+                        if ollama88.unload(location[7:]):
+                            unloaded.append(location[7:])
+            except Exception:
+                pass  # The unload pass must never fail the release itself.
+            message='Local inference and cached speech models released.'
+            if unloaded:
+                message+=f' Unloaded Ollama model(s) gracefully: {", ".join(unloaded)}.'
+            message+=' No model files or conversations were deleted.'
+            return self.reply(dict(message=message))
         # A finished setup can outlive its initiating tab. Restart Grove's
         # runtime on demand if the setup worker or prior dashboard stopped it.
         local_lookup = action == 'ask' and isinstance(req.get('text'), str) and req['text'].strip().partition(' ')[0] in ('/online', '/online-read', '/reason', '/coach', '/research')
@@ -658,11 +671,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(book_jobs.get(req['job'], session, cancel=action == 'cancelBookJob'))
         if action in ('project','saveEntry','removeEntry','addTask','toggleTask','removeTurn','backup','restore'):
             return self.reply(project(bot.db, session, req))
-        if action in ('installPack','removePack'):
-            name=req['slug']
-            if name not in packs08.CATALOG:
-                raise ValueError('Manage custom packs with packs08.py')
+        if action in ('installPack','removePack','installAllPacks'):
             with packs08.connect(bot.packs) as db:
+                if action=='installAllPacks':
+                    summary=packs08.install_all(db)
+                    return self.reply(dict(packs=packs08.inventory(bot.packs), **summary))
+                name=req['slug']
+                if name not in packs08.CATALOG:
+                    raise ValueError('Manage custom packs with packs08.py')
                 if action=='installPack': packs08.install(db,name)
                 else: packs08.remove(db,name)
             return self.reply(packs08.inventory(bot.packs))

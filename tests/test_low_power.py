@@ -441,6 +441,18 @@ class Shipping(unittest.TestCase):
             self.assertIn(name, (folder / 'grove.iss').read_text())
             self.assertIn(name, (folder / 'build-windows.ps1').read_text())
 
+    def test_windows_installer_bundles_embedded_gguf_chat(self):
+        # Chat must work with no Ollama installed: the Windows build installs
+        # the pinned llama.cpp runtime and downloads the sha256-verified
+        # Qwen3-0.6B GGUF (fetch09) that discover() registers.
+        script = (ROOT / 'ai-model-deliverables/packaging/windows/build-windows.ps1').read_text()
+        self.assertIn('llama-cpp-python==0.3.16', script)
+        self.assertIn('fetch09.fetch()', script)
+        self.assertIn('registry.npmjs.org', script)
+        smoke = (ROOT / 'ai-model-deliverables/packaging/windows_native_smoke.py').read_text()
+        self.assertIn('Qwen3-0.6B-Q4_K_M.gguf', smoke)
+        self.assertIn('import llama_cpp', smoke)
+
 
 if __name__ == '__main__':
     unittest.main()

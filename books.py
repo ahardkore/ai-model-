@@ -40,6 +40,42 @@ class Chapter(HTMLParser):
             self.parts.append(data)
 
 
+class _PrologGuard:
+    """Stream wrapper that rejects a DOCTYPE before the XML parser sees it.
+
+    Observed bytes are scanned until the root element opens; a DOCTYPE is
+    only legal in the prolog, so comment/PI padding cannot hide one from
+    the scan. Rejecting internal entities removes the billion-laughs
+    expansion vector from stdlib XML parsing of book/pack files.
+    """
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._carry = b''
+        self._done = False
+
+    def read(self, size=-1):
+        chunk = self._stream.read(size)
+        if chunk and not self._done:
+            data = chunk.encode('utf-8', 'ignore') if isinstance(chunk, str) else chunk
+            buf = self._carry + data
+            if b'<!DOCTYPE' in buf:
+                raise ValueError('XML declares a DOCTYPE; entity declarations are not accepted')
+            if re.search(rb'<[A-Za-z_:\xc2-\xf4]', buf):
+                self._done = True
+            else:
+                self._carry = buf[-8:]
+        return chunk
+
+    def close(self):
+        self._stream.close()
+
+
+def _reject_doctype(data):
+    if b'<!DOCTYPE' in data:
+        raise ValueError('XML declares a DOCTYPE; entity declarations are not accepted')
+
+
 def sections(path,name,archive_limit=256*1024*1024):
     # Limit uncompressed archive contents before parsing, including repeated EPUB
     # spine references. Compressed upload size alone is not a memory bound.
@@ -76,9 +112,13 @@ def sections(path,name,archive_limit=256*1024*1024):
                 yield from docx_sections(stream)
     elif ext=='.epub':
         with ZipFile(path) as archive:
-            root=ET.fromstring(archive.read(member(archive, 'META-INF/container.xml')))
+            container=archive.read(member(archive, 'META-INF/container.xml'))
+            _reject_doctype(container)
+            root=ET.fromstring(container)
             package=root.find('.//{*}rootfile').attrib['full-path']
-            opf=ET.fromstring(archive.read(member(archive, package)))
+            opf_data=archive.read(member(archive, package))
+            _reject_doctype(opf_data)
+            opf=ET.fromstring(opf_data)
             files={n.attrib['id']:n.attrib['href'] for n in opf.findall('.//{*}manifest/{*}item')}
             for i,item in enumerate(opf.findall('.//{*}spine/{*}itemref'),1):
                 href=unquote(files[item.attrib['idref']].split('#')[0])
@@ -93,7 +133,7 @@ def sections(path,name,archive_limit=256*1024*1024):
 
 def docx_sections(stream):
     parents = []
-    for event, node in ET.iterparse(stream, events=('start', 'end')):
+    for event, node in ET.iterparse(_PrologGuard(stream), events=('start', 'end')):
         if event == 'start':
             parents.append(node)
             continue

@@ -98,16 +98,20 @@ def build_odt(text, title='Grove document'):
     return buffer.getvalue()
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_odt(path, text, title='Grove document'):
     """Write an ODT to path (mode 0600) and return its record."""
     data = build_odt(text, title)
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    _write_private(target,data)
     paragraphs = len(text.splitlines()) if isinstance(text, str) else 0
     return dict(name=target.name, size=len(data),
                 sha256=hashlib.sha256(data).hexdigest(), paragraphs=paragraphs)

@@ -47,6 +47,12 @@ def _check_port(port, default):
     return port
 
 
+def _check_timeout(timeout):
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 60:
+        raise ValueError('Timeout must be an integer between 1 and 60 seconds.')
+    return timeout
+
+
 def _check_credentials(username, password):
     if not isinstance(username, str) or not username or len(username) > 512 \
             or not isinstance(password, str) or not password or len(password) > 1024:
@@ -54,18 +60,24 @@ def _check_credentials(username, password):
     return username, password
 
 
+def _header_value(parsed, name):
+    value = str(parsed.get(name, '')) if parsed else ''
+    return ' '.join(value.split())[:MAX_HEADER_CHARS]
+
+
 def send_mail(*, host, username, password, sender, recipients, subject, body,
               port=587, timeout=10):
     """Send one message over STARTTLS SMTP; returns recipient outcome."""
     host = _validate_host(host)
     port = _check_port(port, 587)
+    timeout = _check_timeout(timeout)
     _check_credentials(username, password)
-    if not isinstance(sender, str) or not _ADDRESS.match(sender):
+    if not isinstance(sender, str) or not _ADDRESS.fullmatch(sender):
         raise ValueError('Sender must be an email address.')
     if not isinstance(recipients, (list, tuple)) or not 1 <= len(recipients) <= MAX_RECIPIENTS:
         raise ValueError('Recipients must be a list of 1 to %d addresses.' % MAX_RECIPIENTS)
     for recipient in recipients:
-        if not isinstance(recipient, str) or not _ADDRESS.match(recipient):
+        if not isinstance(recipient, str) or not _ADDRESS.fullmatch(recipient):
             raise ValueError('Invalid recipient address: %r' % (recipient,))
     if not isinstance(subject, str) or len(subject) > MAX_SUBJECT_CHARS \
             or '\n' in subject or '\r' in subject:
@@ -93,8 +105,9 @@ def list_mail_headers(*, host, username, password, mailbox='INBOX', limit=25,
     """List recent message headers (From/Subject/Date) over IMAP-SSL."""
     host = _validate_host(host)
     port = _check_port(port, 993)
+    timeout = _check_timeout(timeout)
     _check_credentials(username, password)
-    if not isinstance(mailbox, str) or not _MAILBOX.match(mailbox):
+    if not isinstance(mailbox, str) or not _MAILBOX.fullmatch(mailbox):
         raise ValueError('Invalid mailbox name.')
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 25:
         raise ValueError('Limit must be an integer between 1 and 25.')
@@ -115,12 +128,10 @@ def list_mail_headers(*, host, username, password, mailbox='INBOX', limit=25,
                         raw = part[1]
                         break
                 parsed = parser.parsebytes(raw) if raw else None
-                def field(name):
-                    value = str(parsed.get(name, '')) if parsed else ''
-                    return ' '.join(value.split())[:MAX_HEADER_CHARS]
                 messages.append(dict(id=message_id.decode('ascii', 'replace'),
-                                     **{'from': field('From'), 'subject': field('Subject'),
-                                        'date': field('Date')}))
+                                     **{'from': _header_value(parsed, 'From'),
+                                        'subject': _header_value(parsed, 'Subject'),
+                                        'date': _header_value(parsed, 'Date')}))
     except (imaplib.IMAP4.error, OSError) as exc:
         raise ValueError('IMAP listing failed (%s).' % type(exc).__name__) from exc
     return dict(mailbox=mailbox, count=len(messages), messages=messages)

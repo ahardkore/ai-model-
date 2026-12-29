@@ -175,16 +175,20 @@ def build_html(text, title='Document'):
             % (_escape(str(title or 'Document')), _STYLE, '\n'.join(blocks)))
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_html(path, text, title='Document'):
     """Write HTML to path (mode 0600) and return its record."""
     _blocks, headings = _render(text)
     data = build_html(text, title).encode('utf-8')
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    _write_private(target,data)
     return dict(name=target.name, size=len(data),
                 sha256=hashlib.sha256(data).hexdigest(), headings=headings)

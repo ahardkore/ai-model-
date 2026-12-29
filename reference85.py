@@ -105,13 +105,11 @@ def element(q):
         r"how many protons (?:does (?:an? )?(.+?)(?: atom)? have|are in (?:an? )?(.+?)(?: atom)?)",
         q,
     ):
-        field = "atomic number"
         key = m[1] or m[2]
     elif m := re.fullmatch(
         r"(?:what|which) (?:chemical )?element (?:has (?:the )?(?:chemical symbol|symbol|atomic number)|is) (\w+)",
         q,
     ):
-        field = "name"
         key = m[1]
     else:
         return

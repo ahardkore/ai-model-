@@ -45,7 +45,7 @@ class Studio:
         except FileNotFoundError:
             return {}
         except (ValueError, OSError) as error:
-            warnings.warn(f'Ignoring unreadable {self.profiles}; original preserved: {error}')
+            warnings.warn(f'Ignoring unreadable {self.profiles}; original preserved: {error}', stacklevel=2)
             return {}
 
     @staticmethod
@@ -89,7 +89,7 @@ class Studio:
                     raise ValueError('Expected a manifest object')
             except (OSError, ValueError) as error:
                 # Preserve damaged manifests for inspection; recover other runs.
-                warnings.warn(f'Ignoring unreadable run manifest {manifest.name}: {error}')
+                warnings.warn(f'Ignoring unreadable run manifest {manifest.name}: {error}', stacklevel=2)
                 continue
             pending = self.root / (name + '.partial')
             output = self.root / (name + '.npz')

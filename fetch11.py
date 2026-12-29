@@ -36,6 +36,7 @@ def fetch():
                     str(path),
                 ],
                 check=True,
+            timeout=900,
             )
             if path.stat().st_size != part["size"]:
                 raise ValueError("Incomplete " + part["name"])

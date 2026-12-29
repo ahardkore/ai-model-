@@ -53,7 +53,7 @@ def hostname(value):
     except ValueError:
         if (not isinstance(value,str) or len(value)>253 or
                 not all(re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?',part) for part in value.split('.'))):
-            raise ValueError('Supply this worker’s reachable DNS name or IP address')
+            raise ValueError('Supply this worker’s reachable DNS name or IP address') from None
         return 'DNS:'+value
 
 
@@ -165,8 +165,8 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend
         private_text(directory/unit,service)
         if enable:
             try:
-                subprocess.run(['systemctl','--user','daemon-reload'],check=True,capture_output=True)
-                subprocess.run(['systemctl','--user','enable','--now',unit],check=True,capture_output=True)
+                subprocess.run(['systemctl','--user','daemon-reload'],check=True,capture_output=True,timeout=60)
+                subprocess.run(['systemctl','--user','enable','--now',unit],check=True,capture_output=True,timeout=60)
             except (OSError,subprocess.SubprocessError):
                 raise ValueError('the systemd user session is not available. Log in over SSH as the Grove user '
                                  '(or run: sudo loginctl enable-linger <user>), then run this setup again') from None

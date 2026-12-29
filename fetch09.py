@@ -17,7 +17,7 @@ def fetch():
             for part in spec["parts"]:
                 name = part["npmPackage"]
                 url = f"https://registry.npmjs.org/{name}/-/{name}-{part['npmVersion']}.tgz"
-                subprocess.run(["curl", "--retry", "2", "-fsSL", url, "-o", str(pkg)], check=True)
+                subprocess.run(["curl", "--retry", "2", "-fsSL", url, "-o", str(pkg)], check=True, timeout=900)
                 digest = hashlib.sha256()
                 with tarfile.open(pkg) as archive, archive.extractfile(
                     "package/artifacts/weights.part"

@@ -59,7 +59,7 @@ def build(root):
             continue
         authors.setdefault(k, {}).setdefault(name, r.gutenberg_id)
         base = geo32.key(
-            re.split(r"[:;]|, or,? |, [Vv]ol(?:ume)?\.? ", title, 1, flags=re.I)[0]
+            re.split(r"[:;]|, or,? |, [Vv]ol(?:ume)?\.? ", title, maxsplit=1, flags=re.I)[0]
         )
         if base and base != k:
             short.setdefault(base, {}).setdefault(name, r.gutenberg_id)

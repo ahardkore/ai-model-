@@ -23,6 +23,7 @@ def build(path):
                 str(path),
             ],
             check=True,
+        timeout=900,
         )
     with path.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != SHA:

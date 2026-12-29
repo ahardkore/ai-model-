@@ -32,6 +32,7 @@ def run(root, **options):
                                 str(path),
                             ],
                             check=True,
+                        timeout=900,
                         )
                 paths = [root / "train.csv", sub / "train.csv", sub / "dev.csv"]
                 school70.load.cache_clear()

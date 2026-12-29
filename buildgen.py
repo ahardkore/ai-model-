@@ -23,8 +23,9 @@ _ENTRY = re.compile(r'^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$')
 
 def _text(value, label):
     if not isinstance(value, str) or len(value) > MAX_TEXT_CHARS \
-            or '"' in value or '\n' in value or '\r' in value:
-        raise ValueError('%s must be short text without quotes or newlines.' % label)
+            or '"' in value or '\\' in value \
+            or any((ord(char) < 0x20 and char != '\t') or ord(char) == 0x7f for char in value):
+        raise ValueError('%s must be short text without quotes, backslashes, or newlines.' % label)
     return value
 
 
@@ -45,7 +46,7 @@ def pyproject(spec):
     if not isinstance(spec, dict):
         raise ValueError('Project spec must be an object.')
     name = spec.get('name')
-    if not isinstance(name, str) or len(name) > 100 or not _NAME.match(name):
+    if not isinstance(name, str) or len(name) > 100 or not _NAME.fullmatch(name):
         raise ValueError('Project name must be a valid distribution name.')
     version = _text(spec.get('version', '0.1.0'), 'version') or '0.1.0'
     description = _text(spec.get('description', ''), 'description')
@@ -69,7 +70,7 @@ def pyproject(spec):
     if groups:
         lines += ['', '[project.optional-dependencies]']
         for group in sorted(groups):
-            if not _NAME.match(str(group)):
+            if not _NAME.fullmatch(str(group)):
                 raise ValueError('Optional-dependency group names must be valid.')
             lines.append('%s = %s' % (group, _toml_list(_string_list(groups[group], 'optional_dependencies'))))
     scripts = spec.get('scripts') or {}
@@ -78,10 +79,10 @@ def pyproject(spec):
     if scripts:
         lines += ['', '[project.scripts]']
         for command in sorted(scripts):
-            if not _NAME.match(str(command)):
+            if not _NAME.fullmatch(str(command)):
                 raise ValueError('Script names must be valid.')
             target = scripts[command]
-            if not isinstance(target, str) or not _ENTRY.match(target):
+            if not isinstance(target, str) or not _ENTRY.fullmatch(target):
                 raise ValueError('Script targets must look like "package.module:function".')
             lines.append('%s = "%s"' % (command, target))
     return '\n'.join(lines) + '\n'
@@ -100,11 +101,11 @@ def makefile(spec):
         if not isinstance(target, dict):
             raise ValueError('Each Makefile target must be an object.')
         name = target.get('name')
-        if not isinstance(name, str) or not _TARGET.match(name):
+        if not isinstance(name, str) or not _TARGET.fullmatch(name):
             raise ValueError('Target names must be valid make targets.')
         deps = _string_list(target.get('deps'), 'deps')
         for dep in deps:
-            if not _TARGET.match(dep):
+            if not _TARGET.fullmatch(dep):
                 raise ValueError('Target prerequisites must be valid target/file names.')
         recipe = target.get('recipe') or []
         if not isinstance(recipe, (list, tuple)) or len(recipe) > MAX_ITEMS:
@@ -112,6 +113,8 @@ def makefile(spec):
         for command in recipe:
             if not isinstance(command, str) or '\n' in command or '\r' in command or len(command) > MAX_TEXT_CHARS:
                 raise ValueError('Recipe commands must be short single lines.')
+        if name in names:
+            raise ValueError('Duplicate Makefile target name: %s' % name)
         names.append(name)
         rendered.append('%s:%s' % (name, ''.join(' ' + dep for dep in deps)))
         rendered.extend('\t' + command for command in recipe)
@@ -129,16 +132,20 @@ def generate(spec, kind):
     raise ValueError("Build kind must be 'pyproject' or 'makefile'.")
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_build(path, spec, kind):
     """Write a generated build file to path (mode 0600); return its record."""
     text = generate(spec, kind)
     data = text.encode('utf-8')
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    _write_private(target,data)
     return dict(name=target.name, size=len(data),
                 sha256=hashlib.sha256(data).hexdigest(), kind=kind)

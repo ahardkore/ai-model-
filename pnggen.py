@@ -104,16 +104,20 @@ def pattern_png(spec):
     return build_png(width, height, rows)
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_png(path, spec):
     """Write a PNG from a pattern spec to path (mode 0600); return its record."""
     data = pattern_png(spec)
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    _write_private(target,data)
     return dict(name=target.name, size=len(data),
                 sha256=hashlib.sha256(data).hexdigest(),
                 width=spec.get('width', 256), height=spec.get('height', 256),

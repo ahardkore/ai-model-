@@ -87,7 +87,9 @@ def _checked_entries(entries):
         if not isinstance(entry, (list, tuple)) or len(entry) != 2:
             raise ValueError('Bundle entries must be (path, archive name) pairs.')
         path, arcname = Path(entry[0]), str(entry[1])
-        if not arcname or arcname.startswith(('/', '\\')) or '..' in Path(arcname).parts:
+        if (not arcname or arcname.startswith(('/', '\\')) or '\\' in arcname
+                or (len(arcname) > 1 and arcname[1] == ':')
+                or '..' in Path(arcname).parts):
             raise ValueError('Archive names must be relative and stay inside the bundle.')
         if arcname in seen:
             raise ValueError('Duplicate archive name: %s' % arcname)
@@ -127,7 +129,7 @@ def prepare_replica(source_root, target, *, acknowledged, installer_confirmed,
         for path, arcname, size in entries:
             data = path.read_bytes()
             manifest_files.append(dict(name=arcname, sha256=hashlib.sha256(data).hexdigest(),
-                                       size=size))
+                                       size=len(data)))
             info = zipfile.ZipInfo(arcname, date_time=_STAMP)
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
@@ -149,16 +151,20 @@ def prepare_replica(source_root, target, *, acknowledged, installer_confirmed,
     return bundle, manifest
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_replica(path, source_root, target, **kwargs):
     """Prepare and write a replica bundle (mode 0600); return its record."""
     bundle, manifest = prepare_replica(source_root, target, **kwargs)
     dest = Path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(bundle)
-    try:
-        os.chmod(dest, 0o600)
-    except OSError:
-        pass
+    _write_private(dest,bundle)
     return dict(name=dest.name, size=len(bundle),
                 sha256=hashlib.sha256(bundle).hexdigest(),
                 target=manifest['target'], files=manifest['file_count'],

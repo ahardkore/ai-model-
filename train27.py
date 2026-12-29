@@ -108,6 +108,7 @@ def run(path):
                 str(path),
             ],
             check=True,
+        timeout=900,
         )
     if hashlib.sha256(path.read_bytes()).hexdigest() != SHA:
         raise ValueError("Dataset mismatch")

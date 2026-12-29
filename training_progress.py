@@ -53,7 +53,7 @@ class ProgressOutput:
             temporary.replace(self.path)
         except OSError as error:
             self.disabled = True
-            warnings.warn(f'Structured progress unavailable; using training log: {error}')
+            warnings.warn(f'Structured progress unavailable; using training log: {error}', stacklevel=2)
         finally:
             if temporary is not None:
                 try:

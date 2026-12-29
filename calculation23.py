@@ -47,6 +47,7 @@ def external(folder, counts, prefix=""):
                     str(path),
                 ],
                 check=True,
+            timeout=900,
             )
         if hashlib.sha256(path.read_bytes()).hexdigest() != HASHES[key]:
             raise ValueError("Source mismatch")

@@ -119,16 +119,20 @@ def build_doc_markdown(source, filename='module.py'):
     return '\n'.join(out)
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_doc(path, source, filename='module.py'):
     """Write Markdown documentation to path (mode 0600); return its record."""
     text = build_doc_markdown(source, filename)
     data = text.encode('utf-8')
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    _write_private(target,data)
     return dict(name=target.name, size=len(data),
                 sha256=hashlib.sha256(data).hexdigest())

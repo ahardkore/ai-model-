@@ -101,7 +101,6 @@ def convert_record(record):
     i = 0
     def placeholder(match):
         nonlocal i
-        value = match.group(0)
         out = f"number{i}"
         i += 1
         return out

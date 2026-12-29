@@ -70,17 +70,21 @@ def convert(text, target, *, title='Grove document'):
     return nbgen.build_notebook(_json_text(text, 'Notebook cells')).encode('utf-8'), '.ipynb'
 
 
+def _write_private(target,data):
+    fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as stream:
+        stream.write(data)
+    try:os.chmod(target,0o600)
+    except OSError:pass
+
+
 def write_data(path, data):
     """Write converted bytes to path (mode 0600) and return the record."""
     if not isinstance(data, (bytes, bytearray)):
         raise ValueError('Converted data must be bytes.')
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(bytes(data))
-    try:
-        os.chmod(target, 0o600)
-    except OSError:
-        pass
+    _write_private(target,bytes(data))
     return dict(name=target.name, size=len(data),
                 sha256=hashlib.sha256(bytes(data)).hexdigest())
 

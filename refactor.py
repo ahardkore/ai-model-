@@ -13,6 +13,7 @@ Method/local renames and cross-module renames are out of scope.
 """
 import ast
 import keyword
+import re
 
 MAX_SOURCE_BYTES = 256 * 1024
 
@@ -33,7 +34,21 @@ def _collect(tree):
         bound_new_names.add(name)
 
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        if isinstance(node, ast.Lambda):
+            arguments = list(node.args.posonlyargs) + list(node.args.args) \
+                + list(node.args.kwonlyargs)
+            if node.args.vararg:
+                arguments.append(node.args.vararg)
+            if node.args.kwarg:
+                arguments.append(node.args.kwarg)
+            for argument in arguments:
+                note_binding(argument.arg)
+                shadowed_old.add(argument.arg)
+        elif isinstance(node, ast.ExceptHandler):
+            if node.name:
+                note_binding(node.name)
+                shadowed_old.add(node.name)  # `except E as name` binds handler-locally
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             note_binding(node.name)
             if id(node) not in top_level_ids:
                 shadowed_old.add(node.name)  # nested def/class binds the name locally
@@ -62,29 +77,33 @@ def _collect(tree):
             for name in node.names:
                 note_binding(name)
                 shadowed_old.add(name)
+        elif isinstance(node, ast.MatchAs):
+            if node.name:
+                note_binding(node.name)
+                shadowed_old.add(node.name)
+        elif isinstance(node, ast.MatchStar):
+            if node.name:
+                note_binding(node.name)
+                shadowed_old.add(node.name)
+        elif isinstance(node, ast.MatchMapping):
+            if node.rest:
+                note_binding(node.rest)
+                shadowed_old.add(node.rest)
         elif isinstance(node, ast.comprehension):
             for sub in ast.walk(node.target):
                 if isinstance(sub, ast.Name):
                     note_binding(sub.id)
                     shadowed_old.add(sub.id)
-    # Local bindings inside function bodies shadow the top-level name.
+    # Any name stored (or deleted) inside a function body shadows the
+    # top-level name there: assignments, for/with targets, walrus bindings,
+    # comprehension targets, augmented targets, and `del` all land here as
+    # ast.Name nodes in Store/Del context, whatever syntax produced them.
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for sub in ast.walk(node):
-                if isinstance(sub, ast.Assign):
-                    targets = sub.targets
-                elif isinstance(sub, (ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor)):
-                    targets = [sub.target]
-                elif isinstance(sub, (ast.With, ast.AsyncWith)):
-                    targets = [item.optional_vars for item in sub.items
-                               if item.optional_vars is not None]
-                else:
-                    continue
-                for target in targets:
-                    for part in ast.walk(target):
-                        if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Store):
-                            note_binding(part.id)
-                            shadowed_old.add(part.id)
+                if isinstance(sub, ast.Name) and isinstance(sub.ctx, (ast.Store, ast.Del)):
+                    note_binding(sub.id)
+                    shadowed_old.add(sub.id)
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             top_level.add(node.name)
@@ -92,17 +111,51 @@ def _collect(tree):
 
 
 class _Renamer(ast.NodeTransformer):
-    def __init__(self, old, new, top_level_ids):
+    def __init__(self, old, new, top_level_ids, in_all_ids=()):
         self.old = old
         self.new = new
         self.top_level_ids = top_level_ids
+        self.in_all_ids = set(in_all_ids)
+        self._word = re.compile(r'\b' + re.escape(old) + r'\b')
+
+    def _rename_annotation_strings(self, node):
+        # String annotations ("list[old]") are resolved by name at runtime
+        # (get_type_hints), so their text must follow the rename.
+        if node is None:
+            return
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                sub.value = self._word.sub(self.new, sub.value)
 
     def visit_FunctionDef(self, node):
         if id(node) in self.top_level_ids:
             node.name = self.new
+        arguments = list(node.args.posonlyargs) + list(node.args.args) \
+            + list(node.args.kwonlyargs)
+        if node.args.vararg:
+            arguments.append(node.args.vararg)
+        if node.args.kwarg:
+            arguments.append(node.args.kwarg)
+        for argument in arguments:
+            self._rename_annotation_strings(argument.annotation)
+        self._rename_annotation_strings(node.returns)
         return self.generic_visit(node)
 
     visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Lambda(self, node):
+        return self.generic_visit(node)
+
+    def visit_AnnAssign(self, node):
+        self._rename_annotation_strings(node.annotation)
+        return self.generic_visit(node)
+
+    def visit_Assign(self, node):
+        if id(node) in self.in_all_ids:
+            for sub in ast.walk(node.value):
+                if isinstance(sub, ast.Constant) and sub.value == self.old:
+                    sub.value = self.new
+        return self.generic_visit(node)
 
     def visit_ClassDef(self, node):
         if id(node) in self.top_level_ids:
@@ -137,7 +190,10 @@ def rename_top_level(source, old, new):
     top_level_ids = {id(node) for node in tree.body
                      if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
                      and node.name == old}
-    renamed = _Renamer(old, new, top_level_ids).visit(tree)
+    in_all_ids = {id(node) for node in tree.body
+                  if isinstance(node, ast.Assign)
+                  and any(isinstance(t, ast.Name) and t.id == '__all__' for t in node.targets)}
+    renamed = _Renamer(old, new, top_level_ids, in_all_ids).visit(tree)
     ast.fix_missing_locations(renamed)
     try:
         return ast.unparse(renamed) + '\n'

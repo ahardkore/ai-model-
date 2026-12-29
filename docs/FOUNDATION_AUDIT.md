@@ -442,7 +442,10 @@ so no gap is silent:
   #18 full deterministic session replay (deterministic benchmark +
   ledgers exist; side-effecting actions are not replayable by design),
   #19 resource quotas beyond container limits + `/status` accounting,
-  #21 module hot-reload (settings live-apply covers the supported path),
+  #20 multi-tenancy (single-owner appliance by design; session isolation
+  is the boundary), #21 module hot-reload (settings live-apply covers the
+  supported path), #22 formal capability tokens (fixed argv, host
+  allowlists, and acknowledgment/installer fences are the enforced subset),
   #26 non-Python AST transformation (REA), #27 bundled type-checker
   integration (mypy/pyright not vendored into the stdlib-only runtime;
   annotations surface through `docgen`), #35 formal program synthesis

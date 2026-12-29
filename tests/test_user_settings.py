@@ -333,6 +333,45 @@ class DashboardWiring(unittest.TestCase):
             (root / 'settings.json').write_text(json.dumps({'data_root': 42}))
             with patch.dict(os.environ, {'GROVE_DATA_ROOT': '/srv/grove'}, clear=True):
                 self.assertEqual(user_settings.data_root_path(root), Path('/srv/grove'))
+    def test_data_file_defaults_new_install_uses_data_root(self):
+        import dashboard
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            data = base / 'store'
+            try:
+                os.chdir(base)
+                cfg = dashboard.data_file_defaults({}, data)
+                self.assertEqual(cfg['index'], str(data / 'knowledge.db'))
+                self.assertEqual(cfg['packs_db'], str(data / 'packs.db'))
+            finally:
+                os.chdir(previous)
+
+    def test_data_file_defaults_legacy_files_keep_winning(self):
+        import dashboard
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            data = base / 'store'
+            try:
+                os.chdir(base)
+                (base / 'knowledge.db').touch()
+                (base / 'packs.db').touch()
+                cfg = dashboard.data_file_defaults({}, data)
+                self.assertEqual(cfg['index'], 'knowledge.db')
+                self.assertEqual(cfg['packs_db'], 'packs.db')
+            finally:
+                os.chdir(previous)
+
+    def test_data_file_defaults_respect_explicit_values(self):
+        import dashboard
+        cfg = dashboard.data_file_defaults({'index': '/elsewhere/k.db', 'packs_db': False}, Path('/store'))
+        self.assertEqual(cfg['index'], '/elsewhere/k.db')
+        self.assertIs(cfg['packs_db'], False)
+        preview = dashboard.data_file_defaults({'index': False, 'packs_db': 'preview-packs.db'}, Path('preview-data'))
+        self.assertIs(preview['index'], False)
+        self.assertEqual(preview['packs_db'], 'preview-packs.db')
+
 
 
 if __name__ == '__main__':

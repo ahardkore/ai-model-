@@ -2,7 +2,10 @@
 
 ``lint_source`` reports syntax errors, bare ``except:`` handlers, and names
 that are loaded but never bound in any enclosing scope (the classic
-hallucinated-name draft failure), using a conservative order-independent
+hallucinated-name draft failure), plus warning-only findings for unused
+imports and insecure call patterns (``shell=True``, disabled TLS
+verification, weak hashes, pickle deserialization), using a conservative
+order-independent
 scope analysis: a name bound anywhere in scope counts as defined, star
 imports suppress undefined-name findings in their scope subtree, and class
 namespaces stay invisible to nested functions. ``introduced`` keeps only
@@ -56,6 +59,11 @@ class _Walker:
         self.module = _Scope('module', None)
         self.loads = []
         self.bare_excepts = []
+        self.imports = {}
+        self.exported = set()
+        self.module_aliases = {}
+        self.direct_weak = {}
+        self.patterns = []
 
     def walk(self, node, scope):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -104,20 +112,38 @@ class _Walker:
             return
         if isinstance(node, ast.Import):
             for alias in node.names:
-                scope.names.add(alias.asname or alias.name.split('.')[0])
+                bound = alias.asname or alias.name.split('.')[0]
+                scope.names.add(bound)
+                if alias.name.split('.')[0] != '__future__':
+                    self.imports.setdefault(bound, node.lineno)
+                if alias.name in ('hashlib', 'pickle'):
+                    self.module_aliases[alias.asname or alias.name] = alias.name
             return
         if isinstance(node, ast.ImportFrom):
+            if node.module == '__future__':
+                return
             for alias in node.names:
                 if alias.name == '*':
                     scope.star = True
                 else:
-                    scope.names.add(alias.asname or alias.name)
+                    bound = alias.asname or alias.name
+                    scope.names.add(bound)
+                    self.imports.setdefault(bound, node.lineno)
+                    if node.module == 'hashlib' and alias.name in ('md5', 'sha1'):
+                        self.direct_weak[bound] = ('weak-hash', 'hashlib.' + alias.name)
+                    elif node.module == 'pickle' and alias.name in ('loads', 'load'):
+                        self.direct_weak[bound] = ('pickle-deserialization', 'pickle.' + alias.name)
             return
         if isinstance(node, ast.Global):
             scope.declared_global.update(node.names)
             return
         if isinstance(node, ast.Nonlocal):
             scope.declared_nonlocal.update(node.names)
+            return
+        if isinstance(node, ast.Call):
+            self._check_call(node)
+            for child in ast.iter_child_nodes(node):
+                self.walk(child, scope)
             return
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
             self.loads.append((node.id, scope, node.lineno))
@@ -139,6 +165,11 @@ class _Walker:
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 _bind_target(target, scope)
+                if isinstance(target, ast.Name) and target.id == '__all__' \
+                        and isinstance(node.value, (ast.List, ast.Tuple)):
+                    for element in node.value.elts:
+                        if isinstance(element, ast.Constant) and isinstance(element.value, str):
+                            self.exported.add(element.value)
         elif isinstance(node, ast.AnnAssign):
             _bind_target(node.target, scope)
         elif isinstance(node, ast.AugAssign):
@@ -162,6 +193,27 @@ class _Walker:
             return
         for child in ast.iter_child_nodes(node):
             self.walk(child, scope)
+
+    def _check_call(self, node):
+        for keyword in node.keywords:
+            if keyword.arg == 'shell' and isinstance(keyword.value, ast.Constant) \
+                    and keyword.value.value is True:
+                line = getattr(keyword, 'lineno', node.lineno) or node.lineno
+                self.patterns.append(('shell-true', line, 'shell=True'))
+            elif keyword.arg == 'verify' and isinstance(keyword.value, ast.Constant) \
+                    and keyword.value.value is False:
+                line = getattr(keyword, 'lineno', node.lineno) or node.lineno
+                self.patterns.append(('tls-verification-disabled', line, 'verify=False'))
+        func = node.func
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+            real = self.module_aliases.get(func.value.id)
+            if real == 'hashlib' and func.attr in ('md5', 'sha1'):
+                self.patterns.append(('weak-hash', node.lineno, 'hashlib.' + func.attr))
+            elif real == 'pickle' and func.attr in ('loads', 'load'):
+                self.patterns.append(('pickle-deserialization', node.lineno, 'pickle.' + func.attr))
+        elif isinstance(func, ast.Name) and func.id in self.direct_weak:
+            rule, detail = self.direct_weak[func.id]
+            self.patterns.append((rule, node.lineno, detail))
 
 
 def _resolved(name, scope, module):
@@ -217,6 +269,14 @@ def lint_source(text, path=''):
     for name, lineno in undefined.items():
         findings.append(dict(path=path, line=lineno, rule='undefined-name',
                              detail=name, severity='error'))
+    used_names = {name for name, _scope, _line in walker.loads} | walker.exported
+    for name, lineno in walker.imports.items():
+        if name not in used_names:
+            findings.append(dict(path=path, line=lineno, rule='unused-import',
+                                 detail=name, severity='warning'))
+    for rule, lineno, detail in walker.patterns:
+        findings.append(dict(path=path, line=lineno, rule=rule,
+                             detail=detail, severity='warning'))
     return sorted(findings, key=lambda finding: (finding['line'], finding['rule'], finding['detail']))
 
 

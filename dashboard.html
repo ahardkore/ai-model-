@@ -1505,6 +1505,18 @@
           </div>
           <textarea id="docxText" rows="4" placeholder="Text for a generated Word document (lands in artifacts/, mode 0600)"></textarea>
           <p id="docxStatus" role="status"></p>
+          <div class="row">
+            <input id="xlsxName" type="text" placeholder="Spreadsheet name (XLSX)" />
+            <button id="xlsxRun" type="button">Write XLSX</button>
+          </div>
+          <textarea id="xlsxText" rows="3" placeholder='Rows as JSON, e.g. [["Name","Score"],["Ada",9.5]]'></textarea>
+          <p id="xlsxStatus" role="status"></p>
+          <div class="row">
+            <input id="epubName" type="text" placeholder="Book name (EPUB)" />
+            <button id="epubRun" type="button">Write EPUB</button>
+          </div>
+          <textarea id="epubText" rows="4" placeholder="Book text; lines starting with # become chapters (lands in artifacts/, mode 0600)"></textarea>
+          <p id="epubStatus" role="status"></p>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

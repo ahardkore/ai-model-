@@ -663,6 +663,40 @@ $("docxRun").onclick = async () => {
     $("docxStatus").textContent = e.message;
   }
 };
+$("xlsxRun").onclick = async () => {
+  const name = $("xlsxName").value.trim();
+  const text = $("xlsxText").value.trim();
+  if (!name || !text) {
+    $("xlsxStatus").textContent = "Give the spreadsheet a name and JSON rows first.";
+    return;
+  }
+  $("xlsxStatus").textContent = "Writing XLSX ...";
+  try {
+    const d = await apiRequest("xlsxWrite", { name, text });
+    $("xlsxStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.rows +
+      " rows, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("xlsxStatus").textContent = e.message;
+  }
+};
+$("epubRun").onclick = async () => {
+  const name = $("epubName").value.trim();
+  const text = $("epubText").value;
+  if (!name || !text.trim()) {
+    $("epubStatus").textContent = "Give the book a name and some text first.";
+    return;
+  }
+  $("epubStatus").textContent = "Writing EPUB ...";
+  try {
+    const d = await apiRequest("epubWrite", { name, text });
+    $("epubStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, " + d.chapters +
+      " chapters, sha256 " + String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("epubStatus").textContent = e.message;
+  }
+};
 $("reaAckRevoke").onclick = async () => {
   try {
     await apiRequest("reaRevokeAck");

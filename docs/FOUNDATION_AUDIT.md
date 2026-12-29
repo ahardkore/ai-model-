@@ -74,6 +74,23 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 - **#167 Bayesian optimization: deferred** — probe-based fitness is cheap,
   so BO adds modeling overhead without sample-efficiency benefit yet.
 
+## Tranche 6 (artifacts, codec, mutation testing, profiling, lint warnings)
+
+- **#102 XLSX writing** — `xlsxgen.py`: minimal deterministic SpreadsheetML
+  (5-part archive, inline strings, fixed stamps); dashboard `xlsxWrite`.
+- **#114 EPUB export** — `epubgen.py`: minimal EPUB3 with `# Heading`
+  chapters; dashboard `epubWrite`.
+- **#7 MessagePack** — `msgpack_codec.py`: bounded pure-Python codec for
+  JSON-like values (strict decode: truncation/trailing bytes/extensions
+  rejected); a library for future compact formats, not wired as a wire
+  format anywhere.
+- **#44 mutation testing** — `mutation_testing.py`: AST-derived mutants
+  scored against a test suite that must pass unmutated first; CLI tooling.
+- **#24 runner profiling** — `profile_driver.py` + `codeProfile` action
+  (cProfile inside the same isolated snapshot as coverage/tests).
+- **#45/#183 lint warnings** — `code_lint` now also reports unused imports
+  and insecure call patterns as warnings (never gating by themselves).
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -84,7 +101,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 4 | Process isolation & sandboxing | Present | Docker `--network=none --read-only --cap-drop=ALL`, process groups, timeouts (`code_runner.py`) |
 | 5 | Memory management / custom allocators | Partial | Managed runtime only; no custom allocators |
 | 6 | Concurrent / parallel execution | Present | Threads, job workers, `worker_queue`, cluster workers |
-| 7 | Serialization formats | Partial | JSON everywhere; MessagePack/Protobuf/Cap'n Proto absent |
+| 7 | Serialization formats | Partial (Tranche 6) | JSON everywhere; bounded pure-Python MessagePack codec (`msgpack_codec.py`: JSON-like values, strict decode, depth/size caps; extensions unsupported). Protobuf/Cap'n Proto still absent |
 | 8 | Binary packing / packaging | Present | `build_release.py`, installer pipelines (CI), release archives |
 | 9 | Cross-compilation toolchains | Partial | CI builds arm/x86_64; no cross toolchain management |
 | 10 | REPL / interactive evaluation | Present | `console_ui.py`, dashboard chat |
@@ -101,7 +118,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 21 | Hot-swapping modules/code | Partial | Live-apply settings callbacks; no module hot-reload |
 | 22 | Capability-based security | Partial | Fixed argv, host allowlists, acknowledgment/installer fences — capability-style, no formal tokens |
 | 23 | Formal verification hooks | Missing | Heuristic scans only |
-| 24 | Profiling / sampling | Partial | Request timings, RSS in `/status`; no profiler tooling |
+| 24 | Profiling / sampling | Partial (Tranche 6) | Request timings, RSS in `/status`; owner-invoked isolated-runner profiling via `profile_driver.py` (`codeProfile` action: top project functions by cumtime from cProfile, same network-none snapshot as tests) |
 | 25 | Crash recovery / checkpoint-restore | Present | Rollback snapshots, job recovery, checkpointed autonomy state |
 
 ## Software Engineering & Code Generation (26–55)
@@ -126,8 +143,8 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 41 | Source-to-source translation | Partial | LLM-drafted translation; no transpiler engine |
 | 42 | Build system generators | Partial | Application scaffolding (incl. `package.json`); no Make/Ninja/Bazel generators |
 | 43 | Incremental compilation | Partial | Content-addressed artifact cache reuse |
-| 44 | Coverage & mutation testing | Partial (Tranche 3) | Line coverage via stdlib `trace` in the isolated runner (`coverage_driver.py`, `codeCoverage` action); mutation testing still absent |
-| 45 | Linters & style enforcers (auto-fix) | Partial→gated (Tranche 3) | `code_lint.py` AST checks (syntax, bare-except, undefined-name) gate the proposal flow via `autonomy_policy.safety` — errors require owner review, warnings reported; no auto-fix |
+| 44 | Coverage & mutation testing | Present-scope (Tranche 6) | Line coverage via stdlib `trace` in the isolated runner (`coverage_driver.py`, `codeCoverage` action); mutation testing via `mutation_testing.py` (AST single-change mutants, baseline-must-pass guard, per-mutant timeout, score report; host/CI tooling for trusted code, not a dashboard action) |
+| 45 | Linters & style enforcers (auto-fix) | Partial→gated (Tranche 3 + 6) | `code_lint.py` AST checks gate the proposal flow via `autonomy_policy.safety` — errors (syntax, undefined-name) require owner review; warnings reported (bare-except, unused-import, insecure patterns). No auto-fix |
 | 46 | Version control internals (Git-like) | Partial | Real Git drives proposal PRs; no Git reimplementation (nor need) |
 | 47 | Patch generation & application | Present | Proposal diffs with apply/revise/discard |
 | 48 | Semantic diffing | Partial | REA evidence compare; code diffs are textual |
@@ -199,7 +216,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | # | Capability | Status | Evidence / gap |
 |---|---|---|---|
 | 101 | PDF generation & manipulation | **Partial→Present(basic) (Tranche 1)** | Writing: `pdfgen.py` (text-only, xref-valid), wired as the `pdfWrite` dashboard action into `artifacts/`. Reading/manipulation: `web_documents` extraction, `books` import |
-| 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Partial | Import side in books pipeline; DOCX *writing* via `docxgen.py` minimal OOXML (Tranche 2), wired as `docxWrite`. XLSX/PPTX/ODF generation still absent |
+| 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Partial (Tranche 6) | Import side in books pipeline; DOCX writing via `docxgen.py` (Tranche 2) and XLSX writing via `xlsxgen.py` minimal SpreadsheetML (cells str/int/finite-float/bool/null, caps 5000×64), both wired as dashboard actions. PPTX/ODF generation still absent |
 | 103 | Markdown / AsciiDoc / reStructuredText | Partial | Writing workspace documents; no full pipeline |
 | 104 | LaTeX / typography engines | Missing | Browser CSS layout only |
 | 105 | Vector graphics & SVG generation | Partial | Hand-rolled SVG in dashboard/charts; no graphics library |
@@ -211,7 +228,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 111 | Font & layout engines | Partial | Browser/CSS does layout; no font engine |
 | 112 | OCR & document understanding | Present | `scan_book` + RapidOCR (optional dep, honest fallback message) |
 | 113 | Form filling & structured extraction | Partial | Research/books structured extraction |
-| 114 | EPUB / e-book packaging | Partial | EPUB import supported; export via books pipeline partial |
+| 114 | EPUB / e-book packaging | Partial (Tranche 6) | EPUB import supported; export via `epubgen.py` minimal EPUB3 (stored-first mimetype, container/OPF/nav, one XHTML chapter per `# Heading`, caps 1M chars/200 chapters), wired as `epubWrite` |
 | 115 | CAD / technical drawing generation | Missing | — |
 | 116 | Scientific plotting & notebook export | Partial | Stem/electronics text results; plotting absent (see #110) |
 | 117 | Accessibility & semantic markup | Partial | ARIA labeling on dashboard controls; no systematic a11y tooling |
@@ -295,7 +312,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 180 | Firmware extraction & analysis | Present | REA gated families + quarantine downloads |
 | 181 | Network protocol reverse engineering | Present | REA pcap/protocol families (gated/MCP) |
 | 182 | Obfuscation / de-obfuscation techniques | Partial | REA managed/native analysis aids |
-| 183 | Secure coding pattern libraries | Partial | Coding-skill security guidance; no pattern library |
+| 183 | Secure coding pattern libraries | Partial (Tranche 6) | Coding-skill security guidance plus `code_lint` insecure-pattern warnings (`shell=True`, `verify=False`, weak hashes, pickle deserialization) surfaced in the proposal safety scan; no standalone pattern library |
 | 184 | Supply-chain integrity verification | Partial | Pinned versions everywhere; SHA-256 in update/quarantine flows; hash-chained manifest (Tranche 1) |
 | 185 | Formal methods for security properties | Missing | — |
 
@@ -322,18 +339,21 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 ## Roadmap (implementable tranches, in order)
 
 1. **Tranche 1 (done)** — #87 OpenAPI, #101 PDF writing, #131 hash-chained provenance.
-2. **Artifact generation (done)** — #110 SVG charts (`charts.py`) and #102 minimal
-   DOCX writing (`docxgen.py`), both wired as dashboard actions. Remaining in this
-   family: XLSX/PPTX/ODF generation (#102), scientific plotting exports (#116).
-3. **Developer rigor (done)** — #45 lint gate, #44 trace coverage, #28/#174 seeded
-   fuzzing, all landed. Remaining: mutation testing (#44), property-based framework
-   (#28), lint auto-fix (#45).
+2. **Artifact generation (done)** — #110 SVG charts (`charts.py`), #102 minimal
+   DOCX (`docxgen.py`) and XLSX (`xlsxgen.py`) writing, #114 EPUB export
+   (`epubgen.py`), all wired as dashboard actions. Remaining in this
+   family: PPTX/ODF generation (#102), scientific plotting exports (#116).
+3. **Developer rigor (done)** — #45 lint gate + warnings, #44 trace coverage +
+   mutation testing, #28/#174 seeded fuzzing, #24 runner profiling, all landed.
+   Remaining: property-based framework (#28), lint auto-fix (#45).
 4. **Runtime conveniences (done)** — #82 SSE push, #89 politeness/backoff, #98
    fetch telemetry in `/status`, all landed.
 5. **Learning experiments (done; #167 deferred)** — #166 landed as bounded,
    proposal-only evolution over the tuning knobs with probe fitness and a
    sensitivity audit. #167 deferred until a knob with expensive fitness exists.
-6. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
+6. **Tranche 6 (done)** — #102 XLSX, #114 EPUB, #7 MessagePack codec, #44 mutation
+   testing, #24 runner profiling, #45/#183 lint warnings.
+7. **Watchlist (no autonomous build)** — #56/#59/#62/#63 kernel/host modification,
    #73 persistence creation, #93/#100 credential handling, #175 exploit generation,
    #191 self-replication: remain absent or owner-manual by policy. Revisit only with
    explicit owner direction.

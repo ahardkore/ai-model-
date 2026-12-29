@@ -21,9 +21,12 @@ import zipfile
 import audit_trail
 import charts
 import docxgen
+import epubgen
+import msgpack_codec
 import openapi_tools
 import pdfgen
 import quarantine_download
+import xlsxgen
 
 DEFAULT_SEED = 20261229
 _JUNK = [None, True, False, 0, -1, 3.14, float('inf'), float('nan'), '', 'x', 'x' * 300,
@@ -180,6 +183,75 @@ def _fuzz_pdf(rng, iteration):
     return repr(text)
 
 
+def _fuzz_xlsx(rng, iteration):
+    base = [['Name', 'Score', 'Ok'], ['Ada & Co', 9.5, True], ['Bob', 4, None]]
+    rows = _mutate_obj(rng, base)
+    case = repr(rows)[:300]
+    try:
+        data = xlsxgen.build_xlsx(rows)
+    except ValueError:
+        return case
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+        _check(archive.namelist() == ['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml',
+                                      'xl/_rels/workbook.xml.rels', 'xl/worksheets/sheet1.xml'],
+               case, 'xlsx entries wrong')
+        _check(archive.testzip() is None, case, 'xlsx zip corrupt')
+        for name in archive.namelist():
+            ET.fromstring(archive.read(name))
+    except (zipfile.BadZipFile, ET.ParseError) as exc:
+        raise _Failure('xlsx output invalid: %s :: case=%s' % (exc, case))
+    return case
+
+
+def _fuzz_epub(rng, iteration):
+    text = _mutate_text(rng, 'Front matter\n\n# Chapter One\nHello & <world>.\n\n# Two\nEnd.')
+    title = _mutate_text(rng, 'Title')
+    case = (text, title)
+    try:
+        data = epubgen.build_epub(text, title)
+    except ValueError:
+        return repr(case)
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+        names = archive.namelist()
+        _check(names[0] == 'mimetype' and archive.read('mimetype') == b'application/epub+zip',
+               case, 'epub mimetype wrong')
+        _check(archive.testzip() is None, case, 'epub zip corrupt')
+        for name in names[1:]:
+            ET.fromstring(archive.read(name))
+    except (zipfile.BadZipFile, ET.ParseError) as exc:
+        raise _Failure('epub output invalid: %s :: case=%.300r' % (exc, case))
+    return repr(case)
+
+
+def _fuzz_msgpack(rng, iteration):
+    base = msgpack_codec.dumps({'a': [1, 2.5, 'x', None, True], 'b': b'\x00\xff', 7: -300})
+    data = bytearray(base if rng.random() < 0.7 else bytes(rng.randrange(256) for _ in range(rng.randint(0, 24))))
+    for _ in range(rng.randint(1, 4)):
+        if not data:
+            break
+        pos = rng.randrange(len(data) + 1)
+        roll = rng.random()
+        if roll < 0.5 and pos < len(data):
+            data[pos] = rng.randrange(256)
+        elif roll < 0.75:
+            data.insert(pos, rng.randrange(256))
+        elif pos < len(data):
+            del data[pos]
+    case = bytes(data)
+    try:
+        decoded = msgpack_codec.loads(bytes(case))
+    except ValueError:
+        return repr(case)
+    # Anything decodable must be re-encodable (canonical form may differ).
+    try:
+        msgpack_codec.dumps(decoded)
+    except ValueError as exc:
+        raise _Failure('decoded value does not re-encode: %s :: case=%r' % (exc, case))
+    return repr(case)
+
+
 def _rand_payload(rng):
     base = {'seq': 1, 'note': 'ok', 'detail': {'x': [1, 2]}}
     payload = _mutate_obj(rng, base, depth=2)
@@ -260,6 +332,9 @@ _TARGETS = (
     ('pdf', _fuzz_pdf),
     ('audit', _fuzz_audit),
     ('quarantine', _fuzz_quarantine),
+    ('xlsx', _fuzz_xlsx),
+    ('epub', _fuzz_epub),
+    ('msgpack', _fuzz_msgpack),
 )
 
 

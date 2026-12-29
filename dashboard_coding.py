@@ -7,11 +7,11 @@ locks. Workspace methods retain their path, session and proposal checks.
 
 CODING_ACTIONS = frozenset({
     'codeInfo', 'codeRead', 'codeDraft', 'codeDraftBatch', 'codeFiles',
-    'codeRun', 'codeRunDraft', 'codeCoverage', 'codeRecover', 'codeInspect', 'codeExplain',
+    'codeRun', 'codeRunDraft', 'codeCoverage', 'codeProfile', 'codeRecover', 'codeInspect', 'codeExplain',
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
-    'chartWrite', 'docxWrite',
+    'chartWrite', 'docxWrite', 'xlsxWrite', 'epubWrite',
 })
 
 
@@ -93,6 +93,11 @@ def handle_coding(req, *, code_workspace, bot, preview):
         from code_runner import run_tests
         drafts = code_workspace.draft_changes(session, req.get('proposals'))
         return run_tests(code_workspace, drafts=drafts)
+    if action == 'codeProfile':
+        # Owner-invoked only: same isolated snapshot as codeRun, plus
+        # cProfile timings of the project files. See code_runner.
+        from code_runner import run_profile
+        return run_profile(code_workspace)
     if action == 'codeCoverage':
         # Owner-invoked only: same isolated snapshot as codeRun, plus
         # stdlib-trace line coverage of the project files. See code_runner.
@@ -232,6 +237,28 @@ def handle_coding(req, *, code_workspace, bot, preview):
         import docxgen
         title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
         record = docxgen.write_docx(_artifact_target(code_workspace, req, '.docx'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'xlsxWrite':
+        # Owner-invoked spreadsheet into artifacts/ (mode 0600, data
+        # only — never executed). The rows are JSON in `text`: a list of
+        # row lists of str/int/float/bool/null cells. See xlsxgen.
+        import json
+        import xlsxgen
+        try:
+            rows = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Spreadsheet rows must be JSON text.') from exc
+        record = xlsxgen.write_xlsx(_artifact_target(code_workspace, req, '.xlsx'), rows)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'epubWrite':
+        # Owner-invoked ebook into artifacts/ (mode 0600, data only).
+        # Lines starting with "# " become chapters. See epubgen.
+        import epubgen
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        author = req.get('author') if isinstance(req.get('author'), str) and req['author'].strip() else 'Grove'
+        record = epubgen.write_epub(_artifact_target(code_workspace, req, '.epub'), req.get('text') or '', title, author)
         record['path'] = 'artifacts/' + record['name']
         return record
     if action == 'codeRea':

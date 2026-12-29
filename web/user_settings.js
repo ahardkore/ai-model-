@@ -5,6 +5,7 @@
    to save over a file that changed since it was loaded. */
 (() => {
   let revisions = {};
+  let machinesCache = [];
   const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
   function parseRaw(id, label) {
     let parsed;
@@ -13,7 +14,7 @@
     if (!isObject(parsed)) throw new Error(label + " must contain a JSON object.");
     return parsed;
   }
-  function populate(files) {
+  function populate(files, machines) {
     if (!isObject(files?.settings?.data) || !isObject(files?.improvement?.data) || !isObject(files?.commands?.data)) {
       throw new Error("Invalid JSON settings response.");
     }
@@ -23,6 +24,26 @@
       commands: files.commands.revision,
     };
     const settings = files.settings.data, improvement = files.improvement.data;
+    if (Array.isArray(machines)) machinesCache = machines;
+    const designated = typeof settings.coordinator_machine === "string" && settings.coordinator_machine ? settings.coordinator_machine : "__this__";
+    const machineSelect = $("mainMachineSelect");
+    machineSelect.replaceChildren();
+    const machineLabel = (machine) => {
+      const role = machine.id === designated ? "main" : "worker";
+      return machine.this ? `This machine (${role})` : `${machine.label}${machine.host ? " — " + machine.host : ""} (${role})`;
+    };
+    let sawDesignated = false;
+    for (const machine of machinesCache) {
+      if (machine.id === designated) sawDesignated = true;
+      machineSelect.append(new Option(machineLabel(machine), machine.id));
+    }
+    if (!sawDesignated && designated !== "__this__") {
+      machineSelect.append(new Option(`${designated} (main, not enrolled here)`, designated));
+    }
+    machineSelect.value = designated;
+    $("mainMachineStatus").textContent = designated === "__this__"
+      ? "This machine is the main Grove machine (coordinator). Enrolled machines run as workers: inference and tests run where the models and test image are installed."
+      : `Main Grove machine designated: ${designated}. This dashboard keeps running here until Grove is started on ${designated} and this machine is enrolled as its worker there (Activity → Add worker, or cluster_setup.py join) — then stop this dashboard.`;
     const internet = settings.internet;
     // Web access is on by default: unchecked only on an explicit false.
     $("userInternetEnabled").checked = !(internet === false || (isObject(internet) && internet.enabled === false));
@@ -120,6 +141,9 @@
     appEnv.GROVE_SPEECH_CACHE = $("envSpeechCache").checked ? "1" : "0";
     appEnv.GROVE_IDLE_AUTONOMY = $("envIdleAutonomy").checked ? "1" : "0";
     if (Object.keys(appEnv).length) settings.environment = appEnv; else delete settings.environment;
+    const mainMachine = $("mainMachineSelect").value;
+    if (mainMachine && mainMachine !== "__this__") settings.coordinator_machine = mainMachine;
+    else delete settings.coordinator_machine;
     improvement.autonomous_planner = $("userAutonomyPlanner").checked;
     const model = $("userImprovementModel").value.trim();
     improvement.model = model || null;
@@ -141,7 +165,7 @@
     try {
       const data = await requestJSON("/user-settings");
       if (data.disabled) throw new Error(data.message);
-      populate(data.files);
+      populate(data.files, data.machines);
       $("userJsonControls").disabled = false;
       $("userJsonStatus").textContent = "JSON settings loaded. Switches above mirror the highlighted keys; raw editors cover everything else.";
     } catch (error) { $("userJsonStatus").textContent = error.message; }

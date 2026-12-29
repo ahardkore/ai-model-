@@ -61,6 +61,30 @@ upload_slots = threading.BoundedSemaphore(2)
 LOOPBACK_HOSTS = frozenset({'localhost:8080', '127.0.0.1:8080', '[::1]:8080'})
 
 
+def enrolled_machines(cfg):
+    """Machines for the Main-machine dropdown: this dashboard + enrolled workers.
+
+    The inventory is read (never probed) so the settings panel lists every
+    registered machine even while some are offline. Any inventory problem
+    (missing file, invalid entries) falls back to just this machine; the
+    Workers checks surface the underlying error.
+    """
+    machines = [dict(id='__this__', label='This machine', host=None, this=True)]
+    try:
+        from cluster_client import load_inventory
+        home = Path(__file__).resolve().parent
+        raw = cfg.get('cluster_inventory') if isinstance(cfg, dict) else None
+        path = Path(raw) if isinstance(raw, str) and raw else home / 'cluster.json'
+        if not path.is_absolute():
+            path = home / path
+        for worker in load_inventory(path):
+            machines.append(dict(id=str(worker.get('id')), label=str(worker.get('id')),
+                                 host=urlsplit(str(worker.get('url', ''))).hostname, this=False))
+    except Exception:
+        pass
+    return machines
+
+
 def allowed_hosts():
     """Host headers this server accepts. Extra hosts are an explicit opt-in.
 
@@ -354,7 +378,8 @@ class Handler(BaseHTTPRequestHandler):
             if args.preview:
                 return self.reply(dict(disabled=True,message='JSON settings are local-only'))
             try:
-                return self.reply(dict(files=user_settings.load_all(Path(__file__).resolve().parent)))
+                return self.reply(dict(files=user_settings.load_all(Path(__file__).resolve().parent),
+                                          machines=enrolled_machines(cfg)))
             except (OSError,ValueError) as error:
                 return self.reply(dict(error='JSON settings unavailable: '+str(error)),400)
         if self.path == '/chat-routing':
@@ -802,6 +827,10 @@ if __name__ == '__main__':
         print('Grove App settings ignored: ' + env_error, flush=True)
     elif applied_env:
         print('Grove App settings applied: ' + ', '.join(sorted(applied_env)), flush=True)
+    if cfg.get('coordinator_machine') not in (None, '__this__'):
+        print('Note: the designated main Grove machine is ' + str(cfg['coordinator_machine'])
+              + '; this dashboard is still running here. Start Grove on the designated'
+              + ' machine and enroll this one as its worker to complete the move.', flush=True)
     preview_token = os.environ.get('GROVE_PREVIEW_TOKEN', '')
     if args.preview and not preview_token:
         parser.error('--preview requires GROVE_PREVIEW_TOKEN (dashboard App settings or launch environment); use a strong random password and HTTPS')

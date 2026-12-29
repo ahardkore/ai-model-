@@ -771,6 +771,9 @@
                   <input id="userLabels" type="text" size="40" placeholder="labels.txt" />
                   <label for="userOllamaContext">Ollama context tokens (empty = 8192)</label>
                   <input id="userOllamaContext" type="number" min="16" max="1048576" />
+                  <label for="mainMachineSelect">Main Grove machine (coordinator — every other enrolled machine is a worker)</label>
+                  <select id="mainMachineSelect"></select>
+                  <p id="mainMachineStatus" role="status">Load JSON settings to choose the main machine.</p>
                   <p class="settings-help">
                     App settings — everything that used to need
                     <code>grove-local.cmd</code> or shell environment

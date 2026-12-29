@@ -110,8 +110,13 @@ class UserSettings(unittest.TestCase):
         broken(lambda d: d.update(led_pin='13'))
         broken(lambda d: d.update(profiles={'x': 3}))
         broken(lambda d: d.update(voice_service={'volume': 'loud'}))
+        broken(lambda d: d.update(coordinator_machine=42))
+        broken(lambda d: d.update(coordinator_machine=''))
         # And the shipped document itself validates.
         user_settings.validate('settings', files['settings']['data'])
+        designated = dict(files['settings']['data'])
+        designated['coordinator_machine'] = 'pi-1'
+        user_settings.validate('settings', designated)
 
     def test_improvement_uses_canonical_plan_validator(self):
         files = self.load()
@@ -243,9 +248,12 @@ class DashboardWiring(unittest.TestCase):
         self.assertIn('/assets/user_settings.js', html)
         for element_id in ('userInternetEnabled', 'userAutonomyPlanner',
                            'userSettingsRaw', 'userImprovementRaw',
-                           'userCommandsRaw', 'saveUserJson', 'loadUserJson'):
+                           'userCommandsRaw', 'saveUserJson', 'loadUserJson',
+                           'mainMachineSelect', 'mainMachineStatus'):
             self.assertIn('id="%s"' % element_id, html, element_id)
         js = (ROOT / 'web' / 'user_settings.js').read_text()
+        self.assertIn('coordinator_machine', js)
+        self.assertIn('mainMachineSelect', js)
         self.assertIn('saveUserSettings', js)
         self.assertIn('/user-settings', js)
 
@@ -261,6 +269,25 @@ class DashboardWiring(unittest.TestCase):
         for key in user_settings.ENVIRONMENT_SETTINGS:
             self.assertIn(key, html, key)
             self.assertIn(key, js, key)
+
+
+    def test_enrolled_machines_lists_this_machine_and_inventory(self):
+        import dashboard
+        with tempfile.TemporaryDirectory() as folder:
+            machines = dashboard.enrolled_machines(
+                {'cluster_inventory': str(Path(folder) / 'missing.json')})
+            self.assertEqual([m['id'] for m in machines], ['__this__'])
+            inventory = Path(folder) / 'cluster.json'
+            inventory.write_text(json.dumps({'workers': [
+                {'id': 'pi-1', 'url': 'https://pi-1.local:8091',
+                 'token_env': 'GROVE_WORKER_TOKEN_PI1'},
+                {'id': 'gpu-box', 'url': 'https://gpu-box.local:8091',
+                 'token_env': 'GROVE_WORKER_TOKEN_GPU'}]}))
+            machines = dashboard.enrolled_machines({'cluster_inventory': str(inventory)})
+            self.assertEqual([m['id'] for m in machines], ['__this__', 'pi-1', 'gpu-box'])
+            self.assertEqual(machines[1]['host'], 'pi-1.local')
+            self.assertTrue(machines[0]['this'])
+            self.assertFalse(machines[1]['this'])
 
 
 if __name__ == '__main__':

@@ -95,6 +95,21 @@ retrieved grounding to that worker. Updated workers receive history as separate
 conversation turns; older workers receive it as explicitly untrusted context in
 the policy. The existing 32 KiB inference input limit includes that history.
 
+## Choosing the main Grove machine
+
+Conversation settings → JSON config files → **Main Grove machine** lists this
+machine and every enrolled worker. The selected machine is the coordinator
+(the dashboard); every other enrolled machine is a worker. The choice is
+recorded in `settings.json` (`coordinator_machine`) and noted at startup.
+
+Selecting another machine only designates it: Grove does not move itself (the
+worker API deliberately has no remote administration). Start Grove on the
+designated machine, enroll this machine as its worker there (Activity → Add
+worker, or `cluster_setup.py join`), confirm chat/tests run there, then stop
+this dashboard. Until the move is complete this dashboard keeps serving and
+keeps dispatching to the same workers; to undo a designation, choose
+**This machine** again and save.
+
 Add a `cluster` section to `improvement.json` for daily improvement:
 
 ```json

@@ -217,6 +217,14 @@ def _validate_settings(data):
             raise ValueError('%s must be null or a path up to 1000 characters' % key)
     if 'environment' in data:
         validate_environment(data['environment'])
+    # The designated main Grove machine (coordinator): '__this__' or absent
+    # means this dashboard's machine; any other value is an enrolled
+    # worker's id. Membership in the inventory is a UI concern (the
+    # dropdown only offers enrolled machines); here we type-check only.
+    if 'coordinator_machine' in data and data['coordinator_machine'] is not None \
+            and (not isinstance(data['coordinator_machine'], str)
+                 or not 1 <= len(data['coordinator_machine']) <= 200):
+        raise ValueError('coordinator_machine must be null or a machine id up to 200 characters')
 
 
 def validate_environment(data):

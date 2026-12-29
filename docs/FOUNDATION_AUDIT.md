@@ -23,6 +23,14 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 - **#131 Provenance** — `audit_trail.py`: hash-chained append-only JSONL;
   wired into the quarantine manifest (`prev`/`digest` per record).
 
+## Tranche 2 (artifact generation)
+
+- **#110 SVG charts** — `charts.py`: bar/line/scatter SVG from JSON specs,
+  bounded (512 points), XML-escaped, deterministic, mode 0600.
+- **#102 DOCX writing** — `docxgen.py`: minimal valid OOXML (3-part zip,
+  fixed timestamps) with bold-title + line paragraphs. XLSX/PPTX/ODF
+  generation remains future work.
+
 ## Core Runtime, Language & Execution Environment (1–25)
 
 | # | Capability | Status | Evidence / gap |
@@ -148,7 +156,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | # | Capability | Status | Evidence / gap |
 |---|---|---|---|
 | 101 | PDF generation & manipulation | **Partial→Present(basic) (Tranche 1)** | Writing: `pdfgen.py` (text-only, xref-valid), wired as the `pdfWrite` dashboard action into `artifacts/`. Reading/manipulation: `web_documents` extraction, `books` import |
-| 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Partial | Import side in books pipeline; generation absent |
+| 102 | Office formats (DOCX/XLSX/PPTX/ODF) | Partial | Import side in books pipeline; DOCX *writing* via `docxgen.py` minimal OOXML (Tranche 2), wired as `docxWrite`. XLSX/PPTX/ODF generation still absent |
 | 103 | Markdown / AsciiDoc / reStructuredText | Partial | Writing workspace documents; no full pipeline |
 | 104 | LaTeX / typography engines | Missing | Browser CSS layout only |
 | 105 | Vector graphics & SVG generation | Partial | Hand-rolled SVG in dashboard/charts; no graphics library |
@@ -156,7 +164,7 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 | 107 | Video/audio encoding, decoding, synthesis | Partial | Built-in TTS voices (`listen`); no ffmpeg pipeline |
 | 108 | 3D model & scene formats | Missing | — |
 | 109 | Interactive notebook & report generation | Partial | Writing workspace reports; no Jupyter nbformat |
-| 110 | Charting & data visualization | Missing | Roadmap: dependency-free SVG charts (fits the aesthetic + no deps) |
+| 110 | Charting & data visualization | **Present (Tranche 2)** | `charts.py`: dependency-free deterministic SVG bar/line/scatter charts, wired as the `chartWrite` dashboard action into `artifacts/` |
 | 111 | Font & layout engines | Partial | Browser/CSS does layout; no font engine |
 | 112 | OCR & document understanding | Present | `scan_book` + RapidOCR (optional dep, honest fallback message) |
 | 113 | Form filling & structured extraction | Partial | Research/books structured extraction |
@@ -271,8 +279,9 @@ installer fence, quarantine downloads), plus Tranche 1 below. Statuses:
 ## Roadmap (implementable tranches, in order)
 
 1. **Tranche 1 (done)** — #87 OpenAPI, #101 PDF writing, #131 hash-chained provenance.
-2. **Artifact generation** — #110 dependency-free SVG charts; #102 DOCX *writing* (minimal
-   OOXML zip) if wanted.
+2. **Artifact generation (done)** — #110 SVG charts (`charts.py`) and #102 minimal
+   DOCX writing (`docxgen.py`), both wired as dashboard actions. Remaining in this
+   family: XLSX/PPTX/ODF generation (#102), scientific plotting exports (#116).
 3. **Developer rigor** — #45 stdlib AST lint gate in the proposal flow; #44 coverage via
    stdlib `trace` in the isolated runner; #28/#174 seeded property/fuzz checks for
    Grove's own parsers (internet, quarantine, OpenAPI, PDF).

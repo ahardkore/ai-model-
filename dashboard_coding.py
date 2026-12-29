@@ -11,6 +11,7 @@ CODING_ACTIONS = frozenset({
     'codeApply', 'codeDiscard', 'codeRevise', 'codeImprove', 'codeRea', 'codeCommand',
     'reaAcknowledge', 'reaRevokeAck', 'reaMcpStatus', 'reaMcpTools', 'reaMcpCall',
     'downloadQuarantine', 'quarantineList', 'openapiCatalog', 'pdfWrite',
+    'chartWrite', 'docxWrite',
 })
 
 
@@ -43,6 +44,18 @@ def _rea_destination(code_workspace, relative):
     if target == root or target.exists() or target.parent.is_symlink() or not target.parent.is_dir():
         raise ValueError('Choose a new destination file inside the coding workspace.')
     return str(target)
+
+
+def _artifact_target(code_workspace, req, suffix):
+    # Generated artifacts land mode 0600 under artifacts/ with a sanitized
+    # basename; the requested name can never escape the workspace.
+    from pathlib import Path
+    stem = Path(str(req.get('name') or '')).name.strip()
+    if stem.endswith(suffix):
+        stem = stem[:-len(suffix)].strip()
+    if not stem or stem in ('.', '..'):
+        raise ValueError('Give the artifact a name.')
+    return Path(code_workspace.root)/'artifacts'/(stem + suffix)
 
 
 def _rea_gate_root(bot):
@@ -190,16 +203,30 @@ def handle_coding(req, *, code_workspace, bot, preview):
     if action == 'pdfWrite':
         # Owner-invoked document generation into artifacts/ (mode 0600,
         # data only — never executed). See pdfgen.
-        from pathlib import Path
         import pdfgen
-        stem = Path(str(req.get('name') or '')).name.strip()
-        if stem.endswith('.pdf'):
-            stem = stem[:-4].strip()
-        if not stem or stem in ('.', '..'):
-            raise ValueError('Give the document a name.')
-        target = Path(code_workspace.root)/'artifacts'/(stem + '.pdf')
         title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
-        record = pdfgen.write_pdf(target, req.get('text') or '', title)
+        record = pdfgen.write_pdf(_artifact_target(code_workspace, req, '.pdf'), req.get('text') or '', title)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'chartWrite':
+        # Owner-invoked SVG chart into artifacts/ (mode 0600, data only).
+        # The spec is JSON in `text`: {"type": "bar"|"line"|"scatter", ...}.
+        # See charts.
+        import json
+        import charts
+        try:
+            spec = json.loads(req.get('text') or '')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Chart spec must be JSON text.') from exc
+        record = charts.write_svg(_artifact_target(code_workspace, req, '.svg'), spec)
+        record['path'] = 'artifacts/' + record['name']
+        return record
+    if action == 'docxWrite':
+        # Owner-invoked Word document into artifacts/ (mode 0600, data
+        # only — never executed). See docxgen.
+        import docxgen
+        title = req.get('title') if isinstance(req.get('title'), str) and req['title'].strip() else 'Grove document'
+        record = docxgen.write_docx(_artifact_target(code_workspace, req, '.docx'), req.get('text') or '', title)
         record['path'] = 'artifacts/' + record['name']
         return record
     if action == 'codeRea':

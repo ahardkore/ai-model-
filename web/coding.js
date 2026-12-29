@@ -629,6 +629,40 @@ $("pdfRun").onclick = async () => {
     $("pdfStatus").textContent = e.message;
   }
 };
+$("chartRun").onclick = async () => {
+  const name = $("chartName").value.trim();
+  const text = $("chartText").value.trim();
+  if (!name || !text) {
+    $("chartStatus").textContent = "Give the chart a name and JSON spec first.";
+    return;
+  }
+  $("chartStatus").textContent = "Writing chart ...";
+  try {
+    const d = await apiRequest("chartWrite", { name, text });
+    $("chartStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("chartStatus").textContent = e.message;
+  }
+};
+$("docxRun").onclick = async () => {
+  const name = $("docxName").value.trim();
+  const text = $("docxText").value;
+  if (!name || !text.trim()) {
+    $("docxStatus").textContent = "Give the document a name and some text first.";
+    return;
+  }
+  $("docxStatus").textContent = "Writing DOCX ...";
+  try {
+    const d = await apiRequest("docxWrite", { name, text });
+    $("docxStatus").textContent =
+      "Wrote " + d.path + " (" + d.size + " bytes, sha256 " +
+      String(d.sha256 || "").slice(0, 16) + "...).";
+  } catch (e) {
+    $("docxStatus").textContent = e.message;
+  }
+};
 $("reaAckRevoke").onclick = async () => {
   try {
     await apiRequest("reaRevokeAck");

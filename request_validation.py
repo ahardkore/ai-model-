@@ -53,6 +53,7 @@ _REQUIRED = {
     'reaMcpCall': ('tool',),
     'downloadQuarantine': ('url',),
     'pdfWrite': ('name', 'text'),
+    'chartWrite': ('name', 'text'), 'docxWrite': ('name', 'text'),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),

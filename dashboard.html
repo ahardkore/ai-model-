@@ -1493,6 +1493,18 @@
           </div>
           <textarea id="pdfText" rows="4" placeholder="Text for a generated PDF (lands in artifacts/, mode 0600)"></textarea>
           <p id="pdfStatus" role="status"></p>
+          <div class="row">
+            <input id="chartName" type="text" placeholder="Chart name (SVG)" />
+            <button id="chartRun" type="button">Write SVG chart</button>
+          </div>
+          <textarea id="chartText" rows="3" placeholder='Chart JSON, e.g. {"type":"bar","title":"Sales","labels":["Q1","Q2"],"values":[3,7]}'></textarea>
+          <p id="chartStatus" role="status"></p>
+          <div class="row">
+            <input id="docxName" type="text" placeholder="Document name (DOCX)" />
+            <button id="docxRun" type="button">Write DOCX</button>
+          </div>
+          <textarea id="docxText" rows="4" placeholder="Text for a generated Word document (lands in artifacts/, mode 0600)"></textarea>
+          <p id="docxStatus" role="status"></p>
         </details>
         <section id="codeReview" hidden>
           <h3>Review before saving</h3>

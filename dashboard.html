@@ -2233,7 +2233,7 @@
           <p id="workerNetworkStatus" role="status">Checks are manual. No jobs are started.</p>
           <div id="registeredWorkers"></div>
           <h3>Find possible workers on your LAN</h3>
-          <p>One TCP connection per address on one port. No credentials, enrollment, or jobs. Only scan a network you own or administer.</p>
+          <p>One TCP connection per address on one port (8091 by default). No credentials, enrollment, or jobs. Only scan a network you own or administer. An open port does not identify a Grove machine; enroll each worker with its private join file to see it under Check registered workers. Available only in a local dashboard.</p>
           <label for="workerScanRange">Private IPv4 range (up to 256 addresses)</label>
           <input id="workerScanRange" type="text" placeholder="192.168.1.0/24" maxlength="32" />
           <label for="workerScanPort">TCP port</label><input id="workerScanPort" type="number" min="1" max="65535" value="8091" />
@@ -2244,12 +2244,48 @@
       </details>
       <fieldset id="clusterSetupControls" disabled>
         <legend>Add a machine · guided setup</legend>
-        <ol><li><a href="/cluster/worker.zip" id="downloadWorkerPackage" download="grove-worker.zip">Download worker package</a> and unpack it on your chosen Pi.</li>
-          <li>On that Pi, run <code>python3 cluster_setup.py</code> and follow the prompts.</li>
-          <li>Securely transfer its private join file here and select it below. Do not paste it into chat.</li></ol>
+        <p>Fill in the worker settings and Grove prepares one setup file. Copy that file to the Pi, open the Pi's Terminal, and paste a single line. No Python to install and no commands to remember.</p>
+        <div id="workerSetupForm">
+          <label for="workerSetupId">Worker name (lowercase letters, digits, hyphens)</label>
+          <input id="workerSetupId" type="text" maxlength="32" placeholder="pi-one" />
+          <label for="workerSetupHost">DNS name or IP reachable from this Grove</label>
+          <input id="workerSetupHost" type="text" maxlength="253" placeholder="pi-one.local" />
+          <label for="workerSetupPort">Worker TCP port</label>
+          <input id="workerSetupPort" type="number" min="1" max="65535" value="8091" />
+          <label for="workerSetupBackend">Backend</label>
+          <select id="workerSetupBackend"><option value="ollama">Ollama · installed models</option><option value="native">Native .grove models (Pi Zero W)</option></select>
+          <label for="workerSetupModel">Preinstalled model tag (optional)</label>
+          <input id="workerSetupModel" type="text" maxlength="200" placeholder="qwen3:8b" />
+          <label for="workerSetupImage">Preinstalled Python test image (optional)</label>
+          <input id="workerSetupImage" type="text" maxlength="256" placeholder="grove-test:latest" />
+          <label><input id="workerSetupStart" type="checkbox" checked /> Start the worker service during setup</label>
+          <button id="prepareWorkerSetup" type="button">Create worker setup file</button>
+        </div>
+        <p id="workerSetupStatus" role="status"></p>
+        <div id="workerRunCard" hidden>
+          <h3>Run it on the Pi</h3>
+          <ol>
+            <li>Copy <strong id="workerPackageName">grove-worker-&lt;name&gt;.sh</strong> to the Pi's Home folder — a USB stick works well.</li>
+            <li>On the Pi, open <strong>Terminal</strong>: click the terminal icon in the top bar, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>.</li>
+            <li>Paste this one line and press <kbd>Enter</kbd>:</li>
+          </ol>
+          <p class="worker-command"><code id="workerRunCommand">cd ~ &amp;&amp; sh grove-worker-&lt;name&gt;.sh</code>
+            <button id="copyWorkerCommand" type="button">Copy command</button></p>
+          <p id="workerRunHint">That is the only command. It copies the worker files into a folder called <code>grove-worker-&lt;name&gt;</code> in the Pi's Home folder, writes the worker's identity files, and starts the service. Nothing is downloaded and no Python is installed.</p>
+        </div>
+        <details id="workerManualPackage"><summary>Advanced: download the plain source package instead</summary>
+          <ol><li><a href="/cluster/worker.zip" id="downloadWorkerPackage" download="grove-worker.zip">Download worker source package</a> and unpack it on the Pi.</li>
+          <li>Run <code>python3 cluster_setup.py</code> and follow the prompts.</li></ol>
+        </details>
+        <p id="workerPackageStatus" role="status"></p>
         <label for="workerJoinFile">Private worker enrollment file</label>
         <input id="workerJoinFile" type="file" accept=".json,application/json" />
-        <p id="workerJoinPreview">No file selected. Credentials are never displayed or sent to a model.</p>
+        <details id="workerJoinPastePanel"><summary>Or paste the private join.json from the Pi</summary>
+          <label for="workerJoinText">Private enrollment JSON</label>
+          <textarea id="workerJoinText" rows="4" placeholder="Paste the contents of join.json here"></textarea>
+          <p>Paste only into your own local Grove dashboard, never into chat. Cleared after registration; never displayed or sent to a model.</p>
+        </details>
+        <p id="workerJoinPreview">No enrollment selected. Credentials are never displayed or sent to a model.</p>
         <label for="workerJoinModel">Use worker inference</label>
         <select id="workerJoinModel"><option value="">Keep current inference settings</option></select>
         <label><input id="workerJoinTests" type="checkbox" disabled /> Use registered workers for development tests</label>

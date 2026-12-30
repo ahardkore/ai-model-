@@ -398,15 +398,29 @@ HTTPS communication with a synthetic worker on loopback.
 
 You no longer need to remember the worker flags or edit inventory/routing JSON:
 
-1. On the main Grove, open **Activity → Add a machine → Download worker package**.
-2. Transfer/unpack that source-only ZIP into a permanent directory on the chosen
-   Pi. It includes `START-HERE.txt`. Run **`python3 cluster_setup.py`** with no flags.
-3. Follow the prompts for its name/reachable address and optional preinstalled
-   model/test image. The wizard explains the changes and asks before enabling
-   the worker service. Answering no makes no setup changes.
+1. On the main Grove, open **Activity → Add a machine → guided setup**. Enter the
+   worker name, reachable DNS name/IP, TCP port, backend, and optional preinstalled
+   model/test image. Click **Create worker setup file** and save the self-extracting
+   setup file it downloads (`grove-worker-<id>.sh`).
+2. Copy that file to the Pi's Home folder (a USB stick works), open the Pi's
+   **Terminal** (`Ctrl`+`Alt`+`T` on Raspberry Pi OS), and paste the single line
+   shown in Grove: **`cd ~ && sh grove-worker-<id>.sh`**. That is the only command
+   to run. It copies the worker files into `~/grove-worker-<id>` and runs setup
+   with exactly the options chosen in Grove — no flags, no script editing, and no
+   Python command to type. To write identity files without starting the service,
+   run `cd ~/grove-worker-<id> && sh setup-worker.sh --prepare-only`. The setup
+   file contains no credentials and downloads/installs nothing; the Pi still needs
+   Python 3.10+, OpenSSL, and a systemd user session, plus the preinstalled model,
+   test image and backend it was configured for.
+3. To configure a worker by hand instead, expand **Advanced** and download the
+   generic source-only package, then run **`python3 cluster_setup.py`** with no
+   flags. The wizard explains the changes and asks before enabling the worker
+   service; answering no makes no setup changes.
 4. Securely transfer its private join file back to the main Grove. In **Activity**,
-   select that file, verify the displayed worker name/address, optionally select
-   its configured inference model and/or tests, then click **Add this worker**.
+   select that file or paste its contents into the enrollment box, verify the
+   displayed worker name/address, optionally select its configured inference model
+   and/or tests, then click **Add this worker**. Pasting is only for your own local
+   Grove; never paste a join file into chat.
 
 The browser previews only public metadata; credentials/certificates are not shown,
 placed in conversation history, or sent to a model. The authenticated local
@@ -414,8 +428,9 @@ backend validates the private enrollment using the same enrollment implementatio
 as the CLI and stores credentials privately. The form clears the uploaded artifact
 after confirmed success. Use a trusted browser connection: enrollment transmits a
 credential to your main Grove, so a network dashboard needs HTTPS supplied by its
-trusted proxy as documented in README. Shared preview blocks both package downloads
-and enrollment. No worker artifacts or credentials should be sent through chat.
+trusted proxy as documented in README. Shared preview blocks both the guided setup
+package and enrollment. No worker artifacts or credentials should be sent through
+chat.
 
 Capability choices come from the owner's setup artifact and are configuration,
 not a health check: Docker image/model availability and reachability are still

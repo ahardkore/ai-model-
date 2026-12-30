@@ -1,6 +1,6 @@
 /* Read-only experiment observability. No command execution or model thoughts. */
 (() => {
-  let timer = null, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false, skillBusy = false, skillsSignature = "";
+  let timer = null, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false, skillBusy = false, skillsSignature = "", downloadPreview = null, downloadingPackage = false, networkPreview = null;
   const dialog = $("activityDialog"), timeline = $("activityTimeline");
   const text = (value) => typeof value === "string" ? value : "";
   const stopReasons = {waiting_for_idle:"dashboard activity returned", disabled:"idle work disabled", activity_unavailable:"dashboard inactivity could not be confirmed", idle_conditions:"idle conditions (older report)", owner_control_unavailable:"owner controls unavailable"};
@@ -97,10 +97,46 @@
     } catch (error) { $("skillMessage").textContent = "Skill action was not confirmed: " + error.message; }
     finally { skillBusy = false; $("skillControls").disabled = false; refresh(); }
   }
+  function renderDownload(preview) {
+    if (preview === downloadPreview) return;
+    downloadPreview = preview;
+    const link = $("downloadWorkerPackage"), status = $("workerPackageStatus"), setup = $("workerSetupStatus");
+    if (preview) {
+      link.removeAttribute("href");
+      link.removeAttribute("download");
+      link.setAttribute("aria-disabled", "true");
+      link.tabIndex = -1;
+      status.textContent = "Worker package downloads are unavailable in shared preview. Run Grove locally to set up a worker.";
+      setup.textContent = "Worker setup is unavailable in shared preview. Run Grove locally to create a setup file.";
+      $("workerRunCard").hidden = true;
+    } else {
+      link.href = "/cluster/worker.zip";
+      link.setAttribute("download", "grove-worker.zip");
+      link.removeAttribute("aria-disabled");
+      link.removeAttribute("tabindex");
+      status.textContent = "";
+      setup.textContent = "";
+    }
+  }
+  function renderNetwork(preview) {
+    if (preview === networkPreview) return;
+    networkPreview = preview;
+    if (preview) {
+      $("workerNetworkStatus").textContent = "Network checks are unavailable in shared preview. Run Grove locally to check registered workers or scan a range you administer.";
+      $("workerScanStatus").textContent = "LAN scanning is unavailable in shared preview.";
+      $("workerScanResults").replaceChildren();
+    } else {
+      $("workerNetworkStatus").textContent = "Checks are manual. No jobs are started.";
+      $("workerScanStatus").textContent = "";
+    }
+  }
   function render(data) {
     if (ownerBusy) return;
-    $("clusterSetupControls").disabled = data.state === "disabled";
-    $("networkControls").disabled = data.state === "disabled";
+    const preview = data.state === "disabled";
+    $("clusterSetupControls").disabled = preview;
+    $("networkControls").disabled = preview;
+    renderDownload(preview);
+    renderNetwork(preview);
     renderSkills(data);
     $("activityScheduler").textContent = data.state === "disabled" ? "Idle scheduler is unavailable in shared preview." : schedulerStatus(data.scheduler);
     const monitor = data.monitor;
@@ -295,19 +331,115 @@
   $("autonomyInstruction").oninput = () => { $("autonomyInstruction").dataset.edited = "1"; };
   $("skillModel").onchange = () => { $("suggestSkill").disabled = !$("skillModel").value || skillBusy; };
   $("suggestSkill").onclick = () => skillAction("skillSuggest", {model: $("skillModel").value});
+  $("downloadWorkerPackage").onclick = async (event) => {
+    const link = event.currentTarget, url = link.getAttribute("href");
+    if (!url || downloadingPackage) { event.preventDefault(); return; }
+    event.preventDefault();
+    downloadingPackage = true;
+    link.setAttribute("aria-busy", "true");
+    const status = $("workerPackageStatus");
+    status.textContent = "Preparing worker package…";
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(url, {signal: controller.signal});
+      if (!response.ok) {
+        let message = `Download failed (${response.status}).`;
+        try {
+          const result = await response.json();
+          if (result && typeof result.error === "string") message = result.error;
+        } catch (_) {}
+        throw new Error(message);
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = link.getAttribute("download") || "grove-worker.zip";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      status.textContent = "Worker source package downloaded. See Advanced above for manual setup.";
+    } catch (error) {
+      status.textContent = "Worker package download did not complete. " +
+        (error.name === "AbortError" ? "Request timed out." : error.message);
+    } finally {
+      clearTimeout(timer);
+      downloadingPackage = false;
+      link.removeAttribute("aria-busy");
+    }
+  };
+  $("prepareWorkerSetup").onclick = async () => {
+    if (downloadingPackage) return;
+    const button = $("prepareWorkerSetup"), status = $("workerSetupStatus");
+    const params = new URLSearchParams();
+    params.set("id", value("workerSetupId").trim());
+    params.set("host", value("workerSetupHost").trim());
+    params.set("port", value("workerSetupPort").trim() || "8091");
+    params.set("backend", value("workerSetupBackend"));
+    if (value("workerSetupModel").trim()) params.set("model", value("workerSetupModel").trim());
+    if (value("workerSetupImage").trim()) params.set("test_image", value("workerSetupImage").trim());
+    params.set("start", $("workerSetupStart").checked ? "1" : "0");
+    downloadingPackage = true;
+    button.disabled = true;
+    status.textContent = "Creating worker setup file…";
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch("/cluster/worker-setup.sh?" + params.toString(), {signal: controller.signal});
+      if (!response.ok) {
+        let message = `Setup file could not be prepared (${response.status}).`;
+        try {
+          const result = await response.json();
+          if (result && typeof result.error === "string") message = result.error;
+        } catch (_) {}
+        throw new Error(message);
+      }
+      const filename = "grove-worker-" + params.get("id") + ".sh";
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = filename;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      $("workerPackageName").textContent = filename;
+      $("workerRunCommand").textContent = "cd ~ && sh " + filename;
+      $("workerRunHint").innerHTML = "That is the only command. It copies the worker files into <code>grove-worker-" +
+        params.get("id") + "</code> in the Pi's Home folder, writes the worker's identity files, and starts the service. Nothing is downloaded and no Python is installed.";
+      $("workerRunCard").hidden = false;
+      status.textContent = "Setup file downloaded. Follow the three steps under “Run it on the Pi”.";
+    } catch (error) {
+      status.textContent = "Worker setup file was not created. " +
+        (error.name === "AbortError" ? "Request timed out." : error.message);
+    } finally {
+      clearTimeout(timer);
+      downloadingPackage = false;
+      button.disabled = false;
+    }
+  };
+  $("copyWorkerCommand").onclick = async () => {
+    const status = $("workerSetupStatus"), command = $("workerRunCommand").textContent;
+    try {
+      await navigator.clipboard.writeText(command);
+      status.textContent = "Command copied. Paste it into the Pi's Terminal and press Enter.";
+    } catch (_) {
+      const range = document.createRange();
+      range.selectNodeContents($("workerRunCommand"));
+      const selection = window.getSelection();
+      selection.removeAllRanges(); selection.addRange(range);
+      status.textContent = "Select the command above and copy it, then paste into the Pi's Terminal.";
+    }
+  };
   let enrollment = null;
-  $("workerJoinFile").onchange = async () => {
-    const file = $("workerJoinFile").files[0];
+  function applyEnrollment(raw, quiet) {
     enrollment = null;
     $("enrollWorkerButton").disabled = true;
     $("workerJoinModel").replaceChildren(new Option("Keep current inference settings", ""));
     $("workerJoinTests").checked = false;
     $("workerJoinTests").disabled = true;
-    if (!file) return;
+    if (!raw) { $("workerJoinPreview").textContent = "No enrollment selected. Credentials are never displayed or sent to a model."; return; }
     try {
-      if (file.size > 16384) throw new Error("Enrollment files must be at most 16 KiB.");
-      const raw = await file.text();
-      if ($("workerJoinFile").files[0] !== file) return;
+      if (new TextEncoder().encode(raw).length > 16384) throw new Error("Enrollment files must be at most 16 KiB.");
       const data = JSON.parse(raw);
       if (!data || data.version !== 1 || typeof data.id !== "string" || typeof data.url !== "string")
         throw new Error("Choose the join.json produced on your worker.");
@@ -319,8 +451,22 @@
       enrollment = raw;
       $("enrollWorkerButton").disabled = false;
     } catch (error) {
-      $("workerJoinPreview").textContent = "Unable to read enrollment file. " + (error instanceof SyntaxError ? "Invalid JSON." : error.message);
+      $("workerJoinPreview").textContent = quiet
+        ? "Checking enrollment…"
+        : "Unable to read enrollment. " + (error instanceof SyntaxError ? "Invalid JSON." : error.message);
     }
+  }
+  $("workerJoinFile").onchange = async () => {
+    const file = $("workerJoinFile").files[0];
+    if (file) $("workerJoinText").value = "";
+    if (!file) { applyEnrollment(""); return; }
+    try { applyEnrollment(await file.text()); }
+    catch (error) { $("workerJoinPreview").textContent = "Unable to read enrollment file. " + error.message; }
+  };
+  $("workerJoinText").oninput = () => {
+    const raw = $("workerJoinText").value.trim();
+    if (raw) $("workerJoinFile").value = "";
+    applyEnrollment(raw, raw.length > 0);
   };
   $("enrollWorkerButton").onclick = async () => {
     if (!enrollment) return;
@@ -331,6 +477,7 @@
       $("workerJoinStatus").textContent = result.message || "Worker registered. No job was started.";
       enrollment = null;
       $("workerJoinFile").value = "";
+      $("workerJoinText").value = "";
       $("workerJoinPreview").textContent = "Private enrollment cleared from this form.";
     } catch (error) {
       $("workerJoinStatus").textContent = "Registration was not confirmed. Inspect local setup before retrying. " + error.message;

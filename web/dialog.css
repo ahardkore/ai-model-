@@ -92,7 +92,15 @@ dialog hr {
 #clusterSetupControls label { display: block; margin: 12px 0 6px; }
 #clusterSetupControls input[type="checkbox"] { width: auto; }
 #clusterSetupControls input[type="file"], #clusterSetupControls select { max-width: 100%; }
+#clusterSetupControls textarea { box-sizing: border-box; width: 100%; max-width: 100%; font-family: inherit; }
+#workerSetupForm label { margin-top: 8px; }
 #clusterSetupControls p { font-size: 12px; overflow-wrap: anywhere; }
+#workerRunCard { border: 1px dashed #b9c7b8; border-radius: 8px; margin-top: 12px; padding: 10px 14px; }
+#workerRunCard h3 { margin: 4px 0 8px; }
+#workerRunCard kbd { background: #eef3ec; border: 1px solid #c8d4c6; border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+.worker-command { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #f4f7f2; border: 1px solid #d5dfd4; border-radius: 8px; padding: 10px 12px; }
+.worker-command code { flex: 1 1 auto; font-size: 14px; overflow-wrap: anywhere; }
+#downloadWorkerPackage[aria-disabled="true"] { opacity: 0.55; text-decoration: none; cursor: not-allowed; }
 #networkPanel { margin-top: 16px; border: 1px solid #d5dfd4; border-radius: 10px; padding: 14px; }
 #networkPanel summary { cursor: pointer; }
 #networkControls { border: 0; padding: 14px 0 0; min-width: 0; }

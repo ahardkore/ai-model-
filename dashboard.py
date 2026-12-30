@@ -387,6 +387,39 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 shutil.copyfileobj(file, self.wfile)
             return
+        parsed = urlsplit(self.path)
+        if parsed.path == '/cluster/worker-setup.sh':
+            if args.preview:
+                return self.reply(dict(error='Worker setup is unavailable in shared preview'),403)
+            from urllib.parse import parse_qs
+            from cluster_setup import guided_installer, identifier
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            allowed = ('id','host','port','backend','model','test_image','start')
+            unknown = sorted(set(query) - set(allowed))
+            if unknown:
+                return self.reply(dict(error='Unknown worker setup option: ' + unknown[0]),400)
+            options = {key: values[0] for key, values in query.items()}
+            if 'port' in options:
+                try:
+                    options['port'] = int(options['port'])
+                except ValueError:
+                    return self.reply(dict(error='Use a port from 1 to 65535'),400)
+            if 'start' in options:
+                if options['start'] not in ('0','1'):
+                    return self.reply(dict(error='Invalid service start option'),400)
+                options['start'] = options['start'] == '1'
+            try:
+                raw = guided_installer(options)
+                worker_id = identifier(options.get('id',''))
+            except ValueError as error:
+                return self.reply(dict(error=str(error)),400)
+            self.send_response(200)
+            self.send_header('Content-Type','application/x-shellscript')
+            self.send_header('Content-Disposition','attachment; filename="grove-worker-'+worker_id+'.sh"')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(raw)))
+            self.end_headers();self.wfile.write(raw)
+            return
         if self.path == '/cluster/worker.zip':
             if args.preview:
                 return self.reply(dict(error='Cluster setup is unavailable in shared preview'),403)

@@ -1633,3 +1633,115 @@ test('general web tools expose search, document reading, browser assertions and 
   await expect(page.locator('#researchStatus')).toContainText('1 readable source saved');
   expect(calls.some(call=>call.action==='researchTask')).toBe(true);
 });
+
+test('worker package download reports server errors instead of a browser download failure',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  await page.route('**/cluster/worker.zip',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:'Cluster setup is unavailable in shared preview'})}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#clusterSetupControls')).toBeEnabled();
+  await page.locator('#downloadWorkerPackage').click();
+  await expect(page.locator('#workerPackageStatus')).toContainText('Cluster setup is unavailable in shared preview');
+});
+
+test('worker package downloads as grove-worker.zip when enabled',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  await page.route('**/cluster/worker.zip',route=>route.fulfill({status:200,contentType:'application/zip',body:Buffer.from('PK-w worker archive')}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#clusterSetupControls')).toBeEnabled();
+  const download=page.waitForEvent('download');
+  await page.locator('#downloadWorkerPackage').click();
+  expect((await download).suggestedFilename()).toBe('grove-worker.zip');
+  await expect(page.locator('#workerPackageStatus')).toContainText('Worker package downloaded');
+});
+
+test('shared preview disables the worker package link with an explanation',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'disabled',events:[]}}));
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#clusterSetupControls')).toBeDisabled();
+  await expect(page.locator('#downloadWorkerPackage')).toHaveAttribute('aria-disabled','true');
+  await expect(page.locator('#downloadWorkerPackage')).not.toHaveAttribute('href');
+  await expect(page.locator('#workerPackageStatus')).toContainText('unavailable in shared preview');
+  await expect(page.locator('#prepareWorkerSetup')).toBeDisabled();
+  await expect(page.locator('#workerSetupStatus')).toContainText('unavailable in shared preview');
+});
+
+test('shared preview explains why network checks are disabled',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'disabled',events:[]}}));
+  await ready(page);await page.locator('#openNetwork').click();
+  await expect(page.locator('#networkControls')).toBeDisabled();
+  await expect(page.locator('#workerNetworkStatus')).toContainText('unavailable in shared preview');
+  await expect(page.locator('#workerScanStatus')).toContainText('unavailable in shared preview');
+});
+
+test('local dashboard explains that a LAN scan cannot identify Grove machines',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  await ready(page);await page.locator('#openNetwork').click();
+  await expect(page.locator('#networkControls')).toBeEnabled();
+  await expect(page.locator('#networkPanel')).toContainText('does not identify a Grove machine');
+  await expect(page.locator('#workerNetworkStatus')).toContainText('Checks are manual');
+});
+
+test('guided worker setup creates a one-line self-extracting setup file from form options',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  let query;
+  await page.route('**/cluster/worker-setup.sh*',route=>{
+    query=new URL(route.request().url()).searchParams;
+    return route.fulfill({status:200,contentType:'application/x-shellscript',body:'#!/bin/sh\necho setup'});
+  });
+  await ready(page);await page.locator('#openActivity').click();
+  await expect(page.locator('#clusterSetupControls')).toBeEnabled();
+  await expect(page.locator('#workerRunCard')).toBeHidden();
+  await page.locator('#workerSetupId').fill('pi-one');
+  await page.locator('#workerSetupHost').fill('pi-one.local');
+  await page.locator('#workerSetupPort').fill('8092');
+  await page.locator('#workerSetupBackend').selectOption('native');
+  await page.locator('#workerSetupModel').fill('tiny 3b');
+  await page.locator('#workerSetupImage').fill('grove-test:latest');
+  await page.locator('#workerSetupStart').uncheck();
+  const download=page.waitForEvent('download');
+  await page.locator('#prepareWorkerSetup').click();
+  expect((await download).suggestedFilename()).toBe('grove-worker-pi-one.sh');
+  expect(Object.fromEntries(query)).toEqual({id:'pi-one',host:'pi-one.local',port:'8092',
+    backend:'native',model:'tiny 3b',test_image:'grove-test:latest',start:'0'});
+  await expect(page.locator('#workerRunCard')).toBeVisible();
+  await expect(page.locator('#workerRunCommand')).toHaveText('cd ~ && sh grove-worker-pi-one.sh');
+  await expect(page.locator('#workerRunCard')).not.toContainText('python3');
+  await expect(page.locator('#workerSetupForm')).not.toContainText('python3');
+  await expect(page.locator('#workerSetupStatus')).toContainText('Run it on the Pi');
+});
+
+test('guided worker setup surfaces validation errors in the form',async({page})=>{
+  await setup(page);
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  await page.route('**/cluster/worker-setup.sh*',route=>route.fulfill({status:400,contentType:'application/json',
+    body:JSON.stringify({error:'Use a worker id of lowercase letters, digits or hyphens, starting with a letter (max 32)'})}));
+  await ready(page);await page.locator('#openActivity').click();
+  await page.locator('#workerSetupId').fill('Bad_Id');
+  await page.locator('#workerSetupHost').fill('pi-one.local');
+  await page.locator('#prepareWorkerSetup').click();
+  await expect(page.locator('#workerSetupStatus')).toContainText('lowercase letters');
+});
+
+test('pasting a private join.json enrolls a worker and clears the secret',async({page})=>{
+  const calls=await setup(page,async(data,route)=>{
+    if(data.action==='enrollWorker'){await route.fulfill({json:{worker:'pi-one',message:'Worker registered. No job was started.'}});return true;}
+  });
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[]}}));
+  await ready(page);await page.locator('#openActivity').click();
+  const enrollment={version:1,id:'pi-one',url:'https://pi-one.local:8091',token:'test-secret-must-not-be-displayed',certificate:'test-certificate',models:['local-model'],test_image_configured:true};
+  await page.locator('#workerJoinPastePanel > summary').click();
+  await page.locator('#workerJoinText').fill(JSON.stringify(enrollment));
+  await expect(page.locator('#workerJoinPreview')).toContainText('pi-one');
+  await expect(page.locator('#activityDialog')).not.toContainText(enrollment.token);
+  await expect(page.locator('#enrollWorkerButton')).toBeEnabled();
+  await page.locator('#enrollWorkerButton').click();
+  await expect(page.locator('#workerJoinStatus')).toContainText('No job was started');
+  await expect(page.locator('#workerJoinText')).toHaveValue('');
+  expect(calls.some(c=>c.action==='enrollWorker'&&c.enrollment===JSON.stringify(enrollment))).toBeTruthy();
+});

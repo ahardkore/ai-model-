@@ -179,3 +179,28 @@ test('invalid electronics units explain the failure without clearing dashboard i
   await page.locator('#stemRun').click();
   await expect(page.locator('#feed')).toContainText('E12 nominal resistance');
 });
+
+test('shared preview disables the worker package link instead of offering a failing download',async({request,page})=>{
+  const response=await request.get(base+'/cluster/worker.zip');
+  expect(response.status()).toBe(403);
+  expect((await response.json()).error).toContain('shared preview');
+  await page.goto(base);await expect(page.locator('#online')).toContainText('Connected');
+  await page.locator('#openActivity').click();
+  await expect(page.locator('#downloadWorkerPackage')).toHaveAttribute('aria-disabled','true');
+  await expect(page.locator('#downloadWorkerPackage')).not.toHaveAttribute('href');
+  await expect(page.locator('#workerPackageStatus')).toContainText('unavailable in shared preview');
+});
+
+test('shared preview rejects network checks with an explicit reason',async({request})=>{
+  for(const action of ['checkWorkers','scanWorkers']){
+    const response=await request.post(base+'/api',{headers:{'X-Pi':'1'},data:{action,session:'preview-network',cidr:'127.0.0.1/32',port:8091}});
+    expect(response.status()).toBe(400);
+    expect((await response.json()).error).toContain('Network checks are unavailable in shared preview');
+  }
+});
+
+test('shared preview blocks the guided worker setup file',async({request})=>{
+  const response=await request.get(base+'/cluster/worker-setup.sh?id=pi-one&host=pi-one.local');
+  expect(response.status()).toBe(403);
+  expect((await response.json()).error).toContain('shared preview');
+});

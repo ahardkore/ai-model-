@@ -1703,15 +1703,16 @@ test('guided worker setup creates a one-line self-extracting setup file from for
   await page.locator('#workerSetupId').fill('pi-one');
   await page.locator('#workerSetupHost').fill('pi-one.local');
   await page.locator('#workerSetupPort').fill('8092');
-  await page.locator('#workerSetupBackend').selectOption('native');
-  await page.locator('#workerSetupModel').fill('tiny 3b');
   await page.locator('#workerSetupImage').fill('grove-test:latest');
+  await page.locator('#workerSetupBackend').selectOption('native');
+  await expect(page.locator('#workerSetupImage')).toBeDisabled();
+  await page.locator('#workerSetupModel').fill('tiny 3b');
   await page.locator('#workerSetupStart').uncheck();
   const download=page.waitForEvent('download');
   await page.locator('#prepareWorkerSetup').click();
   expect((await download).suggestedFilename()).toBe('grove-worker-pi-one.sh');
   expect(Object.fromEntries(query)).toEqual({id:'pi-one',host:'pi-one.local',port:'8092',
-    backend:'native',model:'tiny 3b',test_image:'grove-test:latest',start:'0'});
+    backend:'native',model:'tiny 3b',start:'0'});
   await expect(page.locator('#workerRunCard')).toBeVisible();
   await expect(page.locator('#workerRunCommand')).toHaveText('cd ~ && sh grove-worker-pi-one.sh');
   await expect(page.locator('#workerRunCard')).not.toContainText('python3');

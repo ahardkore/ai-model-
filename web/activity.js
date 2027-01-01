@@ -368,6 +368,15 @@
       link.removeAttribute("aria-busy");
     }
   };
+  // Native (.grove) workers run inference only; the server rejects a test
+  // image for them, so the guided form disables and omits that field
+  // instead of letting every download attempt fail with a 400.
+  $("workerSetupBackend").onchange = () => {
+    const native = $("workerSetupBackend").value === "native";
+    $("workerSetupImage").disabled = native;
+    if (native) $("workerSetupImage").value = "";
+    $("workerSetupModel").placeholder = native ? "tiny 3b (required for native)" : "qwen3:8b";
+  };
   $("prepareWorkerSetup").onclick = async () => {
     if (downloadingPackage) return;
     const button = $("prepareWorkerSetup"), status = $("workerSetupStatus");
@@ -377,7 +386,8 @@
     params.set("port", value("workerSetupPort").trim() || "8091");
     params.set("backend", value("workerSetupBackend"));
     if (value("workerSetupModel").trim()) params.set("model", value("workerSetupModel").trim());
-    if (value("workerSetupImage").trim()) params.set("test_image", value("workerSetupImage").trim());
+    if (params.get("backend") !== "native" && value("workerSetupImage").trim())
+      params.set("test_image", value("workerSetupImage").trim());
     params.set("start", $("workerSetupStart").checked ? "1" : "0");
     downloadingPackage = true;
     button.disabled = true;

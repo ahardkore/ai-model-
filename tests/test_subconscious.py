@@ -232,19 +232,158 @@ class SummarizeTests(SubconsciousBase):
         fake.assert_not_called()
 
 
+class CrystalliseTests(SubconsciousBase):
+    def setUp(self):
+        super().setUp()
+        self._register('qwen25_abliterate_1_5b')
+        self._facts()
+
+    def _episodes(self, *texts):
+        state = self_state.load(self.root)
+        state['episodes'] = [dict(key='e%d' % i, text=text,
+                                  at='2027-01-15T00:00:00+00:00')
+                             for i, text in enumerate(texts, 1)]
+        self_state.save(self.root, state)
+
+    def test_crystallise_ok_stores_provenance_disposition(self):
+        self._episodes('e1: completed on 2027-01-14', 'e2: completed on 2027-01-15')
+        seen = {}
+
+        def fake(tag, prompt):
+            seen['tag'], seen['prompt'] = tag, prompt
+            return 'PATTERN: Idle runs stall waiting for a test runner setup.'
+
+        with patch('subconscious._memory_ok', return_value=True):
+            result = subconscious.crystallise(self.root, NOW, complete=fake)
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['added'], 1)
+        self.assertEqual(seen['tag'], QWEN)
+        self.assertIn('e1: completed on 2027-01-14', seen['prompt'])
+        dispositions = self_state.load(self.root)['dispositions']
+        model = [d for d in dispositions if d['key'].startswith('pattern-model:')]
+        self.assertEqual(len(model), 1)
+        self.assertTrue(model[0]['text'].startswith(
+            'Model-crystallised pattern (small-model review, unverified): '))
+        self.assertIn('stall waiting for a test runner', model[0]['text'])
+        self.assertEqual(model[0]['hits'], 1)
+        meta = self_state.load(self.root)['meta']
+        self.assertEqual(meta['subconscious_crystallise_status'], 'ok')
+        self.assertTrue(meta['subconscious_crystallise_fingerprint'])
+
+    def test_crystallise_unchanged_then_new_facts(self):
+        self._episodes('e1: completed on 2027-01-14', 'e2: completed on 2027-01-15')
+        fake = Mock(return_value='PATTERN: Idle runs stall waiting for a test runner setup.')
+        with patch('subconscious._memory_ok', return_value=True):
+            first = subconscious.crystallise(self.root, NOW, complete=fake)
+            second = subconscious.crystallise(self.root, NOW + 3600, complete=fake)
+            self.assertEqual(first['status'], 'ok')
+            self.assertEqual(second['status'], 'unchanged')
+            self.assertEqual(fake.call_count, 1)
+            self._episodes('e1: completed on 2027-01-14', 'e2: failed on 2027-01-15',
+                           'e3: failed on 2027-01-16')
+            third = subconscious.crystallise(self.root, NOW + 7200, complete=fake)
+        self.assertEqual(third['status'], 'none', 'valid reply, but its only pattern dedupes')
+        self.assertEqual(fake.call_count, 2)
+        self.assertEqual(third['added'], 0, 'same pattern text dedupes against stored disposition')
+
+    def test_crystallise_none_is_stored_not_repeated(self):
+        self._episodes('e1: completed on 2027-01-14', 'e2: completed on 2027-01-15')
+        fake = Mock(return_value='NONE')
+        with patch('subconscious._memory_ok', return_value=True):
+            result = subconscious.crystallise(self.root, NOW, complete=fake)
+            again = subconscious.crystallise(self.root, NOW + 60, complete=fake)
+        self.assertEqual(result['status'], 'none')
+        self.assertEqual(again['status'], 'unchanged')
+        self.assertEqual(fake.call_count, 1)
+        self.assertFalse([d for d in self_state.load(self.root)['dispositions']
+                          if d['key'].startswith('pattern-model:')])
+
+    def test_crystallise_dedupes_against_deterministic_pattern(self):
+        self._episodes('e1: completed on 2027-01-14', 'e2: completed on 2027-01-15')
+        state = self_state.load(self.root)
+        state['dispositions'] = [dict(
+            key='pattern:completed',
+            text='Crystallised pattern: experiments often end as completed in recent runs',
+            at='2027-01-15T00:00:00+00:00', hits=3)]
+        self_state.save(self.root, state)
+        fake = Mock(return_value='PATTERN: experiments often end as completed in recent runs')
+        with patch('subconscious._memory_ok', return_value=True):
+            result = subconscious.crystallise(self.root, NOW, complete=fake)
+        self.assertEqual(result['status'], 'none')
+        self.assertEqual(result['added'], 0)
+
+    def test_crystallise_parse_robustness_caps_at_two(self):
+        self._episodes('e1: completed on 2027-01-14', 'e2: interrupted on 2027-01-15')
+        fake = Mock(return_value=(
+            'Here you go:\n'
+            '- PATTERN: First recurring theme across the recent runs indeed.\n'
+            '2) Second theme also recurring across multiple items here.\n'
+            'PATTERN: Third theme should be refused by the two-pattern cap.'))
+        with patch('subconscious._memory_ok', return_value=True):
+            result = subconscious.crystallise(self.root, NOW, complete=fake)
+        self.assertEqual(result['added'], 2)
+        self.assertTrue(result['patterns'][0].startswith('First recurring theme'))
+        self.assertTrue(result['patterns'][1].startswith('Second theme'))
+
+    def test_crystallise_error_and_memory_are_fail_silent(self):
+        self._episodes('e1: completed on 2027-01-14', 'e2: completed on 2027-01-15')
+        with patch('subconscious._memory_ok', return_value=True):
+            errored = subconscious.crystallise(
+                self.root, NOW, complete=Mock(side_effect=RuntimeError('down')))
+        self.assertEqual(errored['status'], 'error')
+        state = self_state.load(self.root)
+        self.assertEqual(state['meta']['subconscious_crystallise_status'], 'error')
+        self.assertNotIn('subconscious_crystallise_fingerprint', state['meta'])
+        fake = Mock(return_value='PATTERN: never reached because memory is short here.')
+        with patch('subconscious._memory_ok', return_value=False):
+            skipped = subconscious.crystallise(self.root, NOW + 60, complete=fake)
+        self.assertEqual(skipped['status'], 'memory')
+        fake.assert_not_called()
+
+    def test_crystallise_saturates_after_limit(self):
+        self._episodes('e1: completed on 2027-01-14', 'e2: completed on 2027-01-15')
+        state = self_state.load(self.root)
+        state['dispositions'] = [dict(key='pattern-model:k%d' % i,
+                                      text='Model-crystallised pattern (small-model review, unverified): theme number %d here.' % i,
+                                      at='2027-01-15T00:00:00+00:00', hits=1)
+                                 for i in range(6)]
+        self_state.save(self.root, state)
+        fake = Mock(return_value='PATTERN: should never be requested at saturation.')
+        result = subconscious.crystallise(self.root, NOW, complete=fake)
+        self.assertEqual(result['status'], 'saturated')
+        fake.assert_not_called()
+
+
 class ConsolidationIntegrationTests(SubconsciousBase):
     def test_maintain_now_runs_digest_when_model_installed(self):
         self._register('qwen25_abliterate_1_5b')
         _write(self.root / 'improvement' / 'latest.json', dict(
             state='awaiting_review', changed=True, experiment_id='exp-5',
             goal='Speed up the parser', day=DAY))
-        fake = Mock(return_value='One change awaits review.')
+        state = self_state.load(self.root)
+        state['episodes'] = [dict(key='e1', text='e1: completed on 2027-01-14',
+                                  at='2027-01-14T00:00:00+00:00'),
+                             dict(key='e2', text='e2: completed on 2027-01-15',
+                                  at='2027-01-15T00:00:00+00:00')]
+        self_state.save(self.root, state)
+        calls = []
+
+        def fake(tag, prompt, policy=None):
+            calls.append(tag)
+            if policy and 'crystalliser' in policy:
+                return 'PATTERN: Reviews repeatedly stall waiting for test evidence.'
+            return 'One change awaits review.'
+
         with patch('subconscious._default_complete', fake), \
                 patch('subconscious._memory_ok', return_value=True):
             result = consolidation.maintain_now(self.root, NOW)
         self.assertEqual(result['subconscious']['status'], 'ok')
         self.assertEqual(result['subconscious']['tag'], QWEN)
-        fake.assert_called_once()
+        self.assertEqual(result['subconscious_crystallise']['status'], 'ok')
+        self.assertEqual(result['subconscious_crystallise']['added'], 1)
+        self.assertEqual(len(calls), 2, 'crystallise runs alongside the digest')
+        self.assertTrue(any(d['key'].startswith('pattern-model:')
+                            for d in self_state.load(self.root)['dispositions']))
         keys = [e['key'] for e in self_state.load(self.root)['episodes']]
         self.assertIn('digest-' + DAY, keys)
 
@@ -256,6 +395,7 @@ class ConsolidationIntegrationTests(SubconsciousBase):
         with patch('subconscious._default_complete', fake):
             result = consolidation.maintain_now(self.root, NOW)
         self.assertEqual(result['subconscious']['status'], 'not_configured')
+        self.assertEqual(result['subconscious_crystallise']['status'], 'not_configured')
         fake.assert_not_called()
         self.assertEqual(result['summary']['threads'], 1)
 

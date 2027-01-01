@@ -160,7 +160,7 @@ class ReasoningSkills(unittest.TestCase):
     def test_skill_api_exposes_both_catalogs_and_keeps_preview_gated(self):
         from dashboard_skills import handle_skills
         bot=Mock();data=handle_skills(dict(action='skillInfo'),self.root,bot)
-        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),data['fixed']),(103,200,303))
+        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),len(data['writing_catalog']),len(data['research_catalog']),data['fixed']),(103,200,20,20,343))
         with self.assertRaisesRegex(ValueError,'local-only'):handle_skills(dict(action='skillInfo'),self.root,bot,True)
         bot._code_completion.assert_not_called()
 
@@ -169,7 +169,7 @@ class ReasoningSkills(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]
         result=subprocess.run([sys.executable,'-B',str(root/'autonomy_admin.py'),'--state',str(self.root/'missing'),'skills'],cwd=self.root,capture_output=True,text=True,timeout=15,check=True)
         data=json.loads(result.stdout)
-        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),data['fixed']),(103,200,303))
+        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),len(data['writing_catalog']),len(data['research_catalog']),data['fixed']),(103,200,20,20,343))
         self.assertFalse((self.root/'missing').exists())
 
     def test_learned_suggestions_cannot_duplicate_fixed_reasoning(self):

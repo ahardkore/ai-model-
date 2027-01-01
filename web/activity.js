@@ -59,7 +59,12 @@
     if (!skills || skills.unavailable) { $("skillStatus").textContent = "Skill history is unavailable; inspect local storage."; return; }
     const fixed = Number.isInteger(skills.fixed) ? skills.fixed : 0, active = Number.isInteger(skills.active) ? skills.active : 0,
       proposed = Number.isInteger(skills.proposed) ? skills.proposed : 0;
-    const detail = Number.isInteger(skills.coding_fixed) && Number.isInteger(skills.reasoning_fixed) ? ` (${skills.coding_fixed} coding · ${skills.reasoning_fixed} reasoning)` : "";
+    const fixedParts = [];
+    if (Number.isInteger(skills.coding_fixed)) fixedParts.push(skills.coding_fixed + " coding");
+    if (Number.isInteger(skills.reasoning_fixed)) fixedParts.push(skills.reasoning_fixed + " reasoning");
+    if (Number.isInteger(skills.writing_fixed)) fixedParts.push(skills.writing_fixed + " writing");
+    if (Number.isInteger(skills.research_fixed)) fixedParts.push(skills.research_fixed + " research");
+    const detail = fixedParts.length ? ` (${fixedParts.join(" \u00b7 ")})` : "";
     $("skillStatus").textContent = `${fixed} fixed skills${detail} · ${active} active learned · ${proposed} proposed.`;
     const key = JSON.stringify(skills.skills || []);
     if (key === skillsSignature || skillBusy) return;

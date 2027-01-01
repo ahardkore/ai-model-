@@ -228,6 +228,12 @@ def _maintain(root, now):
                            key='repair-%s-%s' % (proposal.get('id', ''), today))
     except Exception:
         pass
+    crystallised = dict(status='skipped')
+    try:
+        from subconscious import crystallise
+        crystallised = crystallise(root, now)
+    except Exception:
+        pass
     digest = dict(status='skipped')
     try:
         from subconscious import summarize
@@ -237,6 +243,7 @@ def _maintain(root, now):
     return dict(summary=summary,
                 new_goals=[str(g.get('text', '')) for g in new_goals],
                 repairs=[str(p.get('id', '')) for p in proposals],
+                subconscious_crystallise=crystallised,
                 subconscious=digest,
                 drives=drive_energies)
 

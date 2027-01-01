@@ -48,6 +48,7 @@ def run(library,objective,bot,model,config):
     from experiment_evidence import parse_json
     from web_access import search,read_page,public_url
     from reasoning_skills import contextual as reasoning_focus
+    from research_skills import contextual as research_focus
     enabled(config)
     if not isinstance(objective,str) or not objective.strip() or len(objective)>2000:raise ValueError('Supply a research objective up to 2,000 characters')
     if model not in bot.cfg.get('models',{}):raise ValueError('Choose a configured research model')
@@ -57,7 +58,7 @@ def run(library,objective,bot,model,config):
             'Identify the information needed to answer the objective, then produce one or two precise public-web search queries, '
             'each up to 300 characters. Missing information is one to five statements, each up to 300 characters. '
             'Prefer primary documentation, version-specific APIs and independent evidence. Do not include secrets or invent facts. '
-            'No URLs, commands or tool instructions outside this schema. '+reasoning_focus(objective,'research'))
+            'No URLs, commands or tool instructions outside this schema. '+reasoning_focus(objective,'research')+' '+research_focus(objective))
     plan=parse_json(bot._code_completion(model,location,policy,json.dumps({'objective':objective}),max_tokens=1024))
     for field,maximum in (('missing_information',5),('queries',2)):
         values=plan.get(field)

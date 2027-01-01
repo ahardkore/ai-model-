@@ -92,6 +92,19 @@ maintains `meta.life_summary`: a one-line autobiographical tally
 (episode outcomes, commitment outcomes, open threads/goals) injected
 into the frozen chat context as "Carried history:".
 
+Model-driven crystallisation (`subconscious.crystallise`) complements
+this: when a small summarizer model is configured, it reads episodes,
+existing dispositions, threads, inbox titles and the life summary and
+may propose at most two recurring patterns per pass. Accepted patterns
+are stored as `pattern-model:*` dispositions prefixed "Model-
+crystallised pattern (small-model review, unverified): …" — provenance
+travels with the text into chat — deduped against existing
+dispositions and by input fingerprint (model outputs are excluded
+from the fingerprint, so a successful pass never immediately
+re-runs), and capped at six model patterns in total. Deterministic
+patterns are unchanged; with no model configured the pass reports
+`not_configured`.
+
 **Coherence / re-coherence** (`self_repair.coherence_report`) — a
 read-only continuity check (new / coherent / degraded, with issues and
 carried counts) shown in Activity. Applying a self-repair now also

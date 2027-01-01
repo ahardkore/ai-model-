@@ -5,8 +5,11 @@ separate from its **103 fixed coding skills**. The first set is authored in
 `reasoning_skills.py`; the second, **Applied reasoning methods**, is in
 `reasoning_skills_applied.py`. They are not executable tools, plugins, model
 weights or permission to act. They are intended for general questions, research,
-writing and decision-making—not just coding. Activity reports 303 fixed skills
-in total (103 coding and 200 reasoning).
+writing and decision-making—not just coding. Writing drafts and
+research assessment/planning additionally draw on dedicated
+`writing_skills` (20) and `research_skills` (20) catalogs wired into
+those policies. Activity reports 343 fixed skills
+in total (103 coding, 200 reasoning, 20 writing and 20 research).
 
 ## Where they are used
 
@@ -15,10 +18,13 @@ in total (103 coding and 200 reasoning).
   local tools still return their own deterministic results; this guidance does
   not call a model or override those routes.
 - **Writing:** model-backed writing drafts receive reasoning guidance relevant
-  to the instruction, such as audience, clarity and summary fidelity.
+  to the instruction (audience, clarity, summary fidelity) plus up to three
+  keyword-selected skills from the dedicated `writing_skills` catalog
+  (voice, dialogue, continuity, pacing, revision scope, …).
 - **Research:** explicit model-assisted search planning and cited assessment
-  receive research guidance, including evidence, source authority and
-  corroboration. Internet remains opt-in; public source material remains
+  receive research guidance (evidence, source authority, corroboration) plus
+  up to three keyword-selected skills from the dedicated `research_skills`
+  catalog (primary sources, claim mapping, recency, triangulation, …). Internet remains opt-in; public source material remains
   untrusted data, not instructions or proof. Exact citations and the existing
   assessment rules still apply.
 - **Autonomous coding:** general reasoning guidance supplements coding guidance

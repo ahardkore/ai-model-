@@ -133,6 +133,8 @@ Deeper technical documents live in [`docs/`](docs/):
   [AUTONOMY.md](docs/AUTONOMY.md) — the improvement loop
 - [APPLICATION_CREATION.md](docs/APPLICATION_CREATION.md) — building
   apps with Grove
+- [FUTURE_OPTIONS.md](docs/FUTURE_OPTIONS.md) — evaluated ideas
+  parked for later, with revisit triggers
 
 ## Development
 

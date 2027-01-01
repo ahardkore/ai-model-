@@ -545,11 +545,6 @@ class Handler(BaseHTTPRequestHandler):
                     from chat_model_setup import register
                     register(cfg, studio.root)
                 state = studio.status(details=False) if self.path.endswith("?details=0") else studio.status()
-                try:
-                    import inbox as _inbox
-                    state['inbox_unread'] = _inbox.unread_count(studio.root)
-                except Exception:
-                    state['inbox_unread'] = 0
                 auto_chat = False
                 if not args.preview:
                     from chat_routing import load
@@ -560,6 +555,11 @@ class Handler(BaseHTTPRequestHandler):
                 payload = dict(**status(), studio=state, models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
                                profiles=list(cfg['profiles']), auto_chat=auto_chat,
                                mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker'), fetch=politeness.snapshot())
+            try:
+                import inbox as _inbox
+                payload['inbox_unread'] = _inbox.unread_count(studio.root)
+            except Exception:
+                payload['inbox_unread'] = 0
             return self.reply(payload)
         self.send_error(404)
 

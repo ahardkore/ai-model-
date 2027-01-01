@@ -1076,6 +1076,8 @@ const chatModelNames = {
   compact: "Grove Chat · compact", standard: "Grove Chat · standard",
   capable: "Grove Chat · capable", advanced: "Grove Chat · advanced", large: "Grove Chat · large",
   dolphin3: "Grove Chat · Dolphin 3.0 8B",
+  qwen25_abliterate_1_5b: "Grove Chat · Qwen2.5 1.5B abliterated",
+  llama32_abliterate_1b: "Grove Chat · Llama 3.2 1B abliterated",
   qwen25_coder_05b: "Grove Chat · Qwen2.5-Coder 0.5B abliterated",
   qwen25_coder_1_5b: "Grove Chat · Qwen2.5-Coder 1.5B abliterated",
   qwen25_coder_3b: "Grove Chat · Qwen2.5-Coder 3B abliterated",
@@ -1090,6 +1092,8 @@ const chatModelAdvice = {
   advanced: "A stronger option for complex requests; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
   large: "A larger stock Qwen2.5 option; allow roughly 16–24 GiB available RAM. It may be very slow without a suitable GPU or CPU; unsuitable for a typical Raspberry Pi.",
   dolphin3: "Owner-steerable general chat and coding; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
+  qwen25_abliterate_1_5b: "Third-party abliterated 1.5B chat option that fits the tight 2 GiB Pi tier — a fast always-on conversation/background model; too weak for unattended autonomy coding. On an ordinary machine allow roughly 2.5–3 GiB available RAM.",
+  llama32_abliterate_1b: "Third-party abliterated 1B chat option that fits the tight 2 GiB Pi tier — the fastest always-on chat/background choice here, with a 128K context; too weak for unattended autonomy coding. On an ordinary machine allow roughly 2–3 GiB available RAM.",
   qwen25_coder_05b: "Third-party abliterated coding option small enough for the tight 2 GiB Pi tier. A chat and completion helper only; too weak for unattended autonomy.",
   qwen25_coder_1_5b: "Third-party abliterated coding option that fits the tight 2 GiB Pi tier. Can draft small patches for owner review; not used for unattended autonomy.",
   qwen25_coder_3b: "Third-party abliterated coding option that fits the tight 2 GiB Pi tier and can draft autonomy coding tasks. On an ordinary machine allow roughly 4–6 GiB available RAM.",
@@ -1098,9 +1102,11 @@ const chatModelAdvice = {
   qwen3_coder_30b: "Newer third-party abliterated coding option; allow roughly 24–32 GiB available RAM. The 30.5B total / 3.3B active architecture still needs to store model weights; unsuitable for a typical Raspberry Pi.",
 };
 const stockChatModelSafety = $("chatModelSafety").textContent.trim().replace(/\s+/g, " ");
-const abliteratedChatModelSafety = "This third-party Qwen coding variant is advertised as abliterated to reduce refusals, not as a guarantee of zero refusals or safe output. Grove’s own controls still apply; a model cannot approve risky actions or deployment.";
+const abliteratedChatModelSafety = "This third-party abliterated variant is advertised as abliterated to reduce refusals, not as a guarantee of zero refusals or safe output. Grove’s own controls still apply; a model cannot approve risky actions or deployment.";
 const chatModelSafety = {
   dolphin3: "Dolphin 3.0 is owner-steerable; the official model is not described as weight-level abliterated and may still refuse requests. Grove’s own controls still apply; a model cannot approve risky actions or deployment.",
+  qwen25_abliterate_1_5b: abliteratedChatModelSafety,
+  llama32_abliterate_1b: abliteratedChatModelSafety,
   qwen25_coder_05b: abliteratedChatModelSafety,
   qwen25_coder_1_5b: abliteratedChatModelSafety,
   qwen25_coder_3b: abliteratedChatModelSafety,

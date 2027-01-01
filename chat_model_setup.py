@@ -12,6 +12,8 @@ MODELS = {
     'advanced': ('Grove Chat · advanced', 'qwen2.5:7b'),
     'large': ('Grove Chat · large', 'qwen2.5:14b'),
     'dolphin3': ('Grove Chat · Dolphin 3.0 8B', 'dolphin3:8b'),
+    'qwen25_abliterate_1_5b': ('Grove Chat · Qwen2.5 1.5B abliterated', 'huihui_ai/qwen2.5-abliterate:1.5b'),
+    'llama32_abliterate_1b': ('Grove Chat · Llama 3.2 1B abliterated', 'huihui_ai/llama3.2-abliterate:1b'),
     'qwen25_coder_05b': ('Grove Chat · Qwen2.5-Coder 0.5B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:0.5b'),
     'qwen25_coder_1_5b': ('Grove Chat · Qwen2.5-Coder 1.5B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:1.5b'),
     'qwen25_coder_3b': ('Grove Chat · Qwen2.5-Coder 3B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:3b'),
@@ -22,7 +24,7 @@ MODELS = {
 # Conservative extra GiB for managed setup (download plus working headroom),
 # not a RAM requirement or an exact Ollama blob size. Runtime needs 13 GiB.
 MODEL_DISK = {'compact': 1, 'standard': 2, 'capable': 3, 'advanced': 6, 'large': 11,
-              'dolphin3': 6, 'qwen25_coder_05b': 1, 'qwen25_coder_1_5b': 2, 'qwen25_coder_3b': 3,
+              'dolphin3': 6, 'qwen25_abliterate_1_5b': 2, 'llama32_abliterate_1b': 2, 'qwen25_coder_05b': 1, 'qwen25_coder_1_5b': 2, 'qwen25_coder_3b': 3,
               'qwen25_coder_7b': 6, 'qwen25_coder_14b': 11, 'qwen3_coder_30b': 23}
 # Conservative local admission defaults, not measured RAM requirements or a
 # guarantee of fit/quality. Context caps are published Ollama tag guidance;
@@ -41,6 +43,8 @@ MODEL_PROFILES = {
     'advanced': dict(min_memory_bytes=8*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
     'large': dict(min_memory_bytes=16*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
     'dolphin3': dict(min_memory_bytes=8*GIB, context_tokens=131072, coding='general', autonomy_coding=True),
+    'qwen25_abliterate_1_5b': dict(min_memory_bytes=2600*MIB, tight_min_memory_bytes=1536*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
+    'llama32_abliterate_1b': dict(min_memory_bytes=2200*MIB, tight_min_memory_bytes=1300*MIB, context_tokens=131072, coding='limited', autonomy_coding=False),
     'qwen25_coder_05b': dict(min_memory_bytes=1200*MIB, tight_min_memory_bytes=1000*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
     'qwen25_coder_1_5b': dict(min_memory_bytes=2600*MIB, tight_min_memory_bytes=1536*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
     'qwen25_coder_3b': dict(min_memory_bytes=4*GIB, tight_min_memory_bytes=2560*MIB, context_tokens=32768, coding='specialized', autonomy_coding=True),

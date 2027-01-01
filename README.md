@@ -13,9 +13,12 @@ machines join the same dashboard and contribute what they are good at.
 
 ## What Grove does
 
-- **Chat** with models running locally (built-in native models, Ollama) or
-  on other machines in the cluster — model choice and routing happen per
-  request, and boards refuse models they cannot run instead of failing.
+- **Chat** with models running locally (built-in native models, Ollama,
+  LookAtMyQuant `lamq serve`) or on other machines in the cluster — model
+  choice and routing happen per request, and boards refuse models they
+  cannot run instead of failing. LAMQ's disk-streamed, preset-capped
+  builds (and `--backend lamq` workers) keep large models out of a small
+  coordinator's RAM entirely.
 - **Answer from your own material**: documents and PDFs you add to the
   index, plus 50 bundled reference collections (encyclopedia, manuals,
   science and more) that work fully offline.

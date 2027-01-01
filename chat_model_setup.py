@@ -39,9 +39,50 @@ MODEL_PROFILES = {
 }
 
 
+# Known LookAtMyQuant (LAMQ) builds by served model-id basename (lamq serve
+# reports the basename unless started with --model-id). Unlike the Ollama
+# profiles above these are not Grove-managed downloads: lamq serve loads the
+# weights itself, streams cold experts from disk under a memory preset, and
+# keeps the embedding/fact tables on disk at 0 MB RAM, so the minimums are
+# the published streaming/resident floors, not the full checkpoint size.
+# context_tokens is LAMQ's server --context default (32768), which the owner
+# can raise when starting lamq serve; unknown LAMQ ids keep owner control.
+LAMQ_PROFILES = {
+    'Gemma-4-26B-A4B-LookAtMyQuant-7.0GB': dict(min_memory_bytes=4*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
+    'Gemma-4-26B-A4B-LookAtMyQuant-8.5GB': dict(min_memory_bytes=6*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
+    'Gemma-4-26B-A4B-LookAtMyQuant-11.0GB': dict(min_memory_bytes=12*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
+    'Qwen4-35B-A3B-LookAtMyQuant-3.5-17.1GB': dict(min_memory_bytes=4*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
+    'Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB': dict(min_memory_bytes=6*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
+    'Qwen4-35B-A3B-LookAtMyQuant-11.8GB': dict(min_memory_bytes=12*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
+    'Qwen4-35B-A3B-LookAtMyQuant-14.0GB': dict(min_memory_bytes=14*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
+    'Qwen4-35B-A3B-LookAtMyQuant-18.6GB': dict(min_memory_bytes=19*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
+}
+
+
 def model_profile(location):
     """Return a copy for an exact known local Ollama tag, including owner aliases."""
-    if not isinstance(location, str) or not location.startswith('ollama:'):
+    if not isinstance(location, str):
+        return None
+    if location.startswith('lamq:'):
+        try:
+            from lamq88 import parse_location
+            (scheme, host, port, prefix), model = parse_location(location[5:])
+        except Exception:
+            return None
+        if not model:
+            return None
+        profile = LAMQ_PROFILES.get(model.rsplit('/', 1)[-1])
+        if not profile:
+            return None
+        profile = dict(profile)
+        # A LAMQ server on another machine carries its own weights; the
+        # coordinator's free RAM is the wrong admission test there. Only a
+        # loopback server shares this machine's memory budget.
+        bare = host.strip('[]').casefold()
+        if bare not in ('127.0.0.1', 'localhost', '::1'):
+            profile['min_memory_bytes'] = 0
+        return profile
+    if not location.startswith('ollama:'):
         return None
     for key, (_, tag) in MODELS.items():
         if location == 'ollama:'+tag:

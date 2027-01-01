@@ -7,6 +7,7 @@ run, and what they are good at.
 | --- | --- | --- |
 | Native (`.grove` files in `models/`) | The machine serving it | Tiny, fast, trained by Grove itself; the only kind a Pi Zero W can run |
 | Ollama (GGUF) | The machine with Ollama installed | Large chat/coding models, downloaded once |
+| LAMQ (`lamq:<model>`) | A `lamq serve` process (Apple Silicon or NVIDIA) | Trellis-quantized models with disk-streamed experts; RAM-capped presets, or a whole other machine |
 | Cluster tags (`cluster:<tag>`) | An enrolled worker | Whatever that worker advertises; see [Workers and Clusters](Workers-and-Clusters.md) |
 
 Models are discovered at startup: a file `models/finch.grove` becomes a
@@ -41,6 +42,61 @@ Grove applies its own policy separately; a model's refusal or approval
 never overrides the operator's controls. For autonomous coding, set
 `improvement.json`'s `model` explicitly to an installed name — installing
 a model does not enable autonomy.
+
+## Chat models via LookAtMyQuant (LAMQ)
+
+[LookAtMyQuant](https://github.com/ShinMegamiBoson/lookatmyquant) is a
+quantization compiler/runtime (`lamq serve`) for Apple Silicon (MLX) and
+NVIDIA GPUs (CUDA). Its server speaks the OpenAI chat API, and Grove can
+use it wherever it can use Ollama — chat, writing drafts, code drafting,
+research assessment and autonomy — by naming the model `lamq:<model>`:
+
+```jsonc
+// settings.json — model id served by a local lamq serve on :8080
+"models": {
+  "LAMQ Gemma (streaming)": "lamq:Gemma-4-26B-A4B-LookAtMyQuant-7.0GB",
+  // …or a LAMQ server on another machine (model after the port):
+  "LAMQ worker": "lamq:http://192.168.1.20:8080/Qwen4-35B-A3B-LookAtMyQuant-11.8GB"
+}
+```
+
+Start the server on the Apple Silicon or NVIDIA machine (Grove never
+downloads LAMQ models for you; `lamq download` / Hugging Face does):
+
+```sh
+pip install lookatmyquant            # or lookatmyquant[cuda] on NVIDIA
+lamq serve shinmegamiboson/Gemma-4-26B-A4B-LookAtMyQuant-7.0GB --preset auto --port 8080
+# LAN worker: add --host 0.0.0.0 with LAMQ_API_KEY set on the server, and
+# GROVE_LAMQ_API_KEY=<same key> where Grove runs.
+```
+
+Why this removes the RAM blockage that even small Ollama models hit:
+
+- **Only active experts are resident.** The published MoE builds keep hot
+  experts in a capped pool and stream cold experts, the token embedding
+  table and similar lookup tables directly from SSD (0 MB RAM for those
+  tables), instead of holding the whole checkpoint plus KV cache in RAM.
+- **Presets cap the footprint.** `--preset 4gb` / `8gb_mac` / `auto` run
+  the 7.0 GB Gemma 4 build in roughly 4 GB of memory; the Qwen4 mobile
+  splits peak at 3.5 GB while serving a 35B-A3B-class model.
+- **The coordinator stays thin.** Grove buffers only the streamed reply
+  (bounded at 4 MiB). Pointed at a worker, nothing model-sized ever
+  enters the coordinator's RAM — a Pi coordinator plus a Mac/NVIDIA
+  LAMQ worker is the intended shape. You can also enroll that machine as
+  a Grove worker with `cluster_setup.py worker --backend lamq`, then use
+  it as `cluster:<model>` with Grove's token-authenticated transport.
+
+Caveats: the LAMQ runtime itself needs Apple Silicon or an NVIDIA GPU
+(Turing/sm_75 or newer) — it does not run on a Pi or generic CPU, so a
+Pi-only setup keeps its native models and simply gains nothing locally.
+The served id is the checkpoint basename unless the server is started
+with `--model-id`; a bare `lamq:` (or a server URL with no model part)
+uses the single model the server reports. Thinking models return
+reasoning separately; Grove answers from the final content, and if a
+small token budget is spent entirely thinking, Grove says so — raise
+the budget or lower the server's reasoning effort. `GROVE_LAMQ_URL`,
+`GROVE_LAMQ_HOST`/`GROVE_LAMQ_PORT`, `GROVE_LAMQ_TIMEOUT` and
+`GROVE_LAMQ_REASONING_EFFORT` override the default endpoint locally.
 
 ## Fitting models to machines
 
@@ -89,5 +145,8 @@ intelligence score.
 - Quick, offline, private answers on small boards → **native**.
 - General chat and coding on a machine with RAM/GPU to spare → **Ollama**
   (locally or as a worker's advertised tag).
+- Larger models than RAM comfortably allows, especially with a
+  Mac/NVIDIA machine available as a worker → **LAMQ** (locally with a
+  capped preset, by URL, or enrolled as a `--backend lamq` worker).
 - Questions over your documents and the reference packs → either,
   because retrieval happens before generation either way.

@@ -52,7 +52,7 @@ def run(library,objective,bot,model,config):
     if not isinstance(objective,str) or not objective.strip() or len(objective)>2000:raise ValueError('Supply a research objective up to 2,000 characters')
     if model not in bot.cfg.get('models',{}):raise ValueError('Choose a configured research model')
     location=bot.cfg['models'][model]
-    if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:')) or location.endswith('.gguf')):raise ValueError('Task research needs a configured chat model')
+    if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:','lamq:')) or location.endswith('.gguf')):raise ValueError('Task research needs a configured chat model')
     policy=('Return only JSON {"missing_information":["..."],"queries":["..."]}. '
             'Identify the information needed to answer the objective, then produce one or two precise public-web search queries, '
             'each up to 300 characters. Missing information is one to five statements, each up to 300 characters. '

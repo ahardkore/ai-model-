@@ -144,6 +144,12 @@ In rough order of how much each usually matters on a small laptop:
    intended setup — two compete for the same cores and RAM.
 2. **Use a smaller `.grove` model.** Time per token grows with model size.
    `Grove-Nano`, `Grove-Micro` and `Grove-Lite-Q4` are the small ones.
+   When even the small chat models swap, move inference off the box: a
+   `lamq:` model served by `lamq serve` on a Mac/NVIDIA machine (locally
+   under a capped `--preset`, by URL, or enrolled with
+   `cluster_setup.py worker --backend lamq`) keeps only the streamed reply
+   in this machine's RAM. See the LAMQ section of
+   [Models and Training](../wiki/Models-and-Training.md#chat-models-via-lookatmyquant-lamq).
 3. **Make sure the native decoder is current.** Windows installers before this
    build compiled `grove.exe` with `-O2`; it is now `-O3`, like the Linux build.
    On one x86-64 host, 64 tokens of Grove-Plus took 103 ms against 33 ms, with

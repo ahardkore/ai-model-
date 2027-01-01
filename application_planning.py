@@ -38,8 +38,8 @@ def propose(bot,model,kind,description):
     if not isinstance(description,str) or not description.strip() or len(description)>6000:raise ValueError('Describe the application in up to 6,000 characters')
     if model not in bot.cfg.get('models',{}):raise ValueError('Choose a configured coding model')
     location=bot.cfg['models'][model]
-    if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:')) or location.endswith('.gguf')):
-        raise ValueError('Planning needs a configured Ollama, cluster or GGUF chat model')
+    if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:','lamq:')) or location.endswith('.gguf')):
+        raise ValueError('Planning needs a configured Ollama, LAMQ, cluster or GGUF chat model')
     policy=('Return only JSON: {"summary":"...","files":[{"path":"app.py","purpose":"..."}],'
             '"acceptance":["observable check"],"limitations":["known limit"]}. '
             'Plan a small complete application, not implementation code. Use 1-16 unique portable relative file paths, '

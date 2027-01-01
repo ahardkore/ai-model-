@@ -131,7 +131,8 @@ def coding_model(name, configured):
     location = configured.get(name)
     return (isinstance(location, str) and bool(location.strip())
             and ((location.startswith('ollama:') and bool(location[7:].strip()))
-                 or (location.startswith('cluster:') and bool(location[8:].strip())) or location.endswith('.gguf')))
+                 or (location.startswith('cluster:') and bool(location[8:].strip()))
+                 or location.startswith('lamq:') or location.endswith('.gguf')))
 
 
 def model_settings(source, data_root):

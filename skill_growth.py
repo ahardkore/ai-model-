@@ -256,8 +256,8 @@ def suggest(root, bot, model, evidence):
     if not isinstance(model,str) or not model.strip() or len(model)>200 or model not in bot.cfg.get('models',{}):
         raise ValueError('Choose an explicitly configured model for skill suggestions.')
     location=bot.cfg['models'][model]
-    if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:')) or location.endswith('.gguf')):
-        raise ValueError('Skill suggestions require a configured Ollama, cluster or GGUF chat model.')
+    if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:','lamq:')) or location.endswith('.gguf')):
+        raise ValueError('Skill suggestions require a configured Ollama, LAMQ, cluster or GGUF chat model.')
     if not isinstance(evidence,dict):raise ValueError('Skill suggestions need bounded evidence metadata.')
     safe={key:evidence[key] for key in ('state','reason','baseline','candidate','signals') if key in evidence}
     for key in ('state','reason'):

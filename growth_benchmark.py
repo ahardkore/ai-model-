@@ -309,8 +309,8 @@ def _configured(model, settings_path, state):
     if model not in config.get('models', {}):
         raise ValueError('Choose an explicitly configured model name in settings.json.')
     location = config['models'][model]
-    if not isinstance(location, str) or not (location.startswith(('ollama:','cluster:')) or location.endswith('.gguf')):
-        raise ValueError('Model probes require a configured Ollama, cluster or GGUF chat model.')
+    if not isinstance(location, str) or not (location.startswith(('ollama:','cluster:','lamq:')) or location.endswith('.gguf')):
+        raise ValueError('Model probes require a configured Ollama, LAMQ, cluster or GGUF chat model.')
     config['cluster_state'] = str(state)
     bot = Assistant(config, state/'benchmark-assistant.db')
     if location.startswith('ollama:'):

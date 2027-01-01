@@ -274,6 +274,7 @@ BLOCKED_ACTIONS = {
     'embedLibrary': 'NumPy library embeddings',
     'index': 'NumPy document indexing',
     'setupChatModel': _CHAT,
+    'setupLamqModel': _CHAT,
     'chatModelJob': _CHAT,
     'cancelChatModelJob': _CHAT,
     'writePassage': _CHAT,

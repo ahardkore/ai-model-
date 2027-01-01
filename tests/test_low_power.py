@@ -134,7 +134,8 @@ class ProfileDefaults(unittest.TestCase):
              patch.object(low_power, 'modest', return_value=False):
             self.assertIsNone(low_power.suggestion())
         with patch.object(low_power, 'enabled', return_value=False), \
-             patch.object(low_power, 'modest', return_value=True):
+             patch.object(low_power, 'modest', return_value=True), \
+             patch.object(low_power, 'host_memory_mib', return_value={'MemTotal': 16384}):
             self.assertIn('GROVE_PROFILE=laptop', low_power.suggestion())
 
 
@@ -452,6 +453,125 @@ class Shipping(unittest.TestCase):
         smoke = (ROOT / 'ai-model-deliverables/packaging/windows_native_smoke.py').read_text()
         self.assertIn('Qwen3-0.6B-Q4_K_M.gguf', smoke)
         self.assertIn('import llama_cpp', smoke)
+
+
+class TightTier(unittest.TestCase):
+    """pi5-4gb: a Pi 5 with 4 GB total and only ~2 GiB free."""
+
+    def setUp(self):
+        self.environment = patch.dict(os.environ, {}, clear=False)
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+        for key in ('GROVE_PROFILE', 'GROVE_IDLE_AUTONOMY', *low_power.ENV_DEFAULTS,
+                    *low_power.TIGHT_ENV_DEFAULTS):
+            os.environ.pop(key, None)
+        os.environ['GROVE_PROFILE'] = 'pi5-4gb'
+
+    def test_aliases_enable_both_tiers_and_name_the_profile(self):
+        for value in ('pi5-4gb', 'PI5-4GB', 'pi5-4g', 'pi5-tight', 'tight'):
+            with self.subTest(value=value), patch.dict(os.environ, {'GROVE_PROFILE': value}):
+                self.assertTrue(low_power.tight())
+                self.assertTrue(low_power.enabled())
+                self.assertEqual(low_power.profile()['name'], 'pi5-4gb')
+                self.assertTrue(low_power.profile()['tight'])
+
+    def test_configure_applies_tight_defaults_over_laptop_defaults(self):
+        low_power.configure()
+        self.assertEqual(os.environ['GROVE_GGUF_MEMORY_MIB'], '1024')
+        self.assertEqual(os.environ['GROVE_DISABLE_BROWSER'], '1')
+        self.assertEqual(os.environ['GROVE_IDLE_AUTONOMY'], '0')
+        self.assertEqual(os.environ['GROVE_MODEL_IDLE_SECONDS'], '120',
+                         'tight idle release wins over the laptop 300')
+        self.assertEqual(os.environ['GROVE_HTTP_SLOTS'], '4')
+        self.assertEqual(os.environ['GROVE_INFERENCE_THREADS'], '1')
+
+    def test_operator_values_win_over_tight_defaults(self):
+        os.environ['GROVE_GGUF_MEMORY_MIB'] = '512'
+        os.environ['GROVE_DISABLE_BROWSER'] = '0'
+        os.environ['GROVE_IDLE_AUTONOMY'] = '1'
+        low_power.configure()
+        self.assertEqual(os.environ['GROVE_GGUF_MEMORY_MIB'], '512')
+        self.assertEqual(os.environ['GROVE_DISABLE_BROWSER'], '0')
+        self.assertEqual(os.environ['GROVE_IDLE_AUTONOMY'], '1')
+
+    def test_laptop_tier_sets_no_tight_defaults(self):
+        os.environ['GROVE_PROFILE'] = 'laptop'
+        low_power.configure()
+        for key in low_power.TIGHT_ENV_DEFAULTS:
+            if key == 'GROVE_MODEL_IDLE_SECONDS':
+                continue  # shared key: laptop value 300 applies
+            self.assertNotIn(key, os.environ, key)
+        self.assertEqual(os.environ['GROVE_MODEL_IDLE_SECONDS'], '300')
+
+    def test_resolved_reports_tight_values_without_mutating(self):
+        effective = low_power.resolved()
+        self.assertEqual(effective['GROVE_GGUF_MEMORY_MIB'], '1024')
+        self.assertEqual(effective['GROVE_MODEL_IDLE_SECONDS'], '120')
+        self.assertNotIn('GROVE_GGUF_MEMORY_MIB', os.environ)
+
+    def test_gguf_memory_error_only_under_tight_and_only_when_oversized(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'model.gguf'
+            path.write_bytes(b'x' * (100 * 1024 * 1024))
+            tight_env = {'GROVE_PROFILE': 'pi5-4gb'}
+            with patch.dict(os.environ, tight_env):
+                with patch.object(low_power, 'host_memory_mib',
+                                  return_value={'MemAvailable': 100}):
+                    message = low_power.gguf_memory_error(path)
+                    self.assertIn('three quarters of free RAM', message)
+                with patch.object(low_power, 'host_memory_mib',
+                                  return_value={'MemAvailable': 100000}):
+                    self.assertIsNone(low_power.gguf_memory_error(path))
+            with patch.dict(os.environ, {'GROVE_PROFILE': 'laptop'}):
+                with patch.object(low_power, 'host_memory_mib',
+                                  return_value={'MemAvailable': 100}):
+                    self.assertIsNone(low_power.gguf_memory_error(path),
+                                      'the laptop tier never refuses a model')
+
+    def test_gguf_worker_memory_default_follows_the_profile(self):
+        import gguf_worker
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
+            os.environ.pop('GROVE_GGUF_MEMORY_MIB', None)
+            self.assertEqual(gguf_worker.default_memory_mib(), 1024)
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'laptop'}):
+            os.environ.pop('GROVE_GGUF_MEMORY_MIB', None)
+            self.assertEqual(gguf_worker.default_memory_mib(), 2048)
+        with patch.dict(os.environ, {'GROVE_GGUF_MEMORY_MIB': '512'}):
+            self.assertEqual(gguf_worker.default_memory_mib(), 512)
+        for bad in ('junk', '64', '99999'):
+            with patch.dict(os.environ, {'GROVE_GGUF_MEMORY_MIB': bad}):
+                self.assertEqual(gguf_worker.default_memory_mib(), 2048, bad)
+
+    def test_browser_automation_gate(self):
+        import browser_access
+        with patch.dict(os.environ, {'GROVE_DISABLE_BROWSER': '1'}):
+            self.assertTrue(browser_access.browser_disabled())
+            with self.assertRaises(ValueError) as caught:
+                browser_access.automate('http://127.0.0.1:9/', local=True)
+            self.assertIn('disabled', str(caught.exception))
+        with patch.dict(os.environ, {'GROVE_DISABLE_BROWSER': '0'}):
+            self.assertFalse(browser_access.browser_disabled())
+
+    def test_doctor_suggests_the_tight_tier_for_a_4gb_host(self):
+        report = slow_report()
+        command = [item['command'] for item in grove_doctor.recommend(report)
+                   if item['key'] == 'low_power'][0]
+        self.assertIn('GROVE_PROFILE=pi5-4gb', command)
+        big = slow_report(cpus=4, memory={'MemTotal': 16384, 'MemAvailable': 9000})
+        command = [item['command'] for item in grove_doctor.recommend(big)
+                   if item['key'] == 'low_power'][0]
+        self.assertIn('GROVE_PROFILE=laptop', command)
+
+    def test_suggestion_names_the_tier_for_small_total_ram(self):
+        with patch.object(low_power, 'enabled', return_value=False), \
+             patch.object(low_power, 'modest', return_value=True), \
+             patch.object(low_power, 'host_memory_mib', return_value={'MemTotal': 4000}):
+            self.assertIn('GROVE_PROFILE=pi5-4gb', low_power.suggestion())
+        with patch.object(low_power, 'enabled', return_value=False), \
+             patch.object(low_power, 'modest', return_value=True), \
+             patch.object(low_power, 'host_memory_mib', return_value={'MemTotal': 16384}):
+            self.assertIn('GROVE_PROFILE=laptop', low_power.suggestion())
 
 
 if __name__ == '__main__':

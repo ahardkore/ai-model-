@@ -12,6 +12,7 @@ configure_cpu_threads()  # Before assistant.py imports NumPy; applies the resour
 import low_power
 import pi_zero
 import hailo_hat
+import nvidia_cuda
 import user_settings
 import threading
 import socket
@@ -174,6 +175,16 @@ def autonomy_enabled():
 def status():
     data = report()
     data['hailo_hat'] = hailo_hat.profile()
+    try:
+        lamq_cuda = nvidia_cuda.profile()
+        if lamq_cuda.get('eligible'):
+            from chat_model_setup import lamq_cuda_options
+            lamq_cuda['models'] = lamq_cuda_options(lamq_cuda.get('gpus'))
+        else:
+            lamq_cuda['models'] = []
+    except Exception:
+        lamq_cuda = {'eligible': False, 'models': [], 'gpus': []}
+    data['lamq_cuda'] = lamq_cuda
     data['system_tuning'] = system_tuning.status_summary()
     data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
@@ -754,6 +765,29 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(model, str) and model != 'Auto' and chat_model_setup.managed(model, globals().get('cfg', {}).get('models', {}).get(model)):
                 import grove_ollama
                 grove_ollama.ensure(studio.root)
+        if action == 'setupLamqModel':
+            if args.preview:
+                raise ValueError('Model setup is disabled in shared preview.')
+            # The page only shows the option on an eligible host, but the
+            # check is repeated here: registration never trusts the client.
+            gpu_profile = nvidia_cuda.profile()
+            if not gpu_profile.get('eligible'):
+                raise ValueError(gpu_profile.get('reason') or 'No eligible NVIDIA GPU detected; LAMQ models were not registered.')
+            from chat_model_setup import register, setup_lamq_model
+            result = setup_lamq_model(studio.root, req.get('lamq_model'), gpu_profile.get('gpus'))
+            register(cfg, studio.root)
+            try:
+                import lamq88
+                serving = lamq88.models()
+            except Exception:
+                serving = []
+            if result['served'] in serving:
+                message = result['name'] + ' registered, and lamq serve is already serving it. Choose it as the chat model.'
+            else:
+                message = (result['name'] + ' registered. Grove does not download LAMQ weights; '
+                           'install once with: pip install \'lookatmyquant[cuda]\', then start: '
+                           + result['command'] + ' — and choose the model in the chat model list.')
+            return self.reply(dict(message=message, model_name=result['name'], served=result['served']))
         if action in ('setupChatModel', 'chatModelJob', 'cancelChatModelJob'):
             if args.preview:
                 raise ValueError('Model setup is disabled in shared preview.')

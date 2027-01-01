@@ -327,7 +327,11 @@ def recommend(report):
     suggested_profile = (not low.get('enabled')
                          and (cpus <= 4 or (isinstance(available, int) and available < 3 * 1024)))
     if suggested_profile:
-        add('low_power', variable('GROVE_PROFILE', 'laptop'))
+        # A host with at most ~4.5 GiB total (the Pi 5 4 GB case, where
+        # only ~2 GiB is usually free) gets the tight tier instead.
+        total = memory.get('MemTotal')
+        profile_name = 'pi5-4gb' if type(total) is int and total <= 4608 else 'laptop'
+        add('low_power', variable('GROVE_PROFILE', profile_name))
     else:
         if not autonomy_off:
             add('autonomy', variable('GROVE_IDLE_AUTONOMY', '0'))

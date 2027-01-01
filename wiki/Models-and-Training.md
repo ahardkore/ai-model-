@@ -86,6 +86,16 @@ Why this removes the RAM blockage that even small Ollama models hit:
   a Grove worker with `cluster_setup.py worker --backend lamq`, then use
   it as `cluster:<model>` with Grove's token-authenticated transport.
 
+For now the dashboard's own registration shortcut is **NVIDIA-only**: on a
+host where detection finds a Turing-or-newer (compute capability 7.5+)
+NVIDIA GPU with enough VRAM for a build, the settings page shows a
+**LAMQ model on an NVIDIA GPU** section (hidden otherwise, or with
+`GROVE_LAMQ_CUDA=off`) and registering a model there is enough — Grove
+never downloads LAMQ weights or starts `lamq serve` for you; the
+registration result prints the exact `lamq serve ... --device cuda`
+command to run. The `lamq:` settings form and `--backend lamq` workers
+work with any reachable `lamq serve`, including Apple Silicon hosts.
+
 Caveats: the LAMQ runtime itself needs Apple Silicon or an NVIDIA GPU
 (Turing/sm_75 or newer) — it does not run on a Pi or generic CPU, so a
 Pi-only setup keeps its native models and simply gains nothing locally.

@@ -51,12 +51,116 @@ LAMQ_PROFILES = {
     'Gemma-4-26B-A4B-LookAtMyQuant-7.0GB': dict(min_memory_bytes=4*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
     'Gemma-4-26B-A4B-LookAtMyQuant-8.5GB': dict(min_memory_bytes=6*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
     'Gemma-4-26B-A4B-LookAtMyQuant-11.0GB': dict(min_memory_bytes=12*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
+    'Gemma-4-26B-A4B-LookAtMyQuant-11GB': dict(min_memory_bytes=12*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
     'Qwen4-35B-A3B-LookAtMyQuant-3.5-17.1GB': dict(min_memory_bytes=4*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
     'Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB': dict(min_memory_bytes=6*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
     'Qwen4-35B-A3B-LookAtMyQuant-11.8GB': dict(min_memory_bytes=12*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
     'Qwen4-35B-A3B-LookAtMyQuant-14.0GB': dict(min_memory_bytes=14*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
     'Qwen4-35B-A3B-LookAtMyQuant-18.6GB': dict(min_memory_bytes=19*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
 }
+
+
+# LAMQ builds the dashboard may offer for registration, NVIDIA CUDA only
+# (the MLX/Apple builds are deliberately not offered here for now).
+# Keyed by the id ``lamq serve`` reports (the checkpoint basename unless
+# started with --model-id). ``min_vram_gib`` is a conservative floor from
+# the published resident/peak figures plus KV-cache headroom; eligibility
+# additionally requires a Turing-or-newer GPU (see nvidia_cuda). Grove
+# registers the model; downloading weights and running lamq serve stay
+# the operator's step, exactly like an externally managed Ollama.
+LAMQ_CUDA_MODELS = {
+    'Gemma-4-26B-A4B-LookAtMyQuant-7.0GB': dict(
+        name='Grove Chat · LAMQ Gemma 4 26B-A4B 7.0GB (NVIDIA)',
+        repo='shinmegamiboson/Gemma-4-26B-A4B-LookAtMyQuant-7.0GB', min_vram_gib=8),
+    'Gemma-4-26B-A4B-LookAtMyQuant-8.5GB': dict(
+        name='Grove Chat · LAMQ Gemma 4 26B-A4B 8.5GB (NVIDIA)',
+        repo='shinmegamiboson/Gemma-4-26B-A4B-LookAtMyQuant-8.5GB', min_vram_gib=12),
+    'Gemma-4-26B-A4B-LookAtMyQuant-11GB': dict(
+        name='Grove Chat · LAMQ Gemma 4 26B-A4B 11GB (NVIDIA)',
+        repo='shinmegamiboson/Gemma-4-26B-A4B-LookAtMyQuant-11GB', min_vram_gib=16),
+    'Qwen4-35B-A3B-LookAtMyQuant-11.8GB': dict(
+        name='Grove Chat · LAMQ Qwen4 35B-A3B 11.8GB (NVIDIA)',
+        repo='shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-11.8GB', min_vram_gib=16),
+    'Mistral-5-Nano-LookAtMyQuant-24GB': dict(
+        name='Grove Chat · LAMQ Mistral 5 Nano 24GB (NVIDIA)',
+        repo='shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-24GB', min_vram_gib=24),
+}
+
+
+def _gpu_capable(gpu):
+    if not isinstance(gpu, dict):
+        return False
+    if gpu.get('capability') is not None:
+        return bool(gpu['capability'])
+    return False
+
+
+def lamq_cuda_options(gpus):
+    """Offerable LAMQ CUDA models for detected GPUs (capability + VRAM).
+
+    Returns display-ready rows sorted by minimum VRAM. A GPU counts only
+    when it is Turing-or-newer; the largest VRAM among capable GPUs is
+    the budget, since lamq serve pins one device.
+    """
+    budget = 0
+    for gpu in gpus or []:
+        if _gpu_capable(gpu) and type(gpu.get('vram_mib')) is int:
+            budget = max(budget, gpu['vram_mib'])
+    options = []
+    for served, entry in LAMQ_CUDA_MODELS.items():
+        if budget >= entry['min_vram_gib'] * 1024:
+            options.append(dict(served=served, name=entry['name'], repo=entry['repo'],
+                                min_vram_gib=entry['min_vram_gib']))
+    return sorted(options, key=lambda row: row['min_vram_gib'])
+
+
+def setup_lamq_model(root, served, gpus):
+    """Register one eligible LAMQ CUDA model; raise ValueError otherwise.
+
+    Registration writes the ``lamq-models.json`` marker that ``register``
+    reads back at startup, so the choice survives restarts without Grove
+    downloading weights or starting lamq serve itself. ``gpus`` comes
+    from ``nvidia_cuda`` detection; the dashboard re-checks eligibility
+    server-side through this function rather than trusting the page.
+    """
+    if not isinstance(served, str) or served not in LAMQ_CUDA_MODELS:
+        raise ValueError('Choose a supported LAMQ model.')
+    entry = LAMQ_CUDA_MODELS[served]
+    if not _gpu_capable_model(entry, gpus):
+        raise ValueError(
+            served + ' needs an NVIDIA GPU with compute capability 7.5 or newer and at least '
+            + str(entry['min_vram_gib']) + ' GiB of VRAM. This host does not meet that; '
+            'no LAMQ model was registered.')
+    root = Path(root)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    keys = []
+    try:
+        marker = root / 'lamq-models.json'
+        if marker.stat().st_size <= 65536:
+            keys = [key for key in json.loads(marker.read_text(encoding='utf8')).get('models', [])
+                    if key in LAMQ_CUDA_MODELS]
+    except (OSError, ValueError, TypeError, AttributeError):
+        keys = []
+    if served not in keys:
+        keys.append(served)
+    fd, tmp = tempfile.mkstemp(dir=root, prefix='.lamq-models-')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf8') as output:
+            json.dump({'models': keys}, output)
+        os.replace(tmp, root / 'lamq-models.json')
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return dict(name=entry['name'], served=served, location='lamq:' + served,
+                repo=entry['repo'], min_vram_gib=entry['min_vram_gib'],
+                command='lamq serve ' + entry['repo'] + ' --device cuda --port 8080')
+def _gpu_capable_model(entry, gpus):
+    for gpu in gpus or []:
+        if _gpu_capable(gpu) and type(gpu.get('vram_mib')) is int \
+                and gpu['vram_mib'] >= entry['min_vram_gib'] * 1024:
+            return True
+    return False
+
 
 
 def model_profile(location):
@@ -106,6 +210,16 @@ def register(cfg, root):
             if key in MODELS:
                 name, tag = MODELS[key]
                 cfg['models'].setdefault(name, 'ollama:' + tag)
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    try:
+        marker = Path(root) / 'lamq-models.json'
+        if marker.stat().st_size > 65536:
+            return
+        data = json.loads(marker.read_text(encoding='utf8'))
+        for key in data.get('models', []):
+            if key in LAMQ_CUDA_MODELS:
+                cfg['models'].setdefault(LAMQ_CUDA_MODELS[key]['name'], 'lamq:' + key)
     except (OSError, ValueError, TypeError, AttributeError):
         return
 

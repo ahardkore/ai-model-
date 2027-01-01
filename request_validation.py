@@ -16,7 +16,7 @@ class RequestValidationError(ValueError):
 
 ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | SYSTEM_ACTIONS | frozenset({
     'ask', 'listen', 'history', 'historyPage', 'clear', 'releaseModel', 'writePassage',
-    'setupChatModel', 'chatModelJob', 'cancelChatModelJob',
+    'setupChatModel', 'setupLamqModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
     'bookJob', 'cancelBookJob', 'project', 'saveEntry', 'removeEntry', 'addTask',
     'toggleTask', 'removeTurn', 'backup', 'restore', 'installPack', 'removePack', 'installAllPacks',
@@ -41,7 +41,7 @@ _REQUIRED = {
     'skillReview': ('skill','decision'), 'skillSuggest': ('model',),
     'ask': ('text', 'model', 'profile'), 'listen': ('model', 'profile'),
     'writePassage': ('model', 'instruction', 'notes', 'excerpt'),
-    'setupChatModel': ('model_size',), 'evaluate': ('version',),
+    'setupChatModel': ('model_size',), 'setupLamqModel': ('lamq_model',), 'evaluate': ('version',),
     'index': ('name', 'content'), 'profile': ('name', 'content'),
     'codeRead': ('path',), 'codeInspect': ('path',),
     'codeDraft': ('path', 'model', 'request'),
@@ -70,7 +70,7 @@ _REQUIRED = {
     'resume': ('steps',), 'saveChatRouting': ('settings',), 'saveUserSettings': ('settings',),
 }
 _STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
-    'model_size', 'version', 'name', 'content', 'path', 'request', 'question',
+    'model_size', 'lamq_model', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
     'provider','address','target','destination','other','command','values',

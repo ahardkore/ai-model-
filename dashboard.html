@@ -916,6 +916,26 @@
                 </div>
                 <p id="chatSetupStatus" role="status"></p>
               </details>
+              <details id="lamqSetupSection" hidden>
+                <summary>LAMQ model on an NVIDIA GPU</summary>
+                <p>
+                  LookAtMyQuant models served by
+                  <code>lamq serve --device cuda</code> on this machine. This
+                  section appears only when detection finds an eligible
+                  NVIDIA GPU (compute capability 7.5 / Turing or newer).
+                  <span id="lamqGpuInfo"></span>
+                </p>
+                <label
+                  >LAMQ model<select id="lamqSetupSize"></select></label
+                >
+                <p id="lamqSetupAdvice" aria-live="polite"></p>
+                <div class="row">
+                  <button id="lamqSetup" type="button">
+                    Register LAMQ model</button
+                  >
+                </div>
+                <p id="lamqSetupStatus" role="status"></p>
+              </details>
               <label
                 >Chat option<select id="model">
                   <option value="Local tools">Built-in tools</option>

@@ -6,6 +6,7 @@ from time import monotonic
 from datetime import datetime
 from pathlib import Path
 from deferred_module import DeferredModule
+import low_power
 import pi_zero
 
 # Numerical specialists load on first use, not before the console/server opens.
@@ -176,6 +177,13 @@ class Assistant:
         # decode on a 1 GHz ARMv6 core, with a message that names one that fits.
         pi_zero.check_model(path)
         gguf = path.endswith('.gguf')
+        if gguf and low_power.tight():
+            # Pi 5 with 4 GB (~2 GiB free): refuse a GGUF that cannot fit
+            # beside the dashboard instead of swapping the board frozen.
+            # The check lives in low_power so it stays unit-testable.
+            problem = low_power.gguf_memory_error(path)
+            if problem:
+                raise ValueError(problem)
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):
             self.release_engine()
             if gguf:
@@ -974,6 +982,14 @@ class Assistant:
         to measure the host must never block chat.
         """
         try:
+            # On a Pi 5 with a Hailo-10H hat the weights live in the card's
+            # own 8 GB, not in host RAM, so the host-free-RAM test would
+            # refuse models that fit perfectly well. Only the upstream
+            # Ollama endpoint (weights in this machine's RAM) is tested.
+            import hailo_hat
+            if hailo_hat.ollama_endpoint() != (hailo_hat.UPSTREAM_OLLAMA_HOST,
+                                               hailo_hat.UPSTREAM_OLLAMA_PORT):
+                return None
             from chat_model_setup import model_profile
             from memory_policy import host_memory
             profile = model_profile(path)

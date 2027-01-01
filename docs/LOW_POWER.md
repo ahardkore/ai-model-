@@ -103,8 +103,9 @@ before launch wins.
 | `GROVE_MODEL_IDLE_SECONDS` | `300` | A resident model is released after five idle minutes. The next request reloads it (mmap'd, so cheap) and pays that latency once. |
 | `GROVE_SPEECH_CACHE` | `0` | The Vosk model is not kept resident between microphone requests. |
 
-Idle autonomy is **on by default under every profile, including this one** —
-the profile deliberately does not set `GROVE_IDLE_AUTONOMY`. Set
+Idle autonomy is **on by default under the laptop profile** — it deliberately
+does not set `GROVE_IDLE_AUTONOMY`. (The `pi5-4gb` tight tier below is the one
+exception.) Set
 `GROVE_IDLE_AUTONOMY=0` to stop idle development jobs from starting, with or
 without the profile, on any machine. The variable is read when the dashboard
 decides whether to start the idle scheduler and is reported in `/status`
@@ -127,13 +128,54 @@ you need the machine.
 
 ## What the profile does not do
 
-- It does not block any feature, action or model type. That is the separate,
-  restrictive **Pi Zero W** profile (`GROVE_PROFILE=zero`, see
-  [PI_ZERO_W.md](PI_ZERO_W.md)), which exists for a 512 MB single core.
+- The laptop tier does not block any feature, action or model type. The
+  `pi5-4gb` tight tier below refuses exactly two things that cannot fit in
+  about 2 GiB free — browser automation and an oversized GGUF — each with an
+  explanation. The separate, most restrictive **Pi Zero W** profile
+  (`GROVE_PROFILE=zero`, see [PI_ZERO_W.md](PI_ZERO_W.md)) exists for a
+  512 MB single core.
 - It does not change model weights, conversations, libraries or job records.
 - It does not reduce answer quality. Fewer threads means a slower answer, not a
   different one; the release note on decoding determinism in the main README
   still applies to `GROVE_ROLLING`, not to thread count.
+
+## Pi 5 with 4 GB: the `pi5-4gb` tight tier
+
+A 4 GB Pi 5 typically has only about **2,000 MiB free** once the OS, desktop
+and other services are accounted for. Grove's core is not the problem — on
+the development host, importing the assistant and constructing it costs
+about 23 MiB of RSS, and the dashboard reports its own live footprint as
+`server_mib` in `/status` (plus `worker_mib` for a resident decoder). The
+problem is everything that loads on top of it. The tight tier
+(`GROVE_PROFILE=pi5-4gb`, aliases `pi5-4g` / `pi5-tight` / `tight`) keeps the
+whole machine inside that budget:
+
+```sh
+GROVE_PROFILE=pi5-4gb .venv/bin/python dashboard.py
+# systemd: Environment=GROVE_PROFILE=pi5-4gb under [Service], then restart.
+# Or Conversation settings → JSON config files → App settings → Resource
+# profile; that path is restart-marked, like the profile itself.
+```
+
+| Budget line | Tight-tier value | Why |
+| --- | --- | --- |
+| GGUF worker address space | `GROVE_GGUF_MEMORY_MIB=1024` | The general default is 2048 MiB — essentially all the free RAM on this board before the dashboard itself is counted. A 0.6B-class Q4 GGUF (~400 MB) fits comfortably under the cap. |
+| GGUF admission | file > ¾ of free RAM refused | llama.cpp maps the file, but a multi-GiB GGUF still pages the board into swap. The refusal names the alternatives (smaller GGUF, native model, or a remote `lamq:`/`ollama:`/`cluster:` model). |
+| Browser automation | `GROVE_DISABLE_BROWSER=1` | Headless Chromium wants several hundred MiB before it renders anything. Text fetching still works; set `GROVE_DISABLE_BROWSER=0` to re-enable deliberately. |
+| Idle autonomy | off by default (`GROVE_IDLE_AUTONOMY=0`) | Background workers spawn processes and may load a model while nobody is watching. Foreground work is unaffected; set `GROVE_IDLE_AUTONOMY=1` to opt back in. |
+| Resident model idle release | 120 s (`GROVE_MODEL_IDLE_SECONDS`) | Memory goes back to the page cache two minutes after the last answer instead of five. |
+| HTTP handler slots | 4 (`GROVE_HTTP_SLOTS`) | Leaves headroom for the single inference thread and the page cache. |
+| Known Ollama tags | refused when their minimum exceeds free RAM (existing guard) | At ~2,000 MiB free this already refuses everything from `standard` (3,000 MiB) upward and allows `compact` (1,200 MiB). On a Hailo-10H hat the check is skipped: the weights live in the card's own 8 GB, not host RAM. |
+
+What this leaves you on a 4 GB board: the dashboard, **Local tools**, the
+bundled native `.grove` models, document packs and text fetching all run
+comfortably; a compact Ollama model or a sub-1 GiB GGUF fits beside them;
+and anything larger should be served from another machine — a `lamq:` URL,
+an `ollama:` server, or an enrolled `cluster:` worker — so the weights never
+enter this board's RAM at all (see the LAMQ section of
+[Models and Training](../wiki/Models-and-Training.md#chat-models-via-lookatmyquant-lamq)).
+Training, OCR and a desktop browser remain foreground choices that will
+compete for the same 2 GiB; run them one at a time.
 
 ## If it is still slow
 

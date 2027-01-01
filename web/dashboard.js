@@ -1107,6 +1107,69 @@ function showChatModelAdvice() {
 }
 $("chatSetupSize").onchange = showChatModelAdvice;
 showChatModelAdvice();
+function updateLamqAdvice() {
+  const option = $("lamqSetupSize").selectedOptions[0];
+  if (option)
+    $("lamqSetupAdvice").textContent =
+      "Serve it on this machine with: lamq serve " + (option.dataset.repo || "") +
+      " --device cuda --port 8080 (install once with pip install 'lookatmyquant[cuda]'). " +
+      "Grove only registers the model; the weights run in the lamq process on the GPU, not in Grove's RAM.";
+}
+function updateLamqSetup(lamq) {
+  const section = $("lamqSetupSection");
+  if (!section) return;
+  const models = lamq && lamq.eligible ? lamq.models || [] : [];
+  section.hidden = !(lamq && lamq.eligible && models.length);
+  if (section.hidden) return;
+  const gpu = (lamq.gpus || []).find((row) => row.capability) || (lamq.gpus || [])[0];
+  $("lamqGpuInfo").textContent = gpu
+    ? gpu.name + " · compute capability " + gpu.compute_capability + " · " + gpu.vram_gib + " GiB VRAM detected."
+    : "";
+  const select = $("lamqSetupSize"), previous = select.value;
+  select.replaceChildren(
+    ...models.map((m) => {
+      const option = document.createElement("option");
+      option.value = m.served;
+      option.textContent =
+        m.name.replace("Grove Chat · ", "") + " · needs " + m.min_vram_gib + " GiB+ VRAM";
+      option.dataset.repo = m.repo;
+      return option;
+    }),
+  );
+  if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
+  updateLamqAdvice();
+}
+$("lamqSetupSize").onchange = updateLamqAdvice;
+$("lamqSetup").onclick = async () => {
+  const lamq_model = value("lamqSetupSize");
+  if (!lamq_model || $("lamqSetup").disabled) return;
+  if (
+    !confirm(
+      "Register this LAMQ model in Grove? Grove will not download it; " +
+        "run the lamq serve command shown here to serve the weights on the GPU.",
+    )
+  )
+    return;
+  $("lamqSetup").disabled = true;
+  $("lamqSetupStatus").textContent = "Registering LAMQ model…";
+  try {
+    const result = await apiRequest("setupLamqModel", {
+      lamq_model,
+      session: value("session") || "default",
+    });
+    $("lamqSetupStatus").textContent = result.message;
+    await refresh();
+    const name = typeof result.model_name === "string" ? result.model_name : null;
+    if (name && [...$("model").options].some((o) => o.value === name)) {
+      $("model").value = name;
+      updateChatBadge();
+    }
+  } catch (e) {
+    $("lamqSetupStatus").textContent = e.message;
+  } finally {
+    $("lamqSetup").disabled = false;
+  }
+};
 let currentChatSetup = null,
   reconnectChatSetup = null;
 function showChatSetupProgress(result) {
@@ -1518,6 +1581,7 @@ function refresh() {
         options(key, key === "model" && !names.includes("Auto") ? ["Local tools", "Auto", ...names.filter(name => name !== "Local tools")] : names);
       }
       updateChatBadge();
+      updateLamqSetup(s.lamq_cuda);
       $("board").textContent =
         `${s.board} · ${s.architecture} · ${s.available_cores ?? s.cores} available cores`;
       const { MemTotal: t, MemAvailable: a } = s.memory_mib;

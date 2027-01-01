@@ -199,6 +199,10 @@ def status():
         data['low_power'] = low_power.profile()
     except Exception:
         data['low_power'] = None
+    try:
+        data['zero_w'] = pi_zero.enabled()
+    except Exception:
+        data['zero_w'] = False
     data['system_tuning'] = system_tuning.status_summary()
     data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)

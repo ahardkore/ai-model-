@@ -1597,6 +1597,7 @@ function refresh() {
       }
       updateChatBadge();
       updateLamqSetup(s.lamq_cuda);
+      document.body.classList.toggle("zero-w", !!s.zero_w);
       const restartNotice = $("restartNotice");
       if (restartNotice) restartNotice.hidden = !s.restart_needed;
       const inboxBadge = $("inboxBadge");

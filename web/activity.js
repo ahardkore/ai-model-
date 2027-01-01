@@ -1,6 +1,6 @@
 /* Read-only experiment observability. No command execution or model thoughts. */
 (() => {
-  let timer = null, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false, skillBusy = false, skillsSignature = "", downloadPreview = null, downloadingPackage = false, networkPreview = null;
+  let timer = null, zeroW = false, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false, skillBusy = false, skillsSignature = "", downloadPreview = null, downloadingPackage = false, networkPreview = null;
   const dialog = $("activityDialog"), timeline = $("activityTimeline");
   const text = (value) => typeof value === "string" ? value : "";
   const stopReasons = {waiting_for_idle:"dashboard activity returned", disabled:"idle work disabled", activity_unavailable:"dashboard inactivity could not be confirmed", idle_conditions:"idle conditions (older report)", owner_control_unavailable:"owner controls unavailable"};
@@ -137,6 +137,7 @@
     }
   }
   function render(data) {
+    if (typeof data.zero_w === "boolean") zeroW = data.zero_w;
     if (ownerBusy) return;
     const preview = data.state === "disabled";
     $("clusterSetupControls").disabled = preview;
@@ -361,7 +362,7 @@
       if (version === generation) {
         $("refreshActivity").disabled = false;
         if (dialog.open && !document.hidden && $("followActivity").checked)
-          timer = setTimeout(refresh, 2500);
+          timer = setTimeout(refresh, zeroW ? 30000 : 2500);
       }
     }
   }

@@ -4,8 +4,13 @@ from pathlib import Path
 
 
 def snapshot(root, preview=False):
+    try:
+        import pi_zero as _pi_zero
+        zero_w = _pi_zero.enabled()
+    except Exception:
+        zero_w = False
     if preview:
-        return dict(state='disabled', events=[], message='Local experiment activity is unavailable in shared preview.')
+        return dict(state='disabled', events=[], zero_w=zero_w, message='Local experiment activity is unavailable in shared preview.')
     from autonomy_control import read_control
     control=read_control(Path(root)/'improvement')
     from worker_monitor import monitor_status
@@ -92,6 +97,7 @@ def snapshot(root, preview=False):
         result['growth']=growth
         result['scheduler']=scheduler
         result['skills']=skills
+        result['zero_w']=zero_w
         result['doctor']=doctor
         result['inbox']=inbox_data
         result['self_state']=self_data
@@ -122,6 +128,6 @@ def snapshot(root, preview=False):
             result['proposal']=public(result['proposal'])
         return result
     except FileNotFoundError:
-        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, doctor=doctor, inbox=inbox_data, self_state=self_data, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
+        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, zero_w=zero_w, doctor=doctor, inbox=inbox_data, self_state=self_data, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
     except (OSError, ValueError):
-        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, doctor=doctor, inbox=inbox_data, self_state=self_data, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')
+        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, zero_w=zero_w, doctor=doctor, inbox=inbox_data, self_state=self_data, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')

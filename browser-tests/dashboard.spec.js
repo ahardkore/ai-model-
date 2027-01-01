@@ -934,6 +934,16 @@ test('activity skill growth shows evidence and requires explicit owner review',a
   expect(calls.some(call=>call.action==='skillSuggest'&&call.model==='Chat')).toBeTruthy();
 });
 
+
+test('zero-w profile hides blocked panels but keeps chat', async ({page}) => {
+  await setup(page);
+  await page.route('**/status', route => route.fulfill({json: {...status, zero_w: true}}));
+  await ready(page);
+  await expect(page.locator('#bookPanel')).toBeHidden();
+  await expect(page.locator('#openStudio')).toBeHidden();
+  await expect(page.locator('#chatSetupPanel')).toBeHidden();
+  await expect(page.locator('.chat-card')).toBeVisible();
+});
 test('activity shows opt-in proposals and distinguishes a missing benchmark baseline',async({page})=>{
   await setup(page);
   let report={state:'awaiting_review',events:[],proposal:{state:'published',url:'https://github.com/owner/repo/pull/7',draft:true},

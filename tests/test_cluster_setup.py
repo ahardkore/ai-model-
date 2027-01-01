@@ -130,3 +130,37 @@ class GuidedSetup(unittest.TestCase):
             with patch('cluster_setup.import_worker') as imported:
                 with self.assertRaises(ValueError):enroll(dict(enrollment=artifact,**options),Path('/unused'),Path('/unused'))
                 imported.assert_not_called()
+
+
+class PayloadClosure(unittest.TestCase):
+    def test_top_level_imports_of_shipped_files_are_shipped(self):
+        # A worker installed from the payload alone must import cleanly:
+        # every top-level repo-local import of a shipped file has to ship.
+        import ast
+        from pathlib import Path as _P
+        import cluster_setup
+        root = _P(cluster_setup.__file__).resolve().parent
+        local = {p.stem for p in root.glob('*.py')}
+        shipped = set(cluster_setup.WORKER_FILES)
+
+        def top_imports(name):
+            try:
+                tree = ast.parse((root/name).read_text(encoding='utf8'))
+            except (OSError, SyntaxError):
+                return set()
+            found = set()
+            for node in tree.body:
+                if isinstance(node, ast.Import):
+                    found.update(a.name.split('.')[0] for a in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    found.add(node.module.split('.')[0])
+            return {m + '.py' for m in found if m in local}
+
+        seen, stack = set(), [n for n in shipped if n.endswith('.py')]
+        while stack:
+            name = stack.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            stack.extend(top_imports(name) - seen)
+        self.assertEqual(seen - shipped, set())

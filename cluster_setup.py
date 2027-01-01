@@ -24,8 +24,9 @@ import zipfile
 HERE=Path(__file__).resolve().parent
 WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','cluster_history.py','autonomy_control.py',
               'code_workspace.py','code_runner.py','improvement_planner.py',
-              'cpu_policy.py','pi_zero.py','ollama88.py','lamq88.py','worker_queue.py','autonomy_store.py',
-              'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
+              'cpu_policy.py','low_power.py','pi_zero.py','ollama88.py','hailo_hat.py','lamq88.py',
+              'discovery.py','worker_queue.py','autonomy_store.py',
+              'idle_autonomy.py','inbox.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
               'worker.py','worker_native.py','dialogue.py','VERSION')
 DECODER=('grove.exe' if os.name=='nt' else 'grove')
 

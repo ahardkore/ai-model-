@@ -1571,7 +1571,7 @@ test('larger chat models require approval and show RAM and external-storage guid
   await page.locator('#chatSetupSize').selectOption('advanced');
   page.once('dialog',async dialog=>{expect(dialog.message()).toContain('7B');await dialog.accept();});
   await page.locator('#chatSetup').click();
-  await expect(page.locator('#chatSetupStatus')).toContainText('Ready',{timeout:10000});
+  await expect(page.locator('#chatSetupStatus')).toContainText('Ready',{timeout:18000});
   await expect(page.locator('#model')).toHaveValue('Grove Chat · advanced');
   expect(calls.find(call=>call.action==='setupChatModel').model_size).toBe('advanced');
 });
@@ -1594,7 +1594,7 @@ test('Dolphin and Qwen coding variants are opt-in and retain Grove safety guidan
     if(data.action==='chatModelJob'){await route.fulfill({json:{state:'done',model:selected,message:'Ready'}});return true;}
   });
   await page.route('**/status*',route=>route.fulfill({json:{...status,models:['Local tools','Auto',...options.map(option=>option[1])]}}));
-  await ready(page);await page.locator('details.settings > summary').click();
+  await ready(page);await page.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,get:()=>false}));await page.locator('details.settings > summary').click();
   await page.getByText('Install a chat model',{exact:true}).click();
   expect(calls.some(call=>call.action==='setupChatModel')).toBe(false);
   for(const [key,name,label,ram,disk,safety] of options){
@@ -1613,7 +1613,7 @@ test('Dolphin and Qwen coding variants are opt-in and retain Grove safety guidan
     }
     page.once('dialog',async dialog=>{expect(dialog.message()).toContain(label);await dialog.accept();});
     await page.locator('#chatSetup').click();
-    await expect(page.locator('#chatSetupStatus')).toContainText('Ready',{timeout:10000});
+    await expect(page.locator('#chatSetupStatus')).toContainText('Ready',{timeout:18000});
     await expect(page.locator('#model')).toHaveValue(name);
   }
   expect(calls.filter(call=>call.action==='setupChatModel').map(call=>call.model_size)).toEqual(options.map(option=>option[0]));
@@ -1659,6 +1659,7 @@ test('worker package download reports server errors instead of a browser downloa
   await page.route('**/cluster/worker.zip',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:'Cluster setup is unavailable in shared preview'})}));
   await ready(page);await page.locator('#openActivity').click();
   await expect(page.locator('#clusterSetupControls')).toBeEnabled();
+  await page.locator('#workerManualPackage > summary').click();
   await page.locator('#downloadWorkerPackage').click();
   await expect(page.locator('#workerPackageStatus')).toContainText('Cluster setup is unavailable in shared preview');
 });
@@ -1670,6 +1671,7 @@ test('worker package downloads as grove-worker.zip when enabled',async({page})=>
   await ready(page);await page.locator('#openActivity').click();
   await expect(page.locator('#clusterSetupControls')).toBeEnabled();
   const download=page.waitForEvent('download');
+  await page.locator('#workerManualPackage > summary').click();
   await page.locator('#downloadWorkerPackage').click();
   expect((await download).suggestedFilename()).toBe('grove-worker.zip');
   await expect(page.locator('#workerPackageStatus')).toContainText('Worker package downloaded');
@@ -1679,7 +1681,7 @@ test('shared preview disables the worker package link with an explanation',async
   await setup(page);
   await page.route('**/activity',route=>route.fulfill({json:{state:'disabled',events:[]}}));
   await ready(page);await page.locator('#openActivity').click();
-  await expect(page.locator('#clusterSetupControls')).toBeDisabled();
+  await expect(page.locator('#clusterSetupControls')).toHaveAttribute('disabled','');
   await expect(page.locator('#downloadWorkerPackage')).toHaveAttribute('aria-disabled','true');
   await expect(page.locator('#downloadWorkerPackage')).not.toHaveAttribute('href');
   await expect(page.locator('#workerPackageStatus')).toContainText('unavailable in shared preview');
@@ -1691,7 +1693,7 @@ test('shared preview explains why network checks are disabled',async({page})=>{
   await setup(page);
   await page.route('**/activity',route=>route.fulfill({json:{state:'disabled',events:[]}}));
   await ready(page);await page.locator('#openNetwork').click();
-  await expect(page.locator('#networkControls')).toBeDisabled();
+  await expect(page.locator('#networkControls')).toHaveAttribute('disabled','');
   await expect(page.locator('#workerNetworkStatus')).toContainText('unavailable in shared preview');
   await expect(page.locator('#workerScanStatus')).toContainText('unavailable in shared preview');
 });

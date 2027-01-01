@@ -4,7 +4,10 @@ The deterministic "dreaming" pass. Where the raw logs only accumulate,
 this pass reads bounded signals — the latest experiment report, recent
 history, scheduler state, inbox pressure — and folds them into
 self-state as threads (open loops), dispositions (learned tendencies)
-and one-line episodes. It is idempotent by key: re-running it over the
+and one-line episodes. Repeated outcome patterns crystallise into
+dispositions, a one-line life summary is kept in meta for the frozen
+chat context, and drive energies (drives.py) update from the same
+signals before the goal refresh. It is idempotent by key: re-running it over the
 same signals changes nothing, and its deterministic core runs no model calls (an optional small-model
 digest from subconscious.py may follow it), so it is cheap enough for
 the idle scheduler to run throttled (every 6 hours,
@@ -15,6 +18,7 @@ consolidation + intrinsic goal refresh + self-repair proposals, with
 inbox notifications for genuinely new items only.
 """
 import json
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -67,6 +71,43 @@ def _experiment_id(latest):
     return Path(str(latest.get('workspace', ''))).parent.name
 
 
+def _life_summary(state):
+    """One-line autobiographical summary for the frozen chat context."""
+    outcomes = {}
+    for episode in state.get('episodes', []):
+        if str(episode.get('key', '')).startswith('digest-'):
+            continue
+        match = re.match(r'^[^:]+: (\S+) on ', str(episode.get('text', '')))
+        if match:
+            outcomes[match.group(1)] = outcomes.get(match.group(1), 0) + 1
+    parts = []
+    total = sum(outcomes.values())
+    if total:
+        top = sorted(outcomes.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+        parts.append('%d episodes on record (%s)' % (
+            total, ', '.join('%s x%d' % kv for kv in top)))
+    counts = {}
+    for item in state.get('commitments', []):
+        status = item.get('status', 'open')
+        counts[status] = counts.get(status, 0) + 1
+    bits = []
+    if counts.get('kept'):
+        bits.append('%d kept' % counts['kept'])
+    if counts.get('broken'):
+        bits.append('%d broken' % counts['broken'])
+    if counts.get('open'):
+        bits.append('%d open' % counts['open'])
+    if bits:
+        parts.append('commitments: ' + ', '.join(bits))
+    if state.get('threads'):
+        parts.append('%d open threads' % len(state['threads']))
+    active_goals = sum(1 for g in state.get('goals', [])
+                       if g.get('status') in ('queued', 'deferred'))
+    if active_goals:
+        parts.append('%d active goals' % active_goals)
+    return '; '.join(parts)[:240]
+
+
 def consolidate(root, now=None):
     """Fold current signals into self-state. Returns change counts."""
     summary = dict(threads=0, dispositions=0, episodes=0)
@@ -92,6 +133,7 @@ def consolidate(root, now=None):
 
     rows = _history(base)
     failures = {}
+    outcomes = {}
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -103,11 +145,21 @@ def consolidate(root, now=None):
         if row.get('state') == 'failed':
             reason = str(row.get('stop_reason') or 'failed')[:60]
             failures[reason] = failures.get(reason, 0) + 1
+        if row.get('state') and row.get('state') != 'failed':
+            outcome = str(row['state'])
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
     for reason, count in failures.items():
         if count >= 2:
             text = ('Repeated experiment failures (%s x%d in recent history) '
                     '— diagnose before similar idle work.' % (reason, count))
             if _upsert(state['dispositions'], 'failures:' + reason, text, now_iso, hits=count):
+                summary['dispositions'] += 1
+
+    for outcome, count in outcomes.items():
+        if count >= 3:
+            text = ('Crystallised pattern: experiments often end as "%s" (%d of the '
+                    'recent runs) — expect it and check early.' % (outcome[:40], count))
+            if _upsert(state['dispositions'], 'pattern:' + outcome[:60], text, now_iso, hits=count):
                 summary['dispositions'] += 1
 
     scheduler = _read_json(base / 'idle-scheduler.json')
@@ -134,22 +186,32 @@ def consolidate(root, now=None):
         if _upsert(state['dispositions'], 'inbox-attention', text, now_iso, hits=attention):
             summary['dispositions'] += 1
 
+    life = _life_summary(state)
+    if life:
+        state['meta']['life_summary'] = life
+        state['meta']['life_summary_at'] = now_iso
     self_state.save(root, state)
     return summary
 
 
 def _maintain(root, now):
     summary = consolidate(root, now)
-    new_goals, _state = [], None
-    try:
-        from intrinsic_goals import refresh as goal_refresh
-        new_goals, _state = goal_refresh(root, now)
-    except Exception:
-        pass
     proposals = []
     try:
         from self_repair import diagnose
         proposals = diagnose(root)
+    except Exception:
+        pass
+    drive_energies = {}
+    try:
+        from drives import update as update_drives
+        drive_energies = update_drives(root, now, repair_count=len(proposals))
+    except Exception:
+        pass
+    new_goals, _state = [], None
+    try:
+        from intrinsic_goals import refresh as goal_refresh
+        new_goals, _state = goal_refresh(root, now)
     except Exception:
         pass
     try:
@@ -175,7 +237,8 @@ def _maintain(root, now):
     return dict(summary=summary,
                 new_goals=[str(g.get('text', '')) for g in new_goals],
                 repairs=[str(p.get('id', '')) for p in proposals],
-                subconscious=digest)
+                subconscious=digest,
+                drives=drive_energies)
 
 
 def _stamp(root, now):

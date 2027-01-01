@@ -193,6 +193,11 @@
     }
     const subconsciousStatus = $("selfSubconsciousStatus");
     if (subconsciousStatus) subconsciousStatus.textContent = !subconscious.enabled ? "Off." : subconscious.configured ? "Using " + subconscious.tag + " (" + subconscious.source + ")." : "Not configured \u2014 install Qwen2.5 1.5B or Llama 3.2 1B abliterated above.";
+    const drives = selfState.drives || {};
+    const coherence = selfState.coherence || {};
+    const driveText = ["care", "completion", "curiosity", "coherence"].filter(name => typeof drives[name] === "number").map(name => name + " " + Math.round(drives[name] * 100) + "%").join(" \u00b7 ");
+    const vitality = $("selfVitality");
+    if (vitality) vitality.textContent = (driveText ? "Drives: " + driveText + ". " : "") + (coherence.status ? "Coherence: " + coherence.status + (coherence.issues && coherence.issues.length ? " \u2014 " + coherence.issues[0] : "") + "." : "");
     $("consolidateSelf").disabled = preview;
     $("addSelfCommitment").disabled = preview;
     $("selfCommitmentText").disabled = preview;

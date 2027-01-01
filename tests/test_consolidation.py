@@ -154,5 +154,50 @@ class MaintenanceThrottle(unittest.TestCase):
         self.assertEqual(state['meta']['last_maintenance'], NOW)
 
 
+class Crystallisation(unittest.TestCase):
+    def setUp(self):
+        self.folder = TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.base = self.root / 'improvement'
+        self.base.mkdir(parents=True)
+
+    def test_repeated_outcome_crystallises_and_is_idempotent(self):
+        rows = [dict(experiment_id='e%d' % i, state='completed', day='2027-01-15')
+                for i in range(3)]
+        with patch('consolidation._history', return_value=rows):
+            first = consolidation.consolidate(self.root, NOW)
+            second = consolidation.consolidate(self.root, NOW + 3600)
+        self.assertEqual(first['dispositions'], 1)
+        self.assertEqual(second, dict(threads=0, dispositions=0, episodes=0))
+        patterns = [d for d in self_state.load(self.root)['dispositions']
+                    if d['key'] == 'pattern:completed']
+        self.assertEqual(len(patterns), 1)
+        self.assertEqual(patterns[0]['hits'], 3)
+        self.assertIn('Crystallised pattern', patterns[0]['text'])
+
+    def test_failed_outcomes_use_failure_dispositions_not_patterns(self):
+        rows = [dict(experiment_id='e%d' % i, state='failed', day='2027-01-15',
+                     stop_reason='runner_timeout') for i in range(3)]
+        with patch('consolidation._history', return_value=rows):
+            consolidation.consolidate(self.root, NOW)
+        keys = [d['key'] for d in self_state.load(self.root)['dispositions']]
+        self.assertIn('failures:runner_timeout', keys)
+        self.assertNotIn('pattern:failed', keys)
+
+    def test_life_summary_in_meta_and_chat_preamble(self):
+        self_state.add_commitment(self.root, 'Ship the backup feature')
+        rows = [dict(experiment_id='e%d' % i, state='completed', day='2027-01-15')
+                for i in range(2)]
+        rows.append(dict(experiment_id='e9', state='interrupted', day='2027-01-15'))
+        with patch('consolidation._history', return_value=rows):
+            consolidation.consolidate(self.root, NOW)
+        life = self_state.load(self.root)['meta']['life_summary']
+        self.assertIn('completed x2', life)
+        self.assertIn('commitments: 1 open', life)
+        preamble = self_state.chat_preamble(self.root)
+        self.assertIn('Carried history: ' + life[:80], preamble)
+
+
 if __name__ == '__main__':
     unittest.main()

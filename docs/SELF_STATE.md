@@ -69,6 +69,37 @@ inputs, so it never summarizes itself. The catalog RAM floor must fit
 free RAM (Hailo-served models skip the host test, as in chat), output
 is capped at 160 tokens, and prompts treat all facts as data.
 
+## Drives, crystallisation and coherence
+
+Three more mechanisms borrowed from Molly's Agency/Memory/Recovery:
+
+**Drives** (`drives.py`) — four persistent energies in `[0, 1]` kept in
+self-state meta: *care* (health pressure), *completion* (open loops),
+*curiosity* (accumulated signals) and *coherence* (order; depressed
+while repairs are outstanding). Consolidation moves each energy toward
+a signal-derived target; between updates they decay to the 0.5
+baseline with a 7-day half-life. Drives modulate the goal queue
+transparently: generated priorities scale with the matching drive, and
+*curiosity* goals are only generated above a curiosity threshold —
+health and unfinished goals are always generated. Owner dispositions
+nudge completion/coherence. Energies are shown in Activity.
+
+**Crystallisation** — during consolidation, outcome states that repeat
+in recent history (≥3 runs, excluding failures, which already have
+reason-keyed dispositions) crystallise into pattern dispositions
+(`pattern:<state>`, hit-counted, idempotent). Consolidation also
+maintains `meta.life_summary`: a one-line autobiographical tally
+(episode outcomes, commitment outcomes, open threads/goals) injected
+into the frozen chat context as "Carried history:".
+
+**Coherence / re-coherence** (`self_repair.coherence_report`) — a
+read-only continuity check (new / coherent / degraded, with issues and
+carried counts) shown in Activity. Applying a self-repair now also
+records a dated `recovery-YYYY-MM-DD` episode ("Re-cohered after
+self-repair … N commitments, M threads carried forward"), so a
+recovery becomes part of the carried history rather than a silent
+file swap.
+
 ## Intrinsic goal queue
 
 `intrinsic_goals.py` maintains self-generated goals in three kinds:

@@ -98,6 +98,44 @@ def diagnose(root):
     return proposals
 
 
+def coherence_report(root):
+    """Continuity health of the carried self: probes + carried counts.
+
+    'new' before any self-state exists, 'degraded' while a state file
+    is unreadable, otherwise 'coherent'. Pure reads; never raises.
+    """
+    base = Path(root) / 'improvement'
+    try:
+        self_status, _x = _probe(base / 'self.json')
+        bak_status, _y = _probe(base / 'self.json.bak')
+        sch_status, _s = _probe(base / 'idle-scheduler.json')
+        inbox_status, _i = _probe(base / 'inbox.json', expect_list=True)
+    except Exception:
+        self_status = bak_status = sch_status = inbox_status = 'corrupt'
+    state = self_state.load(root)
+    issues = []
+    if self_status == 'missing' and bak_status == 'missing':
+        status = 'new'
+    else:
+        if self_status == 'corrupt':
+            issues.append('self.json is unreadable' + (
+                '; backup intact' if bak_status == 'ok' else '; no intact backup'))
+        if sch_status == 'corrupt':
+            issues.append('idle-scheduler.json is unreadable')
+        if inbox_status == 'corrupt':
+            issues.append('inbox.json is unreadable')
+        status = 'degraded' if issues else 'coherent'
+    commitments = state.get('commitments', [])
+    return dict(status=status, issues=issues[:6],
+                identity_custom=state.get('identity') != self_state.DEFAULT_IDENTITY,
+                commitments_open=sum(1 for c in commitments if c.get('status') == 'open'),
+                commitments_closed=sum(1 for c in commitments if c.get('status') != 'open'),
+                threads=len(state.get('threads', [])),
+                goals_active=sum(1 for g in state.get('goals', [])
+                                 if g.get('status') in ('queued', 'deferred')),
+                episodes=len(state.get('episodes', [])))
+
+
 def _quarantine(path, suffix):
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(2)
     target = path.with_name(path.name + suffix + stamp)
@@ -118,6 +156,21 @@ def _record(root, proposal):
         else:
             state.setdefault('dispositions', []).insert(
                 0, dict(key=key, text=text, at=now, hits=1))
+        open_c = sum(1 for c in state.get('commitments', []) if c.get('status') == 'open')
+        active_g = sum(1 for g in state.get('goals', [])
+                       if g.get('status') in ('queued', 'deferred'))
+        ep_key = 'recovery-' + now[:10]
+        ep_text = ('Re-cohered after self-repair (%s): %d open commitments, %d threads, '
+                   '%d active goals carried forward.' % (
+                       proposal.get('action'), open_c,
+                       len(state.get('threads', [])), active_g))
+        for item in state.get('episodes', []):
+            if item.get('key') == ep_key:
+                item.update(text=ep_text, at=now)
+                break
+        else:
+            state.setdefault('episodes', []).insert(
+                0, dict(key=ep_key, text=ep_text, at=now))
         self_state.save(root, state)
     except Exception:
         pass

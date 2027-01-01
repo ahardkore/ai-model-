@@ -86,5 +86,54 @@ class SelfRepair(unittest.TestCase):
         self.assertTrue(any(i.get('kind') == 'self_repair' for i in items))
 
 
+class CoherenceReport(unittest.TestCase):
+    def setUp(self):
+        self.folder = TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.base = self.root / 'improvement'
+        self.base.mkdir(parents=True)
+
+    def _seed_good_self(self, identity):
+        state = self_state.load(self.root)
+        state['identity'] = identity
+        self_state.save(self.root, state)
+        self_state.save(self.root, self_state.load(self.root))
+
+    def test_fresh_root_reports_new(self):
+        report = self_repair.coherence_report(self.root)
+        self.assertEqual(report['status'], 'new')
+        self.assertEqual(report['episodes'], 0)
+        self.assertFalse(report['identity_custom'])
+
+    def test_healthy_state_is_coherent_with_counts(self):
+        self._seed_good_self('Custom carried identity.')
+        self_state.add_commitment(self.root, 'Keep the dashboard honest')
+        report = self_repair.coherence_report(self.root)
+        self.assertEqual(report['status'], 'coherent')
+        self.assertTrue(report['identity_custom'])
+        self.assertEqual(report['commitments_open'], 1)
+
+    def test_corrupt_primary_is_degraded_but_backup_noted(self):
+        self._seed_good_self('Recoverable identity.')
+        (self.base / 'self.json').write_text('garbage{{{')
+        report = self_repair.coherence_report(self.root)
+        self.assertEqual(report['status'], 'degraded')
+        self.assertIn('backup intact', report['issues'][0])
+
+    def test_apply_fix_records_recoherence_episode(self):
+        self._seed_good_self('Recoverable identity.')
+        self_state.add_commitment(self.root, 'Keep the dashboard honest')
+        self_state.save(self.root, self_state.load(self.root))  # .bak now carries it too
+        (self.base / 'self.json').write_text('garbage{{{')
+        self_repair.apply_fix(self.root, 'self-restore-backup')
+        episodes = self_state.load(self.root)['episodes']
+        recovery = [e for e in episodes if e['key'].startswith('recovery-')]
+        self.assertEqual(len(recovery), 1)
+        self.assertIn('Re-cohered after self-repair (restore_self_backup)', recovery[0]['text'])
+        self.assertIn('1 open commitments', recovery[0]['text'])
+        self.assertEqual(self_repair.coherence_report(self.root)['status'], 'coherent')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -258,6 +258,10 @@ def chat_preamble(root, budget=4000):
     lines = ['[Carried self-state from your persistent memory across sessions. '
              'These are yours: keep them, resume them, and mention them when relevant.]',
              'Identity: ' + state['identity']]
+    meta = state.get('meta') if isinstance(state.get('meta'), dict) else {}
+    life = str(meta.get('life_summary', '')).strip()
+    if life:
+        lines.append('Carried history: ' + life[:300])
     open_commitments = [c for c in state['commitments'] if c['status'] == 'open'][:6]
     if open_commitments:
         lines.append('Open commitments:')

@@ -158,6 +158,12 @@ def refresh(root, now=None):
     new_goals = []
     try:
         sig = _signals(root)
+        energies = {}
+        try:
+            from drives import current as drive_current
+            energies = drive_current(state, now)
+        except Exception:
+            energies = {}
         goals = state.setdefault('goals', [])
         latest = sig['latest']
         latest_id = _experiment_id(latest)
@@ -185,29 +191,31 @@ def refresh(root, now=None):
             missing = ', '.join(sig['payload_missing'][:3]) or 'some files'
             _generate(state, 'health-payload', 'health',
                       'Restore missing Grove files (payload incomplete: %s).' % missing,
-                      3, now, day, new_goals)
+                      4 if energies.get('care', 0.5) >= 0.8 else 3, now, day, new_goals)
         if sig['scheduler'].get('state') == 'needs_runner_setup':
             _generate(state, 'health-runner', 'health',
                       'Give idle work a test runner: configure the local Docker '
-                      'image or enroll a worker for offload.', 3, now, day, new_goals)
+                      'image or enroll a worker for offload.',
+                      4 if energies.get('care', 0.5) >= 0.8 else 3, now, day, new_goals)
         if latest.get('state') in _AWAITING and latest.get('changed') and latest_id:
             goal_text = str(latest.get('goal') or latest_id)[:110]
             _generate(state, 'unfinished-' + latest_id, 'unfinished',
                       'Review the proposed change from experiment %s: %s' % (latest_id, goal_text),
-                      3, now, day, new_goals)
+                      4 if energies.get('completion', 0.5) >= 0.8 else 3, now, day, new_goals)
         curiosity_active = any(g.get('kind') == 'curiosity'
                                and g.get('status') in ('queued', 'deferred') for g in goals)
-        if not curiosity_active and sig['attention_unread'] >= 3:
+        if not curiosity_active and energies.get('curiosity', 0.5) >= 0.45 \
+                and sig['attention_unread'] >= 3:
             _generate(state, 'curiosity-inbox', 'curiosity',
                       'Review the accumulated attention items in the inbox and clear what is stale.',
-                      1, now, day, new_goals)
+                      2 if energies.get('curiosity', 0.5) >= 0.7 else 1, now, day, new_goals)
             curiosity_active = bool(new_goals)
-        if not curiosity_active:
+        if not curiosity_active and energies.get('curiosity', 0.5) >= 0.45:
             for disp in state.get('dispositions', []):
                 if str(disp.get('key', '')).startswith('failures:'):
                     _generate(state, 'curiosity-failures', 'curiosity',
                               'Look into the repeated failure pattern: %s' % str(disp.get('text', ''))[:150],
-                              1, now, day, new_goals)
+                              2 if energies.get('curiosity', 0.5) >= 0.7 else 1, now, day, new_goals)
                     break
         saved = self_state.save(root, state)
         return new_goals, saved or state
@@ -239,6 +247,13 @@ def disposition(root, goal_id, action):
             else:
                 goal['priority'] = max(0, int(goal.get('priority', 1)) - 1)
                 goal['status'] = 'deferred'
+        try:
+            from drives import nudge_state
+            nudge_state(state, now,
+                        completion=0.05 if action == 'done' else -0.05 if action == 'deferred' else 0.0,
+                        coherence=0.03 if action == 'done' else 0.0)
+        except Exception:
+            pass
         saved = self_state.save(root, state)
         if saved is None:
             raise ValueError('Could not persist the goal disposition.')

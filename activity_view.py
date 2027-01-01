@@ -34,8 +34,12 @@ def snapshot(root, preview=False):
         self_data['repairs']=repair_diagnose(Path(root))
         from subconscious import public_status as subconscious_public
         self_data['subconscious']=subconscious_public(Path(root))
+        from drives import public as drives_public
+        self_data['drives']=drives_public(Path(root))
+        from self_repair import coherence_report
+        self_data['coherence']=coherence_report(Path(root))
     except Exception:
-        self_data=dict(exists=False, updated_at='', identity='', commitments=[], commitments_open=0, threads=[], dispositions=[], goals=[], episodes_count=0, repairs=[], subconscious=dict(enabled=False, configured=False, tag='', source='', available=[], last_status='', last_at=0))
+        self_data=dict(exists=False, updated_at='', identity='', commitments=[], commitments_open=0, threads=[], dispositions=[], goals=[], episodes_count=0, repairs=[], subconscious=dict(enabled=False, configured=False, tag='', source='', available=[], last_status='', last_at=0), drives=dict(care=0.5, completion=0.5, curiosity=0.5, coherence=0.5, updated_at=''), coherence=dict(status='unknown', issues=[], identity_custom=False, commitments_open=0, commitments_closed=0, threads=0, goals_active=0, episodes=0))
     path=Path(root)/'improvement'/'latest.json'
     try:
         if path.is_symlink():

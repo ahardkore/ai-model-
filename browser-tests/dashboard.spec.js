@@ -937,12 +937,16 @@ test('activity skill growth shows evidence and requires explicit owner review',a
 
 test('zero-w profile hides blocked panels but keeps chat', async ({page}) => {
   await setup(page);
-  await page.route('**/status', route => route.fulfill({json: {...status, zero_w: true}}));
-  await ready(page);
-  await expect(page.locator('#bookPanel')).toBeHidden();
-  await expect(page.locator('#openStudio')).toBeHidden();
-  await expect(page.locator('#chatSetupPanel')).toBeHidden();
-  await expect(page.locator('.chat-card')).toBeVisible();
+  status.zero_w = true;
+  try {
+    await ready(page);
+    await expect(page.locator('#bookPanel')).toBeHidden();
+    await expect(page.locator('#openStudio')).toBeHidden();
+    await expect(page.locator('#chatSetupPanel')).toBeHidden();
+    await expect(page.locator('.chat-card')).toBeVisible();
+  } finally {
+    delete status.zero_w;
+  }
 });
 test('activity shows opt-in proposals and distinguishes a missing benchmark baseline',async({page})=>{
   await setup(page);

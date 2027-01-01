@@ -202,3 +202,121 @@ Verdict: steal the planner-hardening ideas (grammar
 enforcement, planner-view isolation, repeat detection) when
 next touching the autonomy/planner paths; park the
 browser-sandbox mode.
+
+## Raspberry-Pi-5-Mobile-LLM (Dubstop26789, evaluated 2027-01-01)
+
+Skeleton project (a `llama_infer.sh`, a macOS clipboard
+watcher, PowerShell env config): a Pi 5 plugged into a computer
+that watches the clipboard and generates or summarizes text.
+No implementation beyond stubs.
+
+Only the concept is borrowable: a clipboard-triggered local
+summarize/generate skill. Grove's dashboard clipboard use is
+copy-outbound only (the worker-command copy button). Any such
+feature would need explicit per-item opt-in — clipboard
+contents routinely include passwords and tokens, so a silent
+watcher would be a security regression.
+
+Verdict: concept noted, nothing to adopt.
+
+## pi-llm-eval (monaj07, evaluated 2027-01-01)
+
+Public benchmark site: 10 local LLMs on a Pi 5 (8 GB), 160
+deterministic cases each, thinking off and on, reporting
+accuracy, median seconds per case and peak memory. Findings
+relevant to Grove's model tiers:
+
+- Thinking mode is model-dependent, not a universal win:
+  LFM3 32% -> 73% (but 8.7 s -> 3.2 min per case);
+  gemma4:e2b 43% -> 69% (13.6 s -> 1.2 min); qwen3.5:4b
+  41% -> 31% and 10 min per case — thinking hurt. Results are
+  only comparable within one thinking mode.
+- Peak memory surprises: gemma4:e2b peaks at 6.2 GB on an
+  8 GB board. Nominal parameter class is not RAM class
+  (multimodal and resident overheads). Grove's tight-tier
+  `min_memory_bytes` profile floors should be sanity-checked
+  against measured peak RSS, not file size alone.
+- Fast-and-weak floor: LFM2.5-1.2B is fastest (5.1 s, 1.7 GB)
+  but only 17%; LFM3 (thinking off) gives 32% at 8.7 s / 2.1 GB.
+
+Use as external reference data for `chat_model_setup.py`
+profile choices and for `reasoning_eval.py` case design
+(deterministic case suite, median-of-runs timing, peak RSS).
+No code to adopt (a results site); link:
+https://monaj07.github.io/pi-llm-eval/models/
+
+## edge-llm-autoinstall (luandro, evaluated 2027-01-01)
+
+RAM-tiered installer for a 4 GB Pi 5: detects the board and
+installs Qwen3.5 0.8B Q4_K_M by default (`safe`, context capped
+at 4096 tokens) or 2B Q4_K_M with `--mode best` (2048 context);
+at most two parallel compile jobs; one request at a time;
+`--dry-run` supported. Documentation carefully separates
+verified-on-device measurements from community-reported ones.
+Planned STT/NMT/LLM voice pipeline under a strict rule for
+4 GB boards: never keep all engines loaded — unload between
+stages. Also tracks an LFM3-Hermes agent experiment with the
+note to never misreport the physical context size to the
+agent.
+
+Relationship to Grove: convergent with the existing tight
+tier (auto-engage on small ARM, GGUF/Ollama caps, idle unload)
+and the Zero W installer's `--dry-run`. Borrowable details:
+
+- Audit that advertised `context_tokens` in model profiles
+  never exceeds what the RAM tier can hold including KV
+  cache (Grove autotunes context; make the cap explicit).
+- Evidence labels in user-facing model advice: verified on
+  this hardware vs community-reported, kept distinct.
+- Sequential-load scheduling (unload between stages) as the
+  pattern for any future voice pipeline on small boards.
+
+Verdict: no adoption needed; validates the current direction.
+Two small documentation/audit actions noted above.
+
+## LLM-ollama-webui-Raspberry-Pi5 (adijayainc, evaluated 2027-01-01)
+
+Beginner tutorial from 2024-25: Docker Compose with Ollama
+plus the legacy ollama-webui (Open WebUI predecessor) on a
+Pi 5, TinyLlama via screenshots. Grove ships its own
+dashboard and native installers with no Docker dependency.
+
+Verdict: nothing borrowable; noted for completeness.
+
+## pi5-home-llm (Aghabeiki, evaluated 2027-01-01)
+
+Home Assistant app (MIT) with its own small C/AArch64-assembly
+engine. Models: Gemma 4 E2B/E4B (vendor-measured 18-20 tok/s
+short-chat for E2B on Pi 5 8 GB, 1.6 GB mapped RAM) and Ling 3.0
+Tiny MoE with partial residency — hot experts stay in memory,
+cold ones stream from the card, with a configurable MB budget
+(the same principle as LAMQ expert streaming, which Grove
+already supports). Google's LiteRT-LM engine is bundled
+side-by-side as a comparison. OpenAI-style API with per-request
+model selection by name and `GET /v1/models`; models download
+only on click, with prepared-file sizes shown honestly
+(download 3.4 GB becomes 5.0 GB on the card). Thinking is on
+by default because tool use collapses without it (E2B:
+43/48 home jobs with thinking vs 12/48 without). The engine
+learns a next-token shortlist from a sample text instead of
+scoring all 262,144 vocabulary entries, and grammar-forced
+home commands scored 15/15.
+
+Borrowable:
+
+- **Prepared-size honesty in model setup:** show the final
+  on-disk footprint (download + prepared/cache), not just the
+  download size. Grove's `chat_model_setup.py` disk advice
+  could include this.
+- **Home Assistant integration:** Grove has none. Exposing
+  Grove as an HA Assist/tools endpoint is a possible future
+  application (their Assist control path is explicitly
+  untested — concept only).
+- Same-model second-engine comparison as an acceptance-test
+  pattern for any future backend (cf. the pi-infer and
+  openset-llm entries above).
+
+Verdict: watch. Gemma 4 E2B's speed/RAM numbers make it a
+candidate future compact profile if Grove adds Gemma 4 GGUF
+options — validate on-device first; several of their Pi
+measurements are explicitly unmeasured or emulator-only.

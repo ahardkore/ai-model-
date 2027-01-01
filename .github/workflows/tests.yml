@@ -47,7 +47,7 @@ jobs:
           # And the profile module still reports the board it is meant for.
           python -c "import pi_zero; assert pi_zero.parse_board('Raspberry Pi Zero W Rev 1.1') == 'zero-w'"
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-test-log
           path: python-test.log
@@ -69,7 +69,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser 2>&1 | tee browser-test.log
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-test-log
           path: browser-test.log

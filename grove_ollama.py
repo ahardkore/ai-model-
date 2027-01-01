@@ -194,6 +194,19 @@ def _apply_tight_env(env):
     return env
 
 
+def _launcher_output(log):
+    """Last lines of the unnamed startup log, for an actionable startup error."""
+    try:
+        log.flush()
+        log.seek(0, os.SEEK_END)
+        size = log.tell()
+        log.seek(max(0, size - 2000))
+        text = log.read(2000).decode('utf8', 'replace').strip()
+    except (OSError, ValueError):
+        return ''
+    return (' Launcher output: ' + text) if text else ''
+
+
 def ensure(root):
     """Use a running local Ollama or start Grove's own; never install here."""
     global _proc
@@ -215,18 +228,26 @@ def ensure(root):
         # The dashboard owns and stops its process on exit. A setup worker will
         # also stop its own process after the pull completes.
         launcher = Path(__file__).with_name('ollama_launcher.py')
-        _proc = subprocess.Popen([sys.executable, str(launcher), str(os.getpid()), str(exe), 'serve'],
-                                 env=env, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        deadline = time.monotonic() + 45
-        while time.monotonic() < deadline:
-            if _proc.poll() is not None:
-                raise ValueError('Grove could not start Ollama; port 11434 may be in use.')
-            if healthy():
-                return
-            time.sleep(.25)
-        stop()
-        raise ValueError('Grove Ollama did not become ready.')
+        # Unnamed temporary log: keeps the launcher's real error available when it
+        # exits early, without growing a file while the server runs.
+        log = tempfile.TemporaryFile()
+        try:
+            _proc = subprocess.Popen([sys.executable, str(launcher), str(os.getpid()), str(exe), 'serve'],
+                                     env=env, stdin=subprocess.DEVNULL,
+                                     stdout=log, stderr=subprocess.STDOUT)
+            deadline = time.monotonic() + 45
+            while time.monotonic() < deadline:
+                code = _proc.poll()
+                if code is not None:
+                    raise ValueError('Grove could not start Ollama; port 11434 may be in use'
+                                     f' (launcher exit code {code}).' + _launcher_output(log))
+                if healthy():
+                    return
+                time.sleep(.25)
+            stop()
+            raise ValueError('Grove Ollama did not become ready.' + _launcher_output(log))
+        finally:
+            log.close()
 
 
 def stop():

@@ -156,6 +156,50 @@ class GroveRuntime(unittest.TestCase):
                     runtime.stop()
                 process.terminate.assert_called_once()
 
+    def test_ensure_reports_launcher_error_when_runtime_exits_early(self):
+        import tempfile
+        with TemporaryDirectory() as folder, tempfile.TemporaryFile() as log:
+            exe = runtime.binary(folder)
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b'fake')
+            exe.chmod(0o755)
+            log.write(b'Error: listen tcp 127.0.0.1:11434: address already in use')
+            process = Mock()
+            process.poll.return_value = 1
+            with patch.object(runtime.tempfile, 'TemporaryFile', return_value=log), \
+                    patch.object(runtime, 'healthy', return_value=False), \
+                    patch.object(runtime.subprocess, 'Popen', return_value=process), \
+                    patch.object(runtime.time, 'monotonic', side_effect=[0, 1]), \
+                    patch.object(runtime, 'stop') as stop:
+                with self.assertRaises(ValueError) as raised:
+                    runtime.ensure(folder)
+            message = str(raised.exception)
+            self.assertIn('port 11434 may be in use', message)
+            self.assertIn('launcher exit code 1', message)
+            self.assertIn('address already in use', message)
+            stop.assert_not_called()
+
+    def test_ensure_timeout_keeps_launcher_output(self):
+        import tempfile
+        with TemporaryDirectory() as folder, tempfile.TemporaryFile() as log:
+            exe = runtime.binary(folder)
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b'fake')
+            exe.chmod(0o755)
+            log.write(b'Ollama is still starting')
+            process = Mock()
+            process.poll.return_value = None
+            with patch.object(runtime.tempfile, 'TemporaryFile', return_value=log), \
+                    patch.object(runtime, 'healthy', return_value=False), \
+                    patch.object(runtime.subprocess, 'Popen', return_value=process), \
+                    patch.object(runtime.time, 'monotonic', side_effect=[0, 100]), \
+                    patch.object(runtime, 'stop') as stop:
+                with self.assertRaises(ValueError) as raised:
+                    runtime.ensure(folder)
+            self.assertIn('did not become ready', str(raised.exception))
+            self.assertIn('Ollama is still starting', str(raised.exception))
+            stop.assert_called_once_with()
+
     def test_external_storage_is_explicit_and_runtime_and_models_share_it(self):
         import os
         with TemporaryDirectory() as folder, TemporaryDirectory() as external:

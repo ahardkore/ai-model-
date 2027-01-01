@@ -59,6 +59,9 @@ if [ -n "$url" ]; then
   [ -n "$sha256" ] || fail '--url needs --sha256 so the download can be verified'
 fi
 
+if [ "$(id -u)" -eq 0 ]; then
+  fail 'run this installer as your normal desktop user, not as root via sudo: Chromium refuses to launch with sandboxing as root, so the browser readiness check cannot pass. Run "sudo -v" as your normal user to authorize system libraries, then retry without sudo.'
+fi
 arch=$(uname -m)
 if [ "$arch" != aarch64 ] && [ "$force" -eq 0 ]; then
   fail "this is $arch; Raspberry Pi installs are 64-bit (aarch64). Use --force only for testing."

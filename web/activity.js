@@ -432,7 +432,7 @@
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-      status.textContent = "Worker source package downloaded. See Advanced above for manual setup.";
+      status.textContent = "Worker package downloaded. See Advanced above for manual setup.";
     } catch (error) {
       status.textContent = "Worker package download did not complete. " +
         (error.name === "AbortError" ? "Request timed out. The dashboard may be busy; wait and retry."

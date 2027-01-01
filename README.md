@@ -53,7 +53,9 @@ Pick the installer for the platform:
 
 The current version is in the repo-root `VERSION` file. Release
 installers bundle the models Grove ships and download nothing at install
-time, so setup also works offline.
+time, so setup also works offline. Run `install-pi.sh` as your normal desktop
+user, not under `sudo`: the script calls `sudo` itself for Chromium system
+libraries, and Chromium's sandbox refuses to start as root.
 
 ```sh
 sh install-zero-w.sh --dry-run   # preview the plan before changing anything

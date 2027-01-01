@@ -27,6 +27,13 @@ def snapshot(root, preview=False):
         inbox_data=inbox_public(Path(root))
     except Exception:
         inbox_data=dict(items=[], unread=0)
+    try:
+        from self_state import public as self_public
+        from self_repair import diagnose as repair_diagnose
+        self_data=self_public(Path(root))
+        self_data['repairs']=repair_diagnose(Path(root))
+    except Exception:
+        self_data=dict(exists=False, updated_at='', identity='', commitments=[], commitments_open=0, threads=[], dispositions=[], goals=[], episodes_count=0, repairs=[])
     path=Path(root)/'improvement'/'latest.json'
     try:
         if path.is_symlink():
@@ -81,6 +88,7 @@ def snapshot(root, preview=False):
         result['skills']=skills
         result['doctor']=doctor
         result['inbox']=inbox_data
+        result['self_state']=self_data
         if result.get('state') == 'running' and (path.parent/'active.lock').exists():
             import file_locks as fcntl
             try:
@@ -108,6 +116,6 @@ def snapshot(root, preview=False):
             result['proposal']=public(result['proposal'])
         return result
     except FileNotFoundError:
-        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, doctor=doctor, inbox=inbox_data, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
+        return dict(state='not_started', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, doctor=doctor, inbox=inbox_data, self_state=self_data, events=[], message='No autonomous experiment has run yet. Configure a coding model and isolated runner, then manage idle goals in local Settings.')
     except (OSError, ValueError):
-        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, doctor=doctor, inbox=inbox_data, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')
+        return dict(state='unavailable', owner_control=control, monitor=monitor, growth=growth, scheduler=scheduler, skills=skills, doctor=doctor, inbox=inbox_data, self_state=self_data, events=[], message='Activity report is temporarily unreadable. Refresh to retry.')

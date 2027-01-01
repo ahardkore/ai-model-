@@ -409,6 +409,13 @@ class Assistant:
 
     def _ask(self, text, session, model, profile, auto=None, auto_disabled=False, auto_error=None):
         policy = self.cfg['profiles'][profile]
+        try:
+            import self_state
+            preamble = self_state.chat_preamble(self.routing_root())
+        except Exception:
+            preamble = ''
+        if preamble:
+            policy = (policy + '\n' + preamble).strip()
         if text.partition(' ')[0] == '/coach':
             from reasoning_tools import handle
             answer = handle(self, session, text, model)

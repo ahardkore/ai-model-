@@ -2328,6 +2328,14 @@
         <p id="doctorSummary">Checking this Grove host…</p>
         <ul id="doctorList"></ul>
       </fieldset>
+      <fieldset id="selfCard">
+        <legend>Grove self-state</legend>
+        <p id="selfSummary" class="support">No self-state recorded yet.</p>
+        <ul id="selfCommitments"></ul>
+        <ul id="selfGoals"></ul>
+        <ul id="selfRepairs"></ul>
+        <p><input id="selfCommitmentText" type="text" maxlength="200" placeholder="Record a commitment Grove should keep"> <button id="addSelfCommitment" type="button">Record</button> <button id="consolidateSelf" type="button">Consolidate now</button></p>
+      </fieldset>
       <fieldset id="backupCard">
         <legend>Backup &amp; restore</legend>
         <p id="backupStatus" role="status">A backup bundle holds configuration (secrets redacted) and the data folder — never model weights. Restoring replaces current state (a safety backup is taken first) and needs a dashboard restart.</p>

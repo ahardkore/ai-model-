@@ -150,6 +150,38 @@
     $("markInboxRead").disabled = preview || !(inboxData.unread > 0);
     $("createBackup").disabled = preview;
     $("restoreBackupFile").disabled = preview;
+    const selfState = data.self_state || {};
+    $("selfSummary").textContent = selfState.exists
+      ? "Persistent self-state carried across sessions." + (selfState.updated_at ? " Updated " + text(selfState.updated_at) + "." : "")
+        + " " + (selfState.commitments_open || 0) + " open commitment(s), " + (selfState.goals || []).length + " active goal(s)."
+      : "No self-state yet \u2014 consolidation creates it on first idle maintenance (or use Consolidate now).";
+    $("selfCommitments").replaceChildren(...(selfState.commitments || []).map(c => make("li", text(c.text))));
+    $("selfGoals").replaceChildren(...(selfState.goals || []).map(g => {
+      const li = make("li", text(g.text) + " [" + text(g.kind) + (g.attempts ? ", tried " + g.attempts : "") + "]");
+      for (const [disposition, label] of [["done", "Done"], ["deferred", "Defer"], ["dismissed", "Dismiss"]]) {
+        const btn = make("button", label);
+        btn.type = "button";
+        btn.dataset.goal = g.id;
+        btn.dataset.disposition = disposition;
+        li.append(document.createTextNode(" "));
+        li.append(btn);
+      }
+      return li;
+    }));
+    $("selfRepairs").replaceChildren(...(selfState.repairs || []).map(p => {
+      const li = make("li", text(p.title) + (p.fixable ? "" : " (manual fix: " + text(p.detail) + ")"));
+      if (p.fixable) {
+        const btn = make("button", "Apply fix");
+        btn.type = "button";
+        btn.dataset.fix = p.id;
+        li.append(document.createTextNode(" "));
+        li.append(btn);
+      }
+      return li;
+    }));
+    $("consolidateSelf").disabled = preview;
+    $("addSelfCommitment").disabled = preview;
+    $("selfCommitmentText").disabled = preview;
     $("networkControls").disabled = preview;
     renderDownload(preview);
     renderNetwork(preview);
@@ -562,6 +594,27 @@
     finally { $("scanWorkers").disabled = false; }
   };
   $("refreshActivity").onclick = refresh;
+  $("selfCard").addEventListener("click", async (event) => {
+    const goalBtn = event.target.closest("[data-goal]");
+    const fixBtn = event.target.closest("[data-fix]");
+    try {
+      if (goalBtn) await apiRequest("goalDisposition", {id: goalBtn.dataset.goal, disposition: goalBtn.dataset.disposition});
+      else if (fixBtn) await apiRequest("applySelfRepair", {id: fixBtn.dataset.fix});
+      else return;
+    } catch (error) { /* refresh below shows current state */ }
+    refresh();
+  });
+  $("consolidateSelf").onclick = async () => {
+    try { await apiRequest("consolidateSelf", {}); } catch (error) { /* refresh shows current state */ }
+    refresh();
+  };
+  $("addSelfCommitment").onclick = async () => {
+    const input = $("selfCommitmentText");
+    const text = input.value.trim();
+    if (!text) return;
+    try { await apiRequest("addSelfCommitment", {text}); input.value = ""; } catch (error) { /* keep the text for retry */ }
+    refresh();
+  };
   $("markInboxRead").onclick = async () => { try { await ownerAction("markInboxRead", {}); } catch (error) { /* refresh shows current state */ } refresh(); };
   $("createBackup").onclick = async () => {
     const status = $("backupStatus");

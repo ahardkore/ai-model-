@@ -685,7 +685,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -793,6 +793,39 @@ class Handler(BaseHTTPRequestHandler):
                                    redacted_environment=result['redacted_environment'],
                                    safety_backup=safety.name,
                                    warning='Restart the dashboard now so restored settings and data take effect.'))
+        if action in ('addSelfCommitment', 'consolidateSelf', 'applySelfRepair', 'goalDisposition'):
+            if args.preview:
+                raise ValueError('Self-state is unavailable in shared preview')
+            import self_state
+            if not self_state.enabled():
+                raise ValueError('Self-state is disabled (GROVE_SELF_STATE=off)')
+        if action == 'addSelfCommitment':
+            text = req.get('text')
+            if not isinstance(text, str) or not text.strip() or len(text) > 200:
+                raise ValueError('Commitment text (up to 200 characters) is required.')
+            item = self_state.add_commitment(studio.root, text)
+            if item is None:
+                raise ValueError('Could not record the commitment.')
+            return self.reply(dict(commitment=item))
+        if action == 'consolidateSelf':
+            from consolidation import maintain_now
+            result = maintain_now(studio.root)
+            return self.reply(dict(result=result, self_state=self_state.public(studio.root)))
+        if action == 'applySelfRepair':
+            fix_id = req.get('id')
+            if not isinstance(fix_id, str) or not fix_id or len(fix_id) > 80:
+                raise ValueError('Choose a self-repair proposal.')
+            import self_repair
+            return self.reply(dict(result=self_repair.apply_fix(studio.root, fix_id)))
+        if action == 'goalDisposition':
+            gid = req.get('id')
+            disposition = req.get('disposition')
+            if not isinstance(gid, str) or not gid or len(gid) > 80:
+                raise ValueError('Choose a goal.')
+            if disposition not in ('done', 'deferred', 'dismissed'):
+                raise ValueError('Disposition must be done, deferred, or dismissed.')
+            import intrinsic_goals
+            return self.reply(dict(goal=intrinsic_goals.disposition(studio.root, gid, disposition)))
         if action == 'saveUserSettings':
             if args.preview:
                 raise ValueError('JSON settings are unavailable in shared preview')

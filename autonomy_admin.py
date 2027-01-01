@@ -39,6 +39,8 @@ def main():
     commands.add_parser('heartbeats')
     commands.add_parser('regressions')
     commands.add_parser('skills',help='Read fixed and learned advisory skills without model calls')
+    host=commands.add_parser('host',help='Owner-run host status, service restart or fast-forward update (fixed commands, no shell)')
+    host.add_argument('host_action',choices=['status','restart','update'])
     skill_review=commands.add_parser('review-skill',help='Owner approval, rejection or disablement of a learned advisory skill')
     skill_review.add_argument('skill_id')
     skill_review.add_argument('--decision',choices=['approve','reject','disable','remove'],required=True)
@@ -124,6 +126,9 @@ def main():
         elif args.command=='run-maintenance':
             from autonomy_runtime import run_maintenance
             result=dict(removed=run_maintenance(args.state,args.approval_id))
+        elif args.command=='host':
+            from host_actions import run_host_action
+            result=run_host_action(args.host_action,Path(__file__).resolve().parent)
         else:
             result=resolve_dispatch(args.state,args.job_id,args.resolution)
         print(json.dumps(result,indent=2))

@@ -136,6 +136,7 @@ docs/CLUSTER.md
 docs/CODING_SKILLS.md
 docs/DAILY_IMPROVEMENT.md
 docs/FOUNDATION_AUDIT.md
+docs/HOST_ACTIONS.md
 docs/INTERNET_RESEARCH.md
 docs/LOW_POWER.md
 docs/PI5_AI_HAT.md
@@ -198,6 +199,7 @@ growth_benchmark.py
 hailo_hat.py
 hardware.py
 history99.py
+host_actions.py
 hostmods.py
 hybrid.py
 hybrid92.py

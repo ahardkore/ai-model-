@@ -165,6 +165,8 @@ file. The timer installer does not copy secret values into unit files. Reinstall
 an older timer to pick up this EnvironmentFile setting. A systemd service for each
 worker must be installed/managed explicitly by that machine's owner; the coordinator
 does not manage remote services.
+For the coordinator dashboard's own boot autostart and owner-run host commands,
+see [HOST_ACTIONS.md](HOST_ACTIONS.md).
 
 ## Raspberry Pi Zero W workers (native, inference only)
 

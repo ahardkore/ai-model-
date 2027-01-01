@@ -26,7 +26,7 @@ WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','cluster_hi
               'code_workspace.py','code_runner.py','improvement_planner.py',
               'cpu_policy.py','low_power.py','pi_zero.py','ollama88.py','hailo_hat.py','lamq88.py',
               'discovery.py','worker_queue.py','autonomy_store.py',
-              'idle_autonomy.py','inbox.py','self_state.py','intrinsic_goals.py','consolidation.py','self_repair.py','subconscious.py','self_maintenance_skills.py','drives.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
+              'idle_autonomy.py','inbox.py','self_state.py','intrinsic_goals.py','consolidation.py','self_repair.py','subconscious.py','self_maintenance_skills.py','host_actions.py','drives.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
               'worker.py','worker_native.py','dialogue.py','VERSION')
 DECODER=('grove.exe' if os.name=='nt' else 'grove')
 

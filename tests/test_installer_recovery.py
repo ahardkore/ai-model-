@@ -124,3 +124,18 @@ class Recovery(unittest.TestCase):
             result=subprocess.run(command,env=env,capture_output=True,text=True,timeout=20)
             self.assertNotEqual(result.returncode,0)
             self.assertIn('already active',result.stderr)
+
+    def test_pi_installer_refuses_root_before_downloading_anything(self):
+        with TemporaryDirectory() as folder:
+            base=Path(folder);bin=base/'bin';bin.mkdir()
+            fake_id=bin/'id'
+            fake_id.write_text('#!/bin/sh\nif [ "$1" = "-u" ]; then echo 0; else echo root; fi\n')
+            fake_id.chmod(0o755)
+            env=dict(os.environ,PATH=str(bin)+os.pathsep+os.environ['PATH'])
+            command=['sh',str(ROOT/'ai-model-deliverables/packaging/pi/install-pi.sh'),
+                     '--archive',str(base/'missing.tar.gz'),'--yes']
+            result=subprocess.run(command,env=env,capture_output=True,text=True,timeout=20)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('normal desktop user',result.stderr)
+            self.assertNotIn('Installer output',result.stdout)
+            self.assertFalse((base/'grove').exists())

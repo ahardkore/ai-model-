@@ -61,4 +61,10 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npm run test:browser 2>&1 | tee browser-test.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-log
+          path: browser-test.log
+          if-no-files-found: ignore

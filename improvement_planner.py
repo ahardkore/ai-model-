@@ -35,6 +35,44 @@ def memory_capacity(total, available, cgroup=Path('/sys/fs/cgroup')):
                 cgroup_memory_limit_bytes=limit, cgroup_memory_usage_bytes=usage)
 
 
+_thermal_cache = {}
+
+
+def _cpu_celsius():
+    """SoC temperature from thermal_zone0, or None off-Pi/unavailable."""
+    try:
+        return round(int(Path('/sys/class/thermal/thermal_zone0/temp').read_text().strip()) / 1000, 1)
+    except (OSError, ValueError):
+        return None
+
+
+def _throttle_flags():
+    """Parsed `vcgencmd get_throttled`, or None when unavailable (non-Pi)."""
+    import subprocess
+    binary = shutil.which('vcgencmd')
+    if not binary:
+        return None
+    try:
+        out = subprocess.run([binary, 'get_throttled'], capture_output=True, text=True, timeout=3).stdout
+        value = int(out.strip().split('=', 1)[1], 16)
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
+    return dict(raw=value, undervolt_now=bool(value & 0x1), capped_now=bool(value & 0x2),
+                throttled_now=bool(value & 0x4))
+
+
+def thermal_state():
+    """Cached (30 s) temperature/throttle snapshot; never raises."""
+    import time
+    now = time.monotonic()
+    cached = _thermal_cache.get('value')
+    if cached is not None and now - _thermal_cache.get('at', 0) < 30:
+        return cached
+    value = dict(celsius=_cpu_celsius(), throttled=_throttle_flags())
+    _thermal_cache.update(at=now, value=value)
+    return value
+
+
 def host_profile(root):
     from cpu_policy import available_cpus
     memory = {}
@@ -54,6 +92,7 @@ def host_profile(root):
     return dict(cpus=available_cpus(), **capacity, load_average=load,
                 disk_free_bytes=disk.free, disk_total_bytes=disk.total,
                 docker_installed=shutil.which('docker') is not None,
+                thermal=thermal_state(),
                 note='Snapshot only; visible cgroup limits are included when readable; memory/load can change during inference.')
 
 

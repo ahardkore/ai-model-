@@ -85,6 +85,39 @@ def idle_checkpoint(root):
         raise IdleYielded('waiting_for_idle')
 
 
+def _thermal_hold(source):
+    """Message while the host is too hot/throttled for idle work, else None.
+
+    A Pi 5 in a closed case throttles hard under sustained inference;
+    deferring costs nothing (later ticks retry) and avoids cooking the
+    board or corrupting SD writes. GROVE_THERMAL_MAX_C overrides the
+    80C default; unknown temperature never blocks.
+    """
+    try:
+        limit = float(os.environ.get('GROVE_THERMAL_MAX_C', '80'))
+    except ValueError:
+        limit = 80.0
+    try:
+        from improvement_planner import thermal_state
+        thermal = thermal_state()
+    except Exception:
+        return None
+    if not isinstance(thermal, dict):
+        return None
+    celsius = thermal.get('celsius')
+    flags = thermal.get('throttled')
+    hot = isinstance(celsius, (int, float)) and celsius >= limit
+    throttled = isinstance(flags, dict) and bool(flags.get('throttled_now') or flags.get('capped_now'))
+    if not hot and not throttled:
+        return None
+    parts = []
+    if hot:
+        parts.append('%sC at/above the %gC limit' % (celsius, limit))
+    if throttled:
+        parts.append('the SoC is throttled/capped')
+    return 'Idle work waits while ' + ' and '.join(parts) + '; later ticks retry automatically.'
+
+
 class IdleScheduler:
     def __init__(self, source, root, spawn=subprocess.Popen, runner_check=None):
         self.source = Path(source).resolve()
@@ -307,6 +340,10 @@ class IdleScheduler:
                         return
                     if not idle:
                         reason = 'waiting_for_idle'
+                    if not reason:
+                        hold = _thermal_hold(self.source)
+                        if hold:
+                            reason, message = 'waiting_for_idle', hold
                 if not reason:
                     from autonomy_store import Store
                     from autonomy_runtime import run_maintenance

@@ -356,6 +356,33 @@ class IdleAutonomy(unittest.TestCase):
         self.spawn.assert_called_once()
         self.assertEqual(self.state()['state'],'running')
 
+    def test_thermal_hold_reads_state_and_respects_limit(self):
+        from idle_autonomy import _thermal_hold
+        hot = dict(celsius=95.0, throttled=None)
+        with patch('improvement_planner.thermal_state', return_value=hot):
+            self.assertIn('95', _thermal_hold(self.source))
+            with patch.dict(os.environ, {'GROVE_THERMAL_MAX_C': '100'}):
+                self.assertIsNone(_thermal_hold(self.source))
+        cool = dict(celsius=50.0, throttled=dict(throttled_now=False, capped_now=False))
+        with patch('improvement_planner.thermal_state', return_value=cool):
+            self.assertIsNone(_thermal_hold(self.source))
+        throttled = dict(celsius=50.0, throttled=dict(throttled_now=True, capped_now=False))
+        with patch('improvement_planner.thermal_state', return_value=throttled):
+            self.assertIn('throttled', _thermal_hold(self.source))
+        with patch('improvement_planner.thermal_state', side_effect=RuntimeError('boom')):
+            self.assertIsNone(_thermal_hold(self.source))
+
+    def test_scheduler_defers_while_hot_without_burning_launches(self):
+        with patch('idle_autonomy._thermal_hold', return_value='Idle work waits while 95.0C at/above the 80C limit; later ticks retry automatically.'):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_not_called()
+        self.assertEqual(self.state()['state'], 'waiting_for_idle')
+        self.assertEqual(self.state()['runs'], 0)
+        self.assertIn('waits while', self.state()['message'])
+        self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.state()['state'], 'running')
+
     def test_missing_runner_is_visible_cached_and_does_not_consume_budget(self):
         from autonomy_runtime import RunnerSetupError
         self.runner_check.side_effect=RunnerSetupError('Configured local test image is unavailable')

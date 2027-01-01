@@ -25,6 +25,8 @@ import json
 from pathlib import Path
 import shutil
 
+import low_power
+
 _LOG_NAME = 'system-tuning.json'
 _cache = {}
 
@@ -76,6 +78,12 @@ def recommended_context(total_mib, hailo_llm_capable=False):
         value = 4096
     else:
         value = 8192
+    # The pi5-4gb tight tier runs with ~2 GiB free: cap at 2048 so the KV
+    # cache stays a few hundred MiB at most and leaves the rest for
+    # weights. The Hailo raise still wins — its KV is not host-resident
+    # weights, and the hat path already opted into a bigger context.
+    if low_power.tight() and not hailo_llm_capable:
+        value = min(value, 2048)
     if hailo_llm_capable:
         value = max(value, 16384)
     return value

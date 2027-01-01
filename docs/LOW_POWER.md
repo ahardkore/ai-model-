@@ -165,6 +165,8 @@ GROVE_PROFILE=pi5-4gb .venv/bin/python dashboard.py
 | Idle autonomy | off by default (`GROVE_IDLE_AUTONOMY=0`) | Background workers spawn processes and may load a model while nobody is watching. Foreground work is unaffected; set `GROVE_IDLE_AUTONOMY=1` to opt back in. |
 | Resident model idle release | 120 s (`GROVE_MODEL_IDLE_SECONDS`) | Memory goes back to the page cache two minutes after the last answer instead of five. |
 | HTTP handler slots | 4 (`GROVE_HTTP_SLOTS`) | Leaves headroom for the single inference thread and the page cache. |
+| Ollama residency | `GROVE_OLLAMA_KEEP_ALIVE=0` | The model unloads after each request instead of squatting on its RAM between conversations; the next message pays one reload from page cache (seconds for a compact model). |
+| KV cache | `q8_0` (managed Ollama via `OLLAMA_KV_CACHE_TYPE`, GGUF via `GROVE_GGUF_CACHE_TYPE`); autotuned Ollama context capped at 2048 | KV at fp16 is the silent RAM cost — for a 3B model at 4096 tokens it can rival a small model's weights. Quantized KV halves it; the context cap bounds it. Small quality cost on very long contexts. |
 | Known Ollama tags | refused when their minimum exceeds free RAM (existing guard) | At ~2,000 MiB free this already refuses everything from `standard` (3,000 MiB) upward and allows `compact` (1,200 MiB). On a Hailo-10H hat the check is skipped: the weights live in the card's own 8 GB, not host RAM. |
 
 What this leaves you on a 4 GB board: the dashboard, **Local tools**, the
@@ -176,6 +178,36 @@ enter this board's RAM at all (see the LAMQ section of
 [Models and Training](../wiki/Models-and-Training.md#chat-models-via-lookatmyquant-lamq)).
 Training, OCR and a desktop browser remain foreground choices that will
 compete for the same 2 GiB; run them one at a time.
+
+### Getting a better model into the same 2 GiB
+
+The tier above stops Grove wasting RAM; these reclaim RAM from the board
+and the runtime, in roughly the order they pay off on a 4 GB Pi 5:
+
+- **Run headless (Pi OS Lite, no desktop).** The dashboard is served to a
+  browser on any machine, so the Pi itself needs no display stack — a
+  desktop image idles with hundreds of MiB more than Lite and hands that
+  to the model instead.
+- **Check where swap lives** (`swapon --show`). Swapping to the SD card is
+  the freeze this profile exists to avoid; zram (compressed swap in RAM,
+  via `zram-tools` or `systemd-zram-generator`) turns overflow into
+  ~3:1-compressed RAM instead of SD thrash.
+- **NVMe over SD** (PCIe HAT). GGUF weights are memory-mapped: on cache
+  misses, pages come from storage. NVMe turns model paging from
+  seconds into milliseconds and removes SD wear as a side effect.
+- **Give the decoder threads back.** The tier inherits the laptop
+  profile's single inference thread (for desktop coexistence). Headless,
+  `GROVE_INFERENCE_THREADS=3` costs bandwidth, not RAM, and is
+  noticeably faster at prefill.
+- **Put the weights on a Hailo-10H hat** if you are buying hardware
+  anyway: the model lives in the card's own 8 GB (up to ~6B-class HEF
+  LLMs via `hailo-ollama`, which Grove already routes to), and the host
+  RAM admission check is skipped for it. It uses the PCIe lane, so it
+  trades against the NVMe HAT above — stacking HATs exist, check yours.
+- **Spend RAM only when the question needs it.** Auto chat routing can
+  keep quick turns on the small local model and send hard categories to
+  a remote `lamq:`/`cluster:` model whose weights never enter this
+  board's RAM at all.
 
 ## If it is still slow
 

@@ -736,8 +736,10 @@ class Handler(BaseHTTPRequestHandler):
             message='Local inference and cached speech models released.'
             if unloaded:
                 message+=f' Unloaded Ollama model(s) gracefully: {", ".join(unloaded)}.'
+            configured = getattr(bot, 'cfg', None)
+            locations = configured.get('models', {}).values() if isinstance(configured, dict) else ()
             if any(isinstance(location, str) and location.startswith('lamq:')
-                   for location in bot.cfg.get('models', {}).values()):
+                   for location in locations):
                 # lamq serve owns its model process; there is no per-model
                 # unload call, so say so instead of implying RAM was freed.
                 message+=' LAMQ servers are separate processes and keep their model loaded; stop lamq serve there to free that memory.'

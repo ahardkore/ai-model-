@@ -86,6 +86,15 @@ TIGHT_ENV_DEFAULTS = {
     # Fewer concurrent request handlers leave headroom for the one
     # inference thread and the page cache.
     'GROVE_HTTP_SLOTS': '4',
+    # Unload the Ollama model after every request instead of letting it
+    # squat on ~1 GiB between conversations. The next message pays one
+    # reload (seconds for a compact model, from page cache); on this
+    # board that trade beats holding the RAM indefinitely.
+    'GROVE_OLLAMA_KEEP_ALIVE': '0',
+    # Quantized KV cache for GGUF (gguf_worker) — halves KV RAM versus
+    # fp16 at the same context. The managed Ollama runtime reads the
+    # sibling OLLAMA_KV_CACHE_TYPE name in grove_ollama.ensure().
+    'GROVE_GGUF_CACHE_TYPE': 'q8_0',
 }
 
 # 4 logical CPUs (a 2-core/4-thread laptop), or under 8 GiB, is where the
@@ -247,6 +256,8 @@ def profile():
         'enabled': active,
         'tight': tight(),
         'gguf_memory_mib': effective.get('GROVE_GGUF_MEMORY_MIB'),
+        'gguf_cache_type': effective.get('GROVE_GGUF_CACHE_TYPE'),
+        'ollama_keep_alive': effective.get('GROVE_OLLAMA_KEEP_ALIVE'),
         'browser_disabled': bool(effective.get('GROVE_DISABLE_BROWSER')),
         'autonomy': autonomy_allowed(),
         'inference_threads': effective['GROVE_INFERENCE_THREADS'],

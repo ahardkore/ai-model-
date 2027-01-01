@@ -484,6 +484,8 @@ class TightTier(unittest.TestCase):
                          'tight idle release wins over the laptop 300')
         self.assertEqual(os.environ['GROVE_HTTP_SLOTS'], '4')
         self.assertEqual(os.environ['GROVE_INFERENCE_THREADS'], '1')
+        self.assertEqual(os.environ['GROVE_OLLAMA_KEEP_ALIVE'], '0')
+        self.assertEqual(os.environ['GROVE_GGUF_CACHE_TYPE'], 'q8_0')
 
     def test_operator_values_win_over_tight_defaults(self):
         os.environ['GROVE_GGUF_MEMORY_MIB'] = '512'
@@ -542,6 +544,31 @@ class TightTier(unittest.TestCase):
         for bad in ('junk', '64', '99999'):
             with patch.dict(os.environ, {'GROVE_GGUF_MEMORY_MIB': bad}):
                 self.assertEqual(gguf_worker.default_memory_mib(), 2048, bad)
+
+    def test_kv_cache_type_resolution(self):
+        import gguf_worker
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
+            os.environ.pop('GROVE_GGUF_CACHE_TYPE', None)
+            self.assertEqual(gguf_worker._kv_cache_type(), 'q8_0')
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'laptop'}):
+            os.environ.pop('GROVE_GGUF_CACHE_TYPE', None)
+            self.assertIsNone(gguf_worker._kv_cache_type(),
+                              'fp16 KV stays the default off the tight tier')
+        with patch.dict(os.environ, {'GROVE_GGUF_CACHE_TYPE': 'Q4_0'}):
+            self.assertEqual(gguf_worker._kv_cache_type(), 'q4_0')
+        with patch.dict(os.environ, {'GROVE_GGUF_CACHE_TYPE': 'banana'}):
+            self.assertIsNone(gguf_worker._kv_cache_type(),
+                              'an unknown value is ignored, never fatal')
+
+    def test_managed_ollama_tight_env(self):
+        import grove_ollama
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
+            env = grove_ollama._apply_tight_env({})
+            self.assertEqual(env['OLLAMA_KV_CACHE_TYPE'], 'q8_0')
+            env = grove_ollama._apply_tight_env({'OLLAMA_KV_CACHE_TYPE': 'f16'})
+            self.assertEqual(env['OLLAMA_KV_CACHE_TYPE'], 'f16', 'operator wins')
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'laptop'}):
+            self.assertNotIn('OLLAMA_KV_CACHE_TYPE', grove_ollama._apply_tight_env({}))
 
     def test_browser_automation_gate(self):
         import browser_access

@@ -119,7 +119,7 @@ class GroveRuntime(unittest.TestCase):
         import chat_model_worker
         with TemporaryDirectory() as folder:
             result = Path(folder)/'result.json'
-            for key, disk in (('dolphin3',6), ('qwen25_coder_7b',6), ('qwen25_coder_14b',11), ('qwen3_coder_30b',23)):
+            for key, disk in (('dolphin3',6), ('qwen25_coder_05b',1), ('qwen25_coder_1_5b',2), ('qwen25_coder_3b',3), ('qwen25_coder_7b',6), ('qwen25_coder_14b',11), ('qwen3_coder_30b',23)):
                 with self.subTest(key=key), patch('sys.argv', ['worker', str(result), folder, key]), \
                      patch.object(chat_model_worker.grove_ollama, 'healthy', return_value=False), \
                      patch.object(chat_model_worker.grove_ollama, 'install') as install, \

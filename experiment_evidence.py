@@ -39,7 +39,17 @@ def propose(bot, model, task, targets, references, baseline, *, learned=()):
               contextual_skills('reproduction',str(task.get('goal',''))+' '+' '.join(targets),learned))
     from reasoning_skills import contextual as reasoning_focus
     policy += '\n'+reasoning_focus(str(task.get('goal','')),'coding')
-    prompt=json.dumps(dict(task=task,targets=targets,references=references,baseline=test_summary(baseline)))
+    context=dict(task=task,targets=targets,references=references,baseline=test_summary(baseline))
+    prompt=json.dumps(context)
+    if isinstance(targets,dict) and isinstance(references,dict) and \
+            sum(len(v) for v in [*targets.values(),*references.values()] if isinstance(v,str)) > 4000:
+        # A symbol map helps the model navigate large sources, but never
+        # at the cost of tripping the existing 28k reproduction bound.
+        from repo_map import repo_map
+        budget=min(6000, 28000-len(prompt))
+        if budget>=600:
+            context['repo_map']=repo_map({**targets,**references},max_chars=budget)
+            prompt=json.dumps(context)
     if len(prompt)>28000:raise ValueError('Reproduction context exceeds bound; reduce the selected scope')
     data = parse_json(bot._code_completion(model, bot.cfg['models'][model], policy,prompt))
     for key, maximum in [('test',16000),('rationale',1200),('expected_failure',1200)]:

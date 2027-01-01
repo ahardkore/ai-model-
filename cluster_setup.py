@@ -24,10 +24,32 @@ import zipfile
 HERE=Path(__file__).resolve().parent
 WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','cluster_history.py','autonomy_control.py',
               'code_workspace.py','code_runner.py','improvement_planner.py',
-              'cpu_policy.py','pi_zero.py','ollama88.py','worker_queue.py','autonomy_store.py',
-              'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
-              'worker.py','worker_native.py','dialogue.py')
+              'cpu_policy.py','low_power.py','pi_zero.py','ollama88.py','hailo_hat.py','lamq88.py',
+              'discovery.py','worker_queue.py','autonomy_store.py',
+              'idle_autonomy.py','inbox.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
+              'worker.py','worker_native.py','dialogue.py','VERSION')
 DECODER=('grove.exe' if os.name=='nt' else 'grove')
+
+
+def grove_version(directory=None):
+    """Installed Grove version next to the worker files, or 'unknown'."""
+    try:
+        text=((Path(directory)/'VERSION') if directory else HERE/'VERSION').read_text(encoding='utf8').strip()
+    except (OSError,ValueError):
+        return 'unknown'
+    return text[:40] if text else 'unknown'
+
+
+def payload_status(directory=None):
+    """Which worker payload files exist in a Grove folder (bounded names).
+
+    A partial or stale folder (e.g. cluster_setup.py updated without the
+    newer payload files) otherwise fails downloads with an opaque dropped
+    connection; naming the missing files turns it into a fixable message.
+    """
+    base=Path(directory) if directory else HERE
+    missing=[name for name in WORKER_FILES if not (base/name).is_file()]
+    return dict(complete=not missing,missing=missing[:10],total=len(WORKER_FILES))
 
 
 def private_json(path,data):
@@ -112,7 +134,18 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend
         raise ValueError('Use installed model tags up to 200 characters')
     if image and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/:@-]{0,255}',image):
         raise ValueError('Use a trusted preinstalled Docker image tag')
-    if backend not in ('ollama','native'):raise ValueError('Backend must be ollama or native')
+    if backend not in ('ollama','native','lamq'):raise ValueError('Backend must be ollama, native or lamq')
+    if backend=='lamq':
+        # LAMQ workers forward to a lamq serve that must already be running here;
+        # check its /v1/models before writing any identity (like the native check).
+        try:
+            from lamq88 import models as lamq_models
+            served=lamq_models()
+        except Exception:
+            raise ValueError('Start lamq serve on this machine first (for example: lamq serve <model> --preset auto), then run setup again')
+        served_basenames={row.rsplit('/',1)[-1] for row in served}
+        if models and not all(model in served or model.rsplit('/',1)[-1] in served_basenames for model in models):
+            raise ValueError('Every --model must match lamq serve /v1/models '+str(served)+' (or its basename)')
     if backend=='native':
         # Native workers serve inference only, from .grove files; check before writing any identity.
         if image:raise ValueError('Native workers run inference only; leave out the Docker test image')
@@ -160,6 +193,8 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend
             args.extend(['--backend','native','--models-dir',str(models_dir),'--no-tests'])
             # Same caps as the Zero W dashboard, so the board's SSH and SD card keep headroom.
             extra='Environment="GROVE_PROFILE=zero"\nMemoryHigh=320M\nMemoryMax=384M\n'
+        if backend=='lamq':
+            args.extend(['--backend','lamq'])
         service=('[Unit]\nDescription=Grove enrolled worker '+worker_id+'\n'
                  '[Service]\nType=simple\nUMask=0077\nNice=10\n'
                  'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'+extra+
@@ -266,7 +301,7 @@ def import_worker(join_file,inventory,home):
         workers=load_inventory(inventory) if inventory.exists() else []
         envname='GROVE_WORKER_TOKEN_'+worker_id.upper().replace('-','_')
         ca=directory/('worker-'+worker_id+'-ca.pem')
-        row=dict(id=worker_id,url=data.get('url'),token_env=envname,ca_file=str(ca))
+        row=dict(id=worker_id,url=data.get('url'),token_env=envname,ca_file=str(ca),test_image_configured=data.get('test_image_configured') is True)
         matches=[value for value in workers if value['id']==worker_id]
         if matches and matches[0]!=row:
             raise ValueError('Worker id already registered with different settings; retire it explicitly before replacement')
@@ -319,7 +354,7 @@ def _guided_options(options):
     port=options.get('port',8091)
     if type(port) is not int or not 1<=port<=65535:raise ValueError('Use a port from 1 to 65535')
     backend=options.get('backend','ollama')
-    if backend not in ('ollama','native'):raise ValueError('Backend must be ollama or native')
+    if backend not in ('ollama','native','lamq'):raise ValueError('Backend must be ollama, native or lamq')
     model=options.get('model','')
     if model and (not isinstance(model,str) or not model.strip() or len(model)>200):
         raise ValueError('Use an installed model tag up to 200 characters')
@@ -474,8 +509,8 @@ def main():
     worker.add_argument('--port',type=int,default=8091)
     worker.add_argument('--model',action='append',default=[])
     worker.add_argument('--test-image',default='')
-    worker.add_argument('--backend',choices=('ollama','native'),default=None,
-                        help='native serves .grove files from models/ (default on a Pi Zero W)')
+    worker.add_argument('--backend',choices=('ollama','native','lamq'),default=None,
+                        help='native serves .grove files from models/ (default on a Pi Zero W); lamq forwards to a running lamq serve on this machine')
     worker.add_argument('--accept-slow',action='store_true',
                         help='enrol even if a full reply would exceed the time limit')
     worker.add_argument('--prepare-only',action='store_true',help='Write private identity/service files without enabling the service')

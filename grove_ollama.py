@@ -177,6 +177,23 @@ def healthy():
         conn.close()
 
 
+def _apply_tight_env(env):
+    """Tight-profile (pi5-4gb) tweaks for the managed Ollama subprocess.
+
+    Only OLLAMA_KV_CACHE_TYPE=q8_0, and only under the tight tier: the
+    managed server then halves its KV RAM, freeing the difference for
+    weights on a host with ~2 GiB free. Operator values already in the
+    environment win (setdefault); older runtimes ignore the variable.
+    """
+    try:
+        import low_power
+    except Exception:
+        return env
+    if low_power.tight():
+        env.setdefault('OLLAMA_KV_CACHE_TYPE', 'q8_0')
+    return env
+
+
 def ensure(root):
     """Use a running local Ollama or start Grove's own; never install here."""
     global _proc
@@ -191,7 +208,7 @@ def ensure(root):
             raise ValueError('Grove Ollama runtime is missing; run chat model setup again.')
         models = model_directory(root)
         models.mkdir(mode=0o700, parents=True, exist_ok=True)
-        env = os.environ.copy()
+        env = _apply_tight_env(os.environ.copy())
         env.setdefault('OLLAMA_NUM_PARALLEL', '1')
         env.setdefault('OLLAMA_MAX_LOADED_MODELS', '1')
         env.update(OLLAMA_HOST='127.0.0.1:11434', OLLAMA_MODELS=str(models))

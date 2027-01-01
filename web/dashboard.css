@@ -900,3 +900,6 @@ main {
 .idle-goal-row { min-width: 0; margin: 14px 0; padding: 12px; border: 1px solid #d5dfd4; border-radius: 8px; }
 .idle-goal-row input[type="text"], .idle-goal-row select { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
 #idleGoalControls input[type="checkbox"] { width: auto; }
+
+.restart-notice { margin: 0; padding: 0.5rem 1rem; background: #fff3cd; color: #664d03; text-align: center; }
+#inboxList li.unread { font-weight: 600; }

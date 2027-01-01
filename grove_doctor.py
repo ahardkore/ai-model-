@@ -36,6 +36,7 @@ ENV_KEYS = ('GROVE_PROFILE', 'GROVE_INFERENCE_THREADS', 'GROVE_HTTP_SLOTS',
             'GROVE_HAILO', 'GROVE_HAILO_LLM', 'GROVE_OLLAMA_HOST', 'GROVE_OLLAMA_PORT')
 
 RECOMMENDATIONS = {
+    'worker_payload': 'The Grove folder is missing files the worker package needs; pull/update the full Grove folder, then restart the dashboard.',
     'low_power': 'Enable the low-power profile (one inference thread, idle model release).',
     'autonomy': 'Stop idle background jobs from competing with chat during the day.',
     'idle_release': 'Release the resident model after it has been idle so RAM and CPU '
@@ -275,11 +276,46 @@ def ollama(port=11434, timeout=0.5):
 def collect(probe=True, root=None):
     report = dict(host=host(), grove=grove_defaults(), models=models(),
                   state=local_state(root), autonomy=autonomy(root))
+    try:
+        from cluster_setup import payload_status
+        report['worker_payload'] = payload_status()
+    except Exception:
+        report['worker_payload'] = dict(complete=False, missing=[], total=0)
+    try:
+        import model_benchmark
+        report['model_benchmarks'] = model_benchmark.count(root if root is not None else Path(__file__).parent)
+    except Exception:
+        report['model_benchmarks'] = 0
     if probe:
         report['host']['cpu_percent'] = cpu_percent()
         report['ollama'] = ollama()
         report['processes'] = processes()
     return report
+
+
+_doctor_cache = {}
+
+
+def dashboard_summary():
+    """Small cached subset for the dashboard host checklist (no probes).
+
+    Recomputed at most every two minutes: collect() walks the data tree
+    and reads host state, which is too much for every status poll.
+    """
+    import time
+    now = time.monotonic()
+    cached = _doctor_cache.get('summary')
+    if cached is not None and now - _doctor_cache.get('at', 0) < 120:
+        return cached
+    report = collect(probe=False)
+    payload = report.get('worker_payload') or {}
+    notes = [dict(key=item['key'], message=item['message'])
+             for item in recommend(report)[:6] if isinstance(item, dict) and 'message' in item]
+    summary = dict(payload_complete=payload.get('complete') is True,
+                   payload_missing=[name for name in payload.get('missing', []) if isinstance(name, str)][:5],
+                   recommendations=notes)
+    _doctor_cache.update(at=now, summary=summary)
+    return summary
 
 
 # --------------------------------------------------------------------------
@@ -327,7 +363,11 @@ def recommend(report):
     suggested_profile = (not low.get('enabled')
                          and (cpus <= 4 or (isinstance(available, int) and available < 3 * 1024)))
     if suggested_profile:
-        add('low_power', variable('GROVE_PROFILE', 'laptop'))
+        # A host with at most ~4.5 GiB total (the Pi 5 4 GB case, where
+        # only ~2 GiB is usually free) gets the tight tier instead.
+        total = memory.get('MemTotal')
+        profile_name = 'pi5-4gb' if type(total) is int and total <= 4608 else 'laptop'
+        add('low_power', variable('GROVE_PROFILE', profile_name))
     else:
         if not autonomy_off:
             add('autonomy', variable('GROVE_IDLE_AUTONOMY', '0'))
@@ -336,6 +376,9 @@ def recommend(report):
         threads = host_.get('inference_threads') or 1
         if cpus and threads >= max(2, cpus - 1) and cpus <= 4:
             add('threads', variable('GROVE_INFERENCE_THREADS', '1'))
+
+    if (report.get('worker_payload') or {}).get('complete') is False:
+        add('worker_payload')
 
     largest = models_.get('largest') or []
     if largest and isinstance(available, int) and available < 4096:

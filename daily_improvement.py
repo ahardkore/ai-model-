@@ -187,7 +187,10 @@ def model_admission(source, state, plan, data_root):
     if not remote:
         explicit = explicit or any(item.get('min_memory_bytes',0) for item in routing if isinstance(item,dict)) or plan.get('model_min_memory_bytes',0)
     memory = None
-    if known or explicit:
+    # Measure whenever a requirement must be checked: a known/explicit
+    # floor, or no plan-named model at all (the installed-model fallback
+    # in model_for_task can only be admitted against measured free RAM).
+    if known or explicit or not (remote or plan.get('model') or routing):
         try:
             memory = host_profile(source).get('memory_available_bytes')
         except (OSError, ValueError, TypeError, AttributeError):
@@ -227,6 +230,26 @@ def runner_admission(plan, source):
         return pin_image()
     except (OSError, ValueError) as error:
         raise RunnerSetupError(str(error) or 'Configured local test image is unavailable.') from error
+
+
+def idle_cluster_override(plan):
+    """Idle-only test offload via GROVE_IDLE_CLUSTER_TESTS (inventory path).
+
+    Set by the idle scheduler when the owner opted in
+    (GROVE_IDLE_TEST_WORKERS=1) and an enrolled worker reports its test
+    runner ready. Never overrides an explicit plan cluster that already
+    routes tests, or a remote-model cluster pointing at a different
+    inventory; model resolution is untouched (no cluster model is set).
+    """
+    inventory = os.environ.get('GROVE_IDLE_CLUSTER_TESTS', '')
+    cluster = plan.get('cluster') if isinstance(plan.get('cluster'), dict) else {}
+    if not inventory or cluster.get('tests'):
+        return plan
+    if cluster.get('model') and cluster.get('inventory') not in (None, inventory):
+        return plan
+    merged = dict(plan)
+    merged['cluster'] = dict(cluster, inventory=inventory, tests=True)
+    return merged
 
 
 def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None):
@@ -1067,6 +1090,7 @@ def main():
             raise SystemExit(1) from None
         plan['_idle_run']=True
         os.environ['GROVE_IDLE_RUN']='1'
+        plan = idle_cluster_override(plan)
         if not plan['tasks']:
             print(json.dumps(dict(day=datetime.now(timezone.utc).date().isoformat(), state='no_eligible_goals',
                                   message='No enabled idle goals are eligible. No experiment was started.'), indent=2))
@@ -1094,7 +1118,9 @@ def main():
         host = host_profile(HERE)
         choose, model_error, profiles = None, None, {}
         data_root = state.parent
-        if plan.get('model') or plan.get('review_model') or plan.get('routing_models') or (plan.get('cluster') or {}).get('model'):
+        # Admission resolves explicit plan models and the installed-model
+        # fallback alike, so a dry run previews what an idle launch uses.
+        if True:
             try:
                 settings, choose, _ = model_admission(HERE, state, plan, data_root)
             except (OSError, ValueError) as error:
@@ -1113,9 +1139,6 @@ def main():
                     profile = model_profile(settings.get('models',{}).get(name))
                     if profile:
                         profiles[name] = profile
-        else:
-            def choose(task):
-                return model_for_task(plan, task, {})
         chosen, backlog = select_task(HERE, tasks, read_history(state), host, exclude_pending=args.idle, model_for_task=choose,
                                       cooldown=0 if args.fresh else plan.get('failure_cooldown_seconds',0))
         output = dict(host=host, selected=chosen['task_id'] if chosen else None,

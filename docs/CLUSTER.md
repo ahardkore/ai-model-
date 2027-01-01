@@ -69,6 +69,32 @@ Ollama adapter and a fixed 4096-token context. Output defaults to 2048 tokens;
 explicit requests may select 1–4096 tokens, subject to the model and context.
 Select models appropriate to the Pi's memory; this is not an automatic model-fit proof.
 
+### LAMQ workers (`--backend lamq`)
+
+On a machine with Apple Silicon or an NVIDIA GPU, a worker can instead
+forward inference jobs to a locally running
+[LookAtMyQuant](https://github.com/ShinMegamiBoson/lookatmyquant)
+`lamq serve` process, whose trellis-quantized models stream cold experts
+from disk under a capped memory preset rather than holding the whole
+checkpoint in RAM:
+
+```sh
+lamq serve shinmegamiboson/Gemma-4-26B-A4B-LookAtMyQuant-7.0GB --preset auto --port 8080 &
+GROVE_CODE_TEST_IMAGE=your-preinstalled-python-image:tag \
+  .venv/bin/python cluster_worker.py --backend lamq --model Gemma-4-26B-A4B-LookAtMyQuant-7.0GB
+python3 cluster_setup.py worker --id mac-worker --host <this-host> --backend lamq \
+  --model Gemma-4-26B-A4B-LookAtMyQuant-7.0GB   # guided equivalent; checks /v1/models first
+```
+
+Models are matched against the server's `/v1/models` list (basename
+matches count, since LAMQ reports the basename unless started with
+`--model-id`). The coordinator then uses them as `cluster:<tag>` and its
+own RAM never holds the weights — the intended pairing is a Pi-class
+coordinator with a Mac/NVIDIA LAMQ worker. The same server can also be
+used directly, without enrollment, by configuring `lamq:<model>` or
+`lamq:http://<worker-host>:8080/<model>`; see
+[Models and Training](../wiki/Models-and-Training.md#chat-models-via-lookatmyquant-lamq).
+
 Use a firewall/private trusted network in addition to verified TLS. The coordinator
 uses normal certificate validation, optionally with a configured private CA. There
 is no insecure-certificate option. Worker identities are the owner's inventory

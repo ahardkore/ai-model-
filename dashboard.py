@@ -1,4 +1,5 @@
 import argparse
+import shutil
 import base64
 import binascii
 import hmac
@@ -12,6 +13,7 @@ configure_cpu_threads()  # Before assistant.py imports NumPy; applies the resour
 import low_power
 import pi_zero
 import hailo_hat
+import nvidia_cuda
 import user_settings
 import threading
 import socket
@@ -36,7 +38,7 @@ import database
 from contextlib import closing
 from worker import discover
 from book_jobs import BookJobs
-from dashboard_assets import dashboard_page, dashboard_assets
+from dashboard_assets import dashboard_page, dashboard_assets, restart_needed
 from dashboard_coding import CODING_ACTIONS, handle_coding
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
@@ -174,6 +176,25 @@ def autonomy_enabled():
 def status():
     data = report()
     data['hailo_hat'] = hailo_hat.profile()
+    try:
+        lamq_cuda = nvidia_cuda.profile()
+        if lamq_cuda.get('eligible'):
+            from chat_model_setup import lamq_cuda_options
+            lamq_cuda['models'] = lamq_cuda_options(lamq_cuda.get('gpus'))
+        else:
+            lamq_cuda['models'] = []
+    except Exception:
+        lamq_cuda = {'eligible': False, 'models': [], 'gpus': []}
+    data['lamq_cuda'] = lamq_cuda
+    try:
+        data['idle_autonomy'] = dict(enabled=autonomy_enabled(),
+                                     scheduler=bool(globals().get('idle_runtime_enabled')))
+    except Exception:
+        data['idle_autonomy'] = dict(enabled=False, scheduler=False)
+    try:
+        data['restart_needed'] = restart_needed()
+    except Exception:
+        data['restart_needed'] = False
     data['system_tuning'] = system_tuning.status_summary()
     data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
@@ -413,6 +434,13 @@ class Handler(BaseHTTPRequestHandler):
                 worker_id = identifier(options.get('id',''))
             except ValueError as error:
                 return self.reply(dict(error=str(error)),400)
+            except OSError as error:
+                # A missing payload file used to kill the handler thread and
+                # drop the connection, which browsers report only as a
+                # connection failure. Say what is actually missing instead.
+                detail = str(getattr(error, 'filename', '') or error)[:120]
+                return self.reply(dict(error='Worker setup file could not be built (' + detail
+                    + '). The Grove folder is incomplete; update or reinstall Grove, then restart the dashboard.'),500)
             self.send_response(200)
             self.send_header('Content-Type','application/x-shellscript')
             self.send_header('Content-Disposition','attachment; filename="grove-worker-'+worker_id+'.sh"')
@@ -426,18 +454,46 @@ class Handler(BaseHTTPRequestHandler):
             from io import BytesIO
             import zipfile
             from cluster_setup import WORKER_FILES, HERE
-            stream=BytesIO()
-            with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
-                for name in WORKER_FILES:
-                    archive.write(HERE/name,name)
-                archive.writestr('START-HERE.txt','Unpack into a permanent folder on your chosen Pi. Run: python3 cluster_setup.py\nThe guided setup needs Python 3.10+, OpenSSL, and a systemd user manager. Docker/test images and Ollama/models must already be provisioned for those capabilities. No automatic downloads.\n')
-            raw=stream.getvalue()
+            try:
+                stream=BytesIO()
+                with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
+                    for name in WORKER_FILES:
+                        archive.write(HERE/name,name)
+                    archive.writestr('START-HERE.txt','Unpack into a permanent folder on your chosen Pi. Run: python3 cluster_setup.py\nThe guided setup needs Python 3.10+, OpenSSL, and a systemd user manager. Docker/test images and Ollama/models must already be provisioned for those capabilities. No automatic downloads.\n')
+                raw=stream.getvalue()
+            except OSError as error:
+                # Same dropped-connection failure as the guided setup route:
+                # report the missing file instead of dying mid-request.
+                detail = str(getattr(error, 'filename', '') or error)[:120]
+                return self.reply(dict(error='Worker package could not be built (' + detail
+                    + '). The Grove folder is incomplete; update or reinstall Grove, then restart the dashboard.'),500)
             self.send_response(200)
             self.send_header('Content-Type','application/zip')
             self.send_header('Content-Disposition','attachment; filename="grove-worker.zip"')
             self.send_header('Cache-Control','no-store')
             self.send_header('Content-Length',str(len(raw)))
             self.end_headers();self.wfile.write(raw)
+            return
+        if parsed.path == '/backup/download':
+            if args.preview:
+                return self.reply(dict(error='Backup download is unavailable in shared preview'),403)
+            from urllib.parse import parse_qs
+            import shutil as _shutil
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            name = Path(query.get('file', [''])[0]).name
+            backups = (studio.root/'backups').resolve()
+            target = (backups/name).resolve()
+            if not name.startswith('grove-backup-') or not name.endswith('.zip') or backups not in target.parents or not target.is_file():
+                return self.reply(dict(error='No such backup file. Create a backup first.'),404)
+            size = target.stat().st_size
+            self.send_response(200)
+            self.send_header('Content-Type','application/zip')
+            self.send_header('Content-Disposition','attachment; filename="' + name + '"')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(size))
+            self.end_headers()
+            with target.open('rb') as stream:
+                _shutil.copyfileobj(stream, self.wfile, 65536)
             return
         if self.path == '/autonomy/settings':
             if args.preview:
@@ -499,13 +555,18 @@ class Handler(BaseHTTPRequestHandler):
                 payload = dict(**status(), studio=state, models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
                                profiles=list(cfg['profiles']), auto_chat=auto_chat,
                                mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker'), fetch=politeness.snapshot())
+            try:
+                import inbox as _inbox
+                payload['inbox_unread'] = _inbox.unread_count(studio.root)
+            except Exception:
+                payload['inbox_unread'] = 0
             return self.reply(payload)
         self.send_error(404)
 
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path not in ('/api','/book','/prepare-training') or self.headers.get('X-Pi') != '1':
+        if self.path not in ('/api','/book','/prepare-training','/backup/upload') or self.headers.get('X-Pi') != '1':
             return self.send_error(403)
         try:
             # Missing headers come back as None from email.message, so name the
@@ -557,6 +618,46 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     upload_slots.release()
                 return self.reply(dict(job=token), 202)
+            if self.path == '/backup/upload':
+                if args.preview:
+                    raise ValueError('Backup restore is unavailable in shared preview')
+                if not 0 < size <= 256*1024*1024:
+                    raise ValueError('Backup bundle size limit: 256 MiB. Use grove_handover.py for larger bundles.')
+                from urllib.parse import unquote as _unquote
+                session = validate_session(_unquote(self.headers.get('X-Session') or ''))
+                from session_state import current
+                current(bot.db, session)
+                if not upload_slots.acquire(blocking=False):
+                    return self.reply(dict(error='Too many concurrent uploads'), 503)
+                try:
+                    import grove_handover
+                    from datetime import datetime as _dt, timezone as _tz
+                    backups = studio.root/'backups'
+                    backups.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    stamp = _dt.now(_tz.utc).strftime('%Y%m%dT%H%M%SZ')
+                    upload = backups/('upload-' + stamp + '.zip')
+                    with upload.open('wb') as stream:
+                        self.read_body(size, stream)
+                    staging_name = 'restored-' + stamp
+                    staging = backups/staging_name
+                    try:
+                        grove_handover.extract_bundle_zip(upload, staging)
+                        check = grove_handover.verify_bundle(staging)
+                    except grove_handover.HandoverError as error:
+                        shutil.rmtree(staging, ignore_errors=True)
+                        upload.unlink(missing_ok=True)
+                        return self.reply(dict(error=str(error)), 400)
+                    if not check['ok']:
+                        shutil.rmtree(staging, ignore_errors=True)
+                        upload.unlink(missing_ok=True)
+                        problems = '; '.join(check['problems'][:3])
+                        return self.reply(dict(error='Backup failed verification: ' + problems), 400)
+                    upload.unlink(missing_ok=True)
+                    return self.reply(dict(staging=staging_name, verified=True,
+                                           files=len(check['manifest'].get('data_files') or {}),
+                                           exported_at=check['manifest'].get('exported_at')))
+                finally:
+                    upload_slots.release()
             limit = 8192 if args.preview else 16777216
             if size > limit:
                 raise ValueError(f'Request too large (limit {limit} bytes)')
@@ -580,7 +681,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -637,6 +738,57 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(dict(error=str(error), conflict=True), 409)
         if action == 'userActivity':
             return self.reply(dict(recorded=True))
+        if action == 'markInboxRead':
+            if args.preview:
+                raise ValueError('Inbox is unavailable in shared preview')
+            import inbox
+            ids = req.get('ids')
+            if ids is not None and not (isinstance(ids, list) and len(ids) <= 50 and all(isinstance(x, str) for x in ids)):
+                raise ValueError('Invalid inbox item selection.')
+            return self.reply(dict(unread=inbox.mark_read(studio.root, ids)))
+        if action == 'createBackup':
+            if args.preview:
+                raise ValueError('Backup is unavailable in shared preview')
+            import grove_handover
+            program_dir = Path(__file__).resolve().parent
+            try:
+                zip_path, manifest = grove_handover.create_backup_zip(program_dir, studio.root, studio.root/'backups')
+            except grove_handover.HandoverError as error:
+                raise ValueError(str(error)) from error
+            import inbox
+            inbox.post(studio.root, 'backup', 'Backup created',
+                       '%s: %d data files (%d bytes), %d weights excluded.' % (zip_path.name, len(manifest['data_files']), manifest['data_bytes'], manifest.get('excluded_weights', 0)),
+                       key='backup-' + zip_path.stem)
+            return self.reply(dict(file=zip_path.name, files=len(manifest['data_files']),
+                                   data_bytes=manifest['data_bytes'], excluded_weights=manifest.get('excluded_weights', 0),
+                                   skipped_files=manifest['skipped_files'],
+                                   redacted_environment=manifest['redacted_environment']))
+        if action == 'restoreBackup':
+            if args.preview:
+                raise ValueError('Backup restore is unavailable in shared preview')
+            if req.get('confirm') is not True:
+                raise ValueError('Restore requires confirmation.')
+            import grove_handover
+            staging_name = Path(str(req.get('staging') or '')).name
+            backups = studio.root/'backups'
+            staging = backups/staging_name
+            if not staging_name.startswith('restored-') or not staging.is_dir():
+                raise ValueError('Choose a verified backup first (upload a bundle file).')
+            program_dir = Path(__file__).resolve().parent
+            check = grove_handover.verify_bundle(staging)
+            if not check['ok']:
+                raise ValueError('Bundle failed verification: ' + '; '.join(check['problems'][:3]))
+            safety, _manifest = grove_handover.create_backup_zip(program_dir, studio.root, backups)
+            result = grove_handover.restore_bundle(staging, program_dir, studio.root, force=True)
+            import inbox
+            inbox.post(studio.root, 'backup', 'Backup restored',
+                       'Restored %d data files from %s. Safety backup: %s. Restart the dashboard now.' % (result['restored_data_files'], staging_name, safety.name),
+                       key='restore-' + staging_name)
+            return self.reply(dict(restored_data_files=result['restored_data_files'],
+                                   config_backups=result['config_backups'],
+                                   redacted_environment=result['redacted_environment'],
+                                   safety_backup=safety.name,
+                                   warning='Restart the dashboard now so restored settings and data take effect.'))
         if action == 'saveUserSettings':
             if args.preview:
                 raise ValueError('JSON settings are unavailable in shared preview')
@@ -725,6 +877,13 @@ class Handler(BaseHTTPRequestHandler):
             message='Local inference and cached speech models released.'
             if unloaded:
                 message+=f' Unloaded Ollama model(s) gracefully: {", ".join(unloaded)}.'
+            configured = getattr(bot, 'cfg', None)
+            locations = configured.get('models', {}).values() if isinstance(configured, dict) else ()
+            if any(isinstance(location, str) and location.startswith('lamq:')
+                   for location in locations):
+                # lamq serve owns its model process; there is no per-model
+                # unload call, so say so instead of implying RAM was freed.
+                message+=' LAMQ servers are separate processes and keep their model loaded; stop lamq serve there to free that memory.'
             message+=' No model files or conversations were deleted.'
             return self.reply(dict(message=message))
         # A finished setup can outlive its initiating tab. Restart Grove's
@@ -749,6 +908,32 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(model, str) and model != 'Auto' and chat_model_setup.managed(model, globals().get('cfg', {}).get('models', {}).get(model)):
                 import grove_ollama
                 grove_ollama.ensure(studio.root)
+        if action == 'setupLamqModel':
+            if args.preview:
+                raise ValueError('Model setup is disabled in shared preview.')
+            # The page only shows the option on an eligible host, but the
+            # check is repeated here: registration never trusts the client.
+            gpu_profile = nvidia_cuda.profile()
+            if not gpu_profile.get('eligible'):
+                raise ValueError(gpu_profile.get('reason') or 'No eligible NVIDIA GPU detected; LAMQ models were not registered.')
+            from chat_model_setup import register, setup_lamq_model
+            result = setup_lamq_model(studio.root, req.get('lamq_model'), gpu_profile.get('gpus'))
+            register(cfg, studio.root)
+            try:
+                import lamq88
+                serving = lamq88.models()
+            except Exception:
+                serving = []
+            if result['served'] in serving:
+                message = result['name'] + ' registered, and lamq serve is already serving it. Choose it as the chat model.'
+            else:
+                message = (result['name'] + ' registered. Grove does not download LAMQ weights; '
+                           'install once with: pip install \'lookatmyquant[cuda]\', then start: '
+                           + result['command'] + ' — and choose the model in the chat model list.')
+            reply = dict(message=message, model_name=result['name'], served=result['served'])
+            if result.get('benchmark_tok_s') is not None:
+                reply['benchmark_tok_s'] = result['benchmark_tok_s']
+            return self.reply(reply)
         if action in ('setupChatModel', 'chatModelJob', 'cancelChatModelJob'):
             if args.preview:
                 raise ValueError('Model setup is disabled in shared preview.')
@@ -993,6 +1178,10 @@ if __name__ == '__main__':
                 state_lock.release()
             return any(manager.busy() for manager in (book_jobs,evaluation_jobs,analysis_jobs,chat_jobs))
         idle_stop, idle_thread = start(Path(__file__).resolve().parent, root, busy=foreground_busy)
+    elif not args.preview:
+        print('Idle autonomy is off ('
+              + ('Pi Zero W profile' if pi_zero.enabled() else 'GROVE_IDLE_AUTONOMY gate')
+              + '); no idle jobs will start. Set GROVE_IDLE_AUTONOMY=1 to allow them.', flush=True)
     bind_host = '0.0.0.0' if args.preview else os.environ.get('GROVE_BIND_HOST', '127.0.0.1')
     if not args.preview and bind_host not in ('127.0.0.1', 'localhost', '::1') \
             and not (allowed_hosts() - LOOPBACK_HOSTS):
@@ -1001,6 +1190,15 @@ if __name__ == '__main__':
               'names no extra hosts, so network requests will be refused. '
               'List this Pi\'s names or use --lan in install-zero-w.sh.', flush=True)
     server = BoundedHTTPServer((bind_host, 8080), Handler)
+    announcement = None
+    try:
+        import discovery
+        if discovery.should_announce(bind_host, preview=args.preview):
+            announcement = discovery.announce('coordinator', 8080)
+            if announcement is not None:
+                print('Grove coordinator announced via mDNS (_grove._tcp on port 8080).', flush=True)
+    except Exception:
+        announcement = None
     def _push_signature():
         parts = []
         for store in ('book-jobs', 'evaluation-jobs', 'analysis-jobs', 'chat-model-jobs'):
@@ -1032,6 +1230,8 @@ if __name__ == '__main__':
     try:
         server.serve_forever()
     finally:
+        if announcement is not None:
+            announcement.stop()
         stop_reaper.set()
         if idle_stop:
             idle_stop.set()

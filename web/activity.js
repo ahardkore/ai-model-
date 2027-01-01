@@ -134,6 +134,22 @@
     if (ownerBusy) return;
     const preview = data.state === "disabled";
     $("clusterSetupControls").disabled = preview;
+    const doctor = data.doctor || {};
+    $("doctorSummary").textContent = doctor.payload_complete === false
+      ? "This Grove folder is incomplete (missing: " + (doctor.payload_missing || []).join(", ") + ")."
+      : "Host checklist:";
+    $("doctorList").replaceChildren(...(Array.isArray(doctor.recommendations) ? doctor.recommendations : []).map(item => make("li", text(item.message))));
+    const inboxData = data.inbox || {items: [], unread: 0};
+    $("inboxSummary").textContent = inboxData.unread ? inboxData.unread + " unread item(s) from scheduled Grove work." : "No unread items.";
+    $("inboxList").replaceChildren(...(Array.isArray(inboxData.items) ? inboxData.items : []).map(item => {
+      const li = make("li", text(item.title), item.read ? undefined : "unread");
+      if (item.detail) li.append(document.createTextNode(" \u2014 " + text(item.detail)));
+      if (item.at) li.append(document.createTextNode(" (" + text(item.at) + ")"));
+      return li;
+    }));
+    $("markInboxRead").disabled = preview || !(inboxData.unread > 0);
+    $("createBackup").disabled = preview;
+    $("restoreBackupFile").disabled = preview;
     $("networkControls").disabled = preview;
     renderDownload(preview);
     renderNetwork(preview);
@@ -339,7 +355,7 @@
     link.setAttribute("aria-busy", "true");
     const status = $("workerPackageStatus");
     status.textContent = "Preparing worker package…";
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
     try {
       const response = await fetch(url, {signal: controller.signal});
       if (!response.ok) {
@@ -361,12 +377,22 @@
       status.textContent = "Worker source package downloaded. See Advanced above for manual setup.";
     } catch (error) {
       status.textContent = "Worker package download did not complete. " +
-        (error.name === "AbortError" ? "Request timed out." : error.message);
+        (error.name === "AbortError" ? "Request timed out. The dashboard may be busy; wait and retry."
+          : error.message + " Check that the dashboard is reachable, then retry.");
     } finally {
       clearTimeout(timer);
       downloadingPackage = false;
       link.removeAttribute("aria-busy");
     }
+  };
+  // Native (.grove) workers run inference only; the server rejects a test
+  // image for them, so the guided form disables and omits that field
+  // instead of letting every download attempt fail with a 400.
+  $("workerSetupBackend").onchange = () => {
+    const native = $("workerSetupBackend").value === "native";
+    $("workerSetupImage").disabled = native;
+    if (native) $("workerSetupImage").value = "";
+    $("workerSetupModel").placeholder = native ? "tiny 3b (required for native)" : "qwen3:8b";
   };
   $("prepareWorkerSetup").onclick = async () => {
     if (downloadingPackage) return;
@@ -377,12 +403,13 @@
     params.set("port", value("workerSetupPort").trim() || "8091");
     params.set("backend", value("workerSetupBackend"));
     if (value("workerSetupModel").trim()) params.set("model", value("workerSetupModel").trim());
-    if (value("workerSetupImage").trim()) params.set("test_image", value("workerSetupImage").trim());
+    if (params.get("backend") !== "native" && value("workerSetupImage").trim())
+      params.set("test_image", value("workerSetupImage").trim());
     params.set("start", $("workerSetupStart").checked ? "1" : "0");
     downloadingPackage = true;
     button.disabled = true;
     status.textContent = "Creating worker setup file…";
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
     try {
       const response = await fetch("/cluster/worker-setup.sh?" + params.toString(), {signal: controller.signal});
       if (!response.ok) {
@@ -410,7 +437,8 @@
       status.textContent = "Setup file downloaded. Follow the three steps under “Run it on the Pi”.";
     } catch (error) {
       status.textContent = "Worker setup file was not created. " +
-        (error.name === "AbortError" ? "Request timed out." : error.message);
+        (error.name === "AbortError" ? "Request timed out. The dashboard may be busy; wait and retry."
+          : error.message + " Check that the dashboard is reachable, then retry.");
     } finally {
       clearTimeout(timer);
       downloadingPackage = false;
@@ -503,6 +531,8 @@
         else {
           if (worker.queue_blocked) card.append(make("p", "Queue held: an earlier execution is unknown. Worker-local owner reconciliation is required."));
           if (worker.queue_degraded) card.append(make("p", "Queue state is degraded. Inspect worker storage and local service status."));
+          if (worker.grove_version) card.append(make("p", "Grove " + text(worker.grove_version)));
+          for (const warning of Array.isArray(worker.warnings) ? worker.warnings : []) card.append(make("p", "Warning: " + text(warning)));
           card.append(make("p", `Tests: ${worker.tests ? "available" : "not configured/ready"} · CPUs: ${Number.isInteger(worker.host?.cpus) ? worker.host.cpus : "Unknown"}`));
           card.append(make("p", `RAM available: ${mib(worker.host?.memory_available_bytes)} / total: ${mib(worker.host?.memory_total_bytes)}`));
           card.append(make("p", "Models: " + (Array.isArray(worker.models) && worker.models.length ? worker.models.filter(x => typeof x === "string").join(", ") : "None advertised")));
@@ -532,6 +562,68 @@
     finally { $("scanWorkers").disabled = false; }
   };
   $("refreshActivity").onclick = refresh;
+  $("markInboxRead").onclick = async () => { try { await ownerAction("markInboxRead", {}); } catch (error) { /* refresh shows current state */ } refresh(); };
+  $("createBackup").onclick = async () => {
+    const status = $("backupStatus");
+    status.textContent = "Creating backup\u2026";
+    try {
+      const result = await apiRequest("createBackup", {});
+      $("downloadBackup").dataset.file = result.file || "";
+      $("downloadBackup").disabled = !result.file;
+      status.textContent = "Backup " + text(result.file) + " ready: " + result.files + " data files, "
+        + result.excluded_weights + " weights excluded"
+        + (result.redacted_environment && result.redacted_environment.length ? "; re-enter redacted secrets after a restore: " + result.redacted_environment.join(", ") : "") + ".";
+    } catch (error) {
+      status.textContent = "Backup failed. " + text(error.message || error);
+    }
+    refresh();
+  };
+  $("downloadBackup").onclick = async () => {
+    const name = $("downloadBackup").dataset.file;
+    if (!name) return;
+    const status = $("backupStatus");
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 120000);
+    try {
+      const response = await fetch("/backup/download?file=" + encodeURIComponent(name), {signal: controller.signal});
+      if (!response.ok) {
+        let message = "Download failed (" + response.status + ").";
+        try { const result = await response.json(); if (result && typeof result.error === "string") message = result.error; } catch (_) {}
+        throw new Error(message);
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = name;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      status.textContent = "Backup " + text(name) + " downloaded.";
+    } catch (error) {
+      status.textContent = "Backup download did not complete. "
+        + (error.name === "AbortError" ? "Request timed out; the bundle may be large." : text(error.message || error));
+    } finally { clearTimeout(timer); }
+  };
+  $("restoreBackupFile").onchange = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const status = $("backupStatus");
+    try {
+      if (!confirm("Restore this backup? Current state is backed up first, then replaced. Restart the dashboard afterwards.")) return;
+      status.textContent = "Uploading and verifying backup\u2026";
+      const response = await fetch("/backup/upload", {method: "POST", headers: {"X-Pi": "1", "X-Session": encodeURIComponent(sessionName())}, body: file});
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || ("Upload failed (" + response.status + ")"));
+      status.textContent = "Backup verified (" + result.files + " data files). Restoring\u2026";
+      const restored = await apiRequest("restoreBackup", {staging: result.staging, confirm: true});
+      status.textContent = "Restored " + restored.restored_data_files + " files. " + text(restored.warning || "Restart the dashboard now.");
+    } catch (error) {
+      status.textContent = "Restore failed. " + text(error.message || error);
+    } finally {
+      event.target.value = "";
+      refresh();
+    }
+  };
   $("followActivity").onchange = () => {
     clearTimeout(timer);
     if ($("followActivity").checked) refresh();

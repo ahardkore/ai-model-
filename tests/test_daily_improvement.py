@@ -225,7 +225,7 @@ class DailyImprovement(unittest.TestCase):
              patch('sys.argv',['daily_improvement.py','--plan','--config',str(self.source/'improvement.json'),'--state',str(self.root)]), redirect_stdout(output):
             main()
         report=json.loads(output.getvalue())
-        self.assertIsNone(report['selected']);self.assertIn('Configure a coding model',report['model_error'])
+        self.assertIsNone(report['selected']);self.assertIn('settings.json',report['model_error'])
         self.assertEqual(report['backlog'][0]['blocked'],'needs_model_setup')
 
     def test_selected_model_and_known_profile_are_recorded(self):
@@ -392,3 +392,23 @@ class DailyImprovement(unittest.TestCase):
         report=self.run_experiment()
         self.assertEqual(report['state'],'awaiting_review')
         self.assertNotIn('tactics',report)
+
+
+class IdleClusterOverride(unittest.TestCase):
+    def test_env_inventory_merges_only_when_plan_has_no_test_cluster(self):
+        import os
+        from daily_improvement import idle_cluster_override
+        with patch.dict(os.environ, {'GROVE_IDLE_CLUSTER_TESTS': '/data/cluster.json'}):
+            merged = idle_cluster_override({'model': 'coder'})
+            self.assertEqual(merged['cluster'], {'inventory': '/data/cluster.json', 'tests': True})
+            explicit = {'cluster': {'inventory': '/x.json', 'tests': True}}
+            self.assertIs(idle_cluster_override(explicit), explicit)
+            remote = {'cluster': {'inventory': '/elsewhere.json', 'model': 'qwen3:8b'}}
+            self.assertIs(idle_cluster_override(remote), remote)
+            same = {'cluster': {'inventory': '/data/cluster.json', 'model': 'qwen3:8b'}}
+            merged = idle_cluster_override(same)
+            self.assertTrue(merged['cluster']['tests'])
+            self.assertEqual(merged['cluster']['model'], 'qwen3:8b')
+        with patch.dict(os.environ, {}, clear=True):
+            plan = {'model': 'coder'}
+            self.assertIs(idle_cluster_override(plan), plan)

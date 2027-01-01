@@ -85,6 +85,81 @@ def idle_checkpoint(root):
         raise IdleYielded('waiting_for_idle')
 
 
+def _thermal_hold(source):
+    """Message while the host is too hot/throttled for idle work, else None.
+
+    A Pi 5 in a closed case throttles hard under sustained inference;
+    deferring costs nothing (later ticks retry) and avoids cooking the
+    board or corrupting SD writes. GROVE_THERMAL_MAX_C overrides the
+    80C default; unknown temperature never blocks.
+    """
+    try:
+        limit = float(os.environ.get('GROVE_THERMAL_MAX_C', '80'))
+    except ValueError:
+        limit = 80.0
+    try:
+        from improvement_planner import thermal_state
+        thermal = thermal_state()
+    except Exception:
+        return None
+    if not isinstance(thermal, dict):
+        return None
+    celsius = thermal.get('celsius')
+    flags = thermal.get('throttled')
+    hot = isinstance(celsius, (int, float)) and celsius >= limit
+    throttled = isinstance(flags, dict) and bool(flags.get('throttled_now') or flags.get('capped_now'))
+    if not hot and not throttled:
+        return None
+    parts = []
+    if hot:
+        parts.append('%sC at/above the %gC limit' % (celsius, limit))
+    if throttled:
+        parts.append('the SoC is throttled/capped')
+    return 'Idle work waits while ' + ' and '.join(parts) + '; later ticks retry automatically.'
+
+
+def _worker_tests_ready(inventory, workers):
+    """True when any enrolled worker's live capabilities offer tests."""
+    try:
+        from cluster_client import Cluster
+        cluster = Cluster(inventory, Path(inventory).parent/'grove-data'/'improvement')
+    except Exception:
+        return False
+    for worker in workers:
+        try:
+            caps = cluster.request(worker, '/v1/capabilities', monitor=True)
+        except Exception:
+            continue
+        if isinstance(caps, dict) and caps.get('tests') is True:
+            return True
+    return False
+
+
+def _offload_inventory(source):
+    """Inventory for automatic test offload, or None (all fail-closed).
+
+    Requires the GROVE_IDLE_TEST_WORKERS=1 opt-in. A worker with a ready
+    test runner (live capabilities, or the enrollment-time hint) in the
+    default source inventory qualifies; the spawned idle child receives
+    it via GROVE_IDLE_CLUSTER_TESTS.
+    """
+    if os.environ.get('GROVE_IDLE_TEST_WORKERS') != '1':
+        return None
+    inventory = Path(source)/'cluster.json'
+    if not inventory.is_file():
+        return None
+    try:
+        from cluster_client import load_inventory
+        workers = load_inventory(inventory)
+    except Exception:
+        return None
+    if _worker_tests_ready(inventory, workers):
+        return str(inventory)
+    if any(worker.get('test_image_configured') is True for worker in workers):
+        return str(inventory)
+    return None
+
+
 class IdleScheduler:
     def __init__(self, source, root, spawn=subprocess.Popen, runner_check=None):
         self.source = Path(source).resolve()
@@ -182,6 +257,14 @@ class IdleScheduler:
         private_json(self.state, data)
         return data
 
+    def _notify(self, key, kind, title, detail):
+        """Best-effort dashboard inbox post; never disturbs scheduling."""
+        try:
+            import inbox
+            inbox.post(self.root, kind, title, detail, key=key)
+        except Exception:
+            pass
+
     def _finish(self, state, now, code=None):
         try:
             if not self.state.exists():
@@ -204,6 +287,11 @@ class IdleScheduler:
                 else:
                     data.pop('last_exit_code', None)
                 private_json(self.state, data)
+                titles = dict(completed='Idle run completed', failed='Idle run failed',
+                              timed_out='Idle run timed out', interrupted='Idle run interrupted')
+                detail = data.get('message') or 'Open Activity for the latest experiment report.'
+                self._notify('idle-finish-%d' % int(now), 'idle_run',
+                             titles.get(state, 'Idle run ' + str(state)), detail)
         except (OSError, ValueError):
             pass  # The child was reaped; unreadable scheduler state still fails closed.
 
@@ -259,10 +347,14 @@ class IdleScheduler:
                     launched = 0
                 self._status(day, 24, 'configuration_error', launched, previous, budget_invalid=True,
                              message='Idle scheduler state is invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
+                self._notify('config-error-' + day, 'attention', 'Idle scheduler configuration error',
+                             'Idle scheduler state is invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
                 return
             if previous.get('day') == day and previous.get('budget_invalid') is True:
                 self._status(day, 24, 'configuration_error', launched, previous, budget_invalid=True,
                              message='Idle scheduler state was invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
+                self._notify('config-error-' + day, 'attention', 'Idle scheduler configuration error',
+                             'Idle scheduler state was invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
                 return
             try:
                 active_path = self.state.parent/'active.lock'
@@ -307,6 +399,10 @@ class IdleScheduler:
                         return
                     if not idle:
                         reason = 'waiting_for_idle'
+                    if not reason:
+                        hold = _thermal_hold(self.source)
+                        if hold:
+                            reason, message = 'waiting_for_idle', hold
                 if not reason:
                     from autonomy_store import Store
                     from autonomy_runtime import run_maintenance
@@ -323,10 +419,9 @@ class IdleScheduler:
                     from autonomy_checkpoint import resumable
                     match=resumable(self.state.parent,self.source,scoped['tasks'],scoped)
                     if match:resume_task=match[3]
-                if not reason:
-                    cluster = plan.get('cluster') or {}
-                    if not (plan.get('model') or plan.get('routing_models') or cluster.get('model')):
-                        reason, message = 'needs_model_setup', 'Configure an installed coding model in improvement.json and settings.json.'
+                # No plan-named model is not fatal: model_admission's
+                # choose() falls back to the smallest installed
+                # autonomy-capable model (see autonomy_runtime).
                 if not reason:
                     from autonomy_runtime import ModelSetupError
                     from daily_improvement import model_admission
@@ -374,9 +469,21 @@ class IdleScheduler:
                     return
                 runner_plan=dict(plan,tasks=[chosen['task']]) if chosen else scoped
                 runner_error, runner_retry = self._runner(runner_plan, now)
+                offload = None
+                if runner_error:
+                    # Local runner unavailable: with the owner's opt-in, an
+                    # enrolled worker with a ready test runner can execute
+                    # this plan's tests instead (the child merges the
+                    # inventory via GROVE_IDLE_CLUSTER_TESTS).
+                    offload = _offload_inventory(self.source)
+                    if offload:
+                        runner_plan = dict(runner_plan, cluster=dict((runner_plan.get('cluster') or {}), inventory=offload, tests=True))
+                        runner_error, runner_retry = self._runner(runner_plan, now)
                 if runner_error:
                     self._status(day, runs, 'needs_runner_setup', launched, previous,
                                  message=runner_error, retry_after=runner_retry)
+                    self._notify('runner-setup-' + day, 'attention',
+                                 'Idle work needs a test runner', runner_error)
                     return
                 logfile = self.state.parent/'idle-run.log'
                 if logfile.is_symlink() or logfile.with_suffix('.previous.log').is_symlink():
@@ -394,7 +501,7 @@ class IdleScheduler:
                     process = self.spawn(
                         [sys.executable, '-B', str(self.source/'daily_improvement.py'),
                          '--state', str(self.state.parent), '--idle'], cwd=self.source,
-                        env=dict(os.environ, GROVE_IDLE_RUN='1'), start_new_session=os.name != 'nt',
+                        env=dict(os.environ, GROVE_IDLE_RUN='1', **({'GROVE_IDLE_CLUSTER_TESTS': offload} if offload else {})), start_new_session=os.name != 'nt',
                         # Windows has no nice(): start the idle job below normal
                         # priority so it never outranks chat or the desktop,
                         # even before it lowers itself.
@@ -411,6 +518,8 @@ class IdleScheduler:
                     message = 'Idle process could not start: '+(str(error) or type(error).__name__)
                     self._status(day, runs, 'launch_failed', now, previous, message=message, retry_after=now+300,
                                  last_launch_error=message)
+                    self._notify('launch-failed-' + day, 'attention',
+                                 'Idle process could not start', message)
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
                 from autonomy_control import IdleYielded, OwnerPaused
                 if self.log:
@@ -422,6 +531,8 @@ class IdleScheduler:
                 else:
                     self._status(day, runs, 'configuration_error', launched, previous,
                                  message=str(error) or 'Inspect local autonomy settings and the improvement plan.')
+                    self._notify('config-error-' + day, 'attention', 'Idle scheduler configuration error',
+                                 str(error) or 'Inspect local autonomy settings and the improvement plan.')
 
 
 def start(source, root, busy=lambda: False):

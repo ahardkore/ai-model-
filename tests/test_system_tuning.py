@@ -1,5 +1,6 @@
 """Host audit + deterministic performance-parameter auto-tuning."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -26,6 +27,13 @@ class Recommendations(unittest.TestCase):
         self.assertEqual(recommended_context(65536), 8192)
         self.assertIsNone(recommended_context(None))
         self.assertIsNone(recommended_context('lots'))
+
+    def test_tight_tier_caps_context_at_2048(self):
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
+            self.assertEqual(recommended_context(4096), 2048)
+            self.assertEqual(recommended_context(32768), 2048)
+            # The Hailo raise still wins: its memory is the card's.
+            self.assertEqual(recommended_context(4096, hailo_llm_capable=True), 16384)
 
     def test_hailo_10h_raises_floor(self):
         self.assertEqual(recommended_context(4096, hailo_llm_capable=True), 16384)

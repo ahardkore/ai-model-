@@ -77,11 +77,13 @@ class Worker:
         from code_runner import available
         ready,_=available()
         from worker_preflight import local
+        from cluster_setup import grove_version, payload_status
         preflight=local(self.root,self.models,self.certificate,self.backend)
         tests=self.tests_enabled and ready and preflight['image_ready']
         return dict(protocol=1, host=host_profile(self.root), preflight=preflight, models=list(self.models),
                     chat_history=True, tests=tests, busy=self.slot.locked(),
                     paused=read_control(self.root)['paused'],
+                    grove_version=grove_version(), payload=payload_status(),
                     jobs=['tests','inference'] if self.tests_enabled else ['inference'],
                     durable_jobs=True, queue=self.queue.health(), administration=False, runtime=self.backend,
                     max_output=self.max_output)
@@ -97,7 +99,10 @@ class Worker:
                 raise ValueError('Isolated tests are not enabled on this worker')
             if job['kind']=='inference':
                 if self.inference is None:
-                    from ollama88 import complete
+                    if self.backend=='lamq':
+                        from lamq88 import complete
+                    else:
+                        from ollama88 import complete
                     call=complete
                 else:
                     call=self.inference
@@ -224,8 +229,8 @@ def main():
     parser.add_argument('--state',type=Path,default=Path('grove-data/worker'))
     parser.add_argument('--token-env',default='GROVE_WORKER_TOKEN')
     parser.add_argument('--model',action='append',default=[],help='Explicit installed model tag; repeatable')
-    parser.add_argument('--backend',choices=('ollama','native'),default='ollama',
-                        help='ollama: installed Ollama tags. native: .grove files from --models-dir (Pi Zero W)')
+    parser.add_argument('--backend',choices=('ollama','native','lamq'),default='ollama',
+                        help='ollama: installed Ollama tags. native: .grove files from --models-dir (Pi Zero W). lamq: models served by a local lamq serve (Apple Silicon/NVIDIA); every --model must match its /v1/models list')
     parser.add_argument('--models-dir',type=Path,default=Path('models'),help='Folder holding .grove files for --backend native')
     parser.add_argument('--no-tests',action='store_true',help='Advertise and run inference only; refuse test jobs')
     parser.add_argument('--cert',type=Path)
@@ -240,6 +245,19 @@ def main():
     from cpu_policy import configure_cpu_threads, lower_background_priority
     configure_cpu_threads();lower_background_priority()
     inference=None;models=args.model
+    if args.backend=='lamq':
+        # The weights stay inside lamq serve (preset-capped streaming or
+        # another GPU); this worker only forwards bounded jobs to it, so a
+        # low-RAM coordinator can use large models through the cluster.
+        import lamq88
+        inference=lamq88.complete
+        if not models:
+            try:
+                models=lamq88.models()
+            except ValueError as error:
+                parser.error('LAMQ workers need at least one --model matching lamq serve, and the server must already be running: '+str(error))
+            if not models:
+                parser.error('LAMQ workers need at least one --model matching lamq serve /v1/models')
     if args.backend=='native':
         import pi_zero
         from worker_native import NativeInference, resolve, decoder_problem
@@ -256,13 +274,24 @@ def main():
                   tests_enabled=not args.no_tests and args.backend!='native',backend=args.backend)
     worker.certificate=args.cert
     server=WorkerServer((args.bind,args.port),make_handler(worker,token))
+    announcement=None
+    try:
+        import discovery
+        if discovery.should_announce(args.bind):
+            announcement=discovery.announce('worker',args.port)
+            if announcement is not None:
+                print('Grove worker announced via mDNS (_grove._tcp on port %d).'%args.port,flush=True)
+    except Exception:
+        announcement=None
     if args.cert:
         context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version=ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(args.cert,args.key)
         server.socket=context.wrap_socket(server.socket,server_side=True)
     try:server.serve_forever()
-    finally:server.server_close()
+    finally:
+        if announcement is not None:announcement.stop()
+        server.server_close()
 
 
 if __name__=='__main__':main()

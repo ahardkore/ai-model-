@@ -8,7 +8,24 @@ import tempfile
 from urllib.parse import urlsplit
 
 
+def browser_disabled():
+    """True when browser automation is switched off (pi5-4gb tight tier).
+
+    GROVE_DISABLE_BROWSER=1 is set by default under GROVE_PROFILE=pi5-4gb:
+    headless Chromium needs several hundred MiB before rendering, which a
+    Pi 5 with ~2 GiB free cannot spare alongside a model. An explicit
+    GROVE_DISABLE_BROWSER=0 re-enables it.
+    """
+    return os.environ.get('GROVE_DISABLE_BROWSER', '').strip().casefold() in ('1', 'true', 'yes', 'on')
+
+
 def automate(url,actions=None,*,local=False):
+    if browser_disabled():
+        raise ValueError('Browser automation is disabled (GROVE_DISABLE_BROWSER=1, '
+                         'set by the pi5-4gb tight profile). Chromium cannot fit '
+                         'beside a model in about 2 GiB of free RAM; use text '
+                         'fetching instead, or set GROVE_DISABLE_BROWSER=0 to '
+                         're-enable it deliberately.')
     from web_access import public_url,resolve_public
     actions=[] if actions is None else actions
     if not isinstance(actions,list) or len(actions)>12:raise ValueError('Use up to twelve browser actions')

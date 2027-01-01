@@ -28,10 +28,11 @@
         </div>
         <div class="top-actions">
           <span id="online" class="connection" role="status">Connecting…</span
-          ><button id="openNetwork" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Network</button><button id="openActivity" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Activity</button><button id="openStudio" type="button">Model studio</button>
+          ><button id="openNetwork" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Network</button><button id="openActivity" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Activity <span id="inboxBadge" class="badge" hidden>0</span></button><button id="openStudio" type="button">Model studio</button>
         </div>
       </div>
     </header>
+    <p id="restartNotice" class="restart-notice" hidden>Grove files changed on disk after this dashboard started. Restart the dashboard process to serve the updated pages.</p>
     <main>
       <div class="intro">
         <div>
@@ -878,6 +879,15 @@
                     <option value="dolphin3" data-size="about 4.9 GB" data-disk="19">
                       Dolphin 3.0 8B · owner-steerable · about 4.9 GB
                     </option>
+                    <option value="qwen25_coder_05b" data-size="about 400 MB" data-disk="14">
+                      Qwen2.5-Coder 0.5B · abliterated · about 400 MB
+                    </option>
+                    <option value="qwen25_coder_1_5b" data-size="about 1 GB" data-disk="15">
+                      Qwen2.5-Coder 1.5B · abliterated · about 1 GB
+                    </option>
+                    <option value="qwen25_coder_3b" data-size="about 2 GB" data-disk="16">
+                      Qwen2.5-Coder 3B · abliterated · about 2 GB
+                    </option>
                     <option value="qwen25_coder_7b" data-size="about 4.7 GB" data-disk="19">
                       Qwen2.5-Coder 7B · abliterated · about 4.7 GB
                     </option>
@@ -915,6 +925,26 @@
                   </button>
                 </div>
                 <p id="chatSetupStatus" role="status"></p>
+              </details>
+              <details id="lamqSetupSection" hidden>
+                <summary>LAMQ model on an NVIDIA GPU</summary>
+                <p>
+                  LookAtMyQuant models served by
+                  <code>lamq serve --device cuda</code> on this machine. This
+                  section appears only when detection finds an eligible
+                  NVIDIA GPU (compute capability 7.5 / Turing or newer).
+                  <span id="lamqGpuInfo"></span>
+                </p>
+                <label
+                  >LAMQ model<select id="lamqSetupSize"></select></label
+                >
+                <p id="lamqSetupAdvice" aria-live="polite"></p>
+                <div class="row">
+                  <button id="lamqSetup" type="button">
+                    Register LAMQ model</button
+                  >
+                </div>
+                <p id="lamqSetupStatus" role="status"></p>
               </details>
               <label
                 >Chat option<select id="model">
@@ -2203,6 +2233,7 @@
         <label><input id="followActivity" type="checkbox" checked /> Live updates</label></div>
       <p id="activityNotice" role="status"></p>
       <p id="activityScheduler" role="status">Idle scheduler status has not been loaded.</p>
+      <section id="inboxCard"><h3>Inbox</h3><p id="inboxSummary" class="support">No unread items.</p><ul id="inboxList"></ul><button id="markInboxRead" type="button">Mark all read</button></section>
       <p id="workerMonitorStatus" role="status">Worker monitoring status has not been loaded.</p>
       <fieldset id="autonomyControls" disabled>
         <legend>Owner controls · autonomous experiments only</legend>
@@ -2291,6 +2322,18 @@
         <label><input id="workerJoinTests" type="checkbox" disabled /> Use registered workers for development tests</label>
         <button id="enrollWorkerButton" type="button" disabled>Add this worker</button>
         <p id="workerJoinStatus" role="status">Joining does not start jobs or enable the daily schedule.</p>
+      </fieldset>
+      <fieldset id="doctorCard">
+        <legend>Host checklist</legend>
+        <p id="doctorSummary">Checking this Grove host…</p>
+        <ul id="doctorList"></ul>
+      </fieldset>
+      <fieldset id="backupCard">
+        <legend>Backup &amp; restore</legend>
+        <p id="backupStatus" role="status">A backup bundle holds configuration (secrets redacted) and the data folder — never model weights. Restoring replaces current state (a safety backup is taken first) and needs a dashboard restart.</p>
+        <button id="createBackup" type="button">Create backup</button>
+        <button id="downloadBackup" type="button" disabled>Download latest backup</button>
+        <label>Restore from a backup file <input id="restoreBackupFile" type="file" accept=".zip"></label>
       </fieldset>
       <section class="activity-explanation" aria-labelledby="activitySummaryTitle">
         <h3 id="activitySummaryTitle">What Grove is doing and why</h3>

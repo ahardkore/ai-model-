@@ -13,6 +13,45 @@ import threading
 from worker import Worker
 
 MAX_FRAME = 16 * 1024 * 1024
+DEFAULT_MEMORY_MIB = 2048
+
+
+def _kv_cache_type():
+    """KV cache quantisation for llama.cpp, when one is in force.
+
+    GROVE_GGUF_CACHE_TYPE (q8_0/q4_0/f16) wins; an unrecognised value is
+    ignored rather than failing the load. With no operator value the
+    pi5-4gb tight tier defaults to q8_0, which halves KV RAM versus
+    fp16 — hundreds of MiB at long contexts on this board.
+    """
+    raw = str(os.environ.get('GROVE_GGUF_CACHE_TYPE', '')).strip().casefold()
+    if raw in ('q8_0', 'q4_0', 'f16'):
+        return raw
+    if raw:
+        return None
+    import low_power
+    return 'q8_0' if low_power.tight() else None
+
+
+def default_memory_mib():
+    """Address-space cap for a GGUF worker when the caller does not pin one.
+
+    GROVE_GGUF_MEMORY_MIB (validated to 128 MiB–16 GiB) wins; the
+    pi5-4gb tight profile defaults it to 1024 MiB via low_power, which
+    is what fits a Pi 5 with only ~2 GiB free. Invalid values fall back
+    to the general 2048 MiB default rather than failing the load.
+    """
+    import low_power
+    raw = os.environ.get('GROVE_GGUF_MEMORY_MIB')
+    if raw is not None and str(raw).strip():
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            return DEFAULT_MEMORY_MIB
+        return value if 128 <= value <= 16384 else DEFAULT_MEMORY_MIB
+    if low_power.tight():
+        return int(low_power.TIGHT_ENV_DEFAULTS['GROVE_GGUF_MEMORY_MIB'])
+    return DEFAULT_MEMORY_MIB
 
 
 class _Logits:
@@ -32,7 +71,9 @@ class _Context:
 
 
 class GGUFWorker(Worker):
-    def __init__(self, model, n_ctx=1024, timeout=120, memory_mib=2048):
+    def __init__(self, model, n_ctx=1024, timeout=120, memory_mib=None):
+        if memory_mib is None:
+            memory_mib = default_memory_mib()
         self.timeout, self.closed = timeout, False
         self._lock = threading.Lock()
         self._ctx = _Context(self)
@@ -217,8 +258,19 @@ def main():
         os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
         try:
             from llama_cpp import Llama
-            engine = Llama(model_path=model, n_ctx=int(context), n_threads=inference_threads(),
-                           n_threads_batch=inference_threads(), verbose=False)
+            kwargs = dict(model_path=model, n_ctx=int(context), n_threads=inference_threads(),
+                          n_threads_batch=inference_threads(), verbose=False)
+            cache_type = _kv_cache_type()
+            if cache_type:
+                kwargs.update(type_k=cache_type, type_v=cache_type)
+            try:
+                engine = Llama(**kwargs)
+            except TypeError:
+                # Older llama-cpp-python without KV cache-type support:
+                # retry with fp16 KV rather than failing the load.
+                kwargs.pop('type_k', None)
+                kwargs.pop('type_v', None)
+                engine = Llama(**kwargs)
             serve(engine, sys.stdin.buffer, output)
         except Exception as error:
             data = json.dumps({'error': 'Cannot load GGUF model: ' + str(error)[:800]}).encode()

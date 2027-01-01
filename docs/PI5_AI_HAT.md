@@ -49,6 +49,11 @@ OS, the browser, Grove, and the model. Practical guidance:
   need 3B, run it on the **Hailo-10H hat** (below) or step up to an 8 GB Pi 5.
 - **Keep context short**, use **active cooling + NVMe** for sustained loads, and
   let the resident model **idle-release** (below).
+- **On the 4 GB board specifically**, a Pi 5 typically has only about
+  2,000 MiB free. Use the tighter profile there —
+  `GROVE_PROFILE=pi5-4gb` — which caps the GGUF worker at 1024 MiB, disables
+  browser automation, defaults idle autonomy off and refuses models that
+  cannot fit. See [LOW_POWER.md](LOW_POWER.md#pi-5-with-4-gb-the-pi5-4gb-tight-tier).
 
 ### Low-power / modest-host profile for the Pi 5 4 GB
 

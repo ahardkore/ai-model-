@@ -303,6 +303,152 @@ class IdleAutonomy(unittest.TestCase):
         self.scheduler.tick(self.now)
         self.spawn.assert_called_once()
 
+    def test_model_fallback_picks_smallest_installed_coding_model(self):
+        from autonomy_runtime import ModelSetupError, model_for_task
+        from chat_model_setup import GIB
+        configured = {'big':'ollama:huihui_ai/qwen2.5-coder-abliterate:14b',
+                      'coder3':'ollama:huihui_ai/qwen2.5-coder-abliterate:3b',
+                      'tiny':'ollama:qwen2.5:0.5b','custom':'ollama:custom'}
+        # 8 GiB free: the 14B (16 GiB floor) and non-autonomy models are
+        # skipped; the smallest sufficient installed coder wins.
+        self.assertEqual(model_for_task({}, {}, configured, available_memory=8*GIB), 'coder3')
+        # 3 GiB free: nothing fits the general floors.
+        with self.assertRaises(ModelSetupError):
+            model_for_task({}, {}, configured, available_memory=3*GIB)
+        # Under the tight tier the 3B tight floor (2560 MiB) fits 3 GiB.
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
+            self.assertEqual(model_for_task({}, {}, configured, available_memory=3*GIB), 'coder3')
+        # Custom/unknown models never qualify implicitly.
+        with self.assertRaises(ModelSetupError) as raised:
+            model_for_task({}, {}, {'custom':'ollama:custom'}, available_memory=64*GIB)
+        self.assertIn('settings.json', str(raised.exception))
+        # An explicit plan model that does not fit still fails closed; the
+        # fallback never overrides an operator's explicit choice.
+        with self.assertRaises(ModelSetupError):
+            model_for_task({'model':'coder3'}, {}, configured, available_memory=3*GIB)
+
+    def test_scheduler_launches_with_installed_model_when_plan_names_none(self):
+        from chat_model_setup import GIB
+        self.plan['model']=None
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        (self.source/'settings.json').write_text(json.dumps({'models':{
+            'coder3':'ollama:huihui_ai/qwen2.5-coder-abliterate:3b'}}))
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':8*GIB}):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.state()['state'],'running');self.assertEqual(self.state()['runs'],1)
+
+    def test_scheduler_launches_under_tight_tier_with_tight_floor(self):
+        from chat_model_setup import GIB
+        self.plan['model']=None
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        (self.source/'settings.json').write_text(json.dumps({'models':{
+            'coder3':'ollama:huihui_ai/qwen2.5-coder-abliterate:3b'}}))
+        # 3 GiB free is below the general 4 GiB floor but above the tight
+        # 2560 MiB floor: refuses without the tier, launches with it.
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':3*GIB}):
+            self.scheduler.tick(self.now)
+            self.spawn.assert_not_called()
+            self.assertEqual(self.state()['state'],'needs_model_setup')
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}), \
+             patch('improvement_planner.host_profile',return_value={'memory_available_bytes':3*GIB}):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.state()['state'],'running')
+
+    def test_thermal_hold_reads_state_and_respects_limit(self):
+        from idle_autonomy import _thermal_hold
+        hot = dict(celsius=95.0, throttled=None)
+        with patch('improvement_planner.thermal_state', return_value=hot):
+            self.assertIn('95', _thermal_hold(self.source))
+            with patch.dict(os.environ, {'GROVE_THERMAL_MAX_C': '100'}):
+                self.assertIsNone(_thermal_hold(self.source))
+        cool = dict(celsius=50.0, throttled=dict(throttled_now=False, capped_now=False))
+        with patch('improvement_planner.thermal_state', return_value=cool):
+            self.assertIsNone(_thermal_hold(self.source))
+        throttled = dict(celsius=50.0, throttled=dict(throttled_now=True, capped_now=False))
+        with patch('improvement_planner.thermal_state', return_value=throttled):
+            self.assertIn('throttled', _thermal_hold(self.source))
+        with patch('improvement_planner.thermal_state', side_effect=RuntimeError('boom')):
+            self.assertIsNone(_thermal_hold(self.source))
+
+    def test_scheduler_defers_while_hot_without_burning_launches(self):
+        with patch('idle_autonomy._thermal_hold', return_value='Idle work waits while 95.0C at/above the 80C limit; later ticks retry automatically.'):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_not_called()
+        self.assertEqual(self.state()['state'], 'waiting_for_idle')
+        self.assertEqual(self.state()['runs'], 0)
+        self.assertIn('waits while', self.state()['message'])
+        self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.state()['state'], 'running')
+
+    def test_scheduler_offloads_tests_to_enrolled_worker_when_local_runner_missing(self):
+        from autonomy_runtime import RunnerSetupError
+        def runner(plan, source):
+            if (plan.get('cluster') or {}).get('tests'):
+                return 'sha256:' + 'b' * 64
+            raise RunnerSetupError('local runner unavailable')
+        self.runner_check.side_effect = runner
+        inventory = self.source / 'cluster.json'
+        inventory.write_text(json.dumps({'workers': [{'id': 'big', 'url': 'https://big.local:8091',
+            'token_env': 'GROVE_WORKER_TOKEN_BIG', 'test_image_configured': True}]}))
+        with patch.dict(os.environ, {'GROVE_IDLE_TEST_WORKERS': '1'}), \
+             patch('idle_autonomy._worker_tests_ready', return_value=True):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.spawn.call_args.kwargs['env']['GROVE_IDLE_CLUSTER_TESTS'], str(inventory))
+        self.assertEqual(self.state()['state'], 'running')
+        self.assertEqual(self.state()['runs'], 1)
+
+    def test_scheduler_needs_runner_setup_without_offload_opt_in(self):
+        self.runner_check.side_effect = Exception('no local runner')
+        from autonomy_runtime import RunnerSetupError
+        self.runner_check.side_effect = RunnerSetupError('local runner unavailable')
+        inventory = self.source / 'cluster.json'
+        inventory.write_text(json.dumps({'workers': [{'id': 'big', 'url': 'https://big.local:8091',
+            'token_env': 'GROVE_WORKER_TOKEN_BIG', 'test_image_configured': True}]}))
+        with patch.dict(os.environ, {'GROVE_IDLE_TEST_WORKERS': '0'}), \
+             patch('idle_autonomy._worker_tests_ready', return_value=True):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_not_called()
+        self.assertEqual(self.state()['state'], 'needs_runner_setup')
+
+    def test_completed_run_posts_inbox_item_once(self):
+        self.scheduler.tick(self.now)
+        self.assertEqual(self.state()['state'], 'running')
+        self.child.poll.return_value = 0
+        self.scheduler.tick(self.now + 60)
+        import inbox
+        items = inbox.load(self.root)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['kind'], 'idle_run')
+        self.assertEqual(items[0]['title'], 'Idle run completed')
+        self.assertFalse(items[0]['read'])
+        self.scheduler.tick(self.now + 120)
+        self.assertEqual(len(inbox.load(self.root)), 1, 're-observing the finished child must not duplicate the item')
+
+    def test_failed_run_posts_inbox_item(self):
+        self.scheduler.tick(self.now)
+        self.child.poll.return_value = 3
+        self.scheduler.tick(self.now + 60)
+        import inbox
+        items = inbox.load(self.root)
+        self.assertEqual(items[0]['title'], 'Idle run failed')
+        self.assertIn('exited unsuccessfully', items[0]['detail'])
+
+    def test_runner_setup_posts_one_attention_item_per_day(self):
+        from autonomy_runtime import RunnerSetupError
+        self.runner_check.side_effect = RunnerSetupError('no docker runner')
+        self.scheduler.tick(self.now)
+        import inbox
+        items = inbox.load(self.root)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['kind'], 'attention')
+        self.assertEqual(items[0]['title'], 'Idle work needs a test runner')
+        self.scheduler.tick(self.now + 30)
+        self.assertEqual(len(inbox.load(self.root)), 1, 'same-day repeats refresh the same item')
+
     def test_missing_runner_is_visible_cached_and_does_not_consume_budget(self):
         from autonomy_runtime import RunnerSetupError
         self.runner_check.side_effect=RunnerSetupError('Configured local test image is unavailable')

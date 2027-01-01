@@ -125,3 +125,34 @@ class Planner(unittest.TestCase):
         profile=host_profile(self.source)
         self.assertGreaterEqual(profile['cpus'],1)
         self.assertGreater(profile['disk_free_bytes'],0)
+
+
+class ThermalState(unittest.TestCase):
+    def setUp(self):
+        import improvement_planner
+        improvement_planner._thermal_cache.clear()
+        self.addCleanup(improvement_planner._thermal_cache.clear)
+
+    def test_thermal_state_reads_temperature_and_flags_once_per_window(self):
+        import improvement_planner
+        calls = []
+
+        def fake_celsius():
+            calls.append(1)
+            return 55.5
+
+        flags = dict(raw=0x50005, undervolt_now=True, capped_now=False, throttled_now=True)
+        with patch.object(improvement_planner, '_cpu_celsius', fake_celsius), \
+             patch.object(improvement_planner, '_throttle_flags', return_value=flags):
+            state = improvement_planner.thermal_state()
+            again = improvement_planner.thermal_state()
+        self.assertEqual(state, dict(celsius=55.5, throttled=flags))
+        self.assertIs(again, state)
+        self.assertEqual(len(calls), 1, 'second read within the cache window must not re-probe')
+
+    def test_host_profile_includes_thermal(self):
+        import improvement_planner
+        with patch.object(improvement_planner, '_cpu_celsius', return_value=61.0), \
+             patch.object(improvement_planner, '_throttle_flags', return_value=None):
+            profile = improvement_planner.host_profile('.')
+        self.assertEqual(profile['thermal'], dict(celsius=61.0, throttled=None))

@@ -31,3 +31,24 @@ import json
 html = html.replace(b'</head>', ('<script id="assetVersions" type="application/json">' +
                                 json.dumps(asset_versions) + '</script></head>').encode())
 dashboard_page = StaticPage(ROOT / 'dashboard.html', data=html)
+
+# Restart detection: snapshot mtimes let /status tell the owner when the
+# files on disk no longer match what this process is serving (the pages
+# above are startup snapshots, so updates need a dashboard restart).
+snapshot_mtimes = {}
+for _page in [dashboard_page, *dashboard_assets.values()]:
+    try:
+        snapshot_mtimes[str(_page.path)] = _page.path.stat().st_mtime
+    except OSError:
+        pass
+
+
+def restart_needed():
+    """True when a served page/asset file changed on disk after startup."""
+    for path, mtime in snapshot_mtimes.items():
+        try:
+            if Path(path).stat().st_mtime != mtime:
+                return True
+        except OSError:
+            return True
+    return False

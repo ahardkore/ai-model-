@@ -370,7 +370,7 @@ class ApplicationProjects:
         from experiment_evidence import review,test_summary
         if model not in bot.cfg.get('models',{}):raise ValueError('Choose a configured coding review model')
         location=bot.cfg['models'][model]
-        if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:')) or location.endswith('.gguf')):
+        if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:','lamq:')) or location.endswith('.gguf')):
             raise ValueError('Review requires a configured coding-capable chat model')
         project=self._project(identifier)
         with self._lock(project/'operation.lock'):

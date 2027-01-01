@@ -1,0 +1,170 @@
+"""Install-time tok/s benchmarks, keyed by (model, host fingerprint).
+
+Right after a model is installed/registered, Grove times a tiny fixed
+generation against the local runtime and stores tokens/sec under
+``grove-data/model-benchmarks.json``. Numbers are only meaningful for
+the host that produced them, so lookups require an exact host-key
+match (machine + CPU count + memory bucket). Benchmarking is advisory
+and fail-silent: ``GROVE_MODEL_BENCHMARK=off`` disables it, and any
+runtime error simply records nothing. Local GGUF files and cluster
+locations are not benchmarked — there is no running server to time on
+this host (a worker's speed belongs to the worker).
+"""
+import json
+import os
+import platform
+import tempfile
+import time
+from datetime import datetime, timezone
+from http.client import HTTPConnection
+from pathlib import Path
+
+PROMPT = 'Write a haiku about a small single-board computer.'
+TOKENS = 32
+_MAX_FILE = 256 * 1024
+_MAX_RESPONSE = 1024 * 1024
+
+
+def host_key():
+    """Coarse host fingerprint: 'aarch64-4cpu-8g' style."""
+    machine = (platform.machine() or 'unknown').lower() or 'unknown'
+    cpus = os.cpu_count() or 0
+    mem_gib = 0
+    try:
+        for line in Path('/proc/meminfo').read_text().splitlines():
+            if line.startswith('MemTotal:'):
+                mem_gib = round(int(line.split()[1]) / 1048576)
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    return '%s-%dcpu-%dg' % (machine.replace('_', ''), cpus, mem_gib)
+
+
+def _path(root):
+    return Path(root) / 'grove-data' / 'model-benchmarks.json'
+
+
+def load(root):
+    """All recorded benchmarks {model: {host: entry}}; {} on any problem."""
+    try:
+        path = _path(root)
+        if path.stat().st_size > _MAX_FILE:
+            return {}
+        data = json.loads(path.read_text(encoding='utf8'))
+    except (OSError, ValueError, TypeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def lookup(root, model, host=None):
+    """Entry for this host only; numbers from other hosts are meaningless."""
+    entries = load(root).get(model)
+    if not isinstance(entries, dict):
+        return None
+    entry = entries.get(host or host_key())
+    return entry if isinstance(entry, dict) else None
+
+
+def count(root, host=None):
+    """How many (model, host) entries exist for this host."""
+    wanted = host or host_key()
+    return sum(1 for entries in load(root).values()
+               if isinstance(entries, dict) and wanted in entries)
+
+
+def _save(root, data):
+    path = _path(root)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.benchmarks-')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf8') as output:
+            json.dump(data, output)
+        os.replace(tmp, path)
+        path.chmod(0o600)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _ollama(tag):
+    conn = HTTPConnection('127.0.0.1', 11434, timeout=300)
+    started = time.monotonic()
+    try:
+        conn.request('POST', '/api/generate', json.dumps({
+            'model': tag, 'prompt': PROMPT, 'stream': False,
+            'options': {'num_predict': TOKENS, 'temperature': 0}}),
+            {'Content-Type': 'application/json'})
+        response = conn.getresponse()
+        raw = response.read(_MAX_RESPONSE + 1)
+        if response.status != 200 or len(raw) > _MAX_RESPONSE:
+            raise ValueError('benchmark request failed (HTTP %s)' % response.status)
+        data = json.loads(raw)
+    finally:
+        conn.close()
+    wall = time.monotonic() - started
+    tokens = data.get('eval_count')
+    nanos = data.get('eval_duration')
+    if type(tokens) is int and tokens > 0 and type(nanos) is int and nanos > 0:
+        return tokens, nanos / 1e9, 'ollama'
+    if type(tokens) is int and tokens > 0:
+        return tokens, wall, 'ollama'
+    raise ValueError('benchmark response carried no generation count')
+
+
+def _lamq(remainder):
+    import lamq88
+    base, model = lamq88.parse_location(remainder)
+    if not model:
+        raise ValueError('no LAMQ model named for benchmarking')
+    conn = lamq88._connect(base, timeout=60)
+    started = time.monotonic()
+    try:
+        conn.request('POST', '/v1/chat/completions', json.dumps({
+            'model': model, 'messages': [{'role': 'user', 'content': PROMPT}],
+            'max_tokens': TOKENS, 'temperature': 0, 'stream': False}),
+            lamq88._headers())
+        response = conn.getresponse()
+        raw = response.read(_MAX_RESPONSE + 1)
+        if response.status != 200 or len(raw) > _MAX_RESPONSE:
+            raise ValueError('benchmark request failed (HTTP %s)' % response.status)
+        data = json.loads(raw)
+    finally:
+        conn.close()
+    tokens = (data.get('usage') or {}).get('completion_tokens')
+    if type(tokens) is int and tokens > 0:
+        return tokens, time.monotonic() - started, 'lamq'
+    raise ValueError('benchmark response carried no usage count')
+
+
+def benchmark(location):
+    """Time one tiny generation for an ollama:/lamq: location."""
+    if not isinstance(location, str):
+        raise ValueError('unsupported model location')
+    if location.startswith('ollama:'):
+        tokens, seconds, source = _ollama(location[len('ollama:'):])
+    elif location.startswith('lamq:'):
+        tokens, seconds, source = _lamq(location[len('lamq:'):])
+    else:
+        raise ValueError('only local Ollama/LAMQ runtimes can be benchmarked here')
+    return dict(tokens=tokens, seconds=round(seconds, 3),
+                tok_s=round(tokens / seconds, 2) if seconds > 0 else 0.0,
+                source=source, host=host_key(),
+                at=datetime.now(timezone.utc).isoformat(timespec='seconds'))
+
+
+def record(root, model, location):
+    """Benchmark and persist; return the entry or None. Never raises."""
+    if os.environ.get('GROVE_MODEL_BENCHMARK') == 'off':
+        return None
+    try:
+        entry = benchmark(location)
+        data = load(root)
+        entries = data.get(model)
+        if not isinstance(entries, dict):
+            entries = {}
+        entries[entry['host']] = entry
+        data[model] = entries
+        _save(root, data)
+        return entry
+    except Exception:
+        return None

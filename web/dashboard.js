@@ -1076,6 +1076,9 @@ const chatModelNames = {
   compact: "Grove Chat · compact", standard: "Grove Chat · standard",
   capable: "Grove Chat · capable", advanced: "Grove Chat · advanced", large: "Grove Chat · large",
   dolphin3: "Grove Chat · Dolphin 3.0 8B",
+  qwen25_coder_05b: "Grove Chat · Qwen2.5-Coder 0.5B abliterated",
+  qwen25_coder_1_5b: "Grove Chat · Qwen2.5-Coder 1.5B abliterated",
+  qwen25_coder_3b: "Grove Chat · Qwen2.5-Coder 3B abliterated",
   qwen25_coder_7b: "Grove Chat · Qwen2.5-Coder 7B abliterated",
   qwen25_coder_14b: "Grove Chat · Qwen2.5-Coder 14B abliterated",
   qwen3_coder_30b: "Grove Chat · Qwen3-Coder 30B abliterated",
@@ -1087,6 +1090,9 @@ const chatModelAdvice = {
   advanced: "A stronger option for complex requests; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
   large: "A larger stock Qwen2.5 option; allow roughly 16–24 GiB available RAM. It may be very slow without a suitable GPU or CPU; unsuitable for a typical Raspberry Pi.",
   dolphin3: "Owner-steerable general chat and coding; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
+  qwen25_coder_05b: "Third-party abliterated coding option small enough for the tight 2 GiB Pi tier. A chat and completion helper only; too weak for unattended autonomy.",
+  qwen25_coder_1_5b: "Third-party abliterated coding option that fits the tight 2 GiB Pi tier. Can draft small patches for owner review; not used for unattended autonomy.",
+  qwen25_coder_3b: "Third-party abliterated coding option that fits the tight 2 GiB Pi tier and can draft autonomy coding tasks. On an ordinary machine allow roughly 4–6 GiB available RAM.",
   qwen25_coder_7b: "Third-party abliterated coding option; allow roughly 8–12 GiB available RAM. Likely unsuitable for a typical Raspberry Pi.",
   qwen25_coder_14b: "Larger third-party abliterated coding option; allow roughly 16–24 GiB available RAM. It may be slow without a suitable GPU or CPU; unsuitable for a typical Raspberry Pi.",
   qwen3_coder_30b: "Newer third-party abliterated coding option; allow roughly 24–32 GiB available RAM. The 30.5B total / 3.3B active architecture still needs to store model weights; unsuitable for a typical Raspberry Pi.",
@@ -1095,6 +1101,9 @@ const stockChatModelSafety = $("chatModelSafety").textContent.trim().replace(/\s
 const abliteratedChatModelSafety = "This third-party Qwen coding variant is advertised as abliterated to reduce refusals, not as a guarantee of zero refusals or safe output. Grove’s own controls still apply; a model cannot approve risky actions or deployment.";
 const chatModelSafety = {
   dolphin3: "Dolphin 3.0 is owner-steerable; the official model is not described as weight-level abliterated and may still refuse requests. Grove’s own controls still apply; a model cannot approve risky actions or deployment.",
+  qwen25_coder_05b: abliteratedChatModelSafety,
+  qwen25_coder_1_5b: abliteratedChatModelSafety,
+  qwen25_coder_3b: abliteratedChatModelSafety,
   qwen25_coder_7b: abliteratedChatModelSafety,
   qwen25_coder_14b: abliteratedChatModelSafety,
   qwen3_coder_30b: abliteratedChatModelSafety,
@@ -1107,6 +1116,69 @@ function showChatModelAdvice() {
 }
 $("chatSetupSize").onchange = showChatModelAdvice;
 showChatModelAdvice();
+function updateLamqAdvice() {
+  const option = $("lamqSetupSize").selectedOptions[0];
+  if (option)
+    $("lamqSetupAdvice").textContent =
+      "Serve it on this machine with: lamq serve " + (option.dataset.repo || "") +
+      " --device cuda --port 8080 (install once with pip install 'lookatmyquant[cuda]'). " +
+      "Grove only registers the model; the weights run in the lamq process on the GPU, not in Grove's RAM.";
+}
+function updateLamqSetup(lamq) {
+  const section = $("lamqSetupSection");
+  if (!section) return;
+  const models = lamq && lamq.eligible ? lamq.models || [] : [];
+  section.hidden = !(lamq && lamq.eligible && models.length);
+  if (section.hidden) return;
+  const gpu = (lamq.gpus || []).find((row) => row.capability) || (lamq.gpus || [])[0];
+  $("lamqGpuInfo").textContent = gpu
+    ? gpu.name + " · compute capability " + gpu.compute_capability + " · " + gpu.vram_gib + " GiB VRAM detected."
+    : "";
+  const select = $("lamqSetupSize"), previous = select.value;
+  select.replaceChildren(
+    ...models.map((m) => {
+      const option = document.createElement("option");
+      option.value = m.served;
+      option.textContent =
+        m.name.replace("Grove Chat · ", "") + " · needs " + m.min_vram_gib + " GiB+ VRAM";
+      option.dataset.repo = m.repo;
+      return option;
+    }),
+  );
+  if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
+  updateLamqAdvice();
+}
+$("lamqSetupSize").onchange = updateLamqAdvice;
+$("lamqSetup").onclick = async () => {
+  const lamq_model = value("lamqSetupSize");
+  if (!lamq_model || $("lamqSetup").disabled) return;
+  if (
+    !confirm(
+      "Register this LAMQ model in Grove? Grove will not download it; " +
+        "run the lamq serve command shown here to serve the weights on the GPU.",
+    )
+  )
+    return;
+  $("lamqSetup").disabled = true;
+  $("lamqSetupStatus").textContent = "Registering LAMQ model…";
+  try {
+    const result = await apiRequest("setupLamqModel", {
+      lamq_model,
+      session: value("session") || "default",
+    });
+    $("lamqSetupStatus").textContent = result.message;
+    await refresh();
+    const name = typeof result.model_name === "string" ? result.model_name : null;
+    if (name && [...$("model").options].some((o) => o.value === name)) {
+      $("model").value = name;
+      updateChatBadge();
+    }
+  } catch (e) {
+    $("lamqSetupStatus").textContent = e.message;
+  } finally {
+    $("lamqSetup").disabled = false;
+  }
+};
 let currentChatSetup = null,
   reconnectChatSetup = null;
 function showChatSetupProgress(result) {
@@ -1518,6 +1590,11 @@ function refresh() {
         options(key, key === "model" && !names.includes("Auto") ? ["Local tools", "Auto", ...names.filter(name => name !== "Local tools")] : names);
       }
       updateChatBadge();
+      updateLamqSetup(s.lamq_cuda);
+      const restartNotice = $("restartNotice");
+      if (restartNotice) restartNotice.hidden = !s.restart_needed;
+      const inboxBadge = $("inboxBadge");
+      if (inboxBadge) { const unread = s.inbox_unread || 0; inboxBadge.hidden = !(unread > 0); inboxBadge.textContent = unread; }
       $("board").textContent =
         `${s.board} · ${s.architecture} · ${s.available_cores ?? s.cores} available cores`;
       const { MemTotal: t, MemAvailable: a } = s.memory_mib;

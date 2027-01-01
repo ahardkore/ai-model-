@@ -161,7 +161,7 @@ class ResearchLibrary:
         note=self.get(identifier)
         if model not in bot.cfg.get('models',{}):raise ValueError('Choose a configured research model')
         location=bot.cfg['models'][model]
-        if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:')) or location.endswith('.gguf')):raise ValueError('Research assessment needs a configured chat model')
+        if not isinstance(location,str) or not (location.startswith(('ollama:','cluster:','lamq:')) or location.endswith('.gguf')):raise ValueError('Research assessment needs a configured chat model')
         sources=[]
         for index,row in enumerate(note['sources']):
             text,offset=assessment_excerpt(note['question'],row['text'])

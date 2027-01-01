@@ -28,6 +28,12 @@ def local(root, models=(), certificate=None, backend='ollama'):
     if backend=='native':
         # .grove files are checked when the worker starts; no Ollama is involved.
         installed=list(models)
+    elif backend=='lamq' and models:
+        try:
+            from lamq88 import models as lamq_models
+            installed=lamq_models()
+        except Exception:
+            installed=None
     elif models:
         import http.client
         import json
@@ -41,12 +47,15 @@ def local(root, models=(), certificate=None, backend='ollama'):
         except (OSError,ValueError,http.client.HTTPException,TypeError,AttributeError):
             pass
         finally:connection.close()
+    # LAMQ reports a basename (Gemma-4-...-7.0GB) unless lamq serve was given
+    # --model-id, so a full Hugging Face id and its basename both count.
+    installed_basenames={row.rsplit('/',1)[-1] for row in installed} if installed else set()
     return dict(architecture=platform.machine(), python=platform.python_version(),
                 disk_free_bytes=host['disk_free_bytes'], test_image=image if ready else None,
                 test_image_id=image_id, image_ready=bool(image_id), enabled_models=list(models), installed_models=installed,
-                models_ready=installed is not None and all(model in installed or model+':latest' in installed for model in models),
+                models_ready=installed is not None and all(model in installed or model+':latest' in installed or model.rsplit('/',1)[-1] in installed_basenames for model in models),
                 certificate_expires=expiry, certificate_seconds_remaining=expiry-time.time() if expiry else None,
-                dependencies=['python-stdlib']+(['native-decoder'] if backend=='native' else [])+(['docker-test-image'] if image_id else []),
+                dependencies=['python-stdlib']+(['native-decoder'] if backend=='native' else [])+(['lamq-serve'] if backend=='lamq' else [])+(['docker-test-image'] if image_id else []),
                 credentials='authenticated transport checked by coordinator',
                 models_note='Read-only local runtime inventory; null means availability could not be checked. No downloads.')
 

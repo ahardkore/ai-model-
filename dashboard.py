@@ -195,6 +195,10 @@ def status():
         data['restart_needed'] = restart_needed()
     except Exception:
         data['restart_needed'] = False
+    try:
+        data['low_power'] = low_power.profile()
+    except Exception:
+        data['low_power'] = None
     data['system_tuning'] = system_tuning.status_summary()
     data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)

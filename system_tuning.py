@@ -78,12 +78,19 @@ def recommended_context(total_mib, hailo_llm_capable=False):
         value = 4096
     else:
         value = 8192
-    # The pi5-4gb tight tier runs with ~2 GiB free: cap at 2048 so the KV
-    # cache stays a few hundred MiB at most and leaves the rest for
-    # weights. The Hailo raise still wins — its KV is not host-resident
-    # weights, and the hat path already opted into a bigger context.
+    # The pi5-4gb tight tier: cap at 2048 on a loaded Desktop image
+    # (~2 GiB free), but allow 4096 when at least 2.6 GiB is actually
+    # free (Pi OS Lite) — the q8_0 KV cache costs a few hundred MiB
+    # and the bigger window is worth more than the headroom it eats.
+    # The Hailo raise still wins — its KV is not host-resident weights,
+    # and the hat path already opted into a bigger context.
     if low_power.tight() and not hailo_llm_capable:
-        value = min(value, 2048)
+        try:
+            available = low_power.host_memory_mib().get('MemAvailable')
+        except Exception:
+            available = None
+        cap = 4096 if type(available) is int and available >= 2600 else 2048
+        value = min(value, cap)
     if hailo_llm_capable:
         value = max(value, 16384)
     return value

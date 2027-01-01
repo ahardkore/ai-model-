@@ -476,18 +476,22 @@ class TightTier(unittest.TestCase):
                 self.assertTrue(low_power.profile()['tight'])
 
     def test_configure_applies_tight_defaults_over_laptop_defaults(self):
+        os.environ.pop('GROVE_GGUF_MEMORY_MIB', None)
         low_power.configure()
-        self.assertEqual(os.environ['GROVE_GGUF_MEMORY_MIB'], '1024')
+        self.assertNotIn('GROVE_GGUF_MEMORY_MIB', os.environ,
+                         'the GGUF cap is dynamic (tight_gguf_cap_mib), not a static env default')
         self.assertEqual(os.environ['GROVE_DISABLE_BROWSER'], '1')
         self.assertNotIn('GROVE_IDLE_AUTONOMY', os.environ,
                          'autonomy stays on under tight; per-model RAM '
                          'admission (tight floors) gates what may run')
         self.assertTrue(low_power.autonomy_allowed())
-        self.assertEqual(os.environ['GROVE_MODEL_IDLE_SECONDS'], '120',
-                         'tight idle release wins over the laptop 300')
+        self.assertEqual(os.environ['GROVE_MODEL_IDLE_SECONDS'], '600',
+                         'tight idle release (10 min) wins over the laptop 300')
         self.assertEqual(os.environ['GROVE_HTTP_SLOTS'], '4')
         self.assertEqual(os.environ['GROVE_INFERENCE_THREADS'], '1')
-        self.assertEqual(os.environ['GROVE_OLLAMA_KEEP_ALIVE'], '0')
+        self.assertEqual(os.environ['GROVE_OLLAMA_KEEP_ALIVE'], '5m')
+        self.assertEqual(os.environ['GROVE_IDLE_TEST_WORKERS'], '1',
+                         'tight tier defaults idle test offload on (no-op without an enrolled worker)')
         self.assertEqual(os.environ['GROVE_GGUF_CACHE_TYPE'], 'q8_0')
 
     def test_operator_values_win_over_tight_defaults(self):
@@ -509,9 +513,12 @@ class TightTier(unittest.TestCase):
         self.assertEqual(os.environ['GROVE_MODEL_IDLE_SECONDS'], '300')
 
     def test_resolved_reports_tight_values_without_mutating(self):
-        effective = low_power.resolved()
+        with patch.object(low_power, 'host_memory_mib',
+                          return_value={'MemTotal': 4096, 'MemAvailable': 1200}):
+            effective = low_power.resolved()
         self.assertEqual(effective['GROVE_GGUF_MEMORY_MIB'], '1024')
-        self.assertEqual(effective['GROVE_MODEL_IDLE_SECONDS'], '120')
+        self.assertEqual(effective['GROVE_MODEL_IDLE_SECONDS'], '600')
+        self.assertEqual(effective['GROVE_IDLE_TEST_WORKERS'], '1')
         self.assertNotIn('GROVE_GGUF_MEMORY_MIB', os.environ)
 
     def test_gguf_memory_error_only_under_tight_and_only_when_oversized(self):
@@ -538,7 +545,13 @@ class TightTier(unittest.TestCase):
         import gguf_worker
         with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
             os.environ.pop('GROVE_GGUF_MEMORY_MIB', None)
-            self.assertEqual(gguf_worker.default_memory_mib(), 1024)
+            with patch.object(low_power, 'host_memory_mib',
+                              return_value={'MemAvailable': 1200}):
+                self.assertEqual(gguf_worker.default_memory_mib(), 1024)
+            with patch.object(low_power, 'host_memory_mib',
+                              return_value={'MemAvailable': 3000}):
+                self.assertEqual(gguf_worker.default_memory_mib(), 2048,
+                                 'Lite-class free RAM earns the full cap')
         with patch.dict(os.environ, {'GROVE_PROFILE': 'laptop'}):
             os.environ.pop('GROVE_GGUF_MEMORY_MIB', None)
             self.assertEqual(gguf_worker.default_memory_mib(), 2048)
@@ -606,3 +619,49 @@ class TightTier(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AutoTight(unittest.TestCase):
+    """Small ARM hosts engage pi5-4gb without an env var."""
+
+    def _auto(self, machine, memory):
+        with patch.dict(os.environ, {}, clear=True), \
+             patch.object(low_power.platform, 'machine', return_value=machine), \
+             patch.object(low_power, 'host_memory_mib', return_value=memory):
+            return low_power.tight(), low_power.enabled(), low_power.profile()['name']
+
+    def test_small_arm_host_auto_engages_tight(self):
+        tight, enabled, name = self._auto('aarch64', {'MemTotal': 4096, 'MemAvailable': 3000})
+        self.assertTrue(tight)
+        self.assertTrue(enabled)
+        self.assertEqual(name, 'pi5-4gb')
+
+    def test_bigger_arm_host_stays_default(self):
+        tight, enabled, _name = self._auto('aarch64', {'MemTotal': 16384})
+        self.assertFalse(tight)
+        self.assertFalse(enabled)
+
+    def test_small_x86_host_is_not_auto_tight(self):
+        tight, _enabled, _name = self._auto('x86_64', {'MemTotal': 4096})
+        self.assertFalse(tight)
+
+    def test_explicit_default_opts_out_on_pi(self):
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'default'}), \
+             patch.object(low_power.platform, 'machine', return_value='aarch64'), \
+             patch.object(low_power, 'host_memory_mib', return_value={'MemTotal': 4096}):
+            self.assertFalse(low_power.tight())
+            self.assertFalse(low_power.enabled())
+
+    def test_explicit_laptop_is_not_tightened(self):
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'laptop'}), \
+             patch.object(low_power.platform, 'machine', return_value='aarch64'), \
+             patch.object(low_power, 'host_memory_mib', return_value={'MemTotal': 4096}):
+            self.assertFalse(low_power.tight())
+            self.assertTrue(low_power.enabled())
+
+    def test_gguf_cap_scales_with_free_ram(self):
+        self.assertEqual(low_power.tight_gguf_cap_mib(3000), 2048)
+        self.assertEqual(low_power.tight_gguf_cap_mib(2000), 1536)
+        self.assertEqual(low_power.tight_gguf_cap_mib(1000), 1024)
+        with patch.object(low_power, 'host_memory_mib', return_value={}):
+            self.assertEqual(low_power.tight_gguf_cap_mib(), 1024)

@@ -28,6 +28,9 @@ behaviour exactly.
   file larger than three quarters of currently free RAM (see
   ``gguf_memory_error``). Every default still yields to an operator-set
   environment value.
+  The tier also engages automatically on small ARM hosts (no explicit
+  GROVE_PROFILE, at most 4.5 GiB RAM): a Pi 5 should not need an env var
+  to be survivable. ``GROVE_PROFILE=default`` opts out.
 - ``configure``: idempotently sets conservative environment defaults.
   Operator values already in the environment always win.
 - ``autonomy_allowed``: whether idle background jobs may start. Autonomy
@@ -40,6 +43,7 @@ behaviour exactly.
 Stdlib only, and no import of ``cpu_policy`` (which imports this module).
 """
 import os
+import platform
 import sys
 
 PROFILE_ENV = 'GROVE_PROFILE'
@@ -72,29 +76,38 @@ ENV_DEFAULTS = {
 # these *before* ENV_DEFAULTS so they win where the two overlap; operator
 # values already in the environment win over both.
 TIGHT_ENV_DEFAULTS = {
-    # A GGUF worker address-space cap that fits a host with ~2 GiB free:
-    # the 2048 MiB general default would consume essentially all of it
-    # before the dashboard's own memory is counted.
+    # GGUF worker address-space cap (floor). The effective tight cap is
+    # dynamic — see tight_gguf_cap_mib(): 2048 MiB when at least 2.6 GiB
+    # is free (Pi OS Lite), 1536 at 1.7 GiB, else this 1024 floor.
+    # configure() deliberately does not set this key in the environment;
+    # it is resolved at load time from currently free RAM.
     'GROVE_GGUF_MEMORY_MIB': '1024',
     # Headless Chromium (plus Playwright's driver) needs several hundred
     # MiB before it renders anything; on this tier it is off by default
     # and browser_access.automate() refuses with an explanation. Text
     # fetching still works. Set GROVE_DISABLE_BROWSER=0 to re-enable.
     'GROVE_DISABLE_BROWSER': '1',
-    # Give a resident model's memory back after two idle minutes.
-    'GROVE_MODEL_IDLE_SECONDS': '120',
+    # Give a resident model's memory back after ten idle minutes. Two
+    # minutes made every return to chat pay a cold reload from Pi-speed
+    # storage; ten minutes still frees the RAM between sessions.
+    'GROVE_MODEL_IDLE_SECONDS': '600',
     # Fewer concurrent request handlers leave headroom for the one
     # inference thread and the page cache.
     'GROVE_HTTP_SLOTS': '4',
-    # Unload the Ollama model after every request instead of letting it
-    # squat on ~1 GiB between conversations. The next message pays one
-    # reload (seconds for a compact model, from page cache); on this
-    # board that trade beats holding the RAM indefinitely.
-    'GROVE_OLLAMA_KEEP_ALIVE': '0',
+    # Keep the Ollama model resident for five minutes after a request.
+    # Unloading after every request (the old tight default) made each
+    # message wait for a full reload; five minutes covers a normal
+    # conversation gap and still releases the RAM afterwards.
+    'GROVE_OLLAMA_KEEP_ALIVE': '5m',
     # Quantized KV cache for GGUF (gguf_worker) — halves KV RAM versus
     # fp16 at the same context. The managed Ollama runtime reads the
     # sibling OLLAMA_KV_CACHE_TYPE name in grove_ollama.ensure().
     'GROVE_GGUF_CACHE_TYPE': 'q8_0',
+    # Idle test execution may offload to an enrolled worker (see
+    # idle_autonomy._offload_inventory). Default-on only on this tier:
+    # a Pi rarely has the Docker runner, and with no enrolled worker
+    # inventory the offload is a no-op. GROVE_IDLE_TEST_WORKERS=0 opts out.
+    'GROVE_IDLE_TEST_WORKERS': '1',
 }
 
 # 4 logical CPUs (a 2-core/4-thread laptop), or under 8 GiB, is where the
@@ -107,9 +120,29 @@ def _value():
     return os.environ.get(PROFILE_ENV, '').strip().lower()
 
 
+def _auto_tight():
+    """Small ARM host, no explicit profile selected: engage pi5-4gb.
+
+    An explicit GROVE_PROFILE (including 'default') always wins. This
+    is what makes a stock Pi 5 survivable out of the box: the tight
+    tier's admission floors, quantized KV cache and offload defaults
+    are sized for the board, instead of the operator having to
+    discover an env var while the desktop swaps.
+    """
+    if _value():
+        return False
+    try:
+        if not platform.machine().lower().startswith(('aarch64', 'arm')):
+            return False
+        total = host_memory_mib().get('MemTotal')
+    except Exception:
+        return False
+    return type(total) is int and 0 < total <= 4608
+
+
 def tight():
-    """True when the strict pi5-4gb tier is active."""
-    return _value() in TIGHT_ALIASES
+    """True when the strict pi5-4gb tier is active (explicit or auto)."""
+    return _value() in TIGHT_ALIASES or _auto_tight()
 
 
 def enabled():
@@ -127,6 +160,8 @@ def configure():
         # Tight defaults first so the overlapping keys (idle seconds)
         # keep the stricter value; setdefault still lets the operator win.
         for key, value in TIGHT_ENV_DEFAULTS.items():
+            if key == 'GROVE_GGUF_MEMORY_MIB':
+                continue  # dynamic cap (tight_gguf_cap_mib), not an env default
             os.environ.setdefault(key, value)
     if enabled():
         for key, value in ENV_DEFAULTS.items():
@@ -165,6 +200,8 @@ def resolved():
         # Tight-only keys resolve to None while inactive; the one shared
         # key (idle seconds) keeps its laptop-tier value instead.
         values[key] = os.environ.get(key) or (value if is_tight else values.get(key))
+    if is_tight and not os.environ.get('GROVE_GGUF_MEMORY_MIB'):
+        values['GROVE_GGUF_MEMORY_MIB'] = str(tight_gguf_cap_mib())
     return values
 
 
@@ -214,6 +251,27 @@ def suggestion():
     return ('Grove: the low-power profile often feels faster on a computer this '
             'size. Enable it with "' + command + '" (see docs/LOW_POWER.md), or '
             'run "python grove_doctor.py" for a full report.')
+
+
+def tight_gguf_cap_mib(available_mib=None):
+    """Dynamic tight-tier GGUF address-space cap, sized by free RAM.
+
+    Pi OS Lite leaves roughly 3 GiB free, where the full 2048 MiB cap
+    lets the 3B coder run natively alongside the dashboard; a loaded
+    Desktop image near 1.7 GiB free keeps 1536, and anything lower
+    keeps the original 1024 floor. Unknown measurements fall back to
+    the floor — never guess upward on a small board.
+    """
+    if type(available_mib) is not int:
+        try:
+            available_mib = host_memory_mib().get('MemAvailable')
+        except Exception:
+            available_mib = None
+    if type(available_mib) is int and available_mib >= 2600:
+        return 2048
+    if type(available_mib) is int and available_mib >= 1700:
+        return 1536
+    return 1024
 
 
 def gguf_memory_error(path):

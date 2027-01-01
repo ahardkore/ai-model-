@@ -174,6 +174,21 @@ class DashboardEndpoint(unittest.TestCase):
         self.assertEqual(code, 400)
         self.assertIn('Unknown worker setup option', json.loads(body)['error'])
 
+    def test_missing_payload_file_is_reported_not_dropped(self):
+        # A Grove folder missing a worker payload file must answer with a
+        # diagnosable JSON error, not drop the connection mid-request
+        # (which browsers surface only as a connection failure).
+        import cluster_setup
+        original = cluster_setup.WORKER_FILES
+        cluster_setup.WORKER_FILES = original + ('no-such-worker-file.py',)
+        self.addCleanup(setattr, cluster_setup, 'WORKER_FILES', original)
+        code, _, body = self.get('/cluster/worker.zip')
+        self.assertEqual(code, 500)
+        self.assertIn('no-such-worker-file.py', json.loads(body)['error'])
+        code, _, body = self.get('/cluster/worker-setup.sh?id=pi-one&host=pi-one.local')
+        self.assertEqual(code, 500)
+        self.assertIn('no-such-worker-file.py', json.loads(body)['error'])
+
     def test_preview_blocks_setup_file(self):
         self.dashboard.args = SimpleNamespace(preview=True)
         self.dashboard.preview_token = 'preview-test-token'

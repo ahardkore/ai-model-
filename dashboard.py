@@ -429,6 +429,13 @@ class Handler(BaseHTTPRequestHandler):
                 worker_id = identifier(options.get('id',''))
             except ValueError as error:
                 return self.reply(dict(error=str(error)),400)
+            except OSError as error:
+                # A missing payload file used to kill the handler thread and
+                # drop the connection, which browsers report only as a
+                # connection failure. Say what is actually missing instead.
+                detail = str(getattr(error, 'filename', '') or error)[:120]
+                return self.reply(dict(error='Worker setup file could not be built (' + detail
+                    + '). The Grove folder is incomplete; update or reinstall Grove, then restart the dashboard.'),500)
             self.send_response(200)
             self.send_header('Content-Type','application/x-shellscript')
             self.send_header('Content-Disposition','attachment; filename="grove-worker-'+worker_id+'.sh"')
@@ -442,12 +449,19 @@ class Handler(BaseHTTPRequestHandler):
             from io import BytesIO
             import zipfile
             from cluster_setup import WORKER_FILES, HERE
-            stream=BytesIO()
-            with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
-                for name in WORKER_FILES:
-                    archive.write(HERE/name,name)
-                archive.writestr('START-HERE.txt','Unpack into a permanent folder on your chosen Pi. Run: python3 cluster_setup.py\nThe guided setup needs Python 3.10+, OpenSSL, and a systemd user manager. Docker/test images and Ollama/models must already be provisioned for those capabilities. No automatic downloads.\n')
-            raw=stream.getvalue()
+            try:
+                stream=BytesIO()
+                with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
+                    for name in WORKER_FILES:
+                        archive.write(HERE/name,name)
+                    archive.writestr('START-HERE.txt','Unpack into a permanent folder on your chosen Pi. Run: python3 cluster_setup.py\nThe guided setup needs Python 3.10+, OpenSSL, and a systemd user manager. Docker/test images and Ollama/models must already be provisioned for those capabilities. No automatic downloads.\n')
+                raw=stream.getvalue()
+            except OSError as error:
+                # Same dropped-connection failure as the guided setup route:
+                # report the missing file instead of dying mid-request.
+                detail = str(getattr(error, 'filename', '') or error)[:120]
+                return self.reply(dict(error='Worker package could not be built (' + detail
+                    + '). The Grove folder is incomplete; update or reinstall Grove, then restart the dashboard.'),500)
             self.send_response(200)
             self.send_header('Content-Type','application/zip')
             self.send_header('Content-Disposition','attachment; filename="grove-worker.zip"')

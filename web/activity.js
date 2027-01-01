@@ -339,7 +339,7 @@
     link.setAttribute("aria-busy", "true");
     const status = $("workerPackageStatus");
     status.textContent = "Preparing worker package…";
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
     try {
       const response = await fetch(url, {signal: controller.signal});
       if (!response.ok) {
@@ -361,7 +361,8 @@
       status.textContent = "Worker source package downloaded. See Advanced above for manual setup.";
     } catch (error) {
       status.textContent = "Worker package download did not complete. " +
-        (error.name === "AbortError" ? "Request timed out." : error.message);
+        (error.name === "AbortError" ? "Request timed out. The dashboard may be busy; wait and retry."
+          : error.message + " Check that the dashboard is reachable, then retry.");
     } finally {
       clearTimeout(timer);
       downloadingPackage = false;
@@ -392,7 +393,7 @@
     downloadingPackage = true;
     button.disabled = true;
     status.textContent = "Creating worker setup file…";
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
     try {
       const response = await fetch("/cluster/worker-setup.sh?" + params.toString(), {signal: controller.signal});
       if (!response.ok) {
@@ -420,7 +421,8 @@
       status.textContent = "Setup file downloaded. Follow the three steps under “Run it on the Pi”.";
     } catch (error) {
       status.textContent = "Worker setup file was not created. " +
-        (error.name === "AbortError" ? "Request timed out." : error.message);
+        (error.name === "AbortError" ? "Request timed out. The dashboard may be busy; wait and retry."
+          : error.message + " Check that the dashboard is reachable, then retry.");
     } finally {
       clearTimeout(timer);
       downloadingPackage = false;

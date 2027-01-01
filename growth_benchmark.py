@@ -81,7 +81,7 @@ def _deterministic():
             return False, True
         def skill_catalog():
             from coding_skills import catalog
-            return len(catalog()), 103
+            return len(catalog()), 173
         def skill_context():
             from coding_skills import contextual
             return ('path traversal' in contextual('draft','network transport path'), 'test quality' in contextual('review','regression assertion').casefold()), (True,True)
@@ -115,7 +115,7 @@ def _deterministic():
             from reasoning_skills import catalog
             from coding_skills import catalog as coding_catalog
             rows=catalog()
-            return (len(rows),len({row['id'] for row in rows}),not ({row['id'] for row in rows}&{row['id'] for row in coding_catalog()})), (200,200,True)
+            return (len(rows),len({row['id'] for row in rows}),not ({row['id'] for row in rows}&{row['id'] for row in coding_catalog()})), (300,300,True)
         def reasoning_general():
             from reasoning_skills import select
             rows=select('If all A are B, does all B imply A?')
@@ -134,7 +134,7 @@ def _deterministic():
             return ('sentinel' not in text,'Instruction hierarchy:' in text), (True,True)
         def reasoning_command():
             route,answer=bot.ask('/coach skills','bench-reasoning','Local tools','Default')
-            return (route,len(answer.splitlines()),'Conditional probability' in answer,'Graph reachability' in answer), ('Reliability tools · explicit request',201,True,True)
+            return (route,len(answer.splitlines()),'Conditional probability' in answer,'Graph reachability' in answer), ('Reliability tools · explicit request',301,True,True)
         def reasoning_second_set():
             from reasoning_skills import catalog
             first,second=catalog(1),catalog(2)

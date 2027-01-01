@@ -64,6 +64,7 @@
     if (Number.isInteger(skills.reasoning_fixed)) fixedParts.push(skills.reasoning_fixed + " reasoning");
     if (Number.isInteger(skills.writing_fixed)) fixedParts.push(skills.writing_fixed + " writing");
     if (Number.isInteger(skills.research_fixed)) fixedParts.push(skills.research_fixed + " research");
+    if (Number.isInteger(skills.self_maintenance_fixed)) fixedParts.push(skills.self_maintenance_fixed + " self-maintenance");
     const detail = fixedParts.length ? ` (${fixedParts.join(" \u00b7 ")})` : "";
     $("skillStatus").textContent = `${fixed} fixed skills${detail} · ${active} active learned · ${proposed} proposed.`;
     const key = JSON.stringify(skills.skills || []);

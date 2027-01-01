@@ -87,8 +87,9 @@ def main():
             from reasoning_skills import catalog as reasoning_catalog
             from writing_skills import catalog as writing_catalog
             from research_skills import catalog as research_catalog
+            from self_maintenance_skills import catalog as maintenance_catalog
             from skill_growth import snapshot
-            result=dict(snapshot(args.state),catalog=catalog(),reasoning_catalog=reasoning_catalog(),writing_catalog=writing_catalog(),research_catalog=research_catalog())
+            result=dict(snapshot(args.state),catalog=catalog(),reasoning_catalog=reasoning_catalog(),writing_catalog=writing_catalog(),research_catalog=research_catalog(),self_maintenance_catalog=maintenance_catalog())
         elif args.command=='review-skill':
             from skill_growth import review as review_skill
             result=review_skill(args.state,args.skill_id,args.decision)

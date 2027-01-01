@@ -10,9 +10,9 @@ import writing_skills
 class WritingCatalogTests(unittest.TestCase):
     def test_catalog_shape_and_bounds(self):
         rows = writing_skills.catalog()
-        self.assertEqual(len(rows), 20)
+        self.assertEqual(len(rows), 90)
         ids = [row['id'] for row in rows]
-        self.assertEqual(len(set(ids)), 20)
+        self.assertEqual(len(set(ids)), 90)
         for key, (title, description, guidance, triggers) in writing_skills._SKILLS.items():
             self.assertTrue(key.startswith('write-'))
             self.assertTrue(title and description and guidance)

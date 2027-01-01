@@ -9,9 +9,9 @@ import research_skills
 class ResearchCatalogTests(unittest.TestCase):
     def test_catalog_shape_and_bounds(self):
         rows = research_skills.catalog()
-        self.assertEqual(len(rows), 20)
+        self.assertEqual(len(rows), 90)
         ids = [row['id'] for row in rows]
-        self.assertEqual(len(set(ids)), 20)
+        self.assertEqual(len(set(ids)), 90)
         for key, (title, description, guidance, triggers) in research_skills._SKILLS.items():
             self.assertTrue(key.startswith('research-'))
             self.assertTrue(title and description and guidance)

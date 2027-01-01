@@ -1,15 +1,18 @@
 # Grove reasoning skills
 
-Grove includes **200 fixed, advisory reasoning skills** in two sets of 100,
-separate from its **103 fixed coding skills**. The first set is authored in
+Grove includes **300 fixed, advisory reasoning skills** in three sets of 100,
+separate from its **173 fixed coding skills**. The first set is authored in
 `reasoning_skills.py`; the second, **Applied reasoning methods**, is in
-`reasoning_skills_applied.py`. They are not executable tools, plugins, model
-weights or permission to act. They are intended for general questions, research,
-writing and decision-making—not just coding. Writing drafts and
+`reasoning_skills_applied.py`; the third, **Decisions, systems and language**,
+is in `reasoning_skills_applied2.py`. They are not executable tools, plugins,
+model weights or permission to act. They are intended for general questions,
+research, writing and decision-making—not just coding. Writing drafts and
 research assessment/planning additionally draw on dedicated
-`writing_skills` (20) and `research_skills` (20) catalogs wired into
-those policies. Activity reports 343 fixed skills
-in total (103 coding, 200 reasoning, 20 writing and 20 research).
+`writing_skills` (90) and `research_skills` (90) catalogs wired into
+those policies, and the subconscious digest and pattern review draws on a
+`self_maintenance_skills` catalog (24). Activity reports 677 fixed skills
+in total (173 coding, 300 reasoning, 90 writing, 90 research and
+24 self-maintenance).
 
 ## Where they are used
 

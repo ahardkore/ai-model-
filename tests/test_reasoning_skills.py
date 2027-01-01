@@ -12,7 +12,7 @@ from reasoning_skills import MODES, _SKILLS, catalog, contextual, describe, sele
 
 class SkillList(HTMLParser):
     def __init__(self):
-        super().__init__(); self.active=None; self.current=None; self.rows=[]; self.groups={'reasoningSkills':[],'reasoningSkillsApplied':[]}
+        super().__init__(); self.active=None; self.current=None; self.rows=[]; self.groups={'reasoningSkills':[],'reasoningSkillsApplied':[],'reasoningSkillsDecisions':[]}
     def handle_starttag(self,tag,attrs):
         identifier=dict(attrs).get('id')
         if tag=='ul' and identifier in self.groups:self.active=identifier
@@ -36,16 +36,17 @@ class ReasoningSkills(unittest.TestCase):
     def test_exact_catalog_is_distinct_from_coding_and_bounded(self):
         from coding_skills import catalog as coding_catalog
         rows=catalog();coding=coding_catalog()
-        self.assertEqual(len(rows),200);self.assertEqual(len(coding),103)
-        self.assertEqual(len({row['id'] for row in rows}),200)
-        self.assertEqual(len({row['title'] for row in rows}),200)
-        self.assertEqual(len({row['description'] for row in rows}),200)
-        self.assertEqual(len({row[2] for row in _SKILLS.values()}),200)
-        self.assertEqual((len(catalog(1)),len(catalog(2))),(100,100))
+        self.assertEqual(len(rows),300);self.assertEqual(len(coding),173)
+        self.assertEqual(len({row['id'] for row in rows}),300)
+        self.assertEqual(len({row['title'] for row in rows}),300)
+        self.assertEqual(len({row['description'] for row in rows}),300)
+        self.assertEqual(len({row[2] for row in _SKILLS.values()}),300)
+        self.assertEqual((len(catalog(1)),len(catalog(2)),len(catalog(3))),(100,100,100))
         self.assertEqual((catalog(1)[0]['id'],catalog(1)[-1]['id']),('reason-question-intent','reason-final-check'))
         self.assertEqual((catalog(2)[0]['id'],catalog(2)[-1]['id']),('reason-control-group','reason-graph-reachability'))
-        self.assertFalse({row['id'] for row in catalog(1)}&{row['id'] for row in catalog(2)})
-        with self.assertRaisesRegex(ValueError,'set 1 or 2'):catalog(3)
+        self.assertEqual((catalog(3)[0]['id'],catalog(3)[-1]['id']),('reason-fermi-estimation','reason-goalpost-moving'))
+        self.assertFalse({row['id'] for row in catalog(1)}&{row['id'] for row in catalog(2)});self.assertFalse({row['id'] for row in catalog(1)}&{row['id'] for row in catalog(3)});self.assertFalse({row['id'] for row in catalog(2)}&{row['id'] for row in catalog(3)})
+        with self.assertRaisesRegex(ValueError,'set 1, 2 or 3'):catalog(4)
         self.assertTrue(all(set(row)=={'id','title','description'} for row in rows))
         self.assertTrue(all(row['id'].startswith('reason-') for row in rows))
         self.assertFalse({row['id'] for row in rows}&{row['id'] for row in coding})
@@ -93,13 +94,13 @@ class ReasoningSkills(unittest.TestCase):
     def test_dashboard_catalog_matches_python_exactly(self):
         parser=SkillList();parser.feed(Path(__file__).resolve().parents[1].joinpath('dashboard.html').read_text(encoding='utf8'))
         self.assertEqual(parser.rows,[row['title']+': '+row['description'] for row in catalog()])
-        self.assertEqual((len(parser.groups['reasoningSkills']),len(parser.groups['reasoningSkillsApplied'])),(100,100))
+        self.assertEqual((len(parser.groups['reasoningSkills']),len(parser.groups['reasoningSkillsApplied']),len(parser.groups['reasoningSkillsDecisions'])),(100,100,100))
 
     def test_catalog_commands_work_offline_without_loading_a_model(self):
         bot=self.bot()
         with patch.object(bot,'load_engine') as load,patch('urllib.request.urlopen',side_effect=AssertionError('network disabled')):
             route,answer=bot.ask('/coach skills','owner','Local tools','Default')
-            self.assertIn('Reliability tools',route);self.assertEqual(len(answer.splitlines()),201)
+            self.assertIn('Reliability tools',route);self.assertEqual(len(answer.splitlines()),301)
             self.assertIn('Conditional probability',answer);self.assertIn('Professional boundaries',answer);self.assertIn('Graph reachability',answer)
             route,answer=bot.ask('/reason skills conditional probability','owner','Local tools','Default')
             self.assertIn('Reasoning skills',route);self.assertEqual(len(answer.splitlines()),4)
@@ -108,11 +109,11 @@ class ReasoningSkills(unittest.TestCase):
             self.assertIn('/coach skills',bot.ask('/coach help','owner','Local tools','Default')[1])
             with self.assertRaisesRegex(ValueError,'2,000'):bot.ask('/coach skills '+'x'*2001,'owner','Local tools','Default')
             load.assert_not_called()
-        self.assertEqual(len(describe().splitlines()),201)
+        self.assertEqual(len(describe().splitlines()),301)
         self.assertEqual(len(describe('conditional probability').splitlines()),4)
-        self.assertEqual(len(describe('set 1').splitlines()),101);self.assertEqual(len(describe('set 2').splitlines()),101)
-        self.assertIn('Applied reasoning methods',describe('set 2'));self.assertNotIn('Question intent',describe('set 2'))
-        with self.assertRaisesRegex(ValueError,'set 1 or 2'):describe('set 3')
+        self.assertEqual(len(describe('set 1').splitlines()),101);self.assertEqual(len(describe('set 2').splitlines()),101);self.assertEqual(len(describe('set 3').splitlines()),101)
+        self.assertIn('Applied reasoning methods',describe('set 2'));self.assertIn('Decisions, systems and language',describe('set 3'));self.assertNotIn('Question intent',describe('set 2'))
+        with self.assertRaisesRegex(ValueError,'set 1, 2 or 3'):describe('set 4')
 
     def test_general_model_chat_receives_context_but_not_injected_instructions(self):
         bot=self.bot({'Chat':'ollama:local'})
@@ -160,7 +161,7 @@ class ReasoningSkills(unittest.TestCase):
     def test_skill_api_exposes_both_catalogs_and_keeps_preview_gated(self):
         from dashboard_skills import handle_skills
         bot=Mock();data=handle_skills(dict(action='skillInfo'),self.root,bot)
-        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),len(data['writing_catalog']),len(data['research_catalog']),data['fixed']),(103,200,20,20,343))
+        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),len(data['writing_catalog']),len(data['research_catalog']),len(data['self_maintenance_catalog']),data['fixed']),(173,300,90,90,24,677))
         with self.assertRaisesRegex(ValueError,'local-only'):handle_skills(dict(action='skillInfo'),self.root,bot,True)
         bot._code_completion.assert_not_called()
 
@@ -169,7 +170,7 @@ class ReasoningSkills(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]
         result=subprocess.run([sys.executable,'-B',str(root/'autonomy_admin.py'),'--state',str(self.root/'missing'),'skills'],cwd=self.root,capture_output=True,text=True,timeout=15,check=True)
         data=json.loads(result.stdout)
-        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),len(data['writing_catalog']),len(data['research_catalog']),data['fixed']),(103,200,20,20,343))
+        self.assertEqual((len(data['catalog']),len(data['reasoning_catalog']),len(data['writing_catalog']),len(data['research_catalog']),len(data['self_maintenance_catalog']),data['fixed']),(173,300,90,90,24,677))
         self.assertFalse((self.root/'missing').exists())
 
     def test_learned_suggestions_cannot_duplicate_fixed_reasoning(self):

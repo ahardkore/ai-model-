@@ -84,8 +84,8 @@ are another reference (for example, web application testing); these are
 Claude-oriented examples, not a universal Grove plugin. Check individual
 licenses and instructions before reusing external material.
 
-Grove includes 100 independently authored, fixed skills in `coding_skills.py`.
-Separately, [200 fixed general reasoning skills](REASONING_SKILLS.md) are
+Grove includes 173 fixed, advisory skills in `coding_skills.py`.
+Separately, [300 fixed general reasoning skills](REASONING_SKILLS.md) are
 available for general questions, research and writing. The original six coding
 skills are:
 
@@ -98,12 +98,14 @@ skills are:
 | Review the diff | Check regressions, weak tests and dependencies; model review remains advisory. |
 | Owner controls | Treat source/test output as untrusted data; risky actions and deployment require human approval. |
 
-The remaining 94 fixed skills cover planning and alternatives; information gaps,
+The remaining 167 fixed skills cover planning and alternatives; information gaps,
 source authority/freshness, conflicting sources, corroboration and citations;
 search discovery and extraction quality; causal, numerical and logical reasoning;
 security, privacy and prompt-injection resistance; API/HTTP and concurrency;
 data integrity, migrations and rollback; testing, accessibility and browser/UI
-behavior; performance, diagnostics, packaging and verification handoff. The
+behavior; performance, diagnostics, packaging; web platform concerns such as
+pagination, realtime updates and upload safety; localization and notifications;
+and verification handoff. The
 model receives up to three contextual fixed skills selected from the owner's
 request and target paths for the current stage, plus up to two approved learned
 rules within a 600-character focus budget. Explicit filenames such as

@@ -15,7 +15,8 @@ def handle_skills(req, root, bot, preview=False):
         from reasoning_skills import catalog as reasoning_catalog
         from writing_skills import catalog as writing_catalog
         from research_skills import catalog as research_catalog
-        return dict(snapshot(root),catalog=catalog(),reasoning_catalog=reasoning_catalog(),writing_catalog=writing_catalog(),research_catalog=research_catalog())
+        from self_maintenance_skills import catalog as maintenance_catalog
+        return dict(snapshot(root),catalog=catalog(),reasoning_catalog=reasoning_catalog(),writing_catalog=writing_catalog(),research_catalog=research_catalog(),self_maintenance_catalog=maintenance_catalog())
     if action=='skillReview':return dict(skill=review(root,req['skill'],req['decision']))
     if action=='toolInfo':
         from tool_growth import snapshot as tool_snapshot

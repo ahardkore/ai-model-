@@ -17,12 +17,12 @@ class CodingSkills(unittest.TestCase):
         self.assertEqual([item['id'] for item in skills[:6]], [
             'scope-and-plan', 'systematic-debugging', 'test-first',
             'evidence-before-completion', 'review-diff', 'owner-controls'])
-        self.assertEqual(len(skills),103)
-        self.assertEqual(len({item['id'] for item in skills}),103)
+        self.assertEqual(len(skills),173)
+        self.assertEqual(len({item['id'] for item in skills}),173)
         self.assertTrue(all(set(item) == {'id', 'title', 'description'} for item in skills))
         self.assertTrue(all(item['title'] and item['description'] for item in skills))
-        self.assertEqual(len({item['title'] for item in skills}),103)
-        self.assertEqual(len({item['description'] for item in skills}),103)
+        self.assertEqual(len({item['title'] for item in skills}),173)
+        self.assertEqual(len({item['description'] for item in skills}),173)
         skills[0]['title'] = 'changed'
         self.assertNotEqual(catalog()[0]['title'], 'changed')
         for stage in ('plan', 'draft', 'reproduction', 'review'):

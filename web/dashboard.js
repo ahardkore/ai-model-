@@ -299,13 +299,19 @@ async function pollJob(action, job, key, onProgress = null) {
   if (!pollActions.has(action))
     throw Error("Only job-status checks can be retried.");
   let failures = 0;
+  let firstPoll = true;
   while (true) {
-    await waitForPush(
-      Math.max(
-        document.hidden ? 15000 : 2000,
-        failures ? Math.min(30000, 2000 * 2 ** failures) : 0,
-      ),
-    );
+    // Poll immediately once so a fast job reports without a dead wait;
+    // the push-paced wait only applies between polls.
+    if (!firstPoll) {
+      await waitForPush(
+        Math.max(
+          document.hidden ? 15000 : 2000,
+          failures ? Math.min(30000, 2000 * 2 ** failures) : 0,
+        ),
+      );
+    }
+    firstPoll = false;
     let result;
     try {
       result = await apiRequest(

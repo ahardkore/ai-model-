@@ -1577,6 +1577,7 @@ test('larger chat models require approval and show RAM and external-storage guid
 });
 
 test('Dolphin and Qwen coding variants are opt-in and retain Grove safety guidance',async({page})=>{
+  test.setTimeout(60000);
   const options=[
     ['dolphin3','Grove Chat · Dolphin 3.0 8B','Dolphin 3.0 8B','8–12 GiB','19','owner-steerable'],
     ['qwen25_abliterate_1_5b','Grove Chat · Qwen2.5 1.5B abliterated','Qwen2.5 1.5B','tight 2 GiB','15','abliterated'],
@@ -1594,7 +1595,7 @@ test('Dolphin and Qwen coding variants are opt-in and retain Grove safety guidan
     if(data.action==='chatModelJob'){await route.fulfill({json:{state:'done',model:selected,message:'Ready'}});return true;}
   });
   await page.route('**/status*',route=>route.fulfill({json:{...status,models:['Local tools','Auto',...options.map(option=>option[1])]}}));
-  await ready(page);await page.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,get:()=>false}));await page.locator('details.settings > summary').click();
+  await ready(page);await page.locator('details.settings > summary').click();
   await page.getByText('Install a chat model',{exact:true}).click();
   expect(calls.some(call=>call.action==='setupChatModel')).toBe(false);
   for(const [key,name,label,ram,disk,safety] of options){

@@ -57,11 +57,13 @@ test('real API computes locally and stores history in an isolated workspace',asy
 test('real reasoning catalog is available without a model',async({request})=>{
   const post=text=>request.post(base+'/api',{headers:{'X-Pi':'1'},data:{action:'ask',session:'live-reasoning',model:'Local tools',profile:'Default',text}});
   const full=await post('/coach skills');expect(full.status()).toBe(200);
-  const catalog=(await full.json()).turns.at(-1)[1];expect(catalog.split('\n')).toHaveLength(201);expect(catalog).toContain('Conditional probability');expect(catalog).toContain('Graph reachability');
+  const catalog=(await full.json()).turns.at(-1)[1];expect(catalog.split('\n')).toHaveLength(301);expect(catalog).toContain('Conditional probability');expect(catalog).toContain('Graph reachability');
   const topic=await post('/reason skills conditional probability');expect(topic.status()).toBe(200);
   const result=await topic.json();expect(result.route).toContain('Reasoning skills');expect(result.turns.at(-1)[1]).toContain('Conditional probability');expect(result.turns.at(-1)[1].split('\n')).toHaveLength(4);
   const second=await post('/coach skills set 2');expect(second.status()).toBe(200);
   const applied=(await second.json()).turns.at(-1)[1];expect(applied.split('\n')).toHaveLength(101);expect(applied).toContain('Control groups');expect(applied).not.toContain('Question intent');
+  const third=await post('/coach skills set 3');expect(third.status()).toBe(200);
+  const decisions=(await third.json()).turns.at(-1)[1];expect(decisions.split('\n')).toHaveLength(101);expect(decisions).toContain('Fermi estimation');expect(decisions).not.toContain('Question intent');
 });
 
 test('real validation and origin controls reject requests',async({request})=>{

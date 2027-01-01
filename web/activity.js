@@ -515,6 +515,8 @@
         else {
           if (worker.queue_blocked) card.append(make("p", "Queue held: an earlier execution is unknown. Worker-local owner reconciliation is required."));
           if (worker.queue_degraded) card.append(make("p", "Queue state is degraded. Inspect worker storage and local service status."));
+          if (worker.grove_version) card.append(make("p", "Grove " + text(worker.grove_version)));
+          for (const warning of Array.isArray(worker.warnings) ? worker.warnings : []) card.append(make("p", "Warning: " + text(warning)));
           card.append(make("p", `Tests: ${worker.tests ? "available" : "not configured/ready"} · CPUs: ${Number.isInteger(worker.host?.cpus) ? worker.host.cpus : "Unknown"}`));
           card.append(make("p", `RAM available: ${mib(worker.host?.memory_available_bytes)} / total: ${mib(worker.host?.memory_total_bytes)}`));
           card.append(make("p", "Models: " + (Array.isArray(worker.models) && worker.models.length ? worker.models.filter(x => typeof x === "string").join(", ") : "None advertised")));

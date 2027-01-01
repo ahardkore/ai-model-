@@ -195,3 +195,69 @@ class DashboardEndpoint(unittest.TestCase):
         code, _, body = self.get('/cluster/worker-setup.sh?id=pi-one&host=pi-one.local')
         self.assertEqual(code, 403)
         self.assertIn('shared preview', json.loads(body)['error'])
+
+
+class SkewHandshake(unittest.TestCase):
+    def test_payload_status_and_version(self):
+        from cluster_setup import grove_version, payload_status
+        with TemporaryDirectory() as folder:
+            base = Path(folder)
+            status = payload_status(base)
+            self.assertFalse(status['complete'])
+            self.assertEqual(status['total'], len(WORKER_FILES))
+            self.assertEqual(len(status['missing']), 10)  # bounded reporting
+            for name in WORKER_FILES:
+                if name != 'VERSION':
+                    (base / name).touch()
+            self.assertEqual(payload_status(base)['missing'], ['VERSION'])
+            (base / 'VERSION').touch()
+            self.assertEqual(payload_status(base), dict(complete=True, missing=[], total=len(WORKER_FILES)))
+            self.assertEqual(grove_version(base), 'unknown')
+            (base / 'VERSION').write_text('9.9.9-test\n')
+            self.assertEqual(grove_version(base), '9.9.9-test')
+
+    def test_doctor_reports_payload_completeness(self):
+        import grove_doctor
+        report = grove_doctor.collect(probe=False)
+        self.assertTrue(report['worker_payload']['complete'])
+        self.assertEqual(report['worker_payload']['missing'], [])
+        broken = dict(report, worker_payload=dict(complete=False, missing=['lamq88.py'], total=1))
+        keys = [item['key'] for item in grove_doctor.recommend(broken)]
+        self.assertIn('worker_payload', keys)
+
+    def test_check_workers_warns_on_version_and_payload_skew(self):
+        from unittest.mock import patch
+        import network_workers
+        worker = {'id': 'pi-one', 'url': 'https://pi-one.local:8091',
+                  'token_env': 'GROVE_WORKER_TOKEN_PI_ONE'}
+
+        def run_check(caps):
+            class FakeCluster:
+                def __init__(self, inventory, state):
+                    self.workers = [worker]
+
+                def request(self, item, path, monitor=False):
+                    return caps
+            with TemporaryDirectory() as folder:
+                root = Path(folder)
+                (root / 'cluster.json').write_text(json.dumps({'workers': [worker]}))
+                with patch('cluster_client.Cluster', FakeCluster):
+                    return network_workers.check(root)
+
+        caps = dict(protocol=1, grove_version='0.0.0-old', busy=False, paused=False, tests=False,
+                    models=[], host={}, payload=dict(complete=False, missing=['lamq88.py']))
+        result = run_check(caps)['workers'][0]
+        self.assertEqual(result['state'], 'reachable')
+        self.assertFalse(result['payload_complete'])
+        self.assertEqual(result['grove_version'], '0.0.0-old')
+        joined = ' '.join(result['warnings'])
+        self.assertIn('differs from coordinator', joined)
+        self.assertIn('lamq88.py', joined)
+
+        own = Path(__file__).resolve().parent.parent.joinpath('VERSION').read_text().strip()
+        caps = dict(protocol=1, grove_version=own, busy=False, paused=False, tests=True,
+                    models=['qwen3:8b'], host={'cpus': 4},
+                    payload=dict(complete=True, missing=[]))
+        result = run_check(caps)['workers'][0]
+        self.assertTrue(result['payload_complete'])
+        self.assertNotIn('warnings', result)

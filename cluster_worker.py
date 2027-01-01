@@ -77,11 +77,13 @@ class Worker:
         from code_runner import available
         ready,_=available()
         from worker_preflight import local
+        from cluster_setup import grove_version, payload_status
         preflight=local(self.root,self.models,self.certificate,self.backend)
         tests=self.tests_enabled and ready and preflight['image_ready']
         return dict(protocol=1, host=host_profile(self.root), preflight=preflight, models=list(self.models),
                     chat_history=True, tests=tests, busy=self.slot.locked(),
                     paused=read_control(self.root)['paused'],
+                    grove_version=grove_version(), payload=payload_status(),
                     jobs=['tests','inference'] if self.tests_enabled else ['inference'],
                     durable_jobs=True, queue=self.queue.health(), administration=False, runtime=self.backend,
                     max_output=self.max_output)

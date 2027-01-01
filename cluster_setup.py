@@ -26,8 +26,29 @@ WORKER_FILES=('file_locks.py','cluster_setup.py','cluster_worker.py','cluster_hi
               'code_workspace.py','code_runner.py','improvement_planner.py',
               'cpu_policy.py','pi_zero.py','ollama88.py','lamq88.py','worker_queue.py','autonomy_store.py',
               'idle_autonomy.py','autonomy_settings.py','worker_preflight.py','worker_monitor.py','autonomy_admin.py',
-              'worker.py','worker_native.py','dialogue.py')
+              'worker.py','worker_native.py','dialogue.py','VERSION')
 DECODER=('grove.exe' if os.name=='nt' else 'grove')
+
+
+def grove_version(directory=None):
+    """Installed Grove version next to the worker files, or 'unknown'."""
+    try:
+        text=((Path(directory)/'VERSION') if directory else HERE/'VERSION').read_text(encoding='utf8').strip()
+    except (OSError,ValueError):
+        return 'unknown'
+    return text[:40] if text else 'unknown'
+
+
+def payload_status(directory=None):
+    """Which worker payload files exist in a Grove folder (bounded names).
+
+    A partial or stale folder (e.g. cluster_setup.py updated without the
+    newer payload files) otherwise fails downloads with an opaque dropped
+    connection; naming the missing files turns it into a fixable message.
+    """
+    base=Path(directory) if directory else HERE
+    missing=[name for name in WORKER_FILES if not (base/name).is_file()]
+    return dict(complete=not missing,missing=missing[:10],total=len(WORKER_FILES))
 
 
 def private_json(path,data):

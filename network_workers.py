@@ -49,6 +49,10 @@ def check(root):
         return dict(workers=[],message='No registered workers yet. Scan a range you administer or add a private enrollment file.')
     if not _gate.acquire(blocking=False):raise ValueError('A network check is already running')
     try:
+        try:
+            own_version=Path(__file__).resolve().with_name('VERSION').read_text(encoding='utf8').strip()[:40]
+        except (OSError,ValueError):
+            own_version='unknown'
         cluster=Cluster(root/'cluster.json',root/'grove-data/improvement')
         def inspect(worker):
             result=dict(id=worker['id'],url=worker['url'])
@@ -62,9 +66,21 @@ def check(root):
                               tests=caps.get('tests') is True,
                               queue_blocked=isinstance(caps.get('queue'),dict) and caps['queue'].get('blocked_unknown') is True,
                               queue_degraded=isinstance(caps.get('queue'),dict) and caps['queue'].get('degraded') is True,
+                              grove_version=caps.get('grove_version') if isinstance(caps.get('grove_version'),str) else 'unknown',
                               models=[tag[:200] for tag in caps.get('models',[])[:20] if isinstance(tag,str)] if isinstance(caps.get('models'),list) else [],
                               host={key:value for key,value in host.items() if key in
                                     ('cpus','memory_total_bytes','memory_available_bytes','load_average','disk_free_bytes')})
+                # Version/payload skew explains later job failures better than
+                # discovering it one dropped download at a time.
+                payload=caps.get('payload') if isinstance(caps.get('payload'),dict) else {}
+                missing=[name for name in payload.get('missing',[]) if isinstance(name,str)][:10] if isinstance(payload.get('missing'),list) else []
+                result['payload_complete']=payload.get('complete') is True and not missing
+                warnings=[]
+                if own_version!='unknown' and result['grove_version'] not in ('unknown',own_version):
+                    warnings.append('Grove '+result['grove_version']+' differs from coordinator '+own_version+'; update the worker folder')
+                if missing:
+                    warnings.append('worker folder is missing files: '+', '.join(missing))
+                if warnings:result['warnings']=warnings
             except WorkerConnectionError as error:
                 result.update(state='offline',problem=error.code,message=str(error))
             except (ValueError,TypeError,AttributeError):

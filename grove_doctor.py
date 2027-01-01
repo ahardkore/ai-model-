@@ -36,6 +36,7 @@ ENV_KEYS = ('GROVE_PROFILE', 'GROVE_INFERENCE_THREADS', 'GROVE_HTTP_SLOTS',
             'GROVE_HAILO', 'GROVE_HAILO_LLM', 'GROVE_OLLAMA_HOST', 'GROVE_OLLAMA_PORT')
 
 RECOMMENDATIONS = {
+    'worker_payload': 'The Grove folder is missing files the worker package needs; pull/update the full Grove folder, then restart the dashboard.',
     'low_power': 'Enable the low-power profile (one inference thread, idle model release).',
     'autonomy': 'Stop idle background jobs from competing with chat during the day.',
     'idle_release': 'Release the resident model after it has been idle so RAM and CPU '
@@ -275,6 +276,11 @@ def ollama(port=11434, timeout=0.5):
 def collect(probe=True, root=None):
     report = dict(host=host(), grove=grove_defaults(), models=models(),
                   state=local_state(root), autonomy=autonomy(root))
+    try:
+        from cluster_setup import payload_status
+        report['worker_payload'] = payload_status()
+    except Exception:
+        report['worker_payload'] = dict(complete=False, missing=[], total=0)
     if probe:
         report['host']['cpu_percent'] = cpu_percent()
         report['ollama'] = ollama()
@@ -340,6 +346,9 @@ def recommend(report):
         threads = host_.get('inference_threads') or 1
         if cpus and threads >= max(2, cpus - 1) and cpus <= 4:
             add('threads', variable('GROVE_INFERENCE_THREADS', '1'))
+
+    if (report.get('worker_payload') or {}).get('complete') is False:
+        add('worker_payload')
 
     largest = models_.get('largest') or []
     if largest and isinstance(available, int) and available < 4096:

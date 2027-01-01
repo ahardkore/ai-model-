@@ -92,7 +92,7 @@ class WorkerBundle(unittest.TestCase):
             bundle(path)
             with zipfile.ZipFile(path) as archive:
                 self.assertEqual(set(archive.namelist()),set(WORKER_FILES))
-                self.assertTrue(all(name.endswith('.py') and '/' not in name for name in archive.namelist()))
+                self.assertTrue(all((name.endswith('.py') or name == 'VERSION') and '/' not in name for name in archive.namelist()))
             with self.assertRaises(FileExistsError):bundle(path)
 
 

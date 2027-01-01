@@ -1671,6 +1671,7 @@ test('worker package downloads as grove-worker.zip when enabled',async({page})=>
   await page.route('**/cluster/worker.zip',route=>route.fulfill({status:200,contentType:'application/zip',body:Buffer.from('PK-w worker archive')}));
   await ready(page);await page.locator('#openActivity').click();
   await expect(page.locator('#clusterSetupControls')).toBeEnabled();
+  await page.locator('#workerManualPackage > summary').click();
   const download=page.waitForEvent('download');
   await page.locator('#workerManualPackage > summary').click();
   await page.locator('#downloadWorkerPackage').click();

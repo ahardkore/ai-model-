@@ -158,6 +158,7 @@ class ResearchLibrary:
         enabled(config)
         from experiment_evidence import parse_json
         from reasoning_skills import contextual as reasoning_focus
+        from research_skills import contextual as research_focus
         note=self.get(identifier)
         if model not in bot.cfg.get('models',{}):raise ValueError('Choose a configured research model')
         location=bot.cfg['models'][model]
@@ -175,7 +176,7 @@ class ResearchLibrary:
                 'A quote must occur exactly in a single supplied excerpt; do not quote omitted text or invent a page. '
                 'Use mixed only when supplied quotes show conflicting or qualified evidence; cite the different claims. '
                 'Search results, agreement and publisher claims are not proof. Prefer insufficient_evidence if excerpts do not establish the claim. '
-                'Do not invent facts, sources, actions, or tool calls. This is advisory evidence assessment, not independent truth verification. '+reasoning_focus(note['question'],'research'))
+                'Do not invent facts, sources, actions, or tool calls. This is advisory evidence assessment, not independent truth verification. '+reasoning_focus(note['question'],'research')+' '+research_focus(note['question']))
         result=parse_json(bot._code_completion(model,location,policy,json.dumps(dict(question=note['question'],sources=sources)),max_tokens=2048))
         if result.get('verdict') not in ('supported','contradicted','mixed','insufficient_evidence'):raise ValueError('Invalid evidence assessment verdict')
         explanation=result.get('explanation')

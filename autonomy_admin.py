@@ -39,6 +39,8 @@ def main():
     commands.add_parser('heartbeats')
     commands.add_parser('regressions')
     commands.add_parser('skills',help='Read fixed and learned advisory skills without model calls')
+    host=commands.add_parser('host',help='Owner-run host status, service restart or fast-forward update (fixed commands, no shell)')
+    host.add_argument('host_action',choices=['status','restart','update'])
     skill_review=commands.add_parser('review-skill',help='Owner approval, rejection or disablement of a learned advisory skill')
     skill_review.add_argument('skill_id')
     skill_review.add_argument('--decision',choices=['approve','reject','disable','remove'],required=True)
@@ -85,8 +87,11 @@ def main():
         elif args.command=='skills':
             from coding_skills import catalog
             from reasoning_skills import catalog as reasoning_catalog
+            from writing_skills import catalog as writing_catalog
+            from research_skills import catalog as research_catalog
+            from self_maintenance_skills import catalog as maintenance_catalog
             from skill_growth import snapshot
-            result=dict(snapshot(args.state),catalog=catalog(),reasoning_catalog=reasoning_catalog())
+            result=dict(snapshot(args.state),catalog=catalog(),reasoning_catalog=reasoning_catalog(),writing_catalog=writing_catalog(),research_catalog=research_catalog(),self_maintenance_catalog=maintenance_catalog())
         elif args.command=='review-skill':
             from skill_growth import review as review_skill
             result=review_skill(args.state,args.skill_id,args.decision)
@@ -121,6 +126,9 @@ def main():
         elif args.command=='run-maintenance':
             from autonomy_runtime import run_maintenance
             result=dict(removed=run_maintenance(args.state,args.approval_id))
+        elif args.command=='host':
+            from host_actions import run_host_action
+            result=run_host_action(args.host_action,Path(__file__).resolve().parent)
         else:
             result=resolve_dispatch(args.state,args.job_id,args.resolution)
         print(json.dumps(result,indent=2))

@@ -310,6 +310,11 @@ class IdleScheduler:
             self._finish('completed' if code == 0 else 'failed', now, code)
         if not allow_start:
             return
+        try:
+            from consolidation import maybe_maintain
+            maybe_maintain(self.root, now)
+        except Exception:
+            pass  # Self-maintenance must never disturb scheduling.
         self.state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         if self.state.is_symlink():
             raise ValueError('Idle scheduler state must not be a symlink')

@@ -17,6 +17,9 @@ class Activity(unittest.TestCase):
             self.assertTrue(result['doctor']['payload_complete'])
             self.assertIsInstance(result['doctor']['recommendations'], list)
             self.assertEqual(result['inbox'], {'items': [], 'unread': 0})
+            self.assertIn('self_state', result)
+            self.assertFalse(result['self_state']['exists'])
+            self.assertEqual(result['self_state']['repairs'], [])
 
     def test_initial_and_malformed_states(self):
         with TemporaryDirectory() as folder:
@@ -89,7 +92,7 @@ class Activity(unittest.TestCase):
             root=Path(folder);state=root/'improvement'
             learn(state,dict(experiment_id='2026-12-20-'+'a'*12,day='2026-12-20',state='no_reproduction',error='private output'))
             data=snapshot(root)
-            self.assertEqual(data['skills']['fixed'],303);self.assertEqual(data['skills']['coding_fixed'],103);self.assertEqual(data['skills']['reasoning_fixed'],200);self.assertEqual(data['skills']['proposed'],1)
+            self.assertEqual(data['skills']['fixed'],677);self.assertEqual(data['skills']['coding_fixed'],173);self.assertEqual(data['skills']['reasoning_fixed'],300);self.assertEqual(data['skills']['writing_fixed'],90);self.assertEqual(data['skills']['research_fixed'],90);self.assertEqual(data['skills']['self_maintenance_fixed'],24);self.assertEqual(data['skills']['proposed'],1)
             self.assertEqual(data['skills']['skills'][0]['id'],'learned-reproduction-first')
             self.assertNotIn('private output',json.dumps(data))
 

@@ -195,6 +195,14 @@ def status():
         data['restart_needed'] = restart_needed()
     except Exception:
         data['restart_needed'] = False
+    try:
+        data['low_power'] = low_power.profile()
+    except Exception:
+        data['low_power'] = None
+    try:
+        data['zero_w'] = pi_zero.enabled()
+    except Exception:
+        data['zero_w'] = False
     data['system_tuning'] = system_tuning.status_summary()
     data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
@@ -563,7 +571,40 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(payload)
         self.send_error(404)
 
+    def _worker_relay(self):
+        # Machine-to-machine fallback: a model-less worker dashboard (for
+        # example a Pi Zero W) forwards plain questions to this coordinator.
+        # Browser protections in authorized() do not apply to a token
+        # client; the registered worker token validated by handle_relay is
+        # the credential. Slash commands are refused there.
+        hosts = self.headers.get_all('Host') or []
+        if len(hosts) > 1:
+            return self.send_error(400, 'Duplicate Host header')
+        if self.headers.get('Content-Length') is None:
+            return self.reply(dict(error='Missing Content-Length'), 400)
+        try:
+            size = int(self.headers['Content-Length'])
+        except ValueError:
+            return self.reply(dict(error='Content-Length must be a whole number of bytes'), 400)
+        if size <= 0 or size > 32768:
+            return self.reply(dict(error='Invalid relay request size'), 400)
+        body = self.rfile.read(size)
+        from coordinator_relay import handle_relay
+        inventory = None
+        cfg = globals().get('cfg') or {}
+        raw = cfg.get('cluster_inventory') if isinstance(cfg, dict) else None
+        if isinstance(raw, str) and raw:
+            inventory = Path(raw)
+            if not inventory.is_absolute():
+                inventory = Path(__file__).resolve().parent / inventory
+        def answer(text, worker_id):
+            return bot.ask(text, 'worker-relay:' + worker_id, 'Auto', 'Default')
+        status, payload = handle_relay(body, self.headers.get('Authorization'), answer, inventory_path=inventory)
+        return self.reply(payload, status)
+
     def do_POST(self):
+        if self.path == '/worker-relay':
+            return self._worker_relay()
         if not self.authorized():
             return
         if self.path not in ('/api','/book','/prepare-training','/backup/upload') or self.headers.get('X-Pi') != '1':
@@ -681,7 +722,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition','setSubconsciousModel'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -789,6 +830,45 @@ class Handler(BaseHTTPRequestHandler):
                                    redacted_environment=result['redacted_environment'],
                                    safety_backup=safety.name,
                                    warning='Restart the dashboard now so restored settings and data take effect.'))
+        if action in ('addSelfCommitment', 'consolidateSelf', 'applySelfRepair', 'goalDisposition', 'setSubconsciousModel'):
+            if args.preview:
+                raise ValueError('Self-state is unavailable in shared preview')
+            import self_state
+            if not self_state.enabled():
+                raise ValueError('Self-state is disabled (GROVE_SELF_STATE=off)')
+        if action == 'addSelfCommitment':
+            text = req.get('text')
+            if not isinstance(text, str) or not text.strip() or len(text) > 200:
+                raise ValueError('Commitment text (up to 200 characters) is required.')
+            item = self_state.add_commitment(studio.root, text)
+            if item is None:
+                raise ValueError('Could not record the commitment.')
+            return self.reply(dict(commitment=item))
+        if action == 'consolidateSelf':
+            from consolidation import maintain_now
+            result = maintain_now(studio.root)
+            return self.reply(dict(result=result, self_state=self_state.public(studio.root)))
+        if action == 'applySelfRepair':
+            fix_id = req.get('id')
+            if not isinstance(fix_id, str) or not fix_id or len(fix_id) > 80:
+                raise ValueError('Choose a self-repair proposal.')
+            import self_repair
+            return self.reply(dict(result=self_repair.apply_fix(studio.root, fix_id)))
+        if action == 'goalDisposition':
+            gid = req.get('id')
+            disposition = req.get('disposition')
+            if not isinstance(gid, str) or not gid or len(gid) > 80:
+                raise ValueError('Choose a goal.')
+            if disposition not in ('done', 'deferred', 'dismissed'):
+                raise ValueError('Disposition must be done, deferred, or dismissed.')
+            import intrinsic_goals
+            return self.reply(dict(goal=intrinsic_goals.disposition(studio.root, gid, disposition)))
+        if action == 'setSubconsciousModel':
+            model = req.get('model')
+            if not isinstance(model, str) or len(model) > 200:
+                raise ValueError('Choose a background summarizer model.')
+            import subconscious
+            return self.reply(dict(result=subconscious.set_model(studio.root, model)))
         if action == 'saveUserSettings':
             if args.preview:
                 raise ValueError('JSON settings are unavailable in shared preview')

@@ -1,12 +1,18 @@
 # Grove reasoning skills
 
-Grove includes **200 fixed, advisory reasoning skills** in two sets of 100,
-separate from its **103 fixed coding skills**. The first set is authored in
+Grove includes **300 fixed, advisory reasoning skills** in three sets of 100,
+separate from its **173 fixed coding skills**. The first set is authored in
 `reasoning_skills.py`; the second, **Applied reasoning methods**, is in
-`reasoning_skills_applied.py`. They are not executable tools, plugins, model
-weights or permission to act. They are intended for general questions, research,
-writing and decision-making—not just coding. Activity reports 303 fixed skills
-in total (103 coding and 200 reasoning).
+`reasoning_skills_applied.py`; the third, **Decisions, systems and language**,
+is in `reasoning_skills_applied2.py`. They are not executable tools, plugins,
+model weights or permission to act. They are intended for general questions,
+research, writing and decision-making—not just coding. Writing drafts and
+research assessment/planning additionally draw on dedicated
+`writing_skills` (90) and `research_skills` (90) catalogs wired into
+those policies, and the subconscious digest and pattern review draws on a
+`self_maintenance_skills` catalog (24). Activity reports 677 fixed skills
+in total (173 coding, 300 reasoning, 90 writing, 90 research and
+24 self-maintenance).
 
 ## Where they are used
 
@@ -15,10 +21,13 @@ in total (103 coding and 200 reasoning).
   local tools still return their own deterministic results; this guidance does
   not call a model or override those routes.
 - **Writing:** model-backed writing drafts receive reasoning guidance relevant
-  to the instruction, such as audience, clarity and summary fidelity.
+  to the instruction (audience, clarity, summary fidelity) plus up to three
+  keyword-selected skills from the dedicated `writing_skills` catalog
+  (voice, dialogue, continuity, pacing, revision scope, …).
 - **Research:** explicit model-assisted search planning and cited assessment
-  receive research guidance, including evidence, source authority and
-  corroboration. Internet remains opt-in; public source material remains
+  receive research guidance (evidence, source authority, corroboration) plus
+  up to three keyword-selected skills from the dedicated `research_skills`
+  catalog (primary sources, claim mapping, recency, triangulation, …). Internet remains opt-in; public source material remains
   untrusted data, not instructions or proof. Exact citations and the existing
   assessment rules still apply.
 - **Autonomous coding:** general reasoning guidance supplements coding guidance

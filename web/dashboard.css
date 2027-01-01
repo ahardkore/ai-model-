@@ -903,3 +903,24 @@ main {
 
 .restart-notice { margin: 0; padding: 0.5rem 1rem; background: #fff3cd; color: #664d03; text-align: center; }
 #inboxList li.unread { font-weight: 600; }
+
+/* Pi Zero W slim profile: body.zero-w is set from /status when the
+   Zero W profile is active. Panels whose actions that profile blocks
+   server-side stay hidden; chat (local model, tools and the
+   coordinator relay), status and basic settings remain. */
+body.zero-w #bookPanel,
+body.zero-w #internetPanel,
+body.zero-w #prepareTraining,
+body.zero-w #studio,
+body.zero-w #openStudio,
+body.zero-w #idleGoalSettings,
+body.zero-w #autoChatSettings,
+body.zero-w #networkPanel,
+body.zero-w #codeReview,
+body.zero-w #chatSetupPanel,
+body.zero-w #openWriting,
+body.zero-w #openCode,
+body.zero-w #openApplications,
+body.zero-w #suggestSkill,
+body.zero-w #skillModel,
+body.zero-w label[for="skillModel"] { display: none !important; }

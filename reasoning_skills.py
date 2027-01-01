@@ -2,6 +2,7 @@
 import re
 
 from reasoning_skills_applied import SKILLS as _APPLIED_SKILLS
+from reasoning_skills_applied2 import SKILLS as _APPLIED2_SKILLS
 
 # Independently authored; ordered ties are stable. Guidance is always selected
 # from this catalog, never copied from a user's question or a source.
@@ -110,8 +111,9 @@ _SKILLS = {
 
 # Preserve the original set and append the second set without replacing IDs.
 _SKILLS.update(_APPLIED_SKILLS)
+_SKILLS.update(_APPLIED2_SKILLS)
 SET_SIZE = 100
-SETS = ('Foundations', 'Applied reasoning methods')
+SETS = ('Foundations', 'Applied reasoning methods', 'Decisions, systems and language')
 MODES = ('general', 'research', 'writing', 'coding', 'review')
 _DEFAULTS = {
     'general': ('reason-question-intent', 'reason-evidence', 'reason-final-check'),
@@ -127,7 +129,7 @@ def catalog(set_number=None):
     rows=list(_SKILLS.items())
     if set_number is not None:
         if type(set_number) is not int or not 1<=set_number<=len(SETS):
-            raise ValueError('Choose reasoning skill set 1 or 2.')
+            raise ValueError('Choose reasoning skill set 1, 2 or 3.')
         start=(set_number-1)*SET_SIZE
         rows=rows[start:start+SET_SIZE]
     return [dict(id=key, title=row[0], description=row[1]) for key, row in rows]

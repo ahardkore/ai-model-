@@ -1,6 +1,6 @@
 /* Read-only experiment observability. No command execution or model thoughts. */
 (() => {
-  let timer = null, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false, skillBusy = false, skillsSignature = "", downloadPreview = null, downloadingPackage = false, networkPreview = null;
+  let timer = null, zeroW = false, pending = null, generation = 0, signature = "", ownerBusy = false, instructionInitialized = false, skillBusy = false, skillsSignature = "", downloadPreview = null, downloadingPackage = false, networkPreview = null;
   const dialog = $("activityDialog"), timeline = $("activityTimeline");
   const text = (value) => typeof value === "string" ? value : "";
   const stopReasons = {waiting_for_idle:"dashboard activity returned", disabled:"idle work disabled", activity_unavailable:"dashboard inactivity could not be confirmed", idle_conditions:"idle conditions (older report)", owner_control_unavailable:"owner controls unavailable"};
@@ -59,7 +59,13 @@
     if (!skills || skills.unavailable) { $("skillStatus").textContent = "Skill history is unavailable; inspect local storage."; return; }
     const fixed = Number.isInteger(skills.fixed) ? skills.fixed : 0, active = Number.isInteger(skills.active) ? skills.active : 0,
       proposed = Number.isInteger(skills.proposed) ? skills.proposed : 0;
-    const detail = Number.isInteger(skills.coding_fixed) && Number.isInteger(skills.reasoning_fixed) ? ` (${skills.coding_fixed} coding · ${skills.reasoning_fixed} reasoning)` : "";
+    const fixedParts = [];
+    if (Number.isInteger(skills.coding_fixed)) fixedParts.push(skills.coding_fixed + " coding");
+    if (Number.isInteger(skills.reasoning_fixed)) fixedParts.push(skills.reasoning_fixed + " reasoning");
+    if (Number.isInteger(skills.writing_fixed)) fixedParts.push(skills.writing_fixed + " writing");
+    if (Number.isInteger(skills.research_fixed)) fixedParts.push(skills.research_fixed + " research");
+    if (Number.isInteger(skills.self_maintenance_fixed)) fixedParts.push(skills.self_maintenance_fixed + " self-maintenance");
+    const detail = fixedParts.length ? ` (${fixedParts.join(" \u00b7 ")})` : "";
     $("skillStatus").textContent = `${fixed} fixed skills${detail} · ${active} active learned · ${proposed} proposed.`;
     const key = JSON.stringify(skills.skills || []);
     if (key === skillsSignature || skillBusy) return;
@@ -131,6 +137,7 @@
     }
   }
   function render(data) {
+    if (typeof data.zero_w === "boolean") zeroW = data.zero_w;
     if (ownerBusy) return;
     const preview = data.state === "disabled";
     $("clusterSetupControls").disabled = preview;
@@ -150,6 +157,57 @@
     $("markInboxRead").disabled = preview || !(inboxData.unread > 0);
     $("createBackup").disabled = preview;
     $("restoreBackupFile").disabled = preview;
+    const selfState = data.self_state || {};
+    $("selfSummary").textContent = selfState.exists
+      ? "Persistent self-state carried across sessions." + (selfState.updated_at ? " Updated " + text(selfState.updated_at) + "." : "")
+        + " " + (selfState.commitments_open || 0) + " open commitment(s), " + (selfState.goals || []).length + " active goal(s)."
+      : "No self-state yet \u2014 consolidation creates it on first idle maintenance (or use Consolidate now).";
+    $("selfCommitments").replaceChildren(...(selfState.commitments || []).map(c => make("li", text(c.text))));
+    $("selfGoals").replaceChildren(...(selfState.goals || []).map(g => {
+      const li = make("li", text(g.text) + " [" + text(g.kind) + (g.attempts ? ", tried " + g.attempts : "") + "]");
+      for (const [disposition, label] of [["done", "Done"], ["deferred", "Defer"], ["dismissed", "Dismiss"]]) {
+        const btn = make("button", label);
+        btn.type = "button";
+        btn.dataset.goal = g.id;
+        btn.dataset.disposition = disposition;
+        li.append(document.createTextNode(" "));
+        li.append(btn);
+      }
+      return li;
+    }));
+    $("selfRepairs").replaceChildren(...(selfState.repairs || []).map(p => {
+      const li = make("li", text(p.title) + (p.fixable ? "" : " (manual fix: " + text(p.detail) + ")"));
+      if (p.fixable) {
+        const btn = make("button", "Apply fix");
+        btn.type = "button";
+        btn.dataset.fix = p.id;
+        li.append(document.createTextNode(" "));
+        li.append(btn);
+      }
+      return li;
+    }));
+    const subconscious = selfState.subconscious || {};
+    const subconsciousSelect = $("selfSubconsciousModel");
+    if (subconsciousSelect) {
+      const choices = [{value: "auto", label: "Auto (installed small model)"}, {value: "off", label: "Off"}];
+      for (const m of (subconscious.available || [])) choices.push({value: m.tag, label: m.name});
+      subconsciousSelect.replaceChildren(...choices.map(choice => {
+        const option = document.createElement("option");
+        option.value = choice.value; option.textContent = choice.label; return option;
+      }));
+      subconsciousSelect.value = !subconscious.enabled ? "off" : (subconscious.source === "dashboard" && choices.some(c => c.value === subconscious.tag) ? subconscious.tag : "auto");
+      subconsciousSelect.disabled = preview;
+    }
+    const subconsciousStatus = $("selfSubconsciousStatus");
+    if (subconsciousStatus) subconsciousStatus.textContent = !subconscious.enabled ? "Off." : subconscious.configured ? "Using " + subconscious.tag + " (" + subconscious.source + ")." : "Not configured \u2014 install Qwen2.5 1.5B or Llama 3.2 1B abliterated above.";
+    const drives = selfState.drives || {};
+    const coherence = selfState.coherence || {};
+    const driveText = ["care", "completion", "curiosity", "coherence"].filter(name => typeof drives[name] === "number").map(name => name + " " + Math.round(drives[name] * 100) + "%").join(" \u00b7 ");
+    const vitality = $("selfVitality");
+    if (vitality) vitality.textContent = (driveText ? "Drives: " + driveText + ". " : "") + (coherence.status ? "Coherence: " + coherence.status + (coherence.issues && coherence.issues.length ? " \u2014 " + coherence.issues[0] : "") + "." : "");
+    $("consolidateSelf").disabled = preview;
+    $("addSelfCommitment").disabled = preview;
+    $("selfCommitmentText").disabled = preview;
     $("networkControls").disabled = preview;
     renderDownload(preview);
     renderNetwork(preview);
@@ -304,7 +362,7 @@
       if (version === generation) {
         $("refreshActivity").disabled = false;
         if (dialog.open && !document.hidden && $("followActivity").checked)
-          timer = setTimeout(refresh, 2500);
+          timer = setTimeout(refresh, zeroW ? 30000 : 2500);
       }
     }
   }
@@ -562,6 +620,31 @@
     finally { $("scanWorkers").disabled = false; }
   };
   $("refreshActivity").onclick = refresh;
+  $("selfCard").addEventListener("click", async (event) => {
+    const goalBtn = event.target.closest("[data-goal]");
+    const fixBtn = event.target.closest("[data-fix]");
+    try {
+      if (goalBtn) await apiRequest("goalDisposition", {id: goalBtn.dataset.goal, disposition: goalBtn.dataset.disposition});
+      else if (fixBtn) await apiRequest("applySelfRepair", {id: fixBtn.dataset.fix});
+      else return;
+    } catch (error) { /* refresh below shows current state */ }
+    refresh();
+  });
+  $("consolidateSelf").onclick = async () => {
+    try { await apiRequest("consolidateSelf", {}); } catch (error) { /* refresh shows current state */ }
+    refresh();
+  };
+  $("addSelfCommitment").onclick = async () => {
+    const input = $("selfCommitmentText");
+    const text = input.value.trim();
+    if (!text) return;
+    try { await apiRequest("addSelfCommitment", {text}); input.value = ""; } catch (error) { /* keep the text for retry */ }
+    refresh();
+  };
+  $("selfSubconsciousModel")?.addEventListener("change", async (event) => {
+    try { await apiRequest("setSubconsciousModel", {model: event.target.value}); } catch (error) { /* refresh shows current state */ }
+    refresh();
+  });
   $("markInboxRead").onclick = async () => { try { await ownerAction("markInboxRead", {}); } catch (error) { /* refresh shows current state */ } refresh(); };
   $("createBackup").onclick = async () => {
     const status = $("backupStatus");

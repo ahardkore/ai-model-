@@ -138,6 +138,20 @@ WantedBy=default.target
 UNIT
   systemctl --user daemon-reload
   systemctl --user enable --now grove.service
+  # A per-user service starts at boot only when lingering is enabled;
+  # without it the machine boots to a stopped Grove. Enabling linger
+  # needs one owner-authenticated sudo call, so ask for it here.
+  if command -v loginctl >/dev/null 2>&1; then
+    if loginctl show-user "$USER" 2>/dev/null | grep -q '^Linger=yes'; then
+      echo "Grove will start automatically when this machine boots."
+    elif command -v sudo >/dev/null 2>&1 && sudo loginctl enable-linger "$USER"; then
+      echo "Grove will start automatically when this machine boots."
+    else
+      echo "NOTE: one more owner step so Grove starts at boot:"
+      echo "  sudo loginctl enable-linger $USER"
+    fi
+  fi
+  systemctl --user status grove.service --no-pager || true
 fi
 if [ "$VOICE" = 1 ]; then
   dir="$HOME/.config/systemd/user"

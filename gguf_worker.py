@@ -37,8 +37,8 @@ def default_memory_mib():
     """Address-space cap for a GGUF worker when the caller does not pin one.
 
     GROVE_GGUF_MEMORY_MIB (validated to 128 MiB–16 GiB) wins; the
-    pi5-4gb tight profile defaults it to 1024 MiB via low_power, which
-    is what fits a Pi 5 with only ~2 GiB free. Invalid values fall back
+    pi5-4gb tight profile sizes it dynamically from free RAM
+    (1024–2048 MiB; see low_power.tight_gguf_cap_mib). Invalid values fall back
     to the general 2048 MiB default rather than failing the load.
     """
     import low_power
@@ -50,7 +50,7 @@ def default_memory_mib():
             return DEFAULT_MEMORY_MIB
         return value if 128 <= value <= 16384 else DEFAULT_MEMORY_MIB
     if low_power.tight():
-        return int(low_power.TIGHT_ENV_DEFAULTS['GROVE_GGUF_MEMORY_MIB'])
+        return low_power.tight_gguf_cap_mib()
     return DEFAULT_MEMORY_MIB
 
 

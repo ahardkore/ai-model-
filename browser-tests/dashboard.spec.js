@@ -921,9 +921,9 @@ test('activity skill growth shows evidence and requires explicit owner review',a
     if(data.action==='skillReview') { skill={...skill,status:data.decision==='approve'?'active':'rejected'};await route.fulfill({json:{skill}});return true; }
     if(data.action==='skillSuggest') { await route.fulfill({json:{skill}});return true; }
   });
-  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],skills:{fixed:303,coding_fixed:103,reasoning_fixed:200,active:skill.status==='active'?1:0,proposed:skill.status==='proposed'?1:0,skills:[skill]}}}));
+  await page.route('**/activity',route=>route.fulfill({json:{state:'not_started',events:[],skills:{fixed:677,coding_fixed:173,reasoning_fixed:300,writing_fixed:90,research_fixed:90,self_maintenance_fixed:24,active:skill.status==='active'?1:0,proposed:skill.status==='proposed'?1:0,skills:[skill]}}}));
   await ready(page);await page.locator('#openActivity').click();await page.locator('#skillPanel > summary').click();
-  await expect(page.locator('#skillStatus')).toContainText('303 fixed skills (103 coding · 200 reasoning)');
+  await expect(page.locator('#skillStatus')).toContainText('677 fixed skills (173 coding · 300 reasoning · 90 writing · 90 research · 24 self-maintenance)');
   await expect(page.locator('#skillList')).toContainText('<img src=x');
   expect(await page.evaluate(()=>window.skillInjected)).toBeUndefined();
   await expect(page.locator('#suggestSkill')).toBeDisabled();await page.locator('#skillModel').selectOption('Chat');
@@ -934,6 +934,20 @@ test('activity skill growth shows evidence and requires explicit owner review',a
   expect(calls.some(call=>call.action==='skillSuggest'&&call.model==='Chat')).toBeTruthy();
 });
 
+
+test('zero-w profile hides blocked panels but keeps chat', async ({page}) => {
+  await setup(page);
+  status.zero_w = true;
+  try {
+    await ready(page);
+    await expect(page.locator('#bookPanel')).toBeHidden();
+    await expect(page.locator('#openStudio')).toBeHidden();
+    await expect(page.locator('#chatSetupPanel')).toBeHidden();
+    await expect(page.locator('.chat-card')).toBeVisible();
+  } finally {
+    delete status.zero_w;
+  }
+});
 test('activity shows opt-in proposals and distinguishes a missing benchmark baseline',async({page})=>{
   await setup(page);
   let report={state:'awaiting_review',events:[],proposal:{state:'published',url:'https://github.com/owner/repo/pull/7',draft:true},
@@ -1543,7 +1557,7 @@ test('larger chat models require approval and show RAM and external-storage guid
   await page.route('**/status*',route=>route.fulfill({json:{...status,models:['Local tools','Auto','Grove Chat · advanced']}}));
   await ready(page);await page.locator('details.settings > summary').click();
   await page.getByText('Install a chat model',{exact:true}).click();
-  await expect(page.locator('#chatSetupSize option')).toHaveCount(12);
+  await expect(page.locator('#chatSetupSize option')).toHaveCount(14);
   await expect(page.locator('#chatSetupSize')).toHaveValue('compact');
   await page.locator('#chatSetupSize').selectOption('large');
   await expect(page.locator('#chatSetupAdvice')).toContainText('16–24 GiB available RAM');
@@ -1565,6 +1579,8 @@ test('larger chat models require approval and show RAM and external-storage guid
 test('Dolphin and Qwen coding variants are opt-in and retain Grove safety guidance',async({page})=>{
   const options=[
     ['dolphin3','Grove Chat · Dolphin 3.0 8B','Dolphin 3.0 8B','8–12 GiB','19','owner-steerable'],
+    ['qwen25_abliterate_1_5b','Grove Chat · Qwen2.5 1.5B abliterated','Qwen2.5 1.5B','tight 2 GiB','15','abliterated'],
+    ['llama32_abliterate_1b','Grove Chat · Llama 3.2 1B abliterated','Llama 3.2 1B','tight 2 GiB','15','abliterated'],
     ['qwen25_coder_05b','Grove Chat · Qwen2.5-Coder 0.5B abliterated','Qwen2.5-Coder 0.5B','tight 2 GiB','14','abliterated'],
     ['qwen25_coder_1_5b','Grove Chat · Qwen2.5-Coder 1.5B abliterated','Qwen2.5-Coder 1.5B','tight 2 GiB','15','abliterated'],
     ['qwen25_coder_3b','Grove Chat · Qwen2.5-Coder 3B abliterated','Qwen2.5-Coder 3B','tight 2 GiB','16','abliterated'],

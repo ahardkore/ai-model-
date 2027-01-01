@@ -344,3 +344,28 @@ rm -rf grove-data assistant.db    # conversations and settings
 ```
 
 The code, the `grove` binary and `models/` stay wherever you cloned them.
+
+## Coordinator relay fallback (optional)
+
+A standalone Zero W dashboard with no chat model can forward plain
+questions to the coordinator (for example a Pi 5), which answers with
+its own models:
+
+1. On the coordinator, enroll the Zero W as a worker (see
+   [CLUSTER.md](CLUSTER.md)); its token lands in
+   `~/.config/grove/cluster.env` there.
+2. On the Zero W dashboard, under **App settings → environment**, set
+   `GROVE_COORDINATOR_URL=http://<coordinator>:8080` and
+   `GROVE_WORKER_TOKEN` to that same token (or `GROVE_RELAY_TOKEN`).
+   Restart the dashboard service.
+3. Leave the chat model on **Auto** or **Local tools** with no small
+   `.grove` chat model installed.
+
+Behaviour: local deterministic tools still answer first; plain chat
+questions with no local model are relayed and labelled
+`Coordinator relay`. Slash commands are never relayed. The coordinator
+endpoint (`POST /worker-relay`) requires a registered worker's token,
+accepts plain questions only, and records the exchange in its own
+history under a `worker-relay:<id>` session. If the coordinator is
+unreachable, the Zero W simply shows its usual "select a model"
+guidance.

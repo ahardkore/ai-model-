@@ -86,7 +86,10 @@ def candidate(value):
         raise ValueError('Skills cannot direct commands, network access or deployment.')
     from coding_skills import _SKILLS
     from reasoning_skills import _SKILLS as _REASONING
-    if any(result['guidance'].casefold()==value[2].casefold() or result['title'].casefold()==value[0].casefold() for value in (*_SKILLS.values(),*_REASONING.values())):
+    from writing_skills import _SKILLS as _WRITING
+    from research_skills import _SKILLS as _RESEARCH
+    from self_maintenance_skills import _SKILLS as _MAINTENANCE
+    if any(result['guidance'].casefold()==value[2].casefold() or result['title'].casefold()==value[0].casefold() for value in (*_SKILLS.values(),*_REASONING.values(),*_WRITING.values(),*_RESEARCH.values(),*_MAINTENANCE.values())):
         raise ValueError('This duplicates an existing fixed skill; use a distinct lesson.')
     return result
 
@@ -219,11 +222,16 @@ def active(root, stage=None):
 def snapshot(root):
     from coding_skills import catalog
     from reasoning_skills import catalog as reasoning_catalog
+    from writing_skills import catalog as writing_catalog
+    from research_skills import catalog as research_catalog
+    from self_maintenance_skills import catalog as maintenance_catalog
     coding,reasoning=len(catalog()),len(reasoning_catalog())
+    writing,research=len(writing_catalog()),len(research_catalog())
+    maintenance=len(maintenance_catalog())
     rows=_store(root,readonly=True).rows(CATEGORY,1000)
     public=[_public(row) for row in rows if isinstance(row,dict) and isinstance(row.get('id'),str)]
     public.sort(key=lambda row:row['id'])
-    return dict(fixed=coding+reasoning,coding_fixed=coding,reasoning_fixed=reasoning,active=sum(row.get('status')=='active' for row in public),
+    return dict(fixed=coding+reasoning+writing+research+maintenance,coding_fixed=coding,reasoning_fixed=reasoning,writing_fixed=writing,research_fixed=research,self_maintenance_fixed=maintenance,active=sum(row.get('status')=='active' for row in public),
                 proposed=sum(row.get('status')=='proposed' for row in public),skills=public[:LIMIT])
 
 

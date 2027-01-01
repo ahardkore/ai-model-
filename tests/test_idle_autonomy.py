@@ -449,6 +449,18 @@ class IdleAutonomy(unittest.TestCase):
         self.scheduler.tick(self.now + 30)
         self.assertEqual(len(inbox.load(self.root)), 1, 'same-day repeats refresh the same item')
 
+    def test_tick_runs_self_maintenance_throttled(self):
+        self.scheduler.tick(self.now)
+        self_path = self.root / 'improvement' / 'self.json'
+        self.assertTrue(self_path.is_file(), 'first tick should run self-maintenance')
+        import self_state
+        stamp = self_state.load(self.root)['meta'].get('last_maintenance')
+        self.assertEqual(stamp, self.now)
+        self.child.poll.return_value = 0
+        self.scheduler.tick(self.now + 60)
+        stamp = self_state.load(self.root)['meta'].get('last_maintenance')
+        self.assertEqual(stamp, self.now, 'within-throttle ticks must not re-run maintenance')
+
     def test_missing_runner_is_visible_cached_and_does_not_consume_budget(self):
         from autonomy_runtime import RunnerSetupError
         self.runner_check.side_effect=RunnerSetupError('Configured local test image is unavailable')

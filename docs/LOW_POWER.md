@@ -143,7 +143,12 @@ you need the machine.
 ## Pi 5 with 4 GB: the `pi5-4gb` tight tier
 
 A 4 GB Pi 5 typically has only about **2,000 MiB free** once the OS, desktop
-and other services are accounted for. Grove's core is not the problem — on
+and other services are accounted for (Pi OS Lite without a desktop leaves
+closer to 3 GiB — the tier sizes itself from measured free RAM either way).
+On small ARM hosts — a Pi 5 with at most 4.5 GiB RAM and no explicit
+`GROVE_PROFILE` — the tight tier now engages **automatically**; set
+`GROVE_PROFILE=default` to opt out. `/status.low_power` reports the active
+profile either way. Grove's core is not the problem — on
 the development host, importing the assistant and constructing it costs
 about 23 MiB of RSS, and the dashboard reports its own live footprint as
 `server_mib` in `/status` (plus `worker_mib` for a resident decoder). The
@@ -160,15 +165,15 @@ GROVE_PROFILE=pi5-4gb .venv/bin/python dashboard.py
 
 | Budget line | Tight-tier value | Why |
 | --- | --- | --- |
-| GGUF worker address space | `GROVE_GGUF_MEMORY_MIB=1024` | The general default is 2048 MiB — essentially all the free RAM on this board before the dashboard itself is counted. A 0.6B-class Q4 GGUF (~400 MB) fits comfortably under the cap. |
+| GGUF worker address space | dynamic: 1024–2048 MiB by free RAM | Sized at load time (`low_power.tight_gguf_cap_mib`): 2048 MiB when at least 2.6 GiB is free (Pi OS Lite — the 3B coder runs natively), 1536 at 1.7 GiB, else the 1024 floor. The general default (2048) would consume essentially all free RAM on a loaded Desktop image; a 0.6B-class Q4 GGUF (~400 MB) fits under any tier of the cap. |
 | GGUF admission | file > ¾ of free RAM refused | llama.cpp maps the file, but a multi-GiB GGUF still pages the board into swap. The refusal names the alternatives (smaller GGUF, native model, or a remote `lamq:`/`ollama:`/`cluster:` model). |
 | Browser automation | `GROVE_DISABLE_BROWSER=1` | Headless Chromium wants several hundred MiB before it renders anything. Text fetching still works; set `GROVE_DISABLE_BROWSER=0` to re-enable deliberately. |
-| Idle autonomy | on, gated by tight RAM floors | The scheduler starts, but a coding model is admitted only when its tight floor fits measured free RAM (see the uncensored-coder notes below). Set `GROVE_IDLE_AUTONOMY=0` to switch idle jobs off entirely. |
-| Resident model idle release | 120 s (`GROVE_MODEL_IDLE_SECONDS`) | Memory goes back to the page cache two minutes after the last answer instead of five. |
+| Idle autonomy | on, gated by tight RAM floors | The scheduler starts, but a coding model is admitted only when its tight floor fits measured free RAM (see the uncensored-coder notes below). Set `GROVE_IDLE_AUTONOMY=0` to switch idle jobs off entirely. When the local Docker test runner is missing, idle tests offload to an enrolled worker by default on this tier (`GROVE_IDLE_TEST_WORKERS=1`); with no enrolled worker it is a no-op. |
+| Resident model idle release | 600 s (`GROVE_MODEL_IDLE_SECONDS`) | Memory goes back to the page cache ten minutes after the last answer instead of five. Two minutes made every return to chat pay a Pi-speed cold reload. |
 | HTTP handler slots | 4 (`GROVE_HTTP_SLOTS`) | Leaves headroom for the single inference thread and the page cache. |
-| Ollama residency | `GROVE_OLLAMA_KEEP_ALIVE=0` | The model unloads after each request instead of squatting on its RAM between conversations; the next message pays one reload from page cache (seconds for a compact model). |
-| KV cache | `q8_0` (managed Ollama via `OLLAMA_KV_CACHE_TYPE`, GGUF via `GROVE_GGUF_CACHE_TYPE`); autotuned Ollama context capped at 2048 | KV at fp16 is the silent RAM cost — for a 3B model at 4096 tokens it can rival a small model's weights. Quantized KV halves it; the context cap bounds it. Small quality cost on very long contexts. |
-| Known Ollama tags | tight RAM floors substituted | Under this tier `model_profile()` swaps each known model's general floor for its tight floor (quantized KV, 2048-token context, unload-after-use), so chat admission, autonomy admission and routing all see one number. At ~2,000 MiB free: `compact` (1,000 MiB), the 0.5B coder (1,000), `standard` (1,600) and the 1.5B coder (1,536) fit; `capable` and the 3B coder (2,600 / 2,560 MiB) need a leaner board (e.g. Pi OS Lite). On a Hailo-10H hat the check is skipped: the weights live in the card's own 8 GB, not host RAM. |
+| Ollama residency | `GROVE_OLLAMA_KEEP_ALIVE=5m` | The model stays resident for five minutes after a request — enough for a normal conversation gap — then unloads. (The old `0` unloaded after every request; on this board each reload cost more than the RAM it saved.) |
+| KV cache | `q8_0` (managed Ollama via `OLLAMA_KV_CACHE_TYPE`, GGUF via `GROVE_GGUF_CACHE_TYPE`); autotuned Ollama context capped at 2048, or 4096 when at least 2.6 GiB is free | KV at fp16 is the silent RAM cost — for a 3B model at 4096 tokens it can rival a small model's weights. Quantized KV halves it; the context cap bounds it. Small quality cost on very long contexts. |
+| Known Ollama tags | tight RAM floors substituted | Under this tier `model_profile()` swaps each known model's general floor for its tight floor (quantized KV, dynamic context cap, 5-minute residency), so chat admission, autonomy admission and routing all see one number. At ~2,000 MiB free: `compact` (1,000 MiB), the 0.5B coder (1,000), `standard` (1,600) and the 1.5B coder (1,536) fit; `capable` and the 3B coder (2,600 / 2,560 MiB) need a leaner board (e.g. Pi OS Lite). On a Hailo-10H hat the check is skipped: the weights live in the card's own 8 GB, not host RAM. |
 
 What this leaves you on a 4 GB board: the dashboard, **Local tools**, the
 bundled native `.grove` models, document packs and text fetching all run

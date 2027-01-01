@@ -179,6 +179,20 @@
       }
       return li;
     }));
+    const subconscious = selfState.subconscious || {};
+    const subconsciousSelect = $("selfSubconsciousModel");
+    if (subconsciousSelect) {
+      const choices = [{value: "auto", label: "Auto (installed small model)"}, {value: "off", label: "Off"}];
+      for (const m of (subconscious.available || [])) choices.push({value: m.tag, label: m.name});
+      subconsciousSelect.replaceChildren(...choices.map(choice => {
+        const option = document.createElement("option");
+        option.value = choice.value; option.textContent = choice.label; return option;
+      }));
+      subconsciousSelect.value = !subconscious.enabled ? "off" : (subconscious.source === "dashboard" && choices.some(c => c.value === subconscious.tag) ? subconscious.tag : "auto");
+      subconsciousSelect.disabled = preview;
+    }
+    const subconsciousStatus = $("selfSubconsciousStatus");
+    if (subconsciousStatus) subconsciousStatus.textContent = !subconscious.enabled ? "Off." : subconscious.configured ? "Using " + subconscious.tag + " (" + subconscious.source + ")." : "Not configured \u2014 install Qwen2.5 1.5B or Llama 3.2 1B abliterated above.";
     $("consolidateSelf").disabled = preview;
     $("addSelfCommitment").disabled = preview;
     $("selfCommitmentText").disabled = preview;
@@ -615,6 +629,10 @@
     try { await apiRequest("addSelfCommitment", {text}); input.value = ""; } catch (error) { /* keep the text for retry */ }
     refresh();
   };
+  $("selfSubconsciousModel")?.addEventListener("change", async (event) => {
+    try { await apiRequest("setSubconsciousModel", {model: event.target.value}); } catch (error) { /* refresh shows current state */ }
+    refresh();
+  });
   $("markInboxRead").onclick = async () => { try { await ownerAction("markInboxRead", {}); } catch (error) { /* refresh shows current state */ } refresh(); };
   $("createBackup").onclick = async () => {
     const status = $("backupStatus");

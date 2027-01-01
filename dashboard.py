@@ -685,7 +685,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition','setSubconsciousModel'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -793,7 +793,7 @@ class Handler(BaseHTTPRequestHandler):
                                    redacted_environment=result['redacted_environment'],
                                    safety_backup=safety.name,
                                    warning='Restart the dashboard now so restored settings and data take effect.'))
-        if action in ('addSelfCommitment', 'consolidateSelf', 'applySelfRepair', 'goalDisposition'):
+        if action in ('addSelfCommitment', 'consolidateSelf', 'applySelfRepair', 'goalDisposition', 'setSubconsciousModel'):
             if args.preview:
                 raise ValueError('Self-state is unavailable in shared preview')
             import self_state
@@ -826,6 +826,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Disposition must be done, deferred, or dismissed.')
             import intrinsic_goals
             return self.reply(dict(goal=intrinsic_goals.disposition(studio.root, gid, disposition)))
+        if action == 'setSubconsciousModel':
+            model = req.get('model')
+            if not isinstance(model, str) or len(model) > 200:
+                raise ValueError('Choose a background summarizer model.')
+            import subconscious
+            return self.reply(dict(result=subconscious.set_model(studio.root, model)))
         if action == 'saveUserSettings':
             if args.preview:
                 raise ValueError('JSON settings are unavailable in shared preview')

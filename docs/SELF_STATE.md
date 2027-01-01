@@ -40,10 +40,34 @@ already preserves the live KV between turns.
 
 `consolidation.py` deterministically distills bounded signals — latest
 experiment report, recent history summaries, scheduler state, inbox
-attention pressure — into threads, dispositions and episodes. No model
-calls; idempotent by key. The idle scheduler runs it throttled (every
+attention pressure — into threads, dispositions and episodes. The
+deterministic core makes no model calls; idempotent by key. The idle scheduler runs it throttled (every
 6 h) from its tick when idle; the dashboard **Consolidate now** button
 forces a pass.
+
+## Background summarizer (optional small model)
+
+`subconscious.py` adds one advisory layer on top of consolidation: an
+installed ~1B abliterated chat model (Qwen2.5 1.5B or Llama 3.2 1B)
+reads a bounded fact bundle — open threads, dispositions, active goals,
+recent episodes, unread inbox titles, latest experiment — and writes a
+short digest. It lands as a dated episode (`digest-YYYY-MM-DD`) and one
+keyed inbox item. It **never** creates commitments, goals, dispositions
+or threads, and the deterministic pass is unchanged when the layer is
+off, unconfigured, short of RAM, or the model errors (every outcome is
+recorded as a status in self-state meta and shown in Activity).
+
+Resolution order: `GROVE_SUBCONSCIOUS=off` disables the layer;
+`GROVE_SUBCONSCIOUS_MODEL` (tag or `ollama:tag`) wins next; then the
+Activity → Grove self-state dropdown choice; then the first installed
+candidate in `chat-model.json` (Qwen2.5 1.5B abliterated before Llama
+3.2 1B). Install one under Conversation settings → *Install a chat
+model* and it becomes the summarizer automatically. A fingerprint of
+the fact bundle is stored after each successful digest, so unchanged
+facts never re-run the model; prior digests are excluded from the
+inputs, so it never summarizes itself. The catalog RAM floor must fit
+free RAM (Hailo-served models skip the host test, as in chat), output
+is capped at 160 tokens, and prompts treat all facts as data.
 
 ## Intrinsic goal queue
 
@@ -74,6 +98,8 @@ carried history.
 
 - `GROVE_SELF_STATE=off` — disables the layer (no injection, no
   maintenance, dashboard actions refuse).
+- `GROVE_SUBCONSCIOUS=off` — disables only the small-model digest;
+  `GROVE_SUBCONSCIOUS_MODEL=<tag>` picks the summarizer explicitly.
 - Activity → **Grove self-state** card shows commitments, goals with
   Done/Defer/Dismiss, repair proposals with Apply, and lets you record
   commitments or force consolidation.

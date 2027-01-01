@@ -5,8 +5,9 @@ this pass reads bounded signals — the latest experiment report, recent
 history, scheduler state, inbox pressure — and folds them into
 self-state as threads (open loops), dispositions (learned tendencies)
 and one-line episodes. It is idempotent by key: re-running it over the
-same signals changes nothing, and it runs no model calls, so it is
-cheap enough for the idle scheduler to run throttled (every 6 hours,
+same signals changes nothing, and its deterministic core runs no model calls (an optional small-model
+digest from subconscious.py may follow it), so it is cheap enough for
+the idle scheduler to run throttled (every 6 hours,
 plus on demand from the dashboard).
 
 ``maybe_maintain`` is the scheduler entry point: throttled
@@ -165,9 +166,16 @@ def _maintain(root, now):
                            key='repair-%s-%s' % (proposal.get('id', ''), today))
     except Exception:
         pass
+    digest = dict(status='skipped')
+    try:
+        from subconscious import summarize
+        digest = summarize(root, now)
+    except Exception:
+        pass
     return dict(summary=summary,
                 new_goals=[str(g.get('text', '')) for g in new_goals],
-                repairs=[str(p.get('id', '')) for p in proposals])
+                repairs=[str(p.get('id', '')) for p in proposals],
+                subconscious=digest)
 
 
 def _stamp(root, now):

@@ -32,8 +32,10 @@ def snapshot(root, preview=False):
         from self_repair import diagnose as repair_diagnose
         self_data=self_public(Path(root))
         self_data['repairs']=repair_diagnose(Path(root))
+        from subconscious import public_status as subconscious_public
+        self_data['subconscious']=subconscious_public(Path(root))
     except Exception:
-        self_data=dict(exists=False, updated_at='', identity='', commitments=[], commitments_open=0, threads=[], dispositions=[], goals=[], episodes_count=0, repairs=[])
+        self_data=dict(exists=False, updated_at='', identity='', commitments=[], commitments_open=0, threads=[], dispositions=[], goals=[], episodes_count=0, repairs=[], subconscious=dict(enabled=False, configured=False, tag='', source='', available=[], last_status='', last_at=0))
     path=Path(root)/'improvement'/'latest.json'
     try:
         if path.is_symlink():

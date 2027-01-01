@@ -1,5 +1,6 @@
 import io
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -55,6 +56,9 @@ class ModelSetup(unittest.TestCase):
     def test_optional_models_use_exact_tags_and_preserve_stock_and_admin_choices(self):
         options = {
             'dolphin3': ('Grove Chat · Dolphin 3.0 8B', 'dolphin3:8b', 6),
+            'qwen25_coder_05b': ('Grove Chat · Qwen2.5-Coder 0.5B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:0.5b', 1),
+            'qwen25_coder_1_5b': ('Grove Chat · Qwen2.5-Coder 1.5B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:1.5b', 2),
+            'qwen25_coder_3b': ('Grove Chat · Qwen2.5-Coder 3B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:3b', 3),
             'qwen25_coder_7b': ('Grove Chat · Qwen2.5-Coder 7B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:7b', 6),
             'qwen25_coder_14b': ('Grove Chat · Qwen2.5-Coder 14B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:14b', 11),
             'qwen3_coder_30b': ('Grove Chat · Qwen3-Coder 30B abliterated', 'huihui_ai/qwen3-coder-abliterated:30b', 23),
@@ -102,13 +106,34 @@ class ModelSetup(unittest.TestCase):
         for key in ('qwen25_coder_7b','qwen25_coder_14b','qwen3_coder_30b'):
             self.assertEqual(setup.model_profile('ollama:'+setup.MODELS[key][1])['coding'],'specialized')
         self.assertEqual(setup.model_profile('ollama:'+setup.MODELS['qwen3_coder_30b'][1])['context_tokens'],262144)
+        self.assertEqual(setup.model_profile('ollama:huihui_ai/qwen2.5-coder-abliterate:0.5b')['coding'],'limited')
+        self.assertFalse(setup.model_profile('ollama:huihui_ai/qwen2.5-coder-abliterate:0.5b')['autonomy_coding'])
+        self.assertFalse(setup.model_profile('ollama:huihui_ai/qwen2.5-coder-abliterate:1.5b')['autonomy_coding'])
+        self.assertEqual(setup.model_profile('ollama:huihui_ai/qwen2.5-coder-abliterate:3b')['coding'],'specialized')
+        self.assertTrue(setup.model_profile('ollama:huihui_ai/qwen2.5-coder-abliterate:3b')['autonomy_coding'])
         for location in (None,'','custom.gguf','cluster:qwen2.5:7b','ollama:qwen2.5:7b-instruct','ollama:custom'):
             self.assertIsNone(setup.model_profile(location))
+
+    def test_tight_tier_substitutes_tight_ram_floors_without_mutating_profiles(self):
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
+            for key, mib in (('qwen25_coder_05b', 1000), ('qwen25_coder_1_5b', 1536), ('qwen25_coder_3b', 2560)):
+                with self.subTest(key=key):
+                    profile = setup.model_profile('ollama:'+setup.MODELS[key][1])
+                    self.assertEqual(profile['min_memory_bytes'], mib*setup.MIB)
+            # Models without a tight floor keep their general floor.
+            self.assertEqual(setup.model_profile('ollama:'+setup.MODELS['dolphin3'][1])['min_memory_bytes'], 8*setup.GIB)
+            self.assertEqual(setup.model_profile('ollama:'+setup.MODELS['qwen25_coder_7b'][1])['min_memory_bytes'], 8*setup.GIB)
+        # The registry itself is never mutated, and outside the tight
+        # tier the general floor applies again.
+        self.assertEqual(setup.MODEL_PROFILES['qwen25_coder_3b']['min_memory_bytes'], 4*setup.GIB)
+        with patch.dict(os.environ, {'GROVE_PROFILE': ''}):
+            normal = setup.model_profile('ollama:'+setup.MODELS['qwen25_coder_3b'][1])
+            self.assertEqual(normal['min_memory_bytes'], 4*setup.GIB)
 
     def test_optional_models_start_managed_runtime_and_send_their_exact_tags(self):
         from assistant import Assistant
         with TemporaryDirectory() as folder:
-            for key in ('dolphin3', 'qwen25_coder_7b', 'qwen25_coder_14b', 'qwen3_coder_30b'):
+            for key in ('dolphin3', 'qwen25_coder_05b', 'qwen25_coder_3b', 'qwen25_coder_7b', 'qwen25_coder_14b', 'qwen3_coder_30b'):
                 name, tag = setup.MODELS[key]
                 bot = Assistant({'models':{name:'ollama:'+tag}, 'profiles':{'Default':''}, 'chat_runtime_root':folder,
                                  'packs_db':str(Path(folder)/'packs.db'), 'index':False}, Path(folder)/'assistant.db')

@@ -19,8 +19,11 @@ behaviour exactly.
   where only about 2 GB is typically free once the OS and desktop are
   accounted for. On top of the laptop defaults it caps the GGUF worker's
   address space, disables Playwright/Chromium browser automation
-  (``GROVE_DISABLE_BROWSER=1``), defaults idle autonomy off, and releases
-  resident models after two idle minutes. Unlike the laptop tier it does
+  (``GROVE_DISABLE_BROWSER=1``), lowers per-model RAM admission to tight floors, and releases
+  resident models after two idle minutes. Idle autonomy still starts
+  under this tier, but only a model whose tight floor fits free RAM is
+  admitted; set GROVE_IDLE_AUTONOMY=0 to switch idle jobs off entirely.
+  Unlike the laptop tier it does
   refuse two things that cannot fit: browser automation, and a GGUF
   file larger than three quarters of currently free RAM (see
   ``gguf_memory_error``). Every default still yields to an operator-set
@@ -58,10 +61,11 @@ ENV_DEFAULTS = {
     'GROVE_MODEL_IDLE_SECONDS': '300',
     # Do not keep the Vosk model resident between microphone requests.
     'GROVE_SPEECH_CACHE': '0',
-    # NOTE: GROVE_IDLE_AUTONOMY is deliberately absent here. Autonomy is on
-    # by default even under this profile; the operator opts out explicitly
-    # with GROVE_IDLE_AUTONOMY=0 (see autonomy_allowed). The tight tier
-    # below is the one exception.
+    # NOTE: GROVE_IDLE_AUTONOMY is deliberately absent here and in the
+    # tight tier below. Autonomy is on by default under every tier; the
+    # operator opts out explicitly with GROVE_IDLE_AUTONOMY=0 (see
+    # autonomy_allowed). Under the tight tier, per-model RAM admission
+    # (chat_model_setup tight floors) decides what may actually run.
 }
 
 # Extra defaults for the tight (pi5-4gb) tier only. configure() applies
@@ -77,10 +81,6 @@ TIGHT_ENV_DEFAULTS = {
     # and browser_access.automate() refuses with an explanation. Text
     # fetching still works. Set GROVE_DISABLE_BROWSER=0 to re-enable.
     'GROVE_DISABLE_BROWSER': '1',
-    # Idle autonomy spawns worker processes and may load a chat model
-    # while nobody is watching; on ~2 GiB free that can starve the
-    # foreground dashboard. Off by default here, on everywhere else.
-    'GROVE_IDLE_AUTONOMY': '0',
     # Give a resident model's memory back after two idle minutes.
     'GROVE_MODEL_IDLE_SECONDS': '120',
     # Fewer concurrent request handlers leave headroom for the one

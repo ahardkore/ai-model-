@@ -323,10 +323,9 @@ class IdleScheduler:
                     from autonomy_checkpoint import resumable
                     match=resumable(self.state.parent,self.source,scoped['tasks'],scoped)
                     if match:resume_task=match[3]
-                if not reason:
-                    cluster = plan.get('cluster') or {}
-                    if not (plan.get('model') or plan.get('routing_models') or cluster.get('model')):
-                        reason, message = 'needs_model_setup', 'Configure an installed coding model in improvement.json and settings.json.'
+                # No plan-named model is not fatal: model_admission's
+                # choose() falls back to the smallest installed
+                # autonomy-capable model (see autonomy_runtime).
                 if not reason:
                     from autonomy_runtime import ModelSetupError
                     from daily_improvement import model_admission

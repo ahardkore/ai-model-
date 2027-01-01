@@ -303,6 +303,59 @@ class IdleAutonomy(unittest.TestCase):
         self.scheduler.tick(self.now)
         self.spawn.assert_called_once()
 
+    def test_model_fallback_picks_smallest_installed_coding_model(self):
+        from autonomy_runtime import ModelSetupError, model_for_task
+        from chat_model_setup import GIB
+        configured = {'big':'ollama:huihui_ai/qwen2.5-coder-abliterate:14b',
+                      'coder3':'ollama:huihui_ai/qwen2.5-coder-abliterate:3b',
+                      'tiny':'ollama:qwen2.5:0.5b','custom':'ollama:custom'}
+        # 8 GiB free: the 14B (16 GiB floor) and non-autonomy models are
+        # skipped; the smallest sufficient installed coder wins.
+        self.assertEqual(model_for_task({}, {}, configured, available_memory=8*GIB), 'coder3')
+        # 3 GiB free: nothing fits the general floors.
+        with self.assertRaises(ModelSetupError):
+            model_for_task({}, {}, configured, available_memory=3*GIB)
+        # Under the tight tier the 3B tight floor (2560 MiB) fits 3 GiB.
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}):
+            self.assertEqual(model_for_task({}, {}, configured, available_memory=3*GIB), 'coder3')
+        # Custom/unknown models never qualify implicitly.
+        with self.assertRaises(ModelSetupError) as raised:
+            model_for_task({}, {}, {'custom':'ollama:custom'}, available_memory=64*GIB)
+        self.assertIn('settings.json', str(raised.exception))
+        # An explicit plan model that does not fit still fails closed; the
+        # fallback never overrides an operator's explicit choice.
+        with self.assertRaises(ModelSetupError):
+            model_for_task({'model':'coder3'}, {}, configured, available_memory=3*GIB)
+
+    def test_scheduler_launches_with_installed_model_when_plan_names_none(self):
+        from chat_model_setup import GIB
+        self.plan['model']=None
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        (self.source/'settings.json').write_text(json.dumps({'models':{
+            'coder3':'ollama:huihui_ai/qwen2.5-coder-abliterate:3b'}}))
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':8*GIB}):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.state()['state'],'running');self.assertEqual(self.state()['runs'],1)
+
+    def test_scheduler_launches_under_tight_tier_with_tight_floor(self):
+        from chat_model_setup import GIB
+        self.plan['model']=None
+        (self.source/'improvement.json').write_text(json.dumps(self.plan))
+        (self.source/'settings.json').write_text(json.dumps({'models':{
+            'coder3':'ollama:huihui_ai/qwen2.5-coder-abliterate:3b'}}))
+        # 3 GiB free is below the general 4 GiB floor but above the tight
+        # 2560 MiB floor: refuses without the tier, launches with it.
+        with patch('improvement_planner.host_profile',return_value={'memory_available_bytes':3*GIB}):
+            self.scheduler.tick(self.now)
+            self.spawn.assert_not_called()
+            self.assertEqual(self.state()['state'],'needs_model_setup')
+        with patch.dict(os.environ, {'GROVE_PROFILE': 'pi5-4gb'}), \
+             patch('improvement_planner.host_profile',return_value={'memory_available_bytes':3*GIB}):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.state()['state'],'running')
+
     def test_missing_runner_is_visible_cached_and_does_not_consume_budget(self):
         from autonomy_runtime import RunnerSetupError
         self.runner_check.side_effect=RunnerSetupError('Configured local test image is unavailable')

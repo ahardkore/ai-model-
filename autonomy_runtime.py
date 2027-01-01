@@ -194,8 +194,41 @@ def model_limits(name, location, available_memory=None, context=8192, minimum=0)
     return None
 
 
+def _installed_coding_fallback(configured, available_memory=None, context=8192):
+    """Smallest installed autonomy-capable model, for plans naming none.
+
+    Only models Grove knows (chat_model_setup profiles) flagged
+    autonomy_coding qualify, and each must pass the same model_limits
+    checks (context, measured free RAM) an explicitly named plan model
+    faces. Smallest sufficient floor wins, so the tight pi5-4gb tier
+    resolves to a model that fits its budget. Custom/unknown models
+    still require explicit naming in improvement.json; cluster plans
+    never reach this fallback.
+    """
+    from chat_model_setup import model_profile
+    if not isinstance(configured, dict):
+        return None
+    candidates = []
+    for name, location in configured.items():
+        if not isinstance(name, str) or not coding_model(name, configured):
+            continue
+        profile = model_profile(location)
+        if not profile or not profile['autonomy_coding']:
+            continue
+        if model_limits(name, location, available_memory, context, 0):
+            continue
+        candidates.append((profile['min_memory_bytes'], name))
+    return min(candidates)[1] if candidates else None
+
+
 def model_for_task(plan, task, configured, history=(), available_memory=None, context=8192):
-    """Resolve explicit routing/fixed/cluster models for the actual selected task."""
+    """Resolve routing/fixed/cluster models for the selected task.
+
+    When the plan names no model at all, fall back to the smallest
+    installed autonomy-capable model (see _installed_coding_fallback);
+    an explicit plan model is still honoured exactly and never
+    overridden by the fallback.
+    """
     cluster = plan.get('cluster') or {}
     if not isinstance(cluster, dict):
         raise ModelSetupError('cluster must be an object with an explicit inventory')
@@ -218,7 +251,9 @@ def model_for_task(plan, task, configured, history=(), available_memory=None, co
             raise ModelSetupError(message[:600]) from None
     fixed = plan.get('model')
     if not fixed:
-        raise ModelSetupError('Configure a coding model for this task in improvement.json and settings.json.')
+        fixed = _installed_coding_fallback(configured, available_memory, context)
+        if not fixed:
+            raise ModelSetupError('Configure a coding model for this task in improvement.json (model or routing_models), or install an autonomy-capable coding model and name it in settings.json.')
     if not coding_model(fixed, configured):
         raise ModelSetupError('Set improvement.json model to an installed coding-capable model name in settings.json.')
     issue = model_limits(fixed, configured.get(fixed), available_memory, context, plan.get('model_min_memory_bytes',0))

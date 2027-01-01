@@ -187,7 +187,10 @@ def model_admission(source, state, plan, data_root):
     if not remote:
         explicit = explicit or any(item.get('min_memory_bytes',0) for item in routing if isinstance(item,dict)) or plan.get('model_min_memory_bytes',0)
     memory = None
-    if known or explicit:
+    # Measure whenever a requirement must be checked: a known/explicit
+    # floor, or no plan-named model at all (the installed-model fallback
+    # in model_for_task can only be admitted against measured free RAM).
+    if known or explicit or not (remote or plan.get('model') or routing):
         try:
             memory = host_profile(source).get('memory_available_bytes')
         except (OSError, ValueError, TypeError, AttributeError):
@@ -1094,7 +1097,9 @@ def main():
         host = host_profile(HERE)
         choose, model_error, profiles = None, None, {}
         data_root = state.parent
-        if plan.get('model') or plan.get('review_model') or plan.get('routing_models') or (plan.get('cluster') or {}).get('model'):
+        # Admission resolves explicit plan models and the installed-model
+        # fallback alike, so a dry run previews what an idle launch uses.
+        if True:
             try:
                 settings, choose, _ = model_admission(HERE, state, plan, data_root)
             except (OSError, ValueError) as error:
@@ -1113,9 +1118,6 @@ def main():
                     profile = model_profile(settings.get('models',{}).get(name))
                     if profile:
                         profiles[name] = profile
-        else:
-            def choose(task):
-                return model_for_task(plan, task, {})
         chosen, backlog = select_task(HERE, tasks, read_history(state), host, exclude_pending=args.idle, model_for_task=choose,
                                       cooldown=0 if args.fresh else plan.get('failure_cooldown_seconds',0))
         output = dict(host=host, selected=chosen['task_id'] if chosen else None,

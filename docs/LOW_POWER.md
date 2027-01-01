@@ -103,9 +103,10 @@ before launch wins.
 | `GROVE_MODEL_IDLE_SECONDS` | `300` | A resident model is released after five idle minutes. The next request reloads it (mmap'd, so cheap) and pays that latency once. |
 | `GROVE_SPEECH_CACHE` | `0` | The Vosk model is not kept resident between microphone requests. |
 
-Idle autonomy is **on by default under the laptop profile** — it deliberately
-does not set `GROVE_IDLE_AUTONOMY`. (The `pi5-4gb` tight tier below is the one
-exception.) Set
+Idle autonomy is **on by default under every profile** — the laptop tier
+deliberately does not set `GROVE_IDLE_AUTONOMY`, and neither does the
+`pi5-4gb` tight tier below; there, per-model RAM admission (tight floors)
+decides what may run. Set
 `GROVE_IDLE_AUTONOMY=0` to stop idle development jobs from starting, with or
 without the profile, on any machine. The variable is read when the dashboard
 decides whether to start the idle scheduler and is reported in `/status`
@@ -162,22 +163,49 @@ GROVE_PROFILE=pi5-4gb .venv/bin/python dashboard.py
 | GGUF worker address space | `GROVE_GGUF_MEMORY_MIB=1024` | The general default is 2048 MiB — essentially all the free RAM on this board before the dashboard itself is counted. A 0.6B-class Q4 GGUF (~400 MB) fits comfortably under the cap. |
 | GGUF admission | file > ¾ of free RAM refused | llama.cpp maps the file, but a multi-GiB GGUF still pages the board into swap. The refusal names the alternatives (smaller GGUF, native model, or a remote `lamq:`/`ollama:`/`cluster:` model). |
 | Browser automation | `GROVE_DISABLE_BROWSER=1` | Headless Chromium wants several hundred MiB before it renders anything. Text fetching still works; set `GROVE_DISABLE_BROWSER=0` to re-enable deliberately. |
-| Idle autonomy | off by default (`GROVE_IDLE_AUTONOMY=0`) | Background workers spawn processes and may load a model while nobody is watching. Foreground work is unaffected; set `GROVE_IDLE_AUTONOMY=1` to opt back in. |
+| Idle autonomy | on, gated by tight RAM floors | The scheduler starts, but a coding model is admitted only when its tight floor fits measured free RAM (see the uncensored-coder notes below). Set `GROVE_IDLE_AUTONOMY=0` to switch idle jobs off entirely. |
 | Resident model idle release | 120 s (`GROVE_MODEL_IDLE_SECONDS`) | Memory goes back to the page cache two minutes after the last answer instead of five. |
 | HTTP handler slots | 4 (`GROVE_HTTP_SLOTS`) | Leaves headroom for the single inference thread and the page cache. |
 | Ollama residency | `GROVE_OLLAMA_KEEP_ALIVE=0` | The model unloads after each request instead of squatting on its RAM between conversations; the next message pays one reload from page cache (seconds for a compact model). |
 | KV cache | `q8_0` (managed Ollama via `OLLAMA_KV_CACHE_TYPE`, GGUF via `GROVE_GGUF_CACHE_TYPE`); autotuned Ollama context capped at 2048 | KV at fp16 is the silent RAM cost — for a 3B model at 4096 tokens it can rival a small model's weights. Quantized KV halves it; the context cap bounds it. Small quality cost on very long contexts. |
-| Known Ollama tags | refused when their minimum exceeds free RAM (existing guard) | At ~2,000 MiB free this already refuses everything from `standard` (3,000 MiB) upward and allows `compact` (1,200 MiB). On a Hailo-10H hat the check is skipped: the weights live in the card's own 8 GB, not host RAM. |
+| Known Ollama tags | tight RAM floors substituted | Under this tier `model_profile()` swaps each known model's general floor for its tight floor (quantized KV, 2048-token context, unload-after-use), so chat admission, autonomy admission and routing all see one number. At ~2,000 MiB free: `compact` (1,000 MiB), the 0.5B coder (1,000), `standard` (1,600) and the 1.5B coder (1,536) fit; `capable` and the 3B coder (2,600 / 2,560 MiB) need a leaner board (e.g. Pi OS Lite). On a Hailo-10H hat the check is skipped: the weights live in the card's own 8 GB, not host RAM. |
 
 What this leaves you on a 4 GB board: the dashboard, **Local tools**, the
 bundled native `.grove` models, document packs and text fetching all run
-comfortably; a compact Ollama model or a sub-1 GiB GGUF fits beside them;
+comfortably; a compact Ollama model, one of the small uncensored coders
+below, or a sub-1 GiB GGUF fits beside them;
 and anything larger should be served from another machine — a `lamq:` URL,
 an `ollama:` server, or an enrolled `cluster:` worker — so the weights never
 enter this board's RAM at all (see the LAMQ section of
 [Models and Training](../wiki/Models-and-Training.md#chat-models-via-lookatmyquant-lamq)).
 Training, OCR and a desktop browser remain foreground choices that will
 compete for the same 2 GiB; run them one at a time.
+
+### Uncensored coders and idle autonomy on the tight tier
+
+Three smaller abliterated Qwen2.5-Coder builds join the managed catalog
+(dashboard → Install a chat model): **0.5B** (~400 MB download, a chat
+and completion helper), **1.5B** (~1 GB, drafts small patches for
+review) and **3B** (~2 GB, autonomy-capable). Their tight floors are
+1,000 / 1,536 / 2,560 MiB. The 3B is the smallest uncensored coder
+admitted for unattended idle coding, and it needs a leaner board (Pi OS
+Lite headless frees the most) to clear 2,560 MiB free. The floor is
+checked against measured free RAM at launch time, so an idle run simply
+waits — `needs_model_setup` in the activity view — while the board is
+busy, instead of swapping the machine to a standstill.
+
+Idle autonomy needs no `improvement.json` edit for these installed
+models: when a plan names no model, the scheduler resolves the smallest
+installed autonomy-capable model from `settings.json` — the name the
+dashboard registered on install — subject to the RAM floor above.
+Naming `model` (or `routing_models`) in the plan still wins and is never
+overridden; custom/unknown models still require explicit naming. One
+gate remains deliberately operator-set: test execution needs the
+isolated runner, so configure `GROVE_CODE_TEST_IMAGE` with a trusted
+local Docker image, or mark a task `"test_mode": "static"` for static
+checks only. Until then the activity view reports
+`needs_runner_setup` with the reason. `/status` also reports
+`idle_autonomy.enabled` and whether the scheduler thread is running.
 
 ### Getting a better model into the same 2 GiB
 

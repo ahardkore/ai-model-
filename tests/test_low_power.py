@@ -479,7 +479,10 @@ class TightTier(unittest.TestCase):
         low_power.configure()
         self.assertEqual(os.environ['GROVE_GGUF_MEMORY_MIB'], '1024')
         self.assertEqual(os.environ['GROVE_DISABLE_BROWSER'], '1')
-        self.assertEqual(os.environ['GROVE_IDLE_AUTONOMY'], '0')
+        self.assertNotIn('GROVE_IDLE_AUTONOMY', os.environ,
+                         'autonomy stays on under tight; per-model RAM '
+                         'admission (tight floors) gates what may run')
+        self.assertTrue(low_power.autonomy_allowed())
         self.assertEqual(os.environ['GROVE_MODEL_IDLE_SECONDS'], '120',
                          'tight idle release wins over the laptop 300')
         self.assertEqual(os.environ['GROVE_HTTP_SLOTS'], '4')

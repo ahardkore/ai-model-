@@ -225,7 +225,7 @@ class DailyImprovement(unittest.TestCase):
              patch('sys.argv',['daily_improvement.py','--plan','--config',str(self.source/'improvement.json'),'--state',str(self.root)]), redirect_stdout(output):
             main()
         report=json.loads(output.getvalue())
-        self.assertIsNone(report['selected']);self.assertIn('Configure a coding model',report['model_error'])
+        self.assertIsNone(report['selected']);self.assertIn('settings.json',report['model_error'])
         self.assertEqual(report['backlog'][0]['blocked'],'needs_model_setup')
 
     def test_selected_model_and_known_profile_are_recorded(self):

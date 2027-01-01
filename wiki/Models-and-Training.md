@@ -36,12 +36,20 @@ publisher's license):
   not weight-level modified and can still refuse.
 - **Qwen2.5-Coder / Qwen3-Coder "abliterated" variants** — third-party
   builds advertised as reducing refusals (Apache 2.0). That is not a
-  guarantee of zero refusals, safe output, or coding quality.
+  guarantee of zero refusals, safe output, or coding quality. The
+  Qwen2.5-Coder line includes small 0.5B / 1.5B / 3B builds (~0.4 / 1.1 /
+  1.9 GB) for memory-tight boards; only the 3B and larger are admitted
+  for autonomous coding (the 3B's tight-tier floor is 2,560 MiB — see
+  the low-power docs).
 
 Grove applies its own policy separately; a model's refusal or approval
-never overrides the operator's controls. For autonomous coding, set
-`improvement.json`'s `model` explicitly to an installed name — installing
-a model does not enable autonomy.
+never overrides the operator's controls. For autonomous coding, either
+set `improvement.json`'s `model` (or `routing_models`) explicitly to an
+installed name — an explicit plan choice always wins — or install a
+Grove-known autonomy-capable coder and let an unnamed plan resolve the
+smallest installed one that fits measured free RAM. Custom/unknown
+models still require explicit naming, and cluster plans never fall back
+to a local model.
 
 ## Chat models via LookAtMyQuant (LAMQ)
 

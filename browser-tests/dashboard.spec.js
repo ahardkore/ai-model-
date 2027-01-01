@@ -1543,7 +1543,7 @@ test('larger chat models require approval and show RAM and external-storage guid
   await page.route('**/status*',route=>route.fulfill({json:{...status,models:['Local tools','Auto','Grove Chat · advanced']}}));
   await ready(page);await page.locator('details.settings > summary').click();
   await page.getByText('Install a chat model',{exact:true}).click();
-  await expect(page.locator('#chatSetupSize option')).toHaveCount(9);
+  await expect(page.locator('#chatSetupSize option')).toHaveCount(12);
   await expect(page.locator('#chatSetupSize')).toHaveValue('compact');
   await page.locator('#chatSetupSize').selectOption('large');
   await expect(page.locator('#chatSetupAdvice')).toContainText('16–24 GiB available RAM');
@@ -1565,6 +1565,9 @@ test('larger chat models require approval and show RAM and external-storage guid
 test('Dolphin and Qwen coding variants are opt-in and retain Grove safety guidance',async({page})=>{
   const options=[
     ['dolphin3','Grove Chat · Dolphin 3.0 8B','Dolphin 3.0 8B','8–12 GiB','19','owner-steerable'],
+    ['qwen25_coder_05b','Grove Chat · Qwen2.5-Coder 0.5B abliterated','Qwen2.5-Coder 0.5B','tight 2 GiB','14','abliterated'],
+    ['qwen25_coder_1_5b','Grove Chat · Qwen2.5-Coder 1.5B abliterated','Qwen2.5-Coder 1.5B','tight 2 GiB','15','abliterated'],
+    ['qwen25_coder_3b','Grove Chat · Qwen2.5-Coder 3B abliterated','Qwen2.5-Coder 3B','tight 2 GiB','16','abliterated'],
     ['qwen25_coder_7b','Grove Chat · Qwen2.5-Coder 7B abliterated','Qwen2.5-Coder 7B','8–12 GiB','19','abliterated'],
     ['qwen25_coder_14b','Grove Chat · Qwen2.5-Coder 14B abliterated','Qwen2.5-Coder 14B','16–24 GiB','24','abliterated'],
     ['qwen3_coder_30b','Grove Chat · Qwen3-Coder 30B abliterated','Qwen3-Coder 30B','24–32 GiB','36','abliterated'],

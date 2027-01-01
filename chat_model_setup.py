@@ -12,6 +12,9 @@ MODELS = {
     'advanced': ('Grove Chat · advanced', 'qwen2.5:7b'),
     'large': ('Grove Chat · large', 'qwen2.5:14b'),
     'dolphin3': ('Grove Chat · Dolphin 3.0 8B', 'dolphin3:8b'),
+    'qwen25_coder_05b': ('Grove Chat · Qwen2.5-Coder 0.5B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:0.5b'),
+    'qwen25_coder_1_5b': ('Grove Chat · Qwen2.5-Coder 1.5B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:1.5b'),
+    'qwen25_coder_3b': ('Grove Chat · Qwen2.5-Coder 3B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:3b'),
     'qwen25_coder_7b': ('Grove Chat · Qwen2.5-Coder 7B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:7b'),
     'qwen25_coder_14b': ('Grove Chat · Qwen2.5-Coder 14B abliterated', 'huihui_ai/qwen2.5-coder-abliterate:14b'),
     'qwen3_coder_30b': ('Grove Chat · Qwen3-Coder 30B abliterated', 'huihui_ai/qwen3-coder-abliterated:30b'),
@@ -19,20 +22,28 @@ MODELS = {
 # Conservative extra GiB for managed setup (download plus working headroom),
 # not a RAM requirement or an exact Ollama blob size. Runtime needs 13 GiB.
 MODEL_DISK = {'compact': 1, 'standard': 2, 'capable': 3, 'advanced': 6, 'large': 11,
-              'dolphin3': 6, 'qwen25_coder_7b': 6, 'qwen25_coder_14b': 11, 'qwen3_coder_30b': 23}
+              'dolphin3': 6, 'qwen25_coder_05b': 1, 'qwen25_coder_1_5b': 2, 'qwen25_coder_3b': 3,
+              'qwen25_coder_7b': 6, 'qwen25_coder_14b': 11, 'qwen3_coder_30b': 23}
 # Conservative local admission defaults, not measured RAM requirements or a
 # guarantee of fit/quality. Context caps are published Ollama tag guidance;
 # Grove's adapter defaults to 8192 tokens. Unknown/custom/cluster models have
 # no inferred profile. Coding suitability is for structured autonomy drafts.
+# ``tight_min_memory_bytes`` is the floor under the pi5-4gb tight profile
+# (quantized KV cache, 2048-token autotuned context, unload-after-use):
+# model_profile() substitutes it there, so chat admission, autonomy
+# admission and routing all see the same tight number.
 MIB = 1024**2
 GIB = 1024**3
 MODEL_PROFILES = {
-    'compact': dict(min_memory_bytes=1200*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
-    'standard': dict(min_memory_bytes=3000*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
-    'capable': dict(min_memory_bytes=4*GIB, context_tokens=32768, coding='limited', autonomy_coding=True),
+    'compact': dict(min_memory_bytes=1200*MIB, tight_min_memory_bytes=1000*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
+    'standard': dict(min_memory_bytes=3000*MIB, tight_min_memory_bytes=1600*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
+    'capable': dict(min_memory_bytes=4*GIB, tight_min_memory_bytes=2600*MIB, context_tokens=32768, coding='limited', autonomy_coding=True),
     'advanced': dict(min_memory_bytes=8*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
     'large': dict(min_memory_bytes=16*GIB, context_tokens=32768, coding='general', autonomy_coding=True),
     'dolphin3': dict(min_memory_bytes=8*GIB, context_tokens=131072, coding='general', autonomy_coding=True),
+    'qwen25_coder_05b': dict(min_memory_bytes=1200*MIB, tight_min_memory_bytes=1000*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
+    'qwen25_coder_1_5b': dict(min_memory_bytes=2600*MIB, tight_min_memory_bytes=1536*MIB, context_tokens=32768, coding='limited', autonomy_coding=False),
+    'qwen25_coder_3b': dict(min_memory_bytes=4*GIB, tight_min_memory_bytes=2560*MIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
     'qwen25_coder_7b': dict(min_memory_bytes=8*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
     'qwen25_coder_14b': dict(min_memory_bytes=16*GIB, context_tokens=32768, coding='specialized', autonomy_coding=True),
     'qwen3_coder_30b': dict(min_memory_bytes=24*GIB, context_tokens=262144, coding='specialized', autonomy_coding=True),
@@ -163,6 +174,31 @@ def _gpu_capable_model(entry, gpus):
 
 
 
+def _tight_floor(profile):
+    """Under the pi5-4gb tight tier, substitute the tight RAM floor.
+
+    This is the one place admission numbers change: chat's known-model
+    check, autonomy's model_limits and task routing all read
+    ``min_memory_bytes`` from model_profile(), so they stay consistent.
+    The general floor is never mutated in MODEL_PROFILES itself.
+    """
+    if not profile or type(profile.get('tight_min_memory_bytes')) is not int:
+        return profile
+    if type(profile.get('min_memory_bytes')) is not int or profile['min_memory_bytes'] <= 0:
+        # A remote-host profile zeroes min_memory_bytes on purpose; the
+        # coordinator's RAM is not the admission test there.
+        return profile
+    try:
+        import low_power
+    except Exception:
+        return profile
+    if low_power.tight():
+        adjusted = dict(profile)
+        adjusted['min_memory_bytes'] = profile['tight_min_memory_bytes']
+        return adjusted
+    return profile
+
+
 def model_profile(location):
     """Return a copy for an exact known local Ollama tag, including owner aliases."""
     if not isinstance(location, str):
@@ -185,12 +221,12 @@ def model_profile(location):
         bare = host.strip('[]').casefold()
         if bare not in ('127.0.0.1', 'localhost', '::1'):
             profile['min_memory_bytes'] = 0
-        return profile
+        return _tight_floor(profile)
     if not location.startswith('ollama:'):
         return None
     for key, (_, tag) in MODELS.items():
         if location == 'ollama:'+tag:
-            return dict(MODEL_PROFILES[key])
+            return _tight_floor(dict(MODEL_PROFILES[key]))
     return None
 
 

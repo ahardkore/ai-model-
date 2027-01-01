@@ -185,6 +185,11 @@ def status():
     except Exception:
         lamq_cuda = {'eligible': False, 'models': [], 'gpus': []}
     data['lamq_cuda'] = lamq_cuda
+    try:
+        data['idle_autonomy'] = dict(enabled=autonomy_enabled(),
+                                     scheduler=bool(globals().get('idle_runtime_enabled')))
+    except Exception:
+        data['idle_autonomy'] = dict(enabled=False, scheduler=False)
     data['system_tuning'] = system_tuning.status_summary()
     data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)
@@ -1034,6 +1039,10 @@ if __name__ == '__main__':
                 state_lock.release()
             return any(manager.busy() for manager in (book_jobs,evaluation_jobs,analysis_jobs,chat_jobs))
         idle_stop, idle_thread = start(Path(__file__).resolve().parent, root, busy=foreground_busy)
+    elif not args.preview:
+        print('Idle autonomy is off ('
+              + ('Pi Zero W profile' if pi_zero.enabled() else 'GROVE_IDLE_AUTONOMY gate')
+              + '); no idle jobs will start. Set GROVE_IDLE_AUTONOMY=1 to allow them.', flush=True)
     bind_host = '0.0.0.0' if args.preview else os.environ.get('GROVE_BIND_HOST', '127.0.0.1')
     if not args.preview and bind_host not in ('127.0.0.1', 'localhost', '::1') \
             and not (allowed_hosts() - LOOPBACK_HOSTS):

@@ -16,6 +16,7 @@ class Activity(unittest.TestCase):
             self.assertIn('doctor', result)
             self.assertTrue(result['doctor']['payload_complete'])
             self.assertIsInstance(result['doctor']['recommendations'], list)
+            self.assertEqual(result['inbox'], {'items': [], 'unread': 0})
 
     def test_initial_and_malformed_states(self):
         with TemporaryDirectory() as folder:

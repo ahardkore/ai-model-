@@ -28,7 +28,7 @@
         </div>
         <div class="top-actions">
           <span id="online" class="connection" role="status">Connecting…</span
-          ><button id="openNetwork" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Network</button><button id="openActivity" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Activity</button><button id="openStudio" type="button">Model studio</button>
+          ><button id="openNetwork" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Network</button><button id="openActivity" type="button" aria-haspopup="dialog" aria-controls="activityDialog">Activity <span id="inboxBadge" class="badge" hidden>0</span></button><button id="openStudio" type="button">Model studio</button>
         </div>
       </div>
     </header>
@@ -2233,6 +2233,7 @@
         <label><input id="followActivity" type="checkbox" checked /> Live updates</label></div>
       <p id="activityNotice" role="status"></p>
       <p id="activityScheduler" role="status">Idle scheduler status has not been loaded.</p>
+      <section id="inboxCard"><h3>Inbox</h3><p id="inboxSummary" class="support">No unread items.</p><ul id="inboxList"></ul><button id="markInboxRead" type="button">Mark all read</button></section>
       <p id="workerMonitorStatus" role="status">Worker monitoring status has not been loaded.</p>
       <fieldset id="autonomyControls" disabled>
         <legend>Owner controls · autonomous experiments only</legend>

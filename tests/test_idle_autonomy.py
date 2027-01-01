@@ -414,6 +414,41 @@ class IdleAutonomy(unittest.TestCase):
         self.spawn.assert_not_called()
         self.assertEqual(self.state()['state'], 'needs_runner_setup')
 
+    def test_completed_run_posts_inbox_item_once(self):
+        self.scheduler.tick(self.now)
+        self.assertEqual(self.state()['state'], 'running')
+        self.child.poll.return_value = 0
+        self.scheduler.tick(self.now + 60)
+        import inbox
+        items = inbox.load(self.root)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['kind'], 'idle_run')
+        self.assertEqual(items[0]['title'], 'Idle run completed')
+        self.assertFalse(items[0]['read'])
+        self.scheduler.tick(self.now + 120)
+        self.assertEqual(len(inbox.load(self.root)), 1, 're-observing the finished child must not duplicate the item')
+
+    def test_failed_run_posts_inbox_item(self):
+        self.scheduler.tick(self.now)
+        self.child.poll.return_value = 3
+        self.scheduler.tick(self.now + 60)
+        import inbox
+        items = inbox.load(self.root)
+        self.assertEqual(items[0]['title'], 'Idle run failed')
+        self.assertIn('exited unsuccessfully', items[0]['detail'])
+
+    def test_runner_setup_posts_one_attention_item_per_day(self):
+        from autonomy_runtime import RunnerSetupError
+        self.runner_check.side_effect = RunnerSetupError('no docker runner')
+        self.scheduler.tick(self.now)
+        import inbox
+        items = inbox.load(self.root)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['kind'], 'attention')
+        self.assertEqual(items[0]['title'], 'Idle work needs a test runner')
+        self.scheduler.tick(self.now + 30)
+        self.assertEqual(len(inbox.load(self.root)), 1, 'same-day repeats refresh the same item')
+
     def test_missing_runner_is_visible_cached_and_does_not_consume_budget(self):
         from autonomy_runtime import RunnerSetupError
         self.runner_check.side_effect=RunnerSetupError('Configured local test image is unavailable')

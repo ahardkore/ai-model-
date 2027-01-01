@@ -22,7 +22,7 @@ ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTION
     'toggleTask', 'removeTurn', 'backup', 'restore', 'installPack', 'removePack', 'installAllPacks',
     'due', 'evaluate', 'compare', 'embedLibrary', 'index', 'readingExamples',
     'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-    'saveChatRouting', 'chatRoutingProgress',
+    'saveChatRouting', 'chatRoutingProgress', 'markInboxRead',
     'feedback', 'train', 'stop', 'resume', 'profile',
 })
 MODEL_ACTIONS = frozenset({'researchTask','appResearchBuild','researchAssess','appReview','appPlan','appChange','appGenerate','appRepair','ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain','skillSuggest'})

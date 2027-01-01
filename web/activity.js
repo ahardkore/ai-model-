@@ -139,6 +139,15 @@
       ? "This Grove folder is incomplete (missing: " + (doctor.payload_missing || []).join(", ") + ")."
       : "Host checklist:";
     $("doctorList").replaceChildren(...(Array.isArray(doctor.recommendations) ? doctor.recommendations : []).map(item => make("li", text(item.message))));
+    const inboxData = data.inbox || {items: [], unread: 0};
+    $("inboxSummary").textContent = inboxData.unread ? inboxData.unread + " unread item(s) from scheduled Grove work." : "No unread items.";
+    $("inboxList").replaceChildren(...(Array.isArray(inboxData.items) ? inboxData.items : []).map(item => {
+      const li = make("li", text(item.title), item.read ? undefined : "unread");
+      if (item.detail) li.append(document.createTextNode(" \u2014 " + text(item.detail)));
+      if (item.at) li.append(document.createTextNode(" (" + text(item.at) + ")"));
+      return li;
+    }));
+    $("markInboxRead").disabled = preview || !(inboxData.unread > 0);
     $("networkControls").disabled = preview;
     renderDownload(preview);
     renderNetwork(preview);
@@ -551,6 +560,7 @@
     finally { $("scanWorkers").disabled = false; }
   };
   $("refreshActivity").onclick = refresh;
+  $("markInboxRead").onclick = async () => { try { await ownerAction("markInboxRead", {}); } catch (error) { /* refresh shows current state */ } refresh(); };
   $("followActivity").onchange = () => {
     clearTimeout(timer);
     if ($("followActivity").checked) refresh();

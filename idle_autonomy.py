@@ -257,6 +257,14 @@ class IdleScheduler:
         private_json(self.state, data)
         return data
 
+    def _notify(self, key, kind, title, detail):
+        """Best-effort dashboard inbox post; never disturbs scheduling."""
+        try:
+            import inbox
+            inbox.post(self.root, kind, title, detail, key=key)
+        except Exception:
+            pass
+
     def _finish(self, state, now, code=None):
         try:
             if not self.state.exists():
@@ -279,6 +287,11 @@ class IdleScheduler:
                 else:
                     data.pop('last_exit_code', None)
                 private_json(self.state, data)
+                titles = dict(completed='Idle run completed', failed='Idle run failed',
+                              timed_out='Idle run timed out', interrupted='Idle run interrupted')
+                detail = data.get('message') or 'Open Activity for the latest experiment report.'
+                self._notify('idle-finish-%d' % int(now), 'idle_run',
+                             titles.get(state, 'Idle run ' + str(state)), detail)
         except (OSError, ValueError):
             pass  # The child was reaped; unreadable scheduler state still fails closed.
 
@@ -334,10 +347,14 @@ class IdleScheduler:
                     launched = 0
                 self._status(day, 24, 'configuration_error', launched, previous, budget_invalid=True,
                              message='Idle scheduler state is invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
+                self._notify('config-error-' + day, 'attention', 'Idle scheduler configuration error',
+                             'Idle scheduler state is invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
                 return
             if previous.get('day') == day and previous.get('budget_invalid') is True:
                 self._status(day, 24, 'configuration_error', launched, previous, budget_invalid=True,
                              message='Idle scheduler state was invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
+                self._notify('config-error-' + day, 'attention', 'Idle scheduler configuration error',
+                             'Idle scheduler state was invalid; no new launches today. Inspect and repair local scheduler state before retrying.')
                 return
             try:
                 active_path = self.state.parent/'active.lock'
@@ -465,6 +482,8 @@ class IdleScheduler:
                 if runner_error:
                     self._status(day, runs, 'needs_runner_setup', launched, previous,
                                  message=runner_error, retry_after=runner_retry)
+                    self._notify('runner-setup-' + day, 'attention',
+                                 'Idle work needs a test runner', runner_error)
                     return
                 logfile = self.state.parent/'idle-run.log'
                 if logfile.is_symlink() or logfile.with_suffix('.previous.log').is_symlink():
@@ -499,6 +518,8 @@ class IdleScheduler:
                     message = 'Idle process could not start: '+(str(error) or type(error).__name__)
                     self._status(day, runs, 'launch_failed', now, previous, message=message, retry_after=now+300,
                                  last_launch_error=message)
+                    self._notify('launch-failed-' + day, 'attention',
+                                 'Idle process could not start', message)
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
                 from autonomy_control import IdleYielded, OwnerPaused
                 if self.log:
@@ -510,6 +531,8 @@ class IdleScheduler:
                 else:
                     self._status(day, runs, 'configuration_error', launched, previous,
                                  message=str(error) or 'Inspect local autonomy settings and the improvement plan.')
+                    self._notify('config-error-' + day, 'attention', 'Idle scheduler configuration error',
+                                 str(error) or 'Inspect local autonomy settings and the improvement plan.')
 
 
 def start(source, root, busy=lambda: False):

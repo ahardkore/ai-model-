@@ -523,6 +523,11 @@ class Handler(BaseHTTPRequestHandler):
                     from chat_model_setup import register
                     register(cfg, studio.root)
                 state = studio.status(details=False) if self.path.endswith("?details=0") else studio.status()
+                try:
+                    import inbox as _inbox
+                    state['inbox_unread'] = _inbox.unread_count(studio.root)
+                except Exception:
+                    state['inbox_unread'] = 0
                 auto_chat = False
                 if not args.preview:
                     from chat_routing import load
@@ -614,7 +619,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -671,6 +676,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(dict(error=str(error), conflict=True), 409)
         if action == 'userActivity':
             return self.reply(dict(recorded=True))
+        if action == 'markInboxRead':
+            if args.preview:
+                raise ValueError('Inbox is unavailable in shared preview')
+            import inbox
+            ids = req.get('ids')
+            if ids is not None and not (isinstance(ids, list) and len(ids) <= 50 and all(isinstance(x, str) for x in ids)):
+                raise ValueError('Invalid inbox item selection.')
+            return self.reply(dict(unread=inbox.mark_read(studio.root, ids)))
         if action == 'saveUserSettings':
             if args.preview:
                 raise ValueError('JSON settings are unavailable in shared preview')

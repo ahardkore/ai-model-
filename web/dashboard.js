@@ -1593,6 +1593,8 @@ function refresh() {
       updateLamqSetup(s.lamq_cuda);
       const restartNotice = $("restartNotice");
       if (restartNotice) restartNotice.hidden = !s.restart_needed;
+      const inboxBadge = $("inboxBadge");
+      if (inboxBadge) { const unread = s.inbox_unread || 0; inboxBadge.hidden = !(unread > 0); inboxBadge.textContent = unread; }
       $("board").textContent =
         `${s.board} · ${s.architecture} · ${s.available_cores ?? s.cores} available cores`;
       const { MemTotal: t, MemAvailable: a } = s.memory_mib;

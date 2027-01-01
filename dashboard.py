@@ -1085,6 +1085,15 @@ if __name__ == '__main__':
               'names no extra hosts, so network requests will be refused. '
               'List this Pi\'s names or use --lan in install-zero-w.sh.', flush=True)
     server = BoundedHTTPServer((bind_host, 8080), Handler)
+    announcement = None
+    try:
+        import discovery
+        if discovery.should_announce(bind_host, preview=args.preview):
+            announcement = discovery.announce('coordinator', 8080)
+            if announcement is not None:
+                print('Grove coordinator announced via mDNS (_grove._tcp on port 8080).', flush=True)
+    except Exception:
+        announcement = None
     def _push_signature():
         parts = []
         for store in ('book-jobs', 'evaluation-jobs', 'analysis-jobs', 'chat-model-jobs'):
@@ -1116,6 +1125,8 @@ if __name__ == '__main__':
     try:
         server.serve_forever()
     finally:
+        if announcement is not None:
+            announcement.stop()
         stop_reaper.set()
         if idle_stop:
             idle_stop.set()

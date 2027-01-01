@@ -274,13 +274,24 @@ def main():
                   tests_enabled=not args.no_tests and args.backend!='native',backend=args.backend)
     worker.certificate=args.cert
     server=WorkerServer((args.bind,args.port),make_handler(worker,token))
+    announcement=None
+    try:
+        import discovery
+        if discovery.should_announce(args.bind):
+            announcement=discovery.announce('worker',args.port)
+            if announcement is not None:
+                print('Grove worker announced via mDNS (_grove._tcp on port %d).'%args.port,flush=True)
+    except Exception:
+        announcement=None
     if args.cert:
         context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version=ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(args.cert,args.key)
         server.socket=context.wrap_socket(server.socket,server_side=True)
     try:server.serve_forever()
-    finally:server.server_close()
+    finally:
+        if announcement is not None:announcement.stop()
+        server.server_close()
 
 
 if __name__=='__main__':main()

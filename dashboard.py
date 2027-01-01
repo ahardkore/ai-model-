@@ -567,7 +567,40 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(payload)
         self.send_error(404)
 
+    def _worker_relay(self):
+        # Machine-to-machine fallback: a model-less worker dashboard (for
+        # example a Pi Zero W) forwards plain questions to this coordinator.
+        # Browser protections in authorized() do not apply to a token
+        # client; the registered worker token validated by handle_relay is
+        # the credential. Slash commands are refused there.
+        hosts = self.headers.get_all('Host') or []
+        if len(hosts) > 1:
+            return self.send_error(400, 'Duplicate Host header')
+        if self.headers.get('Content-Length') is None:
+            return self.reply(dict(error='Missing Content-Length'), 400)
+        try:
+            size = int(self.headers['Content-Length'])
+        except ValueError:
+            return self.reply(dict(error='Content-Length must be a whole number of bytes'), 400)
+        if size <= 0 or size > 32768:
+            return self.reply(dict(error='Invalid relay request size'), 400)
+        body = self.rfile.read(size)
+        from coordinator_relay import handle_relay
+        inventory = None
+        cfg = globals().get('cfg') or {}
+        raw = cfg.get('cluster_inventory') if isinstance(cfg, dict) else None
+        if isinstance(raw, str) and raw:
+            inventory = Path(raw)
+            if not inventory.is_absolute():
+                inventory = Path(__file__).resolve().parent / inventory
+        def answer(text, worker_id):
+            return bot.ask(text, 'worker-relay:' + worker_id, 'Auto', 'Default')
+        status, payload = handle_relay(body, self.headers.get('Authorization'), answer, inventory_path=inventory)
+        return self.reply(payload, status)
+
     def do_POST(self):
+        if self.path == '/worker-relay':
+            return self._worker_relay()
         if not self.authorized():
             return
         if self.path not in ('/api','/book','/prepare-training','/backup/upload') or self.headers.get('X-Pi') != '1':

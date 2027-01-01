@@ -883,11 +883,18 @@ class Assistant:
                 value, citation = reference[:2]
                 route, answer = 'Reference passages', f'{value}\n\nSuggested extract · {citation}'
             elif model == 'Local tools':
-                if auto_disabled:
+                relayed = None
+                if not text.startswith('/'):
+                    import coordinator_relay
+                    relayed = coordinator_relay.ask(text)
+                if relayed:
+                    route, answer = relayed
+                elif auto_disabled:
                     raise ValueError('Auto chat is off. Open Conversation settings → Auto model selection, choose allowed models and enable Auto.')
-                if auto_error:
+                elif auto_error:
                     raise ValueError(auto_error)
-                route, answer = 'Guide', 'Try “current time”, “recall” or a knowledge topic. Select a model for text generation.'
+                else:
+                    route, answer = 'Guide', 'Try “current time”, “recall” or a knowledge topic. Select a model for text generation.'
             else:
                 from logic_reasoning import MODEL_GUIDANCE
                 from reasoning_skills import contextual as reasoning_focus

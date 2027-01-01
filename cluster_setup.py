@@ -300,7 +300,7 @@ def import_worker(join_file,inventory,home):
         workers=load_inventory(inventory) if inventory.exists() else []
         envname='GROVE_WORKER_TOKEN_'+worker_id.upper().replace('-','_')
         ca=directory/('worker-'+worker_id+'-ca.pem')
-        row=dict(id=worker_id,url=data.get('url'),token_env=envname,ca_file=str(ca))
+        row=dict(id=worker_id,url=data.get('url'),token_env=envname,ca_file=str(ca),test_image_configured=data.get('test_image_configured') is True)
         matches=[value for value in workers if value['id']==worker_id]
         if matches and matches[0]!=row:
             raise ValueError('Worker id already registered with different settings; retire it explicitly before replacement')

@@ -232,6 +232,26 @@ def runner_admission(plan, source):
         raise RunnerSetupError(str(error) or 'Configured local test image is unavailable.') from error
 
 
+def idle_cluster_override(plan):
+    """Idle-only test offload via GROVE_IDLE_CLUSTER_TESTS (inventory path).
+
+    Set by the idle scheduler when the owner opted in
+    (GROVE_IDLE_TEST_WORKERS=1) and an enrolled worker reports its test
+    runner ready. Never overrides an explicit plan cluster that already
+    routes tests, or a remote-model cluster pointing at a different
+    inventory; model resolution is untouched (no cluster model is set).
+    """
+    inventory = os.environ.get('GROVE_IDLE_CLUSTER_TESTS', '')
+    cluster = plan.get('cluster') if isinstance(plan.get('cluster'), dict) else {}
+    if not inventory or cluster.get('tests'):
+        return plan
+    if cluster.get('model') and cluster.get('inventory') not in (None, inventory):
+        return plan
+    merged = dict(plan)
+    merged['cluster'] = dict(cluster, inventory=inventory, tests=True)
+    return merged
+
+
 def experiment(source, root, plan, draft, test, now=None, *, model_for_task=None):
     """One daily experiment; dependencies are injectable for offline tests."""
     source, root = Path(source).resolve(), Path(root).resolve()
@@ -1070,6 +1090,7 @@ def main():
             raise SystemExit(1) from None
         plan['_idle_run']=True
         os.environ['GROVE_IDLE_RUN']='1'
+        plan = idle_cluster_override(plan)
         if not plan['tasks']:
             print(json.dumps(dict(day=datetime.now(timezone.utc).date().isoformat(), state='no_eligible_goals',
                                   message='No enabled idle goals are eligible. No experiment was started.'), indent=2))

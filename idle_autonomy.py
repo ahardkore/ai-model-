@@ -118,6 +118,48 @@ def _thermal_hold(source):
     return 'Idle work waits while ' + ' and '.join(parts) + '; later ticks retry automatically.'
 
 
+def _worker_tests_ready(inventory, workers):
+    """True when any enrolled worker's live capabilities offer tests."""
+    try:
+        from cluster_client import Cluster
+        cluster = Cluster(inventory, Path(inventory).parent/'grove-data'/'improvement')
+    except Exception:
+        return False
+    for worker in workers:
+        try:
+            caps = cluster.request(worker, '/v1/capabilities', monitor=True)
+        except Exception:
+            continue
+        if isinstance(caps, dict) and caps.get('tests') is True:
+            return True
+    return False
+
+
+def _offload_inventory(source):
+    """Inventory for automatic test offload, or None (all fail-closed).
+
+    Requires the GROVE_IDLE_TEST_WORKERS=1 opt-in. A worker with a ready
+    test runner (live capabilities, or the enrollment-time hint) in the
+    default source inventory qualifies; the spawned idle child receives
+    it via GROVE_IDLE_CLUSTER_TESTS.
+    """
+    if os.environ.get('GROVE_IDLE_TEST_WORKERS') != '1':
+        return None
+    inventory = Path(source)/'cluster.json'
+    if not inventory.is_file():
+        return None
+    try:
+        from cluster_client import load_inventory
+        workers = load_inventory(inventory)
+    except Exception:
+        return None
+    if _worker_tests_ready(inventory, workers):
+        return str(inventory)
+    if any(worker.get('test_image_configured') is True for worker in workers):
+        return str(inventory)
+    return None
+
+
 class IdleScheduler:
     def __init__(self, source, root, spawn=subprocess.Popen, runner_check=None):
         self.source = Path(source).resolve()
@@ -410,6 +452,16 @@ class IdleScheduler:
                     return
                 runner_plan=dict(plan,tasks=[chosen['task']]) if chosen else scoped
                 runner_error, runner_retry = self._runner(runner_plan, now)
+                offload = None
+                if runner_error:
+                    # Local runner unavailable: with the owner's opt-in, an
+                    # enrolled worker with a ready test runner can execute
+                    # this plan's tests instead (the child merges the
+                    # inventory via GROVE_IDLE_CLUSTER_TESTS).
+                    offload = _offload_inventory(self.source)
+                    if offload:
+                        runner_plan = dict(runner_plan, cluster=dict((runner_plan.get('cluster') or {}), inventory=offload, tests=True))
+                        runner_error, runner_retry = self._runner(runner_plan, now)
                 if runner_error:
                     self._status(day, runs, 'needs_runner_setup', launched, previous,
                                  message=runner_error, retry_after=runner_retry)
@@ -430,7 +482,7 @@ class IdleScheduler:
                     process = self.spawn(
                         [sys.executable, '-B', str(self.source/'daily_improvement.py'),
                          '--state', str(self.state.parent), '--idle'], cwd=self.source,
-                        env=dict(os.environ, GROVE_IDLE_RUN='1'), start_new_session=os.name != 'nt',
+                        env=dict(os.environ, GROVE_IDLE_RUN='1', **({'GROVE_IDLE_CLUSTER_TESTS': offload} if offload else {})), start_new_session=os.name != 'nt',
                         # Windows has no nice(): start the idle job below normal
                         # priority so it never outranks chat or the desktop,
                         # even before it lowers itself.

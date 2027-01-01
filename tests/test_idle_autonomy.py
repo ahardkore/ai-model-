@@ -383,6 +383,37 @@ class IdleAutonomy(unittest.TestCase):
         self.spawn.assert_called_once()
         self.assertEqual(self.state()['state'], 'running')
 
+    def test_scheduler_offloads_tests_to_enrolled_worker_when_local_runner_missing(self):
+        from autonomy_runtime import RunnerSetupError
+        def runner(plan, source):
+            if (plan.get('cluster') or {}).get('tests'):
+                return 'sha256:' + 'b' * 64
+            raise RunnerSetupError('local runner unavailable')
+        self.runner_check.side_effect = runner
+        inventory = self.source / 'cluster.json'
+        inventory.write_text(json.dumps({'workers': [{'id': 'big', 'url': 'https://big.local:8091',
+            'token_env': 'GROVE_WORKER_TOKEN_BIG', 'test_image_configured': True}]}))
+        with patch.dict(os.environ, {'GROVE_IDLE_TEST_WORKERS': '1'}), \
+             patch('idle_autonomy._worker_tests_ready', return_value=True):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_called_once()
+        self.assertEqual(self.spawn.call_args.kwargs['env']['GROVE_IDLE_CLUSTER_TESTS'], str(inventory))
+        self.assertEqual(self.state()['state'], 'running')
+        self.assertEqual(self.state()['runs'], 1)
+
+    def test_scheduler_needs_runner_setup_without_offload_opt_in(self):
+        self.runner_check.side_effect = Exception('no local runner')
+        from autonomy_runtime import RunnerSetupError
+        self.runner_check.side_effect = RunnerSetupError('local runner unavailable')
+        inventory = self.source / 'cluster.json'
+        inventory.write_text(json.dumps({'workers': [{'id': 'big', 'url': 'https://big.local:8091',
+            'token_env': 'GROVE_WORKER_TOKEN_BIG', 'test_image_configured': True}]}))
+        with patch.dict(os.environ, {'GROVE_IDLE_TEST_WORKERS': '0'}), \
+             patch('idle_autonomy._worker_tests_ready', return_value=True):
+            self.scheduler.tick(self.now)
+        self.spawn.assert_not_called()
+        self.assertEqual(self.state()['state'], 'needs_runner_setup')
+
     def test_missing_runner_is_visible_cached_and_does_not_consume_budget(self):
         from autonomy_runtime import RunnerSetupError
         self.runner_check.side_effect=RunnerSetupError('Configured local test image is unavailable')

@@ -134,6 +134,11 @@
     if (ownerBusy) return;
     const preview = data.state === "disabled";
     $("clusterSetupControls").disabled = preview;
+    const doctor = data.doctor || {};
+    $("doctorSummary").textContent = doctor.payload_complete === false
+      ? "This Grove folder is incomplete (missing: " + (doctor.payload_missing || []).join(", ") + ")."
+      : "Host checklist:";
+    $("doctorList").replaceChildren(...(Array.isArray(doctor.recommendations) ? doctor.recommendations : []).map(item => make("li", text(item.message))));
     $("networkControls").disabled = preview;
     renderDownload(preview);
     renderNetwork(preview);

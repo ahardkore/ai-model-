@@ -261,3 +261,25 @@ class SkewHandshake(unittest.TestCase):
         result = run_check(caps)['workers'][0]
         self.assertTrue(result['payload_complete'])
         self.assertNotIn('warnings', result)
+
+    def test_doctor_dashboard_summary_shape(self):
+        from unittest.mock import patch
+        import grove_doctor
+        grove_doctor._doctor_cache.clear()
+        self.addCleanup(grove_doctor._doctor_cache.clear)
+        fake = dict(worker_payload=dict(complete=False, missing=['x.py'], total=1))
+        with patch('grove_doctor.collect', return_value=fake):
+            summary = grove_doctor.dashboard_summary()
+        self.assertFalse(summary['payload_complete'])
+        self.assertEqual(summary['payload_missing'], ['x.py'])
+        self.assertIsInstance(summary['recommendations'], list)
+        self.assertIn('worker_payload', [item['key'] for item in summary['recommendations']])
+
+    def test_restart_detection_compares_snapshot_mtimes(self):
+        import dashboard_assets
+        self.assertFalse(dashboard_assets.restart_needed())
+        path = next(iter(dashboard_assets.snapshot_mtimes))
+        original = dashboard_assets.snapshot_mtimes[path]
+        dashboard_assets.snapshot_mtimes[path] = original - 1
+        self.addCleanup(dashboard_assets.snapshot_mtimes.__setitem__, path, original)
+        self.assertTrue(dashboard_assets.restart_needed())

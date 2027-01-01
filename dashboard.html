@@ -32,6 +32,7 @@
         </div>
       </div>
     </header>
+    <p id="restartNotice" class="restart-notice" hidden>Grove files changed on disk after this dashboard started. Restart the dashboard process to serve the updated pages.</p>
     <main>
       <div class="intro">
         <div>
@@ -2320,6 +2321,11 @@
         <label><input id="workerJoinTests" type="checkbox" disabled /> Use registered workers for development tests</label>
         <button id="enrollWorkerButton" type="button" disabled>Add this worker</button>
         <p id="workerJoinStatus" role="status">Joining does not start jobs or enable the daily schedule.</p>
+      </fieldset>
+      <fieldset id="doctorCard">
+        <legend>Host checklist</legend>
+        <p id="doctorSummary">Checking this Grove host…</p>
+        <ul id="doctorList"></ul>
       </fieldset>
       <section class="activity-explanation" aria-labelledby="activitySummaryTitle">
         <h3 id="activitySummaryTitle">What Grove is doing and why</h3>

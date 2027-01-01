@@ -9,6 +9,14 @@ from activity_view import snapshot
 
 
 class Activity(unittest.TestCase):
+    def test_snapshot_includes_doctor_summary(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder); (root / 'improvement').mkdir()
+            result = snapshot(root)
+            self.assertIn('doctor', result)
+            self.assertTrue(result['doctor']['payload_complete'])
+            self.assertIsInstance(result['doctor']['recommendations'], list)
+
     def test_initial_and_malformed_states(self):
         with TemporaryDirectory() as folder:
             root=Path(folder);(root/'improvement').mkdir()

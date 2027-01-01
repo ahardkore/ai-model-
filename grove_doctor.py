@@ -288,6 +288,31 @@ def collect(probe=True, root=None):
     return report
 
 
+_doctor_cache = {}
+
+
+def dashboard_summary():
+    """Small cached subset for the dashboard host checklist (no probes).
+
+    Recomputed at most every two minutes: collect() walks the data tree
+    and reads host state, which is too much for every status poll.
+    """
+    import time
+    now = time.monotonic()
+    cached = _doctor_cache.get('summary')
+    if cached is not None and now - _doctor_cache.get('at', 0) < 120:
+        return cached
+    report = collect(probe=False)
+    payload = report.get('worker_payload') or {}
+    notes = [dict(key=item['key'], message=item['message'])
+             for item in recommend(report)[:6] if isinstance(item, dict) and 'message' in item]
+    summary = dict(payload_complete=payload.get('complete') is True,
+                   payload_missing=[name for name in payload.get('missing', []) if isinstance(name, str)][:5],
+                   recommendations=notes)
+    _doctor_cache.update(at=now, summary=summary)
+    return summary
+
+
 # --------------------------------------------------------------------------
 # Recommendations
 # --------------------------------------------------------------------------

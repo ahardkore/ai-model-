@@ -37,7 +37,7 @@ import database
 from contextlib import closing
 from worker import discover
 from book_jobs import BookJobs
-from dashboard_assets import dashboard_page, dashboard_assets
+from dashboard_assets import dashboard_page, dashboard_assets, restart_needed
 from dashboard_coding import CODING_ACTIONS, handle_coding
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
@@ -190,6 +190,10 @@ def status():
                                      scheduler=bool(globals().get('idle_runtime_enabled')))
     except Exception:
         data['idle_autonomy'] = dict(enabled=False, scheduler=False)
+    try:
+        data['restart_needed'] = restart_needed()
+    except Exception:
+        data['restart_needed'] = False
     data['system_tuning'] = system_tuning.status_summary()
     data['rea_mcp'] = rea_mcp.status()
     worker = getattr(getattr(bot.engine,'proc',None),'pid',None)

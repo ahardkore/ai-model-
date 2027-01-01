@@ -1591,6 +1591,8 @@ function refresh() {
       }
       updateChatBadge();
       updateLamqSetup(s.lamq_cuda);
+      const restartNotice = $("restartNotice");
+      if (restartNotice) restartNotice.hidden = !s.restart_needed;
       $("board").textContent =
         `${s.board} · ${s.architecture} · ${s.available_cores ?? s.cores} available cores`;
       const { MemTotal: t, MemAvailable: a } = s.memory_mib;

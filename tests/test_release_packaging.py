@@ -55,6 +55,23 @@ class ReleasePackaging(unittest.TestCase):
         for tool, (module, _summary) in sorted(cognition_lab.TOOLS.items()):
             self.assertIn(Path(module.__file__).name, names, tool)
 
+    def test_payload_keeps_scripts_referenced_by_literal_paths(self):
+        # A script started through a string path instead of an import is invisible
+        # to the AST dependency walk, so pin those references to the payload.
+        import re
+        names = {name for _, name in BUILDER.release_files(ROOT)}
+        pattern = re.compile(r"""with_name\(\s*['"]([A-Za-z0-9_.-]+\.py)['"]\s*\)""")
+        referenced = set()
+        for path in ROOT.glob('*.py'):
+            if path.name not in names:
+                continue
+            for match in pattern.finditer(path.read_text(encoding='utf8', errors='replace')):
+                referenced.add(match.group(1))
+        self.assertTrue(referenced, 'expected at least one literal script reference')
+        self.assertEqual(referenced - names, set(),
+                         'literal script references missing from the installer payload: %s'
+                         % sorted(referenced - names))
+
     def test_payload_matches_golden_manifest(self):
         # Exact-set golden: the subset assertions above catch removals
         # of listed files, but only an exact match catches payload

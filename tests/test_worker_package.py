@@ -197,6 +197,57 @@ class DashboardEndpoint(unittest.TestCase):
         self.assertIn('shared preview', json.loads(body)['error'])
 
 
+    def post(self, path, body, headers=None, raw=False):
+        all_headers = {'Host': '127.0.0.1:8080'}
+        if headers:
+            all_headers.update(headers)
+        data = body if raw else json.dumps(body).encode()
+        request = urllib.request.Request(self.base + path, data=data, headers=all_headers, method='POST')
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.status, dict(response.headers), response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, dict(error.headers), error.read()
+
+    def action(self, action, **extra):
+        payload = dict(action=action, session='owner')
+        payload.update(extra)
+        return self.post('/api', payload, {'X-Pi': '1'})
+
+    def test_backup_create_download_upload_verify(self):
+        (Path(self.folder.name) / 'note.txt').write_text('backup me')
+        code, _, body = self.action('createBackup')
+        self.assertEqual(code, 200, body)
+        result = json.loads(body)
+        self.assertTrue(result['file'].startswith('grove-backup-'))
+        self.assertGreaterEqual(result['files'], 1)
+        backup_file = Path(self.folder.name) / 'backups' / result['file']
+        self.assertTrue(backup_file.is_file())
+        code, _headers, raw = self.get('/backup/download?file=' + result['file'])
+        self.assertEqual(code, 200)
+        self.assertTrue(raw.startswith(b'PK'))
+        code, _, body = self.post('/backup/upload', b'not a zip', {'X-Pi': '1', 'X-Session': 'owner'}, raw=True)
+        self.assertEqual(code, 400, body)
+        self.assertIn('zip', json.loads(body)['error'])
+        code, _, body = self.post('/backup/upload', backup_file.read_bytes(), {'X-Pi': '1', 'X-Session': 'owner'}, raw=True)
+        self.assertEqual(code, 200, body)
+        staging = json.loads(body)['staging']
+        code, _, body = self.action('restoreBackup', staging=staging)
+        self.assertEqual(code, 400)
+        self.assertIn('confirmation', json.loads(body)['error'])
+        code, _, body = self.action('restoreBackup', staging='restored-nope', confirm=True)
+        self.assertEqual(code, 400)
+
+    def test_backup_download_missing_and_preview(self):
+        code, _, body = self.get('/backup/download?file=grove-backup-nope.zip')
+        self.assertEqual(code, 404)
+        self.dashboard.args = SimpleNamespace(preview=True)
+        self.dashboard.preview_token = 'preview-test-token'
+        code, _, body = self.get('/backup/download?file=grove-backup-nope.zip')
+        self.assertEqual(code, 403)
+        self.assertIn('shared preview', json.loads(body)['error'])
+
+
 class SkewHandshake(unittest.TestCase):
     def test_payload_status_and_version(self):
         from cluster_setup import grove_version, payload_status

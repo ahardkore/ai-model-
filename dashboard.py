@@ -1,4 +1,5 @@
 import argparse
+import shutil
 import base64
 import binascii
 import hmac
@@ -473,6 +474,27 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length',str(len(raw)))
             self.end_headers();self.wfile.write(raw)
             return
+        if parsed.path == '/backup/download':
+            if args.preview:
+                return self.reply(dict(error='Backup download is unavailable in shared preview'),403)
+            from urllib.parse import parse_qs
+            import shutil as _shutil
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            name = Path(query.get('file', [''])[0]).name
+            backups = (studio.root/'backups').resolve()
+            target = (backups/name).resolve()
+            if not name.startswith('grove-backup-') or not name.endswith('.zip') or backups not in target.parents or not target.is_file():
+                return self.reply(dict(error='No such backup file. Create a backup first.'),404)
+            size = target.stat().st_size
+            self.send_response(200)
+            self.send_header('Content-Type','application/zip')
+            self.send_header('Content-Disposition','attachment; filename="' + name + '"')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(size))
+            self.end_headers()
+            with target.open('rb') as stream:
+                _shutil.copyfileobj(stream, self.wfile, 65536)
+            return
         if self.path == '/autonomy/settings':
             if args.preview:
                 return self.reply(dict(disabled=True,message='Idle autonomy settings are local-only'))
@@ -544,7 +566,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path not in ('/api','/book','/prepare-training') or self.headers.get('X-Pi') != '1':
+        if self.path not in ('/api','/book','/prepare-training','/backup/upload') or self.headers.get('X-Pi') != '1':
             return self.send_error(403)
         try:
             # Missing headers come back as None from email.message, so name the
@@ -596,6 +618,46 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     upload_slots.release()
                 return self.reply(dict(job=token), 202)
+            if self.path == '/backup/upload':
+                if args.preview:
+                    raise ValueError('Backup restore is unavailable in shared preview')
+                if not 0 < size <= 256*1024*1024:
+                    raise ValueError('Backup bundle size limit: 256 MiB. Use grove_handover.py for larger bundles.')
+                from urllib.parse import unquote as _unquote
+                session = validate_session(_unquote(self.headers.get('X-Session') or ''))
+                from session_state import current
+                current(bot.db, session)
+                if not upload_slots.acquire(blocking=False):
+                    return self.reply(dict(error='Too many concurrent uploads'), 503)
+                try:
+                    import grove_handover
+                    from datetime import datetime as _dt, timezone as _tz
+                    backups = studio.root/'backups'
+                    backups.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    stamp = _dt.now(_tz.utc).strftime('%Y%m%dT%H%M%SZ')
+                    upload = backups/('upload-' + stamp + '.zip')
+                    with upload.open('wb') as stream:
+                        self.read_body(size, stream)
+                    staging_name = 'restored-' + stamp
+                    staging = backups/staging_name
+                    try:
+                        grove_handover.extract_bundle_zip(upload, staging)
+                        check = grove_handover.verify_bundle(staging)
+                    except grove_handover.HandoverError as error:
+                        shutil.rmtree(staging, ignore_errors=True)
+                        upload.unlink(missing_ok=True)
+                        return self.reply(dict(error=str(error)), 400)
+                    if not check['ok']:
+                        shutil.rmtree(staging, ignore_errors=True)
+                        upload.unlink(missing_ok=True)
+                        problems = '; '.join(check['problems'][:3])
+                        return self.reply(dict(error='Backup failed verification: ' + problems), 400)
+                    upload.unlink(missing_ok=True)
+                    return self.reply(dict(staging=staging_name, verified=True,
+                                           files=len(check['manifest'].get('data_files') or {}),
+                                           exported_at=check['manifest'].get('exported_at')))
+                finally:
+                    upload_slots.release()
             limit = 8192 if args.preview else 16777216
             if size > limit:
                 raise ValueError(f'Request too large (limit {limit} bytes)')
@@ -619,7 +681,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -684,6 +746,49 @@ class Handler(BaseHTTPRequestHandler):
             if ids is not None and not (isinstance(ids, list) and len(ids) <= 50 and all(isinstance(x, str) for x in ids)):
                 raise ValueError('Invalid inbox item selection.')
             return self.reply(dict(unread=inbox.mark_read(studio.root, ids)))
+        if action == 'createBackup':
+            if args.preview:
+                raise ValueError('Backup is unavailable in shared preview')
+            import grove_handover
+            program_dir = Path(__file__).resolve().parent
+            try:
+                zip_path, manifest = grove_handover.create_backup_zip(program_dir, studio.root, studio.root/'backups')
+            except grove_handover.HandoverError as error:
+                raise ValueError(str(error)) from error
+            import inbox
+            inbox.post(studio.root, 'backup', 'Backup created',
+                       '%s: %d data files (%d bytes), %d weights excluded.' % (zip_path.name, len(manifest['data_files']), manifest['data_bytes'], manifest.get('excluded_weights', 0)),
+                       key='backup-' + zip_path.stem)
+            return self.reply(dict(file=zip_path.name, files=len(manifest['data_files']),
+                                   data_bytes=manifest['data_bytes'], excluded_weights=manifest.get('excluded_weights', 0),
+                                   skipped_files=manifest['skipped_files'],
+                                   redacted_environment=manifest['redacted_environment']))
+        if action == 'restoreBackup':
+            if args.preview:
+                raise ValueError('Backup restore is unavailable in shared preview')
+            if req.get('confirm') is not True:
+                raise ValueError('Restore requires confirmation.')
+            import grove_handover
+            staging_name = Path(str(req.get('staging') or '')).name
+            backups = studio.root/'backups'
+            staging = backups/staging_name
+            if not staging_name.startswith('restored-') or not staging.is_dir():
+                raise ValueError('Choose a verified backup first (upload a bundle file).')
+            program_dir = Path(__file__).resolve().parent
+            check = grove_handover.verify_bundle(staging)
+            if not check['ok']:
+                raise ValueError('Bundle failed verification: ' + '; '.join(check['problems'][:3]))
+            safety, _manifest = grove_handover.create_backup_zip(program_dir, studio.root, backups)
+            result = grove_handover.restore_bundle(staging, program_dir, studio.root, force=True)
+            import inbox
+            inbox.post(studio.root, 'backup', 'Backup restored',
+                       'Restored %d data files from %s. Safety backup: %s. Restart the dashboard now.' % (result['restored_data_files'], staging_name, safety.name),
+                       key='restore-' + staging_name)
+            return self.reply(dict(restored_data_files=result['restored_data_files'],
+                                   config_backups=result['config_backups'],
+                                   redacted_environment=result['redacted_environment'],
+                                   safety_backup=safety.name,
+                                   warning='Restart the dashboard now so restored settings and data take effect.'))
         if action == 'saveUserSettings':
             if args.preview:
                 raise ValueError('JSON settings are unavailable in shared preview')

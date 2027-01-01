@@ -2328,6 +2328,13 @@
         <p id="doctorSummary">Checking this Grove host…</p>
         <ul id="doctorList"></ul>
       </fieldset>
+      <fieldset id="backupCard">
+        <legend>Backup &amp; restore</legend>
+        <p id="backupStatus" role="status">A backup bundle holds configuration (secrets redacted) and the data folder — never model weights. Restoring replaces current state (a safety backup is taken first) and needs a dashboard restart.</p>
+        <button id="createBackup" type="button">Create backup</button>
+        <button id="downloadBackup" type="button" disabled>Download latest backup</button>
+        <label>Restore from a backup file <input id="restoreBackupFile" type="file" accept=".zip"></label>
+      </fieldset>
       <section class="activity-explanation" aria-labelledby="activitySummaryTitle">
         <h3 id="activitySummaryTitle">What Grove is doing and why</h3>
         <p class="activity-summary-label">Progress summaries from recorded actions — not hidden thoughts.</p>

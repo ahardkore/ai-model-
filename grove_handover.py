@@ -9,7 +9,9 @@ cold handover:
 2. ``python grove_handover.py export BUNDLE`` — writes a checksummed
    bundle containing the program configuration files and a copy of the
    whole data folder (``data_root``: applications, documents index,
-   chat history, job folders, improvement state). Secret values in the
+   chat history, job folders, improvement state). Model weights
+   (``*.gguf`` and friends) and dashboard backup folders are excluded.
+   Secret values in the
    settings ``environment`` section are redacted in the bundle; the
    cluster inventory is copied as-is because it stores token *names*,
    never token values.
@@ -30,8 +32,10 @@ original as ``<name>.pre-handover``.
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,6 +49,10 @@ CONFIG_FILES = ('settings.json', 'improvement.json', 'commands.json', 'cluster.j
 SECRET_ENVIRONMENT_KEYS = ('GROVE_PREVIEW_TOKEN', 'GROVE_BRAVE_SEARCH_KEY')
 SKIP_SUFFIXES = {'.lock'}       # transient mutex files, recreated on demand
 SKIP_DIRS = {'__pycache__', '.rollback'}
+# Model weights are large, replaceable downloads — never bundle them.
+WEIGHT_SUFFIXES = {'.gguf', '.ggml', '.safetensors', '.tflite', '.npz',
+                   '.onnx', '.pt', '.pth', '.ckpt', '.sft', '.mar'}
+BACKUP_DIR_NAME = 'backups'     # dashboard-managed backup zips/staging
 
 
 class HandoverError(ValueError):
@@ -89,13 +97,17 @@ def _redact_settings(data):
 
 
 def _collect_data_files(data_root):
-    """(relative posix path, source path) pairs to bundle, plus skip count."""
+    """(pairs, skipped, excluded_weights) for bundling data_root."""
     data_root = Path(data_root)
-    found, skipped = [], 0
+    found, skipped, weights = [], 0, 0
     if not data_root.is_dir():
-        return found, skipped
+        return found, skipped, weights
     for path in sorted(data_root.rglob('*')):
         relative = path.relative_to(data_root)
+        if relative.parts[:1] == (BACKUP_DIR_NAME,):
+            if path.is_file():
+                skipped += 1
+            continue
         if any(part in SKIP_DIRS for part in relative.parts):
             if path.is_file():
                 skipped += 1
@@ -105,8 +117,11 @@ def _collect_data_files(data_root):
         if path.suffix.lower() in SKIP_SUFFIXES:
             skipped += 1
             continue
+        if path.suffix.lower() in WEIGHT_SUFFIXES:
+            weights += 1
+            continue
         found.append((relative.as_posix(), path))
-    return found, skipped
+    return found, skipped, weights
 
 
 def build_bundle(program_dir, data_root, out_dir):
@@ -124,6 +139,7 @@ def build_bundle(program_dir, data_root, out_dir):
         'data_files': {},
         'redacted_environment': [],
         'skipped_files': 0,
+        'excluded_weights': 0,
         'data_bytes': 0,
     }
     for name in CONFIG_FILES:
@@ -142,8 +158,9 @@ def build_bundle(program_dir, data_root, out_dir):
         else:
             shutil.copy2(source, target)
         manifest['config_files'][name] = sha256_of(target)
-    files, skipped = _collect_data_files(data_root)
+    files, skipped, weights = _collect_data_files(data_root)
     manifest['skipped_files'] = skipped
+    manifest['excluded_weights'] = weights
     for relative, source in files:
         target = out_dir / 'data' / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -238,6 +255,70 @@ def restore_bundle(bundle_dir, program_dir, data_root, force=False):
             'verification_problems': check['problems']}
 
 
+def zip_bundle(bundle_dir, zip_path):
+    """Write bundle_dir as a deflated zip; return the zip size in bytes."""
+    bundle_dir, zip_path = Path(bundle_dir), Path(zip_path)
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(bundle_dir.rglob('*')):
+            if path.is_file():
+                archive.write(path, path.relative_to(bundle_dir).as_posix())
+    return zip_path.stat().st_size
+
+
+def extract_bundle_zip(zip_path, dest_dir):
+    """Safely unpack a backup zip into a new/empty dest_dir."""
+    zip_path, dest_dir = Path(zip_path), Path(dest_dir)
+    if dest_dir.exists() and any(dest_dir.iterdir()):
+        raise HandoverError(f'{dest_dir} already exists and is not empty')
+    try:
+        archive = zipfile.ZipFile(zip_path)
+    except (OSError, zipfile.BadZipFile) as error:
+        raise HandoverError(f'cannot read backup zip: {error}') from error
+    members = archive.infolist()
+    if len(members) > 10000:
+        raise HandoverError('backup zip has too many files (limit 10000)')
+    total = 0
+    for info in members:
+        name = info.filename
+        if name.startswith(('/', '\\')) or '\\' in name or '..' in Path(name).parts \
+                or re.match(r'^[A-Za-z]:', name):
+            raise HandoverError(f'unsafe path in backup zip: {name!r}')
+        if info.file_size > 512 * 1024 * 1024:
+            raise HandoverError(f'backup zip entry too large: {name}')
+        total += info.file_size
+        if total > 2 * 1024 * 1024 * 1024:
+            raise HandoverError('backup zip uncompressed size exceeds 2 GiB')
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    archive.extractall(dest_dir)
+    if not (dest_dir / 'manifest.json').is_file():
+        raise HandoverError('backup zip has no manifest.json — is that a Grove backup?')
+    return dest_dir
+
+
+def create_backup_zip(program_dir, data_root, backups_dir, keep=3):
+    """Build a timestamped backup zip under backups_dir; rotate old ones.
+
+    Returns (zip_path, manifest). Builds in a staging folder inside
+    backups_dir (itself excluded from collection), zips it, and keeps
+    only the newest ``keep`` grove-backup-*.zip files.
+    """
+    backups_dir = Path(backups_dir)
+    backups_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    staging = backups_dir / ('.staging-' + stamp)
+    try:
+        manifest = build_bundle(program_dir, data_root, staging)
+        zip_path = backups_dir / ('grove-backup-' + stamp + '.zip')
+        zip_bundle(staging, zip_path)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    existing = sorted(backups_dir.glob('grove-backup-*.zip'), key=lambda p: p.name)
+    for old in (existing[:-keep] if keep else []):
+        old.unlink(missing_ok=True)
+    return zip_path, manifest
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--program-dir', type=Path, default=HERE,
@@ -267,6 +348,7 @@ def main(argv=None):
             print(f"  config files: {len(manifest['config_files'])}, "
                   f"data files: {len(manifest['data_files'])} ({manifest['data_bytes']} bytes), "
                   f"skipped transient files: {manifest['skipped_files']}")
+            print(f"  excluded model weights: {manifest.get('excluded_weights', 0)}")
             if manifest['redacted_environment']:
                 print('  redacted secrets (re-enter them after restore): '
                       + ', '.join(manifest['redacted_environment']))

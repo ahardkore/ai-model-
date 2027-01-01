@@ -148,6 +148,8 @@
       return li;
     }));
     $("markInboxRead").disabled = preview || !(inboxData.unread > 0);
+    $("createBackup").disabled = preview;
+    $("restoreBackupFile").disabled = preview;
     $("networkControls").disabled = preview;
     renderDownload(preview);
     renderNetwork(preview);
@@ -561,6 +563,67 @@
   };
   $("refreshActivity").onclick = refresh;
   $("markInboxRead").onclick = async () => { try { await ownerAction("markInboxRead", {}); } catch (error) { /* refresh shows current state */ } refresh(); };
+  $("createBackup").onclick = async () => {
+    const status = $("backupStatus");
+    status.textContent = "Creating backup\u2026";
+    try {
+      const result = await apiRequest("createBackup", {});
+      $("downloadBackup").dataset.file = result.file || "";
+      $("downloadBackup").disabled = !result.file;
+      status.textContent = "Backup " + text(result.file) + " ready: " + result.files + " data files, "
+        + result.excluded_weights + " weights excluded"
+        + (result.redacted_environment && result.redacted_environment.length ? "; re-enter redacted secrets after a restore: " + result.redacted_environment.join(", ") : "") + ".";
+    } catch (error) {
+      status.textContent = "Backup failed. " + text(error.message || error);
+    }
+    refresh();
+  };
+  $("downloadBackup").onclick = async () => {
+    const name = $("downloadBackup").dataset.file;
+    if (!name) return;
+    const status = $("backupStatus");
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 120000);
+    try {
+      const response = await fetch("/backup/download?file=" + encodeURIComponent(name), {signal: controller.signal});
+      if (!response.ok) {
+        let message = "Download failed (" + response.status + ").";
+        try { const result = await response.json(); if (result && typeof result.error === "string") message = result.error; } catch (_) {}
+        throw new Error(message);
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = name;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      status.textContent = "Backup " + text(name) + " downloaded.";
+    } catch (error) {
+      status.textContent = "Backup download did not complete. "
+        + (error.name === "AbortError" ? "Request timed out; the bundle may be large." : text(error.message || error));
+    } finally { clearTimeout(timer); }
+  };
+  $("restoreBackupFile").onchange = async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const status = $("backupStatus");
+    try {
+      if (!confirm("Restore this backup? Current state is backed up first, then replaced. Restart the dashboard afterwards.")) return;
+      status.textContent = "Uploading and verifying backup\u2026";
+      const response = await fetch("/backup/upload", {method: "POST", headers: {"X-Pi": "1", "X-Session": encodeURIComponent(sessionName())}, body: file});
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || ("Upload failed (" + response.status + ")"));
+      status.textContent = "Backup verified (" + result.files + " data files). Restoring\u2026";
+      const restored = await apiRequest("restoreBackup", {staging: result.staging, confirm: true});
+      status.textContent = "Restored " + restored.restored_data_files + " files. " + text(restored.warning || "Restart the dashboard now.");
+    } catch (error) {
+      status.textContent = "Restore failed. " + text(error.message || error);
+    } finally {
+      event.target.value = "";
+      refresh();
+    }
+  };
   $("followActivity").onchange = () => {
     clearTimeout(timer);
     if ($("followActivity").checked) refresh();

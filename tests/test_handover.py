@@ -136,6 +136,61 @@ class Handover(unittest.TestCase):
             with self.assertRaises(grove_handover.HandoverError):
                 grove_handover.build_bundle(program, data, bundle)
 
+    def test_export_excludes_weights_and_backup_folders(self):
+        with tempfile.TemporaryDirectory() as folder:
+            program, data = self._fixture(Path(folder))
+            _write(data / 'models' / 'big.gguf', b'weights')
+            _write(data / 'backups' / 'grove-backup-old.zip', b'zip-bytes')
+            _write(data / 'notes.md', 'keep me')
+            bundle = Path(folder) / 'bundle'
+            manifest = grove_handover.build_bundle(program, data, bundle)
+            self.assertEqual(manifest['excluded_weights'], 1)
+            self.assertNotIn('models/big.gguf', manifest['data_files'])
+            self.assertNotIn('backups/grove-backup-old.zip', manifest['data_files'])
+            self.assertIn('notes.md', manifest['data_files'])
+
+    def test_zip_round_trip_and_traversal_rejected(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as folder:
+            program, data = self._fixture(Path(folder))
+            bundle = Path(folder) / 'bundle'
+            grove_handover.build_bundle(program, data, bundle)
+            zip_path = Path(folder) / 'backup.zip'
+            grove_handover.zip_bundle(bundle, zip_path)
+            dest = Path(folder) / 'dest'
+            grove_handover.extract_bundle_zip(zip_path, dest)
+            self.assertTrue(grove_handover.verify_bundle(dest)['ok'])
+            evil = Path(folder) / 'evil.zip'
+            with zipfile.ZipFile(evil, 'w') as archive:
+                archive.writestr('../escape.txt', 'x')
+                archive.writestr('manifest.json', '{}')
+            with self.assertRaises(grove_handover.HandoverError):
+                grove_handover.extract_bundle_zip(evil, Path(folder) / 'dest2')
+            self.assertFalse((Path(folder) / 'escape.txt').exists())
+
+    def test_create_backup_zip_rotates_oldest(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            program, data = self._fixture(Path(folder))
+            backups = Path(folder) / 'backups'
+
+            class Clock:
+                def __init__(self):
+                    self.moment = datetime(2027, 1, 1, tzinfo=timezone.utc)
+
+                def now(self, tz=None):
+                    value = self.moment
+                    self.moment += timedelta(seconds=1)
+                    return value
+
+            with patch.object(grove_handover, 'datetime', Clock()):
+                for _ in range(4):
+                    zip_path, _manifest = grove_handover.create_backup_zip(program, data, backups, keep=3)
+            remaining = sorted(p.name for p in backups.glob('grove-backup-*.zip'))
+            self.assertEqual(len(remaining), 3)
+            self.assertEqual(zip_path.name, remaining[-1])
+
     def test_missing_manifest_is_an_error(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(grove_handover.HandoverError):

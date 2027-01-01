@@ -120,7 +120,7 @@ class LowIo(unittest.TestCase):
 
     def test_ollama_keep_alive_is_explicit_validated_and_optional(self):
         import ollama88
-        for value,expected in [(None,None),('0',0),('60',60)]:
+        for value,expected in [(None,None),('',None),('0',0),('60',60),('90s',90),('1m',60),('5m',300),('1h',3600),('2m30s',150)]:
             with patch.dict(os.environ,{},clear=True),patch('ollama88.HTTPConnection') as factory:
                 if value is not None:os.environ['GROVE_OLLAMA_KEEP_ALIVE']=value
                 response=factory.return_value.getresponse.return_value;response.status=200
@@ -129,7 +129,7 @@ class LowIo(unittest.TestCase):
                 payload=json.loads(factory.return_value.request.call_args.args[2])
                 if expected is None:self.assertNotIn('keep_alive',payload)
                 else:self.assertEqual(payload['keep_alive'],expected)
-        for invalid in ('-1','1m','86401'):
+        for invalid in ('-1','86401','bad','5x','1.5m','25h'):
             with patch.dict(os.environ,{'GROVE_OLLAMA_KEEP_ALIVE':invalid}),patch('ollama88.HTTPConnection') as factory:
                 with self.assertRaisesRegex(ValueError,'GROVE_OLLAMA_KEEP_ALIVE'):
                     ollama88.complete('model','question','',[])

@@ -13,6 +13,7 @@ in one place.
 from http.client import HTTPConnection, HTTPException, RemoteDisconnected
 import json
 import os
+import re
 import socket
 import threading
 import time
@@ -67,6 +68,23 @@ def unload(tag):
         return False
 
 
+def _keep_alive_seconds(raw):
+    """GROVE_OLLAMA_KEEP_ALIVE as seconds.
+
+    Accepts plain seconds ('300') and Ollama duration strings ('90s',
+    '5m', '1h30m') — the tight tier's own default is '5m', so chat must
+    not reject the value Grove itself sets. Anything else is a ValueError.
+    """
+    text = raw.strip()
+    if text.isdigit():
+        return int(text)
+    parts = re.findall(r'(\d+)([smh])', text)
+    if not parts or ''.join(number + unit for number, unit in parts) != text:
+        raise ValueError('not a keep-alive duration')
+    return sum(int(number) * {'s': 1, 'm': 60, 'h': 3600}[unit]
+               for number, unit in parts)
+
+
 def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_chunk=None):
     if not tag.strip():
         raise ValueError("Specify an installed model after ollama:")
@@ -85,9 +103,9 @@ def complete(tag, question, policy, recent, context=8192, max_tokens=None, on_ch
         options=dict(num_ctx=int(context), num_thread=inference_threads(), temperature=0),
     )
     keep_alive = os.environ.get('GROVE_OLLAMA_KEEP_ALIVE')
-    if keep_alive is not None:
+    if keep_alive is not None and keep_alive.strip():
         try:
-            seconds = int(keep_alive)
+            seconds = _keep_alive_seconds(keep_alive)
         except ValueError as error:
             raise ValueError('GROVE_OLLAMA_KEEP_ALIVE must be 0–86400 seconds') from error
         if not 0 <= seconds <= 86400:

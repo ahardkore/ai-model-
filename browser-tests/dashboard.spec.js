@@ -1673,7 +1673,6 @@ test('worker package downloads as grove-worker.zip when enabled',async({page})=>
   await expect(page.locator('#clusterSetupControls')).toBeEnabled();
   await page.locator('#workerManualPackage > summary').click();
   const download=page.waitForEvent('download');
-  await page.locator('#workerManualPackage > summary').click();
   await page.locator('#downloadWorkerPackage').click();
   expect((await download).suggestedFilename()).toBe('grove-worker.zip');
   await expect(page.locator('#workerPackageStatus')).toContainText('Worker package downloaded');

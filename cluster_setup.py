@@ -89,6 +89,20 @@ def quote(value):
     return '"'+str(value).replace('\\','\\\\').replace('"','\\"').replace('%','%%').replace('$','$$')+'"'
 
 
+def _bare_path(value):
+    """Write a path bare for WorkingDirectory=/EnvironmentFile= assignments.
+
+    systemd strips quotes on ExecStart tokens but not on path settings:
+    a quoted WorkingDirectory is taken literally and rejected as
+    "path is not absolute". Percent signs are escaped for specifier
+    expansion; paths with whitespace are not supported (Pi homes have none).
+    """
+    text = str(value)
+    if any(c in text for c in '\n\r\x00'):
+        raise ValueError('Invalid service path')
+    return text.replace('%', '%%')
+
+
 def check_native_speed(tag, directory=HERE, accept_slow=False, measure=None):
     """Decoder check and speed estimate for a native worker. Raises if it cannot work.
 
@@ -197,7 +211,7 @@ def setup_worker(worker_id,host,port,home,models=(),image='',enable=True,backend
             args.extend(['--backend','lamq'])
         service=('[Unit]\nDescription=Grove enrolled worker '+worker_id+'\n'
                  '[Service]\nType=simple\nUMask=0077\nNice=10\n'
-                 'WorkingDirectory='+quote(HERE)+'\nEnvironmentFile='+quote(token_file)+'\n'+extra+
+                 'WorkingDirectory='+_bare_path(HERE)+'\nEnvironmentFile='+_bare_path(token_file)+'\n'+extra+
                  'ExecStart='+' '.join(quote(value) for value in args)+'\n'
                  'Restart=on-failure\nRestartSec=10\n[Install]\nWantedBy=default.target\n')
         unit='grove-worker-'+worker_id+'.service'

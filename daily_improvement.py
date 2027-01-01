@@ -997,13 +997,20 @@ def unit_quote(value):
     return '"'+value.replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%').replace('$', '$$')+'"'
 
 
+def unit_path(value):
+    """Bare path for WorkingDirectory=: systemd does not strip quotes there."""
+    if any(c in value for c in '\n\r\x00'):
+        raise ValueError('Invalid service path')
+    return value.replace('%', '%%')
+
+
 def install_timer(config, state):
     """Install a user service, never a system-wide service or a deployment job."""
     directory = Path.home()/'.config/systemd/user'
     directory.mkdir(parents=True, exist_ok=True)
     service = ('[Unit]\nDescription=Grove daily development experiment (no deployment)\n'
                '[Service]\nType=oneshot\nUMask=0077\nNice=10\nTimeoutStartSec=45min\n'
-               'KillMode=control-group\nEnvironmentFile=-%h/.config/grove/cluster.env\nWorkingDirectory='+unit_quote(str(HERE))+'\nExecStart='+
+               'KillMode=control-group\nEnvironmentFile=-%h/.config/grove/cluster.env\nWorkingDirectory='+unit_path(str(HERE))+'\nExecStart='+
                ' '.join(map(unit_quote, [sys.executable, str(HERE/'daily_improvement.py'),
                                          '--config', str(config), '--state', str(state)]))+'\n'
                'Environment='+unit_quote('GROVE_CODE_TEST_IMAGE='+os.environ.get('GROVE_CODE_TEST_IMAGE', ''))+'\n')

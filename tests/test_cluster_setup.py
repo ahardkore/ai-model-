@@ -33,6 +33,13 @@ class Enrollment(unittest.TestCase):
         unit=self.worker_home/'.config/systemd/user/grove-worker-pi-test.service'
         self.assertIn('EnvironmentFile=',unit.read_text())
         self.assertNotIn(json.loads(first)['token'],unit.read_text())
+        # Path settings must be bare: systemd does not strip quotes on
+        # WorkingDirectory=/EnvironmentFile= and rejects the unit with
+        # "path is not absolute" (seen on a real Zero W setup).
+        for line in unit.read_text().splitlines():
+            if line.startswith(('WorkingDirectory=', 'EnvironmentFile=')):
+                self.assertFalse(line.split('=', 1)[1].startswith('"'), line)
+                self.assertTrue(line.split('=', 1)[1].startswith('/'), line)
         with self.assertRaises(ValueError):
             setup_worker('pi-test','different.local',8091,self.worker_home,enable=False)
 

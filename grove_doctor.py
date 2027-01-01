@@ -281,6 +281,11 @@ def collect(probe=True, root=None):
         report['worker_payload'] = payload_status()
     except Exception:
         report['worker_payload'] = dict(complete=False, missing=[], total=0)
+    try:
+        import model_benchmark
+        report['model_benchmarks'] = model_benchmark.count(root if root is not None else Path(__file__).parent)
+    except Exception:
+        report['model_benchmarks'] = 0
     if probe:
         report['host']['cpu_percent'] = cpu_percent()
         report['ollama'] = ollama()

@@ -162,9 +162,17 @@ def setup_lamq_model(root, served, gpus):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-    return dict(name=entry['name'], served=served, location='lamq:' + served,
-                repo=entry['repo'], min_vram_gib=entry['min_vram_gib'],
-                command='lamq serve ' + entry['repo'] + ' --device cuda --port 8080')
+    result = dict(name=entry['name'], served=served, location='lamq:' + served,
+                  repo=entry['repo'], min_vram_gib=entry['min_vram_gib'],
+                  command='lamq serve ' + entry['repo'] + ' --device cuda --port 8080')
+    try:
+        import model_benchmark
+        measured = model_benchmark.record(root, entry['name'], 'lamq:' + served)
+    except Exception:
+        measured = None
+    if measured:
+        result['benchmark_tok_s'] = measured['tok_s']
+    return result
 def _gpu_capable_model(entry, gpus):
     for gpu in gpus or []:
         if _gpu_capable(gpu) and type(gpu.get('vram_mib')) is int \
@@ -312,4 +320,12 @@ def pull(key, root, progress=None):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-    return {'message':name + ' is ready. Select it in Conversation settings.', 'model':key, 'model_name':name}
+    result = {'message':name + ' is ready. Select it in Conversation settings.', 'model':key, 'model_name':name}
+    try:
+        import model_benchmark
+        entry = model_benchmark.record(root, name, 'ollama:' + tag)
+    except Exception:
+        entry = None
+    if entry:
+        result['benchmark_tok_s'] = entry['tok_s']
+    return result

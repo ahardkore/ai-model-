@@ -812,7 +812,10 @@ class Handler(BaseHTTPRequestHandler):
                 message = (result['name'] + ' registered. Grove does not download LAMQ weights; '
                            'install once with: pip install \'lookatmyquant[cuda]\', then start: '
                            + result['command'] + ' — and choose the model in the chat model list.')
-            return self.reply(dict(message=message, model_name=result['name'], served=result['served']))
+            reply = dict(message=message, model_name=result['name'], served=result['served'])
+            if result.get('benchmark_tok_s') is not None:
+                reply['benchmark_tok_s'] = result['benchmark_tok_s']
+            return self.reply(reply)
         if action in ('setupChatModel', 'chatModelJob', 'cancelChatModelJob'):
             if args.preview:
                 raise ValueError('Model setup is disabled in shared preview.')

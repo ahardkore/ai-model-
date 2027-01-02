@@ -132,7 +132,7 @@ def handle_icm(req, cfg, session, preview=False, chat_db=None):
         sources = req.get('sources')
         if sources is not None:
             if not isinstance(sources, list) or not sources or len(sources) > len(icm_ingest.SOURCES):
-                raise ValueError('sources must be a list of one to seven source names.')
+                raise ValueError('sources must be a list of one to %d source names.' % len(icm_ingest.SOURCES))
             unknown = [name for name in sources if name not in icm_ingest.SOURCES]
             if unknown:
                 raise ValueError('Unknown source(s): ' + ', '.join(unknown))

@@ -55,6 +55,12 @@ def _run(tokens, gen_seconds, prefill=(20, 0.5)):
 
 
 class BenchmarkTransports(unittest.TestCase):
+    def setUp(self):
+        # Keep these tests off any real Ollama server: /api/ps is answered by a stub.
+        patcher = patch.object(model_benchmark, '_ollama_resident', return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_ollama_location_reports_generation_and_prompt_rates_separately(self):
         runs = [_run(32, 2.0, prefill=(20, 0.5))] * 3
         with patch.object(model_benchmark, '_ollama', side_effect=runs):
@@ -218,3 +224,108 @@ class _FakePullConnection:
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class _FakeMeminfo:
+    """Stands in for model_benchmark._mem_read: total and available KiB, changeable mid-test."""
+
+    def __init__(self, total_kib, available_kib):
+        self.total = total_kib
+        self.available = available_kib
+
+    def __call__(self):
+        return (self.total, self.available)
+
+
+class ColdLoadAndMemory(unittest.TestCase):
+    def test_only_the_first_run_unloads_the_model(self):
+        runs = [_run(32, 2.0)] * 3
+        with patch.object(model_benchmark, '_ollama', side_effect=runs) as measure, \
+             patch.object(model_benchmark, '_ollama_resident', return_value=None):
+            model_benchmark.benchmark('ollama:m')
+        self.assertEqual([c.kwargs.get('cold') for c in measure.call_args_list], [True, False, False])
+
+    def test_load_seconds_comes_from_the_cold_run(self):
+        first = dict(_run(32, 2.0), load_seconds=6.5)
+        runs = [first, _run(32, 2.0), _run(32, 2.0)]
+        with patch.object(model_benchmark, '_ollama', side_effect=runs), \
+             patch.object(model_benchmark, '_ollama_resident', return_value=None):
+            result = model_benchmark.benchmark('ollama:m')
+        self.assertEqual(result['load_seconds'], 6.5)
+
+    def test_resident_size_is_reported_in_mib(self):
+        with patch.object(model_benchmark, '_ollama', side_effect=[_run(32, 2.0)] * 3), \
+             patch.object(model_benchmark, '_ollama_resident', return_value=2560 * 1048576):
+            result = model_benchmark.benchmark('ollama:m')
+        self.assertEqual(result['model_mib'], 2560)
+
+    def test_lamq_has_no_load_or_resident_figure(self):
+        lamq = dict(tokens=32, gen_seconds=4.0, prefill=None, split=False, source='lamq', load_seconds=None)
+        with patch.object(model_benchmark, '_lamq', return_value=lamq):
+            result = model_benchmark.benchmark('lamq:some-model', runs=1)
+        self.assertIsNone(result['load_seconds'])
+        self.assertIsNone(result['model_mib'])
+
+    def test_a_failed_resident_lookup_does_not_fail_the_benchmark(self):
+        with patch.object(model_benchmark, '_ollama', side_effect=[_run(32, 2.0)] * 3), \
+             patch.object(model_benchmark, '_ollama_resident', side_effect=OSError('down')):
+            result = model_benchmark.benchmark('ollama:m')
+        self.assertIsNone(result['model_mib'])
+        self.assertEqual(result['gen_tok_s'], 16.0)
+
+    def test_unload_failure_is_best_effort(self):
+        class Refused:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def request(self, *args, **kwargs):
+                raise ConnectionRefusedError('down')
+
+            def close(self):
+                pass
+
+        with patch.object(model_benchmark, 'HTTPConnection', Refused):
+            self.assertFalse(model_benchmark._ollama_unload('m'))
+
+    def test_sampler_records_the_lowest_available_memory_seen(self):
+        fake = _FakeMeminfo(8 * 1024 * 1024, 6 * 1024 * 1024)  # 8 GiB total, 6 GiB available
+        with patch.object(model_benchmark, '_mem_read', fake):
+            with model_benchmark._MemorySampler(interval=10) as sampler:
+                fake.available = 1 * 1024 * 1024  # memory drops during the run
+            summary = sampler.summary()
+        self.assertEqual(summary['mem_total_mib'], 8192)
+        self.assertEqual(summary['baseline_used_mib'], 2048)
+        self.assertEqual(summary['peak_used_mib'], 7168)
+
+    def test_sampler_is_empty_off_linux(self):
+        with patch.object(model_benchmark, '_mem_read', return_value=None):
+            with model_benchmark._MemorySampler() as sampler:
+                pass
+        self.assertEqual(sampler.summary(), dict(mem_total_mib=None, baseline_used_mib=None, peak_used_mib=None))
+
+    def test_resident_parser_matches_the_requested_tag(self):
+        reply = {'models': [{'name': 'other:1b', 'model': 'other:1b', 'size': 111},
+                            {'name': 'qwen3:8b', 'model': 'qwen3:8b', 'size': 5 * 1048576}]}
+
+        class Response:
+            status = 200
+
+            def read(self, _limit):
+                return json.dumps(reply).encode()
+
+        class Connection:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def request(self, *args, **kwargs):
+                pass
+
+            def getresponse(self):
+                return Response()
+
+            def close(self):
+                pass
+
+        with patch.object(model_benchmark, 'HTTPConnection', Connection):
+            self.assertEqual(model_benchmark._ollama_resident('qwen3:8b'), 5 * 1048576)
+            self.assertIsNone(model_benchmark._ollama_resident('missing:1b'))

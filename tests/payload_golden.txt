@@ -152,6 +152,7 @@ docs/SCIENTIFIC_AUDIT.md
 docs/SELF_STATE.md
 docs/TOOL_AUDIT.md
 docs/USER_SETTINGS.md
+docs/WAKE_WORD.md
 docs/ZERO_W_PAIR.md
 docxgen.py
 drives.py
@@ -444,6 +445,7 @@ reminder_time.py
 replication.py
 repo_map.py
 request_validation.py
+requirements-wakeword.txt
 requirements-zero-extras.txt
 requirements-zero.txt
 requirements.txt
@@ -501,6 +503,7 @@ user_settings.py
 value_stability.py
 verify99.py
 voice_service.py
+wake_word.py
 wavgen.py
 web/README.md
 web/activity.js

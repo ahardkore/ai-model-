@@ -25,7 +25,7 @@ ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTION
     'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
     'saveChatRouting', 'chatRoutingProgress', 'markInboxRead', 'createBackup', 'restoreBackup',
     'addSelfCommitment', 'consolidateSelf', 'applySelfRepair', 'goalDisposition', 'setSubconsciousModel',
-    'feedback', 'train', 'stop', 'resume', 'profile',
+    'feedback', 'train', 'stop', 'resume', 'profile', 'wakeWord',
 })
 MODEL_ACTIONS = frozenset({'researchTask','appResearchBuild','researchAssess','appReview','appPlan','appChange','appGenerate','appRepair','ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain','skillSuggest'})
 _REQUIRED = {
@@ -63,7 +63,7 @@ _REQUIRED = {
     'exploitPoc': ('name', 'text'), 'replicaWrite': ('name', 'target'),
     'hostModWrite': ('name', 'text', 'kind'), 'persistWrite': ('name', 'text', 'kind'),
     'credential': ('operation',), 'mail': ('operation', 'host', 'credential_name', 'passphrase', 'username'),
-    'cognitionAnalyze': ('tool', 'text'),
+    'cognitionAnalyze': ('tool', 'text'), 'wakeWord': ('on',),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),

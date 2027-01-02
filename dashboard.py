@@ -12,6 +12,7 @@ from cpu_policy import configure_cpu_threads
 configure_cpu_threads()  # Before assistant.py imports NumPy; applies the resource profiles.
 import low_power
 import pi_zero
+import wake_word
 import hailo_hat
 import nvidia_cuda
 import user_settings
@@ -59,6 +60,42 @@ chat_jobs = None
 code_workspace = None
 state_lock = threading.RLock()
 assistant_lock = threading.Lock()
+# Opt-in wake word (settings.json wake_word). Built in the __main__ block; None until then.
+wake_listener = None
+WAKE_SESSION = 'wake-word'
+
+
+def wake_status():
+    if wake_listener is None:
+        return dict(enabled=False, state=wake_word.OFF, reason=None, model=None,
+                    threshold=None, triggers=0, last=None)
+    return wake_listener.status()
+
+
+def wake_control(on):
+    """Turn the wake listener on (resume) or off (pause). The off switch releases the microphone."""
+    if type(on) is not bool:
+        raise ValueError('on must be true or false.')
+    if wake_listener is None:
+        raise ValueError('The wake word is not configured.')
+    if on:
+        wake_listener.resume()  # raises WakeWordError if the settings block is invalid
+    else:
+        wake_listener.pause()
+    return wake_status()
+
+
+def listen_with_wake_paused(bot):
+    """The microphone button. Pauses the wake listener while it records, then restores it."""
+    listener = wake_listener
+    was_on = listener is not None and listener.status()['state'] in (wake_word.LISTENING, wake_word.COMMAND)
+    if was_on:
+        listener.pause()
+    try:
+        return bot.listen()
+    finally:
+        if was_on:
+            listener.resume()
 upload_slots = threading.BoundedSemaphore(2)
 
 
@@ -620,7 +657,7 @@ class Handler(BaseHTTPRequestHandler):
                         auto_chat = load(studio.root)['enabled']
                     except (OSError, ValueError):
                         pass  # The dedicated settings endpoint reports the precise error.
-                payload = dict(**status(), studio=state, models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
+                payload = dict(**status(), studio=state, wake=wake_status(), models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
                                profiles=list(cfg['profiles']), auto_chat=auto_chat,
                                mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker'), fetch=politeness.snapshot())
             try:
@@ -799,7 +836,7 @@ class Handler(BaseHTTPRequestHandler):
                 from idle_autonomy import note_activity
                 note_activity(studio.root)
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
-                          'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
+                          'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due', 'wakeWord',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
                           'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead', *ICM_ACTIONS,'createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition','setSubconsciousModel'):
                 self.dispatch(req)
@@ -832,6 +869,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, req):
         action, session = req['action'], req['session']
+        if action == 'wakeWord':
+            return self.reply(dict(wake=wake_control(req['on'])))
         if action in ('skillInfo','skillReview','skillSuggest'):
             from dashboard_skills import handle_skills
             return self.reply(handle_skills(req,studio.root/'improvement',bot,args.preview))
@@ -1215,7 +1254,7 @@ class Handler(BaseHTTPRequestHandler):
         if action in ('ask','listen'):
             if args.preview and req['model'] == 'Auto':
                 raise ValueError('Auto model selection is unavailable in shared preview. Choose a model explicitly.')
-            text = bot.listen() if action=='listen' else req['text']
+            text = listen_with_wake_paused(bot) if action=='listen' else req['text']
             started = perf_counter()
             if req['model'] == 'Auto' and req.get('routing_id'):
                 route, answer = bot.ask(text, session, req['model'], req['profile'], routing_id=req['routing_id'])
@@ -1311,6 +1350,37 @@ if __name__ == '__main__':
         code_workspace = CodeWorkspace(os.environ['GROVE_PROJECT_ROOT'])
     timings = []
     bot = Assistant(cfg, 'preview.db' if args.preview else assistant_db_path(root))
+
+    def answer_after_wake():
+        # Runs on the wake thread after the listener has released the microphone.
+        # It takes the same lock as the chat and microphone routes, so no two
+        # requests share the device or the resident model.
+        started = perf_counter()
+        with assistant_lock:
+            text = bot.listen()
+            route, answer = bot.ask(text, WAKE_SESSION, wake_listener.config.route_model,
+                                    wake_listener.config.profile)
+            touch = getattr(bot, 'touch_engine', None)
+            if touch:
+                touch()
+        metrics_export.ASKS.record(perf_counter() - started)
+        if cfg.get('speaker'):
+            from devices import speak
+            speak(answer)
+        return {'text': text, 'route': route, 'answer': answer[:400]}
+
+    if args.preview:
+        wake_reason = 'The wake word is unavailable in shared preview.'
+    elif pi_zero.enabled():
+        wake_reason = wake_word.PI_ZERO_REASON
+    else:
+        wake_reason = None
+    wake_listener = wake_word.make_listener(cfg, on_trigger=answer_after_wake, unavailable=wake_reason)
+    if wake_listener.config.enabled:
+        try:
+            wake_listener.start()
+        except wake_word.WakeWordError:
+            pass  # the listener's state already carries the reason for the dashboard
     if not args.preview:
         # Best-effort host tuning: audit this machine and adjust performance
         # parameters (never privacy/permission switches). Failures are

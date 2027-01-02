@@ -141,6 +141,8 @@ Deeper technical documents live in [`docs/`](docs/):
 - [LOW_POWER.md](docs/LOW_POWER.md) — running well on small boards
 - [PI_ZERO_W.md](docs/PI_ZERO_W.md) — the Zero W edition
 - [PI5_AI_HAT.md](docs/PI5_AI_HAT.md) — Pi 5 + AI HAT (Hailo)
+- [WAKE_WORD.md](docs/WAKE_WORD.md) — optional hands-free wake word (opt-in;
+  the pre-trained models are non-commercial, CC BY-NC-SA 4.0)
 - [USER_SETTINGS.md](docs/USER_SETTINGS.md) — every dashboard setting
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — code layout and test tiers
 - [DAILY_IMPROVEMENT.md](docs/DAILY_IMPROVEMENT.md) ·

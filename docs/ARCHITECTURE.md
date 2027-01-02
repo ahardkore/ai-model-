@@ -257,6 +257,51 @@ the ask counter through the real dispatcher, and the worker count). The referenc
 parser cross-check runs on demand with `GROVE_CROSSCHECK_PROMETHEUS=1` and
 `prometheus_client` installed. It is not a Grove dependency.
 
+## Optional hands-free wake word
+
+`wake_word.py` is the only module that imports openWakeWord. It is off unless
+`settings.json` sets `wake_word.enabled` and `accept_licence`. The Pi Zero W
+profile and the shared preview report it as unavailable, and never open a
+microphone. Setup, licences and the privacy rules are in `docs/WAKE_WORD.md`.
+
+Shape:
+
+- `load_config()` validates the block. Relative paths resolve from the repo
+  root. Missing or wrong-type values name the setting. Nothing is downloaded.
+- `Listener` runs one daemon thread. It opens the microphone (`ArecordSource`:
+  16 kHz mono S16_LE from `arecord`), scores each 1280-sample (80 ms) frame with
+  `OpenWakeWordDetector`, and keeps at most one partial frame. A frame at or
+  above the threshold, outside the cooldown, closes the microphone and then runs
+  `on_trigger()`. The trigger is the five-second command capture and the chat
+  answer. The listener then reopens the microphone.
+- Two failure kinds. A configuration or unavailability error is fatal: the state
+  is `error` or `unavailable`, and `start()` refuses until restart. A runtime
+  microphone or model fault is `error` but not fatal, so `resume()` retries it.
+- Pause and stop release the microphone under the lock. The thread checks
+  ownership of its source before it treats a closed stream as a fault, so a
+  pause, stop or trigger is never reported as an error.
+- The heavy imports (`openwakeword`, `numpy`, `onnxruntime`, `scipy`) happen only
+  when the detector opens. `wake_word` itself imports with the standard library.
+
+Integration:
+
+- `dashboard.py`: `wake_listener` is built in the `__main__` block and started
+  when enabled. `/status` carries a `wake` object (state, reason, model name,
+  threshold, trigger count, last heard text and answer). The `wakeWord` action
+  with `{"on": true|false}` is the indicator's switch. The trigger takes
+  `assistant_lock`, so it cannot overlap a chat answer or the microphone button.
+  `listen_with_wake_paused()` pauses the listener only while it records.
+- `assistant.py`: `wake_word_terminal()` implements `--wake` when the feature is
+  on. The `--wake` phrase is ignored in that case.
+- `requirements-wakeword.txt` holds the optional libraries. No Zero W
+  requirements file changes.
+
+Tests: `tests/test_wake_word.py` (stdlib, fake sources and detectors: config,
+cooldown, microphone released before the command, pause and resume, error kinds,
+the wiring, no file writes) and `tests/test_wake_word_runtime.py` (the real
+openWakeWord path on synthetic fixtures, skipped unless the optional libraries
+are installed).
+
 ## GGUF header estimate and bounded reads
 
 `gguf_header.py` is a stdlib reader for the GGUF metadata that sizes a model's

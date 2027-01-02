@@ -1262,13 +1262,56 @@ class Assistant:
         return listen(self.cfg['vosk'], 5)
 
 
+def wake_word_terminal(bot, args, speak):
+    """Hands-free terminal loop: wait for the openWakeWord trigger, then answer one command.
+
+    The listener releases the microphone before each command, so the five-second
+    command capture never overlaps the wake-word stream. Returns a process exit code.
+    """
+    import time
+    import wake_word
+    import pi_zero
+
+    def answer_after_wake():
+        try:
+            text = bot.listen()
+            route, answer = bot.ask(text, args.session, args.model, args.profile)
+        except Exception as error:  # the listener records it; the terminal must show it too
+            print(error, flush=True)
+            return {'error': str(error)}
+        print(route, answer, flush=True)
+        if bot.cfg.get('speaker'):
+            speak(answer)
+        return {'text': text, 'route': route, 'answer': answer[:400]}
+
+    unavailable = (wake_word.PI_ZERO_REASON if pi_zero.enabled() else None)
+    listener = wake_word.make_listener(bot.cfg, on_trigger=answer_after_wake, unavailable=unavailable)
+    status = listener.status()
+    if status['state'] in (wake_word.ERROR, wake_word.UNAVAILABLE):
+        print('Wake word is off: ' + (status['reason'] or status['state']), flush=True)
+        return 1
+    listener.start()
+    print('Listening for the wake word (' + status['model'] + '). Press Ctrl-C to stop.', flush=True)
+    try:
+        while True:
+            current = listener.status()
+            if current['state'] in (wake_word.ERROR, wake_word.UNAVAILABLE):
+                print('Wake word stopped: ' + (current['reason'] or current['state']), flush=True)
+                return 1
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        listener.stop()
+        return 0
+
+
 if __name__ == '__main__':
     import argparse
     from devices import speak
     parser = argparse.ArgumentParser()
     parser.add_argument('--model', default='Local tools')
     parser.add_argument('--profile', default='Default')
-    parser.add_argument('--wake', help='Require this phrase at the start of each five-second recording')
+    parser.add_argument('--wake', help='Require this phrase at the start of each five-second recording. '
+                        'With wake_word enabled in settings.json, the openWakeWord trigger is used instead and this phrase is ignored.')
     parser.add_argument('--session', default='terminal')
     parser.add_argument('--plain', action='store_true', help='disable terminal banner, colors and answer decorations')
     args = parser.parse_args()
@@ -1284,6 +1327,8 @@ if __name__ == '__main__':
         from console_ui import Console
         Console(bot, args.session, args.model, args.profile, plain=args.plain).run()
         raise SystemExit(0)
+    if args.wake and (config.get('wake_word') or {}).get('enabled'):
+        raise SystemExit(wake_word_terminal(bot, args, speak))
     while True:
         try:
             if args.wake:

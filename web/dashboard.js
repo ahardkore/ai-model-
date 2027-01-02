@@ -1620,6 +1620,7 @@ function refresh() {
       renderStudio(s.studio);
       plotDevice(s);
       $("mic").hidden = !s.mic;
+      renderWake(s.wake);
       $("cam").hidden = !s.camera;
       $("voice").hidden = !s.speaker;
     } catch {
@@ -1678,6 +1679,48 @@ $("earlierHistory").onclick = async () => {
     button.disabled = false;
   }
 };
+// Opt-in wake word. The indicator shows whether the microphone is open, what was
+// last heard, and the off switch. "Turn off" releases the microphone at once.
+function renderWake(w) {
+  const el = $("wake");
+  if (!w || !w.enabled) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.dataset.state = w.state;
+  const sentence = (t) => (/[.!?]$/.test(t) ? t : t + ".");
+  const heard = w.last && w.last.text ? " Last heard: “" + w.last.text + "”" : "";
+  const failed = w.last && w.last.error ? " Last question failed: " + sentence(w.last.error) : "";
+  const labels = {
+    listening: "Listening for the wake word (" + w.model + ").",
+    command: "Wake word heard. Listening for your question…",
+    paused: "Wake word is off.",
+    error: "Wake word stopped: " + sentence(w.reason || "unknown error") + " Turn on to retry.",
+    unavailable: "Wake word unavailable: " + sentence(w.reason || "unknown reason"),
+    off: "Wake word is off.",
+  };
+  $("wakeText").textContent = (labels[w.state] || w.state) + heard + failed;
+  const listening = w.state === "listening" || w.state === "command";
+  const toggle = $("wakeToggle");
+  toggle.hidden = w.state === "unavailable";
+  toggle.textContent = listening ? "Turn off" : "Turn on";
+  toggle.dataset.on = listening ? "false" : "true";
+}
+
+async function toggleWake() {
+  const toggle = $("wakeToggle");
+  toggle.disabled = true;
+  try {
+    await apiRequest("wakeWord", { on: toggle.dataset.on === "true" });
+  } catch (error) {
+    $("wakeText").textContent = "Wake word was not changed: " + error.message;
+  } finally {
+    toggle.disabled = false;
+    if (typeof refresh === "function") refresh();
+  }
+}
+
 async function run(action, text = "") {
   if (busy) return;
   stopRoutingPoll();

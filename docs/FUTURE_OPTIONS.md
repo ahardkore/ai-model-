@@ -623,29 +623,31 @@ model contents.
 
 ### Hands-free wake word
 
-Idea: wake-word detection before `assistant.listen()` (which captures a
-fixed 5 seconds today) using
-[openWakeWord](https://github.com/dscripka/openWakeWord). The code is
-Apache-2.0 (3,053 stars; pushed 2025-12-30). Its README says a single
-Raspberry Pi 3 core can run 15 to 20 models in real time. That is a
-self-reported figure.
+Status: built on `arena/14e31a63-ai-model` (`wake_word.py`, opt-in, Pi 5 and
+desktop only). The owner chose this scope on 2027-01-01. Grove ships no model.
+The owner downloads a model, accepts its licence in `settings.json`, and gets a
+visible listening indicator with an off switch. See `docs/WAKE_WORD.md` and
+`docs/ARCHITECTURE.md`, "Optional hands-free wake word".
 
-Licence blocker: the pre-trained models are CC BY-NC-SA 4.0. That is
-non-commercial and share-alike, so they must not be bundled in the
-installers without an owner decision. The training pipeline in the
-Apache-licensed code is the other route, but the licence of any model
-trained that way has not been checked.
+Idea: wake-word detection before `assistant.listen()` (which captured a fixed
+5 seconds) using [openWakeWord](https://github.com/dscripka/openWakeWord).
+The code is Apache-2.0 (3,053 stars; pushed 2025-12-30). Its README says a
+single Raspberry Pi 3 core can run 15 to 20 models in real time. That is a
+self-reported figure, and the Pi 5 has not been measured here.
 
-Why it is not built yet: the licence decision is open. A wake word also
-means a microphone that is always listening, which needs explicit
-owner opt-in and a visible indicator.
+Licence: the pre-trained models are CC BY-NC-SA 4.0 (non-commercial,
+share-alike), so they are not bundled. The embedding model is listed as
+Apache-2.0 in the README. The training pipeline in the Apache-licensed code is
+the other route, but the licence of a model trained that way has not been
+checked.
 
-Revisit when: the owner wants hands-free use, and has made a licence
-decision about the models.
+What was not verified: accuracy on real speech and rooms. The tests use
+synthetic ONNX fixtures, which check the call path only. The feature models
+(`melspectrogram.onnx`, `embedding_model.onnx`) could not be downloaded in the
+development environment, so the real-model path has not been run there.
 
-If adopted: opt-in only, with a tray or dashboard indicator while the
-microphone is armed. Keep Vosk as the recogniser for what follows the
-wake word.
+If revisited: a real-audio evaluation with a recorded corpus, and a measured
+Pi 5 latency.
 
 ### Ollama API exposure and a minimum version
 

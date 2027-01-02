@@ -28,6 +28,8 @@ STATIC = ['dashboard.html', 'commands.json', 'grove.cpp', 'native.cpp', 'improve
           # The Raspberry Pi Zero W edition: its installer, stdlib-only
           # requirements notes and docs must travel with the same archive.
           'install-zero-w.sh', 'requirements-zero.txt', 'requirements-zero-extras.txt',
+          # Optional wake word (Pi 5 and desktop only). Installed by hand; never by the Zero W installer.
+          'requirements-wakeword.txt',
           # fetch09 reads releases/v0.9/qwen.json (pinned Qwen3 GGUF parts the
           # Windows installer downloads for embedded chat without Ollama).
           'releases/v0.9/qwen.json']

@@ -13,6 +13,7 @@ this host (a worker's speed belongs to the worker).
 import json
 import os
 import platform
+import statistics
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -21,6 +22,9 @@ from pathlib import Path
 
 PROMPT = 'Write a haiku about a small single-board computer.'
 TOKENS = 32
+# Measured generations per install. The median of each split metric is stored,
+# so one slow or fast run does not set the figure shown to the user.
+RUNS = 3
 _MAX_FILE = 256 * 1024
 _MAX_RESPONSE = 1024 * 1024
 
@@ -87,6 +91,11 @@ def _save(root, data):
 
 
 def _ollama(tag):
+    """One generation. Returns prompt-processing and generation timings separately.
+
+    Ollama reports both phases itself (prompt_eval_* and eval_*), so neither
+    includes model loading or the HTTP round trip.
+    """
     conn = HTTPConnection('127.0.0.1', 11434, timeout=300)
     started = time.monotonic()
     try:
@@ -103,12 +112,17 @@ def _ollama(tag):
         conn.close()
     wall = time.monotonic() - started
     tokens = data.get('eval_count')
+    if not (type(tokens) is int and tokens > 0):
+        raise ValueError('benchmark response carried no generation count')
     nanos = data.get('eval_duration')
-    if type(tokens) is int and tokens > 0 and type(nanos) is int and nanos > 0:
-        return tokens, nanos / 1e9, 'ollama'
-    if type(tokens) is int and tokens > 0:
-        return tokens, wall, 'ollama'
-    raise ValueError('benchmark response carried no generation count')
+    gen_seconds = nanos / 1e9 if type(nanos) is int and nanos > 0 else wall
+    prompt_tokens = data.get('prompt_eval_count')
+    prompt_nanos = data.get('prompt_eval_duration')
+    if type(prompt_tokens) is int and prompt_tokens > 0 and type(prompt_nanos) is int and prompt_nanos > 0:
+        prefill = (prompt_tokens, prompt_nanos / 1e9)
+    else:
+        prefill = None
+    return dict(tokens=tokens, gen_seconds=gen_seconds, prefill=prefill, split=True, source='ollama')
 
 
 def _lamq(remainder):
@@ -132,23 +146,48 @@ def _lamq(remainder):
         conn.close()
     tokens = (data.get('usage') or {}).get('completion_tokens')
     if type(tokens) is int and tokens > 0:
-        return tokens, time.monotonic() - started, 'lamq'
+        # No timing split from this runtime: the rate includes prompt processing.
+        return dict(tokens=tokens, gen_seconds=time.monotonic() - started, prefill=None,
+                    split=False, source='lamq')
     raise ValueError('benchmark response carried no usage count')
 
 
-def benchmark(location):
-    """Time one tiny generation for an ollama:/lamq: location."""
+def _rate(tokens, seconds):
+    return tokens / seconds if seconds > 0 else 0.0
+
+
+def benchmark(location, runs=RUNS):
+    """Time RUNS tiny generations for an ollama:/lamq: location.
+
+    Prompt processing and generation are reported as separate medians, since
+    they are limited by different things (prompt processing by compute over the
+    input, generation by memory bandwidth). ``tok_s`` repeats the generation
+    median for callers that read the older field.
+    """
     if not isinstance(location, str):
         raise ValueError('unsupported model location')
     if location.startswith('ollama:'):
-        tokens, seconds, source = _ollama(location[len('ollama:'):])
+        measure = lambda: _ollama(location[len('ollama:'):])
     elif location.startswith('lamq:'):
-        tokens, seconds, source = _lamq(location[len('lamq:'):])
+        measure = lambda: _lamq(location[len('lamq:'):])
     else:
         raise ValueError('only local Ollama/LAMQ runtimes can be benchmarked here')
-    return dict(tokens=tokens, seconds=round(seconds, 3),
-                tok_s=round(tokens / seconds, 2) if seconds > 0 else 0.0,
-                source=source, host=host_key(),
+    runs = [measure() for _ in range(max(1, int(runs)))]
+    gen_samples = [round(_rate(run['tokens'], run['gen_seconds']), 2) for run in runs]
+    gen_rate = round(statistics.median(gen_samples), 2)
+    prefill_samples = [round(_rate(*run['prefill']), 2) for run in runs if run['prefill']]
+    prefill_rate = round(statistics.median(prefill_samples), 2) if prefill_samples else None
+    split = all(run['split'] for run in runs)
+    return dict(tokens=runs[0]['tokens'],
+                seconds=round(statistics.median(run['gen_seconds'] for run in runs), 3),
+                tok_s=gen_rate,
+                gen_tok_s=gen_rate,
+                prefill_tok_s=prefill_rate,
+                gen_includes_prefill=not split,
+                samples=gen_samples,
+                prefill_samples=prefill_samples,
+                runs=len(runs),
+                source=runs[0]['source'], host=host_key(),
                 at=datetime.now(timezone.utc).isoformat(timespec='seconds'))
 
 

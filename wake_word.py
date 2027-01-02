@@ -27,6 +27,36 @@ from typing import Optional
 RATE = 16000
 FRAME_SAMPLES = 1280          # 80 ms, the frame size openWakeWord predicts on
 FRAME_BYTES = FRAME_SAMPLES * 2  # 16-bit mono PCM
+# A trigger needs this many consecutive frames at or above the threshold, so a
+# single-frame spike cannot fire the assistant. Two frames is 160 ms. Needs
+# measurement with the real model; the onnx-wakeword reference uses three.
+REQUIRED_FRAMES = 2
+
+
+class FrameGate:
+    """Fires once after REQUIRED_FRAMES consecutive scores at or above threshold.
+
+    A below-threshold frame restarts the run. Firing restarts it too, so one
+    spoken wake word cannot fire twice in a row.
+    """
+
+    def __init__(self, threshold, required=REQUIRED_FRAMES):
+        self.threshold = threshold
+        self.required = max(1, int(required))
+        self.run = 0
+
+    def update(self, score):
+        if score >= self.threshold:
+            self.run += 1
+        else:
+            self.run = 0
+        if self.run >= self.required:
+            self.run = 0
+            return True
+        return False
+
+    def reset(self):
+        self.run = 0
 ROOT = Path(__file__).resolve().parent
 PI_ZERO_REASON = 'The wake word is not available on the Pi Zero W profile.'
 
@@ -334,6 +364,7 @@ class Listener:
                     self._source = source
                 self._set(LISTENING)
                 pending = b''
+                gate = FrameGate(self.config.threshold)  # a fresh run after every resume
                 while not self._stop.is_set() and not self._paused:
                     try:
                         chunk = source.read()
@@ -351,7 +382,7 @@ class Listener:
                         frame, pending = pending[:FRAME_BYTES], pending[FRAME_BYTES:]
                         score = detector.score(frame)
                         now = self._clock()
-                        if score >= self.config.threshold and now >= self._cooldown_until:
+                        if gate.update(score) and now >= self._cooldown_until:
                             self._cooldown_until = now + self.config.cooldown_seconds
                             triggered = True
                     if triggered:

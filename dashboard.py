@@ -85,17 +85,32 @@ def wake_control(on):
     return wake_status()
 
 
-def listen_with_wake_paused(bot):
-    """The microphone button. Pauses the wake listener while it records, then restores it."""
+def _with_wake_paused(action):
+    """Run action with the wake listener paused, then restore it if it was listening.
+
+    The listener must not hear the speaker or the microphone while this runs:
+    speech output can be heard as the wake word, and recording holds the mic.
+    """
     listener = wake_listener
     was_on = listener is not None and listener.status()['state'] in (wake_word.LISTENING, wake_word.COMMAND)
     if was_on:
         listener.pause()
     try:
-        return bot.listen()
+        return action()
     finally:
         if was_on:
             listener.resume()
+
+
+def listen_with_wake_paused(bot):
+    """The microphone button. Pauses the wake listener while it records, then restores it."""
+    return _with_wake_paused(bot.listen)
+
+
+def speak_with_wake_paused(answer):
+    """Speak a typed answer without the wake listener hearing the speaker."""
+    from devices import speak
+    return _with_wake_paused(lambda: speak(answer))
 upload_slots = threading.BoundedSemaphore(2)
 
 
@@ -1265,8 +1280,7 @@ class Handler(BaseHTTPRequestHandler):
             metrics_export.ASKS.record(elapsed)
             del timings[:-60]
             if req.get('speak') and cfg.get('speaker'):
-                from devices import speak
-                speak(answer)
+                speak_with_wake_paused(answer)
         if action == 'clear':
             history(bot.db, session, clear=True)
             try:

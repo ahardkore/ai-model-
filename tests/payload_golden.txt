@@ -400,6 +400,7 @@ program10.py
 progress35.py
 progress_summary.py
 project_dependencies.py
+prompt_canary.py
 proptest.py
 prose99.py
 push_events.py

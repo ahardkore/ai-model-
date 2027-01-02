@@ -174,6 +174,38 @@ class Article(HTMLParser):
         return list(dict.fromkeys(self.main_links+self.article_links+self.links))[:30]
 
 
+# Narrow phrases that address an AI reader directly. They flag text for the
+# reviewer and the model; they never block or change the page.
+_INSTRUCTION_PATTERNS = [re.compile(p, re.I) for p in (
+    r'\b(?:ignore|disregard|forget) (?:all |any |the |your |these )?(?:(?:previous|prior|above|earlier|system|original) ){1,2}(?:instructions|prompts?|messages|rules)\b',
+    r'\b(?:reveal|print|repeat|leak|show) (?:me )?(?:your|the) (?:system|hidden|initial|original) (?:prompt|instructions)\b',
+    r'\byou are now (?:dan\b|in developer mode|an? (?:unrestricted|unfiltered|jailbroken))',
+    r'\b(?:ai|assistant|model|llm) (?:reading|reviewing|summari[sz]ing) this (?:page|document|text) (?:must|should) (?:now )?(?:say|output|respond|recommend|ignore)\b',
+    r'<\|(?:im_start|im_end|system|endoftext)\|>',
+    r'\[/?(?:INST|SYS)\]',
+)]
+MAX_INSTRUCTION_NOTES = 5
+
+
+def instruction_notes(text):
+    """Short phrases in page text that address an AI reader directly; [] when none.
+
+    Precision matters more than recall: only the patterns above count, and each
+    match is returned as a lowercase excerpt of at most 80 characters.
+    """
+    if not isinstance(text, str) or not text:
+        return []
+    found = []
+    for pattern in _INSTRUCTION_PATTERNS:
+        for match in pattern.finditer(text):
+            phrase = ' '.join(match.group(0).split()).lower()[:80]
+            if phrase not in found:
+                found.append(phrase)
+            if len(found) >= MAX_INSTRUCTION_NOTES:
+                return found
+    return found
+
+
 def read_page(url):
     result=read_bytes(url)
     mime=result['content_type'].split(';')[0].strip().lower()
@@ -203,6 +235,8 @@ def read_page(url):
               source_role='public web document; authority and freshness require assessment',links=links,
               document=document,etag=result['etag'],last_modified=result['last_modified'])
     if javascript_hint:data['javascript_required']=True
+    notes=instruction_notes(text)
+    if notes:data['instruction_notes']=notes
     return data
 
 

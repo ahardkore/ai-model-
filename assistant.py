@@ -1024,11 +1024,15 @@ class Assistant:
                 icm_context = self._icm_context(session, text)
                 if icm_context:
                     policy = policy + '\n' + icm_context
+                import prompt_canary
+                policy = prompt_canary.wrap(policy)
                 recent = recent[:2]+older+recent[2:]
                 if auto:
                     route, answer = self._auto_answer(auto, session, question if grounding else text, policy, recent, profile, grounding)
                 else:
                     route, answer = self._model_answer(model, question if grounding else text, policy, recent, profile, grounding)
+        import prompt_canary
+        answer = prompt_canary.guard(answer)
         if auto and self.chat_routing:
             history(self.db, session, append=(text, answer), routing=self.chat_routing)
         else:
@@ -1256,10 +1260,10 @@ class Assistant:
         return route, answer
 
     def listen(self):
-        from devices import listen
+        from devices import listen_until_silence
         if not self.cfg.get('vosk'):
             raise ValueError('Microphone not configured')
-        return listen(self.cfg['vosk'], 5)
+        return listen_until_silence(self.cfg['vosk'])
 
 
 def wake_word_terminal(bot, args, speak):

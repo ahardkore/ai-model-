@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 import subprocess
-from peripheral_process import run
+from peripheral_process import run, stop
 
 
 _speech_lock = Lock()
@@ -37,6 +37,86 @@ def listen(model, seconds):
         recognizer = KaldiRecognizer(loaded, 16000)
     audio = run(['arecord','-q','-d',str(seconds),'-t','raw',
                                      '-f','S16_LE','-c','1','-r','16000'], timeout=max(1, float(seconds))+5, stdout=subprocess.PIPE).stdout
+    recognizer.AcceptWaveform(audio)
+    text = json.loads(recognizer.FinalResult())['text'].strip()
+    if not text:
+        raise ValueError('No speech recognized')
+    return text
+
+
+# Endpointing for the voice question: stop when the speaker stops, not after a
+# fixed window. Thresholds are peak amplitudes of 16-bit PCM and need tuning
+# per microphone; the defaults suit a typical USB or HAT microphone at room level.
+SAMPLE_RATE = 16000
+CHUNK_MS = 100
+SPEECH_PEAK = 1000
+SILENCE_SECONDS = 2.0
+MAX_QUESTION_SECONDS = 5.0  # the existing fixed window is kept as the hard cap
+
+
+def _peak(chunk):
+    from array import array
+    samples = array('h')
+    samples.frombytes(chunk[:len(chunk) - len(chunk) % 2])
+    return max((abs(value) for value in samples), default=0)
+
+
+def capture_until_silence(stream, *, max_seconds=MAX_QUESTION_SECONDS,
+                          silence_seconds=SILENCE_SECONDS,
+                          threshold=SPEECH_PEAK, chunk_ms=CHUNK_MS, sample_rate=SAMPLE_RATE):
+    """Read raw signed 16-bit mono PCM until the question has ended.
+
+    Capture begins at the first chunk at or above ``threshold``. It ends after
+    ``silence_seconds`` of quiet that follows speech, or at ``max_seconds`` in
+    all (the existing fixed window, kept as the hard cap). Returns the bytes
+    read; an empty result means no speech was heard before the cap.
+    """
+    chunk_bytes = sample_rate * 2 * chunk_ms // 1000
+    max_chunks = max(1, int(max_seconds * 1000 / chunk_ms))
+    silent_limit = max(1, int(silence_seconds * 1000 / chunk_ms))
+    audio = bytearray()
+    spoke, quiet = False, 0
+    for _ in range(max_chunks):
+        chunk = stream.read(chunk_bytes)
+        if not chunk:
+            break
+        audio += chunk
+        if _peak(chunk) >= threshold:
+            spoke, quiet = True, 0
+        elif spoke:
+            quiet += 1
+            if quiet >= silent_limit:
+                break
+    return bytes(audio) if spoke else b''
+
+
+def _recognizer(model):
+    from vosk import KaldiRecognizer
+    with _speech_lock:
+        path = str(Path(model).resolve())
+        if os.environ.get('GROVE_SPEECH_CACHE', '1') == '0':
+            _speech_model.cache_clear()
+            from vosk import Model
+            loaded = Model(path)
+        else:
+            loaded = _speech_model(path)
+        return KaldiRecognizer(loaded, SAMPLE_RATE)
+
+
+def listen_until_silence(model, **limits):
+    """Record one spoken question and return its text; stops at the speaker's pause."""
+    recognizer = _recognizer(model)
+    try:
+        process = subprocess.Popen(['arecord', '-q', '-t', 'raw', '-f', 'S16_LE',
+                                    '-c', '1', '-r', str(SAMPLE_RATE)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError as error:
+        raise ValueError('arecord failed or timed out; check the device and permissions') from error
+    try:
+        audio = capture_until_silence(process.stdout, **limits)
+    finally:
+        stop(process)
+        process.stdout.close()
     recognizer.AcceptWaveform(audio)
     text = json.loads(recognizer.FinalResult())['text'].strip()
     if not text:

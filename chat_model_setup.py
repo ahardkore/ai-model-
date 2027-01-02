@@ -332,4 +332,6 @@ def pull(key, root, progress=None):
         entry = None
     if entry:
         result['benchmark_tok_s'] = entry['tok_s']
+        if entry.get('prefill_tok_s') is not None:
+            result['benchmark_prefill_tok_s'] = entry['prefill_tok_s']
     return result

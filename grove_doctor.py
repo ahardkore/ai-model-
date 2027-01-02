@@ -36,6 +36,7 @@ ENV_KEYS = ('GROVE_PROFILE', 'GROVE_INFERENCE_THREADS', 'GROVE_HTTP_SLOTS',
             'GROVE_HAILO', 'GROVE_HAILO_LLM', 'GROVE_OLLAMA_HOST', 'GROVE_OLLAMA_PORT')
 
 RECOMMENDATIONS = {
+    'database_unsound': 'A Grove database failed its read-only integrity check. Stop the dashboard, copy the data folder aside, and restore from the newest backup that verifies; do not delete the file.',
     'worker_payload': 'The Grove folder is missing files the worker package needs; pull/update the full Grove folder, then restart the dashboard.',
     'low_power': 'Enable the low-power profile (one inference thread, idle model release).',
     'autonomy': 'Stop idle background jobs from competing with chat during the day.',
@@ -208,6 +209,38 @@ def local_state(root=None):
     return result
 
 
+DATABASE_SCAN_LIMIT = 20
+
+
+def database_health(root=None, limit=DATABASE_SCAN_LIMIT):
+    """Read-only quick_check of each SQLite database under the data folder.
+
+    Opens every file read-only, never repairs or rewrites one, and reports
+    a problem for any file that is not a readable, sound SQLite database.
+    """
+    import sqlite3
+    base = Path(root or _configured_data_root())
+    result = dict(path=str(base), exists=base.is_dir(), checked=0, problems=[], truncated=False)
+    if not result['exists']:
+        return result
+    found = sorted(p for p in base.rglob('*.db') if p.is_file() and not p.is_symlink())
+    result['truncated'] = len(found) > limit
+    for path in found[:limit]:
+        name = path.relative_to(base).as_posix()
+        result['checked'] += 1
+        try:
+            conn = sqlite3.connect(f'{path.resolve().as_uri()}?mode=ro', uri=True, timeout=5)
+            try:
+                verdict = [row[0] for row in conn.execute('PRAGMA quick_check')]
+            finally:
+                conn.close()
+            if verdict != ['ok']:
+                result['problems'].append(dict(name=name, reason=str(verdict[0] if verdict else 'no result')))
+        except sqlite3.Error as error:
+            result['problems'].append(dict(name=name, reason=str(error)))
+    return result
+
+
 def autonomy(root=None):
     """Whether idle jobs are allowed and what the scheduler last said."""
     from low_power import autonomy_allowed
@@ -299,6 +332,7 @@ def collect(probe=True, root=None):
     except Exception:
         report['ollama_exposure'] = dict(problems=[])
     if probe:
+        report['databases'] = database_health(root)
         report['host']['cpu_percent'] = cpu_percent()
         report['ollama'] = ollama()
         report['processes'] = processes()
@@ -351,6 +385,9 @@ def recommend(report):
 
     def add(key, command=None):
         items.append(dict(key=key, message=RECOMMENDATIONS[key], command=command))
+
+    if (report.get('databases') or {}).get('problems'):
+        add('database_unsound')
 
     memory = host_.get('memory_mib') or {}
     available = memory.get('MemAvailable')
@@ -467,6 +504,14 @@ def summary(report):
         '  grove-data        %s' % ('%s MiB' % round((report.get('state') or {}).get('bytes', 0) / MIB, 1)
                                     if (report.get('state') or {}).get('exists') else 'not created yet'),
     ]
+    databases = report.get('databases')
+    if databases is not None and databases.get('checked'):
+        problems = databases.get('problems') or []
+        lines.append('  databases         %d checked, %s%s' % (
+            databases['checked'],
+            'all sound' if not problems else '%d problem(s): %s' % (
+                len(problems), '; '.join('%s (%s)' % (p['name'], p['reason']) for p in problems[:3])),
+            ', first %d only' % databases['checked'] if databases.get('truncated') else ''))
     for row in (report.get('processes') or []):
         lines.append('  running           pid %s  %s MiB  %s' % (
             row.get('pid'), row.get('rss_mib', '?'), row.get('command')))

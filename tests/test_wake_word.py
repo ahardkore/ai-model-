@@ -181,6 +181,33 @@ def valid_config(root=None, **overrides):
     return load_config(enabled_settings(root, **overrides), root=root)
 
 
+class FrameGateTest(unittest.TestCase):
+
+    def test_two_consecutive_frames_fire_once(self):
+        gate = wake_word.FrameGate(0.5, required=2)
+        self.assertEqual([gate.update(s) for s in (0.6, 0.7)], [False, True])
+
+    def test_a_below_threshold_frame_restarts_the_run(self):
+        gate = wake_word.FrameGate(0.5, required=2)
+        self.assertEqual([gate.update(s) for s in (0.6, 0.2, 0.6)], [False, False, False])
+        self.assertTrue(gate.update(0.6))
+
+    def test_firing_restarts_the_run_so_one_phrase_does_not_fire_twice(self):
+        gate = wake_word.FrameGate(0.5, required=2)
+        self.assertEqual([gate.update(0.9) for _ in range(4)], [False, True, False, True])
+
+    def test_the_threshold_itself_counts_as_above(self):
+        gate = wake_word.FrameGate(0.5, required=2)
+        self.assertEqual([gate.update(0.5), gate.update(0.5)], [False, True])
+
+    def test_the_reference_default_needs_more_frames_when_configured(self):
+        gate = wake_word.FrameGate(0.5, required=3)
+        self.assertEqual([gate.update(0.9) for _ in range(3)], [False, False, True])
+
+    def test_the_shipped_requirement_is_two_frames(self):
+        self.assertEqual(wake_word.REQUIRED_FRAMES, 2)
+
+
 class FrameLoopTest(unittest.TestCase):
 
     def setUp(self):
@@ -210,7 +237,7 @@ class FrameLoopTest(unittest.TestCase):
             sources.append(source)
             return source
 
-        listener, detector, _ = listener_with(self.config, factory, [0.1, 0.9, 0.2],
+        listener, detector, _ = listener_with(self.config, factory, [0.1, 0.9, 0.95],
                                               on_trigger=on_trigger)
         listener.start()
         listener.wait(5)
@@ -225,11 +252,20 @@ class FrameLoopTest(unittest.TestCase):
         triggers = []
         config = valid_config(cooldown_seconds=2.0)
         listener, _, _ = listener_with(config, lambda: FakeSource([frames(3)]),
-                                       [0.9, 0.9, 0.9], clock=lambda: clock[0],
+                                       [0.9, 0.9, 0.9, 0.9], clock=lambda: clock[0],
                                        on_trigger=lambda: triggers.append(1) or {'text': 'q'})
         listener.start()
         listener.wait(5)
-        self.assertEqual(len(triggers), 1, 'the second and third frames fall inside the cooldown')
+        self.assertEqual(len(triggers), 1, 'the frames after the first trigger fall inside the cooldown')
+
+    def test_a_single_frame_spike_does_not_trigger(self):
+        triggers = []
+        listener, _, _ = listener_with(self.config, lambda: FakeSource([frames(4)]),
+                                       [0.9, 0.1, 0.9, 0.1],
+                                       on_trigger=lambda: triggers.append(1) or {})
+        listener.start()
+        listener.wait(5)
+        self.assertEqual(triggers, [], 'isolated above-threshold frames are not a wake word')
 
     def test_a_score_below_the_threshold_never_triggers(self):
         triggers = []
@@ -245,7 +281,7 @@ class FrameLoopTest(unittest.TestCase):
             raise ValueError('No speech recognized')
 
         listener, _, _ = listener_with(self.config, lambda: FakeSource([frames(2)]),
-                                       [0.9, 0.0], on_trigger=failing)
+                                       [0.9, 0.9], on_trigger=failing)
         listener.start()
         listener.wait(5)
         self.assertEqual(listener.status()['last']['error'], 'No speech recognized')
@@ -549,6 +585,41 @@ class DashboardWiringTest(unittest.TestCase):
 
         self.assertEqual(self.dashboard.listen_with_wake_paused(Bot()), 'hello')
         self.assertEqual(self.dashboard.wake_status()['state'], OFF)
+
+    def test_a_typed_answer_is_spoken_with_the_wake_listener_released(self):
+        listener = self.running_listener()
+        self.dashboard.wake_listener = listener
+        seen = {}
+
+        def fake_speak(text):
+            seen['text'] = text
+            seen['holds'] = listener.holds_microphone()
+            seen['state'] = listener.status()['state']
+
+        with patch('devices.speak', side_effect=fake_speak):
+            self.dashboard.speak_with_wake_paused('the answer')
+        self.assertEqual(seen, {'text': 'the answer', 'holds': False, 'state': PAUSED})
+        self.assertTrue(wait_for(lambda: listener.status()['state'] == LISTENING),
+                        'the wake listener must resume after speaking')
+        listener.stop()
+
+    def test_speaking_leaves_an_off_listener_off(self):
+        self.dashboard.wake_listener = make_listener(enabled_settings(self._root), on_trigger=lambda: {},
+                                                     root=self._root)
+        with patch('devices.speak') as speak:
+            self.dashboard.speak_with_wake_paused('hello')
+        speak.assert_called_once_with('hello')
+        self.assertEqual(self.dashboard.wake_status()['state'], OFF)
+
+    def test_speaking_does_not_restart_a_listener_the_operator_paused(self):
+        listener = self.running_listener()
+        self.dashboard.wake_listener = listener
+        listener.pause()
+        self.assertTrue(wait_for(lambda: listener.status()['state'] == PAUSED))
+        with patch('devices.speak'):
+            self.dashboard.speak_with_wake_paused('hello')
+        self.assertEqual(listener.status()['state'], PAUSED)
+        listener.stop()
 
     def test_the_wake_action_is_validated(self):
         from request_validation import RequestValidationError, validate_request

@@ -448,8 +448,15 @@ def retrieve(base, session, question, *, budget_chars=1200, compare_chars=None, 
             ]}
 
 
+# How many times a text-only reply is sent back asking for the answer tool.
+# Each nudge uses one turn of max_turns; after the budget, the last text stands.
+WALK_NUDGES = 2
+WALK_NUDGE = ('Call the answer tool now with your answer, grounded in the files you read. '
+              'Plain text is not recorded as an answer.')
+
+
 def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000,
-         writes=False):
+         writes=False, nudges=WALK_NUDGES):
     """Optional tool-driven ICM walk mirroring cost-of-remembering/lme/walk.py.
 
     `complete(messages, tools)` must return {'text': str, 'tool_calls': [...]}.
@@ -477,6 +484,7 @@ def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000,
     tokens = {'input': 0, 'output': 0}
     hypothesis, stopped = None, 'answered'
     used_chars = 0
+    nudges_left = max(0, int(nudges))
     for _ in range(max_turns):
         reply = complete(system, messages, tools)
         if not isinstance(reply, dict):
@@ -486,7 +494,15 @@ def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000,
         tokens['output'] += int(reply.get('output_tokens', 0) or 0)
         calls = reply.get('tool_calls') or []
         if not calls:
-            hypothesis = str(reply.get('text') or '')
+            text = str(reply.get('text') or '')
+            if text.strip():
+                hypothesis = text
+            if nudges_left > 0:
+                # Ask again rather than end on a reply the walk cannot record.
+                nudges_left -= 1
+                messages.append({'role': 'assistant', 'content': text})
+                messages.append({'role': 'user', 'content': WALK_NUDGE})
+                continue
             stopped = 'end_turn_without_answer_tool'
             break
         messages.append({'role': 'assistant', 'content': str(reply.get('text') or ''), 'tool_calls': calls})

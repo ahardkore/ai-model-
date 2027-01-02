@@ -200,6 +200,54 @@ class ICMMemory(unittest.TestCase):
         self.assertIn('escapes the workspace', blocked['hypothesis'])
         self.assertEqual(blocked['files_read'], [])
 
+    def test_a_text_only_reply_is_nudged_and_the_walk_can_still_answer(self):
+        icm_memory.file_turn(self.base, 'ada', 'I prefer metric units.', 'Noted.', turn_id=1)
+        seen = []
+
+        def complete(system, messages, tools):
+            seen.append([m['role'] for m in messages])
+            if len(seen) == 1:
+                return {'text': 'Probably metric.', 'tool_calls': []}
+            return {'text': '', 'tool_calls': [{'name': 'answer', 'input': {'answer': 'metric units'}}]}
+
+        result = icm_memory.walk(self.base, 'ada', 'What units?', complete, max_turns=5)
+        self.assertEqual(result['stopped'], 'answered')
+        self.assertEqual(result['hypothesis'], 'metric units')
+        self.assertEqual(seen[1], ['user', 'assistant', 'user'], 'the second turn carries the nudge')
+        self.assertIn('answer tool', icm_memory.WALK_NUDGE)
+
+    def test_the_nudge_budget_is_finite_and_the_last_text_stands(self):
+        calls = []
+
+        def complete(system, messages, tools):
+            calls.append(1)
+            return {'text': 'still talking, attempt %d' % len(calls), 'tool_calls': []}
+
+        result = icm_memory.walk(self.base, 'ada', 'What units?', complete, max_turns=12)
+        self.assertEqual(len(calls), icm_memory.WALK_NUDGES + 1)
+        self.assertEqual(result['stopped'], 'end_turn_without_answer_tool')
+        self.assertEqual(result['hypothesis'], 'still talking, attempt 3')
+
+    def test_zero_nudges_keeps_the_old_single_reply_behaviour(self):
+        calls = []
+
+        def complete(system, messages, tools):
+            calls.append(1)
+            return {'text': 'plain answer', 'tool_calls': []}
+
+        result = icm_memory.walk(self.base, 'ada', 'What units?', complete, max_turns=12, nudges=0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result['stopped'], 'end_turn_without_answer_tool')
+        self.assertEqual(result['hypothesis'], 'plain answer')
+
+    def test_nudges_use_the_turn_budget(self):
+        def complete(system, messages, tools):
+            return {'text': 'talking', 'tool_calls': []}
+
+        result = icm_memory.walk(self.base, 'ada', 'What units?', complete, max_turns=2)
+        self.assertEqual(result['stopped'], 'turn_budget_exhausted')
+        self.assertEqual(result['hypothesis'], 'talking')
+
     def test_command_reports_status_and_grounded_lines(self):
         icm_memory.file_turn(self.base, 'ada', 'I prefer metric units.', 'Noted.', turn_id=1)
         route, status = icm_memory.command(self.base, 'ada', '/icm status')

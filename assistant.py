@@ -45,7 +45,7 @@ from tools import invoke
 from natural import route as route_request
 from workspace import recall, context as project_context
 from worker import Worker, discover
-from gguf_worker import GGUFWorker
+from gguf_worker import GGUFWorker, _kv_cache_type as gguf_cache_type
 from memory import history, messages
 from pi_ai import classify, vision
 from coding_skills import guidance as coding_guidance, contextual as contextual_skills
@@ -274,17 +274,19 @@ class Assistant:
         # decode on a 1 GHz ARMv6 core, with a message that names one that fits.
         pi_zero.check_model(path)
         gguf = path.endswith('.gguf')
+        context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
         if gguf and low_power.tight():
             # Pi 5 with 4 GB (~2 GiB free): refuse a GGUF that cannot fit
             # beside the dashboard instead of swapping the board frozen.
-            # The check lives in low_power so it stays unit-testable.
-            problem = low_power.gguf_memory_error(path)
+            # The check lives in low_power so it stays unit-testable. It is
+            # given the same context and KV cache type the load will use.
+            problem = low_power.gguf_memory_error(path, n_ctx=context,
+                                                  cache_type=gguf_cache_type())
             if problem:
                 raise ValueError(problem)
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):
             self.release_engine()
             if gguf:
-                context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
                 self.engine = GGUFWorker(path, n_ctx=context)
             elif path.endswith('.grove'):
                 self.engine = Worker(path, stats=True, timeout=pi_zero.worker_timeout())

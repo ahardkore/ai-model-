@@ -193,6 +193,7 @@ foundation.py
 fuzz_parsers.py
 geo32.py
 geo54.py
+gguf_header.py
 gguf_worker.py
 graph99.py
 grove.cpp

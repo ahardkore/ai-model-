@@ -523,6 +523,11 @@ on 2027-01-01.
 
 ### Header-only GGUF memory estimate
 
+Status: built on `arena/14e31a63-ai-model` (`gguf_header.py`, used by
+`low_power.gguf_memory_error()`). The estimate is not yet calibrated on a
+Pi 5, so it gates only the tight tier, as the size check did. See
+`docs/ARCHITECTURE.md`, "GGUF header estimate and bounded reads".
+
 Idea: read the fixed GGUF header fields (block count, context length,
 KV head counts, key and value lengths) with a stdlib parser, and
 estimate KV-cache and resident memory before a load. Grove does not
@@ -538,11 +543,12 @@ Grove's backend. [gpustack/gguf-parser-go](https://github.com/gpustack/gguf-pars
 (MIT; pushed 2026-12-26) is a Go estimator. Use it only as a reference
 for the estimation logic.
 
-Why it is not built yet: the estimate needs calibration on the Pi 5
-before it can replace the size check. The parser must also bound every
-count, string length and array length before it allocates. The
+If adopted (now built): a bounded stdlib parser, with every count,
+string and array checked against the file size and a cap before it is
+read, and an estimate that refuses a load only on the tight tier. The
 upstream Ollama reports show what happens without those bounds (see
-the Ollama entry below).
+the Ollama entry below). Still open: calibrate the coefficients on the
+Pi 5 against measured resident memory.
 
 Revisit when: a GGUF is refused on the Pi 5 when it would have fit, or
 a load swaps despite passing the size check.

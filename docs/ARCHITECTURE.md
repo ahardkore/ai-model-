@@ -212,6 +212,49 @@ To check the bind address by hand: on Linux, `ss -ltn | grep 11434` should show
 The doctor never changes anything, and it adds only the version probe to its
 usual host checks. `ollama_exposure.report(probe=False)` makes no network request.
 
+## GGUF header estimate and bounded reads
+
+`gguf_header.py` is a stdlib reader for the GGUF metadata that sizes a model's
+runtime memory: the block count, the head counts, the key and value lengths,
+and the vocabulary size. It stops reading once it has them, and it never reads
+tensors. Versions 2 and 3 are accepted; version 1 is refused rather than
+guessed at.
+
+Every length the file declares is checked against the bytes left in the file,
+and against a fixed cap (`MAX_KV_COUNT`, `MAX_KEY_BYTES`, `MAX_ARRAY_ELEMENTS`,
+`MAX_LAYER_ARRAY`, `MAX_DIMENSION`), before anything is read or skipped. A
+crafted header cannot make the reader allocate more than a small bounded
+amount. Upstream Ollama issue
+[#16189](https://github.com/ollama/ollama/issues/16189) describes the failure
+this prevents.
+
+`estimate()` returns the resident need for one load, in bytes:
+
+- the weights, which are the exact file size;
+- the KV cache, for the requested context and cache type (f16 at 2 bytes per
+  element; q8_0 at 34/32; q4_0 at 18/32, the llama.cpp block sizes);
+- a logits buffer of `min(n_ctx, 512) * n_vocab * 4` bytes;
+- a fixed 128 MiB runtime allowance.
+
+`low_power.gguf_memory_error(path, n_ctx, cache_type)` uses this on the
+pi5-4gb tight tier. It refuses a model whose estimate is above three quarters
+of `MemAvailable`. `assistant.load_engine` passes the same context length
+(2048 for the Qwen and teacher models, 1024 otherwise) and the cache type that
+`gguf_worker` will set (`GROVE_GGUF_CACHE_TYPE`, defaulting to q8_0 on the
+tight tier). When the header cannot be read, the check falls back to the file
+size, as it did before. That covers a non-GGUF file, an unsupported version,
+an adapter with no dimensions, and a malformed header. The laptop tier never
+refuses.
+
+The estimate is not calibrated. Its terms are exact or documented; the
+runtime allowance and the logits term are round figures. Calibrate them
+against resident memory measured on a Pi 5 before relying on the refusal for
+more than a guard against swapping the board. `releases/v0.99-lora/adapter99.gguf`
+(an adapter with no block count) is the repository's real-file case. It
+reads, and it is refused by the estimate, so the size fallback applies.
+Tests: `tests/test_gguf_header.py`, which cross-checks against the official
+`gguf` package when it is installed.
+
 ## ICM context memory and folder workspaces
 
 `icm_core.py` implements the deterministic half of Interpretable Context

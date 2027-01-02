@@ -526,9 +526,11 @@ class Assistant:
             if len(parts) > 2 and parts[1].casefold() == 'run':
                 return self._icm_run(parts[2].strip(), session, model, profile)
             _enabled, _budget, keep_days = self._icm_settings()
+            import icm_ingest
             route, answer = icm_memory.command(self.icm_root(), session, text,
                                                answer=self._icm_last_answer(session),
-                                               keep_days=keep_days)
+                                               keep_days=keep_days,
+                                               paths=icm_ingest.paths_from(self.cfg, self.db))
             history(self.db, session, append=(text, answer))
             return route, answer
         if not text.startswith('/'):

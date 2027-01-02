@@ -73,6 +73,48 @@ if __name__ == "__main__":
     sys.exit(1 if bad else 0)
 '''
 
+STATUS_TOOL = '''#!/usr/bin/env python3
+"""Print the pipeline picture for this workspace (stdlib only).
+
+    python -I _tools/status.py
+
+This is the `status` trigger from `_core/CONVENTIONS.md`: a stage with files
+in `output/` (anything but `.gitkeep`) is COMPLETE, otherwise PENDING.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def stages():
+    return sorted(p for p in (ROOT / "stages").glob("*") if p.is_dir())
+
+
+def diagram():
+    found = stages()
+    if not found:
+        return ROOT.name + ": no stages yet"
+    names, cells = [], []
+    for stage in found:
+        output = stage / "output"
+        files = [f.name for f in output.glob("*") if f.name != ".gitkeep"] if output.is_dir() else []
+        names.append("[" + stage.name + "]")
+        cells.append("COMPLETE" if files else "PENDING")
+    width = [max(len(names[i]), len(cells[i]), 12) for i in range(len(names))]
+    arrow = "  ------>  "
+    return "\n".join([
+        "Pipeline Status: " + ROOT.name,
+        "",
+        "  " + arrow.join(names[i].center(width[i]) for i in range(len(names))),
+        "  " + arrow.join(cells[i].center(width[i]) for i in range(len(names))),
+    ])
+
+
+if __name__ == "__main__":
+    print(diagram())
+    sys.exit(0)
+'''
 
 def _slug(name):
     clean = re.sub(r'[^a-z0-9]+', '-', str(name).lower()).strip('-')[:48]
@@ -98,6 +140,8 @@ This folder is the workspace. Open the stage you are on and nothing else.
 | `_shared/rules.md` | rules the work follows and the check tests |
 | `_shared/done.md` | what the finished result holds |
 | `_tools/check.py` | checks that links and Inputs paths resolve |
+| `setup/` | the one-time questionnaire this workspace is configured with |
+| `skills/` | optional bundled skills; a stage names the file it needs |
 | `_archive/` | closed runs (created when the first run closes) |
 
 ## Route by what happened
@@ -109,6 +153,8 @@ This folder is the workspace. Open the stage you are on and nothing else.
 | the last work stage is done | `{check}` (fresh context, no edits) |
 | the check says FIX | the stage the check names |
 | asked for status | list `stages/*/output/` and `check.md` |
+| asked for the pipeline picture | `python -I _tools/status.py` (or `/icm status <name>`) |
+| setting the workspace up | `setup/questionnaire.md`: answer once, replace `{{PLACEHOLDERS}}` |
 | the run is done | move `input/` and outputs to `_archive/` |
 
 ## Rule
@@ -149,6 +195,89 @@ or the `{len(stages) + 1:02d}_check` contract decides SHIP or FIX.
 """
 
 
+def diagram(root):
+    """ASCII pipeline picture, the `status` trigger from _core/CONVENTIONS.md."""
+    root = Path(root)
+    found = _stage_dirs(root)
+    if not found:
+        return f'{root.name}: no stages yet'
+    names, cells, notes = [], [], []
+    for stage in found:
+        output = stage / 'output'
+        files = [p.name for p in output.glob('*') if p.name != '.gitkeep'] if output.is_dir() else []
+        names.append(f'[{stage.name}]')
+        cells.append('COMPLETE' if files else 'PENDING')
+        notes.append('(' + (files[0] if len(files) == 1 else f'{len(files)} files') + ')' if files else '(empty)')
+    width = [max(len(names[i]), len(cells[i]), len(notes[i]), 12) for i in range(len(names))]
+    arrow = '  ------>  '
+    lines = [f'Pipeline: {root.name}', '',
+             '  ' + arrow.join(name.center(width[i]) for i, name in enumerate(names)),
+             '  ' + arrow.join(cell.center(width[i]) for i, cell in enumerate(cells)),
+             '  ' + arrow.join(note.center(width[i]) for i, note in enumerate(notes))]
+    return '\n'.join(lines)
+
+
+def _questionnaire(name, stages):
+    """The one-time setup questionnaire, in the shape `_core/templates` defines."""
+    rows = []
+    for index, stage in enumerate(stages, 1):
+        rows.append(f'{{{{STAGE_{index:02d}_READY}}}}')
+    return f"""# Onboarding questionnaire: {name}
+
+Read this when someone types `setup`. Ask every question in one pass, in one
+message, then replace the placeholders and check none are left.
+
+## Questions
+
+1. What is this workspace for, in one sentence?
+   - Placeholder: `{{{{WORKSPACE_PURPOSE}}}}`
+   - Files: `AGENTS.md`, `CONTEXT.md`
+   - Default: the description it was created with
+
+2. Who reads the result, and what do they do with it?
+   - Placeholder: `{{{{READER}}}}`
+   - Files: `_shared/rules.md`
+   - Default: the person who runs the stages
+
+3. What does "done" mean for a run here? One line per test.
+   - Placeholder: `{{{{DONE_LINES}}}}`
+   - Files: `_shared/done.md`
+   - Default: keep the lines already there
+
+4. Which stages does a run actually need? (drop folders you will not use)
+   - Type: selection, comma separated
+   - Options: {', '.join(stages)}
+
+5. Are there reference files or skills a stage should load every time?
+   - Placeholder: `{{{{REFERENCE_LIST}}}}`
+   - Files: `skills/README.md`
+   - Default: none
+
+## After onboarding
+
+Replace every placeholder above, then scan the workspace for `{{{{` and ask for
+whatever is still missing. Nothing else in the workspace is a placeholder.
+"""
+
+
+def _skills_readme():
+    return """# Skills
+
+A skill is a folder with a `SKILL.md`: domain knowledge a stage loads on
+demand, not something the workspace copies into its own rules.
+
+```
+skills/<name>/SKILL.md        what the skill is for, and when to load it
+skills/<name>/rules/          longer rule files, loaded by the skill
+skills/<name>/scripts/        helpers the skill runs
+```
+
+A stage names the skill file it needs in its `Inputs` section, exactly like
+any other reference. Leave this folder empty when no skill applies: an empty
+shelf is honest, a made-up one is not.
+"""
+
+
 def _stage_context(index, stage, stages, assumed):
     prev = f'../{index - 1:02d}_{stages[index - 2]}/output/' if index > 1 else '../../input/'
     return f"""# {index:02d}_{stage}: {stage.replace('-', ' ')}
@@ -168,6 +297,18 @@ Do NOT load: other stages' references, `_archive/`.
 
 ## Outputs
 - `output/{stage}.md`
+
+## Checkpoints
+| After step | Show | Decide |
+|---|---|---|
+| 2 | the draft plus what you are unsure about | keep going, or change the angle |
+
+## Audit
+| Check | Pass condition |
+|---|---|
+| Done lines | Every line of `_shared/done.md` is answered in the output |
+| Rules | No rule in `_shared/rules.md` is broken |
+| Grounding | Every claim traces to `input/` or `_shared/` |
 
 ## Check
 A person reads the output against `_shared/done.md` and approves it before
@@ -428,6 +569,11 @@ The check tests the finished result against each line.
 - [ ] (assumed) Every factual claim is grounded in the inputs.
 """)
     ws.write_file('_tools/check.py', CHECK_TOOL)
+    ws.write_file('_tools/status.py', STATUS_TOOL)
+    ws.mkdir('setup')
+    ws.write_file('setup/questionnaire.md', _questionnaire(name, stages))
+    ws.mkdir('skills')
+    ws.write_file('skills/README.md', _skills_readme())
     import icm_forms
     ws.write_file('_tools/index.py', icm_forms.INDEX_TOOL)
     for index, stage in enumerate(stages, 1):

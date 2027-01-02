@@ -1,6 +1,6 @@
 # Context memory: plain folders instead of a long chat window
 
-Grove 1.9.0 adds a file-backed conversation memory built on the Interpretable
+Grove 1.10.0 adds a file-backed conversation memory built on the Interpretable
 Context Methodology (ICM). It stores compact notes as plain markdown in your
 data folder instead of replaying a growing transcript on every request. The
 full audit of the four upstream repositories, including the measured
@@ -115,6 +115,46 @@ frontmatter `type`, plus the stage table, record statuses and failing checks.
 `icm-architect`'s `viz.py` loads Cytoscape and marked from a CDN; Grove's map
 loads nothing, so it opens on an unplugged machine.
 
+### The write side: the model may file notes, but not unchecked ones
+
+`cost-of-remembering`'s `tools_write.py` lets an agent write its own memory.
+Grove allows that now, with one condition: every write passes a mechanical fact
+gate (`icm_write.py`) before it is stored, so a claim the model cannot support
+comes back as a stub with the reason, not as a fact.
+
+| Rule | What happens |
+|---|---|
+| Typed frontmatter | `type:` and `description:` are required; `status:` is `stub`, `verified`, `stale`, `active` or `archived` |
+| Quotes are checked | `"a line" (source 12:30)` must appear, in order, in `sources/raw/` — same matcher as `/icm quotes`, cuts and negations included |
+| "In their words" | every bullet under that heading must be a cited quote |
+| Citations resolve | `[source: path]` and `[[path]]` must name a file in the workspace; `assistant.db#notes/acme` is accepted as database provenance |
+| Keep-out | `_meta/keep-out.txt` phrases are refused anywhere in the note, frontmatter included |
+| `status: verified` | only survives when all of the above hold; otherwise the note is written as a stub and the problems are returned to the model |
+
+`/icm verify` re-runs the gate over every typed note and demotes `verified`
+notes to `status: stale` when a quote no longer matches or a citation stopped
+resolving. Long walks can also write: `icm_memory.walk(..., writes=True)` adds
+`memory_write`, `memory_edit`, `memory_append`, `memory_verify` and
+`memory_done` to the tool list, with a write budget and the same gate.
+
+### Databases into workspaces
+
+Grove already keeps three small SQLite stores. `/icm ingest` copies rows out of
+them into whichever ICM shape fits the target:
+
+| Store | Rows | Into session memory | Into a library | Into a bundle | Into a pipeline |
+|---|---|---|---|---|---|
+| `assistant.db` | notes, preferences, `/teach` facts, open work, chat turns | `topics/*.md`, `events/timeline.md` lines | `records/<slug>.md` cards | `sources/raw/<table>.md` | `input/<table>.md` |
+| `packs.db` | installed packs and their facts | `topics/packs.md` lines | `records/<pack>.md` | `sources/raw/<pack>.md` plus a `concepts/<subject>.md` card quoting it | `input/<pack>.md` |
+| `knowledge.db` | the FTS document index | `topics/documents.md` lines | `records/<doc>.md` | verbatim `sources/raw/<doc>.md` plus a `sources/<doc>.md` card | `input/<doc>.md` |
+
+Each imported file carries `source:` (the store and row) and `imported:` in its
+frontmatter; the body copies the row rather than summarising it, so it can be
+quoted and checked. Re-running compares file contents: a changed row updates the
+card, an unchanged one is left alone, and `/icm ingest plan` shows the file list
+without writing anything. Forms with no sensible shelf (context map, system
+map) are refused instead of being filled with noise.
+
 ### Measuring the claim
 
 `/icm measure [question]` reports what a request actually costs: characters and
@@ -145,6 +185,10 @@ Every ICM primitive that survived the audit is reachable, not just loading:
 | Offline graph | `/icm viz <name>` writes a self-contained `_map.html` (no CDN) |
 | Context measurement | `/icm measure [question]` reports read characters, tokens and the saving |
 | Tool walk (research harness) | `icm_memory.walk` exposes `list_dir` / `read_file` / `grep` / `answer` for tool-capable callers with a hard read budget |
+| Write tools, gated | `icm_write.py`: `memory_write` / `memory_edit` / `memory_append` / `memory_verify` / `memory_done`, quote- and citation-checked before a note can be `verified` |
+| Step-by-step memory building | `/icm ingest` copies notes, packs and documents out of Grove's SQLite stores into the form the target uses |
+| Per-note evidence lifecycle | `/icm verify` demotes `verified` notes to `stale` when their source changes |
+| `_core` conventions | `setup/questionnaire.md`, `skills/` shelf, `Checkpoints` and `Audit` tables in every stage contract, `status` pipeline diagram in `_tools/status.py` |
 
 ### Chat commands
 
@@ -160,6 +204,9 @@ Every ICM primitive that survived the audit is reachable, not just loading:
 | `/icm quotes <name>` | quote integrity and keep-out enforcement for a bundle |
 | `/icm viz <name>` | write the offline `_map.html` map |
 | `/icm measure [question]` | context cost of a real question against the whole memory |
+| `/icm write <path> :: <markdown>` | store one note through the fact gate (frontmatter added for you) |
+| `/icm verify [workspace]` | re-check every typed note; stale evidence demotes a note |
+| `/icm ingest [sources] [into <workspace>] [plan]` | copy rows from Grove's databases into memory or a workspace; `plan` writes nothing |
 | `/icm brief <name>` | the fresh-context brief for the stage you are on |
 | `/icm run <name>` | run that stage on the selected model with **no chat history** and file the result (shows the result in chat) |
 | `/icm save <name>` | file the last model answer as the stage result (`:: <text>` for explicit text) |
@@ -183,8 +230,12 @@ never the transcript. A small local model can therefore do one bounded stage.
   fresh-context check stage and a standalone `_tools/check.py`; record `pass`
   or `fail` verdicts, inspect disk status and walk test, and archive a run;
 - **Form selector**: build any of the five forms, not just pipelines;
-- **Audit structure**, **Check quotes**, **Open map**: the form check, the quote
-  checker and the offline HTML map, all without leaving the dashboard;
+- **Audit structure**, **Check quotes**, **Open map**, **Verify notes**: the
+  form check, the quote checker, the offline HTML map and the evidence
+  lifecycle, all without leaving the dashboard;
+- **Import from the databases**: notes, preferences, `/teach` answers, work
+  items, chat turns, packs and indexed documents, with a plan-only mode and a
+  workspace target;
 - **Measure context**: what a request reads against the whole memory;
 - **Tidy memory**: collapse duplicate notes and archive daily digests older
   than `icm.keep_days`, then rebuild the generated indexes;

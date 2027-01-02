@@ -136,13 +136,18 @@ autonomy loop fall into those categories and should stay code.
 2. **API-priced economics.** Sonnet 5 prices and GPT-4o judgments are not Grove's costs.
    What transfers is *token count*, which is the scarce resource on a 1024-token GGUF or
    native model. A 97% reduction in retrieved tokens is worth more on Grove than in the paper.
-3. **LLM-built memory.** Filing every conversation through a frontier model costs $2.46 per
-   memory. Grove must file deterministically on-device (stdlib only, including Pi Zero W),
-   with the file workspace still inspectable and editable by the owner and by any model.
+3. **Unchecked LLM-built memory.** Filing every conversation through a frontier model cost
+   $2.46 per memory, so Grove still files deterministically on-device by default. A model
+   may write notes too (that is `tools_write.py`, now `icm_write.py`), but only through the
+   fact gate: quotes are matched against `sources/raw/`, path citations must resolve,
+   keep-out phrases are refused, and `status: verified` survives only when all of it holds.
+   A claim the model cannot support becomes a stub with the reasons attached, which is the
+   difference between a model checking itself and a script checking the model.
 4. **`viz.py` CDN dependency.** jsDelivr at view time conflicts with offline-first.
-5. **Shell-based agent writes.** Grove already has path confinement conventions in
-   `code_workspace.py` and `workspace.py`; adding a shell verb to memory would enlarge the
-   attack surface of the local HTTP dashboard for no benefit.
+5. **Shell-based agent writes.** `tools_write.py` also hands the agent `bash`. Grove keeps
+   the file verbs and refuses the shell: the dashboard is a local HTTP service, and
+   `code_workspace.py` / `workspace.py` already carry the confinement conventions. A note
+   path is validated by `icm_core.safe_relative` and the gate, not by a shell.
 6. **Trademark.** Several documents write `ICM™` / `Interpretable Context Methodology™`.
    The repositories are MIT-licensed for code and text, but Grove should attribute the
    method and cite the paper without adopting the trademark as Grove's own product name.
@@ -158,8 +163,10 @@ Implemented on this branch, all standard library at import time:
 | `icm_forms.py` | `icm-architect` `references/forms.md`, `system-map.md`, `bundle-from-sources.md`, `assets/templates/*` | All five forms (pipeline, record library, knowledge bundle, context map, system map) with their shelves, stamps and structural checks, plus the standalone `_tools/index.py` |
 | `icm_quotes.py` | `icm-architect` `scripts/quotes.py` | Quote integrity: verbatim matching, timed and paged sources, ordered cuts, negation guard, "In their words" citations, `_meta/keep-out.txt` enforcement |
 | `icm_viz.py` | `icm-architect` `scripts/viz.py`, without the CDN | Self-contained `_map.html`: inline CSS and SVG link graph coloured by note type, plus stage, record and check summaries |
-| `icm_workspace.py` | `icm-architect` Build + Restructure + System map, `agentless` | Numbered stage workspaces with contracts, `_shared/rules.md` + `done.md`, check stage and `check.md` verdicts, run status/archive, fresh-context `brief`, `save_output`, read-only restructure migration plan and readable system map |
-| `dashboard_icm.py` | walk test + edit surface | 13 local dashboard actions: memory inspection, editing, tidy, walk test, workspace scaffold/brief/save/check/archive, restructure plan and system map; preview mode read-only or disabled |
+| `icm_write.py` | `cost-of-remembering` `lme/tools_write.py`, without the shell | Write-side tool schemas (`memory_write`, `memory_edit`, `memory_append`, `memory_verify`, `memory_done`) behind a mechanical fact gate: typed frontmatter, verbatim quotes, resolvable citations, keep-out enforcement, stub-first promotion and `verify()` demotion to `stale` |
+| `icm_ingest.py` | `cost-of-remembering` `lme/ingest.py`, retargeted at SQLite | Copies notes, preferences, `/teach` answers, work items, turns, installed packs and indexed documents out of Grove's stores into session memory, `records/`, `sources/raw/` + `concepts/`, or `input/`, with provenance frontmatter, content-compare idempotency and a plan-only mode |
+| `icm_workspace.py` | `icm-architect` Build + Restructure + System map, `agentless`, `_core/templates` | Numbered stage workspaces with contracts, `_shared/rules.md` + `done.md`, check stage and `check.md` verdicts, run status/archive, fresh-context `brief`, `save_output`, read-only restructure migration plan and readable system map |
+| `dashboard_icm.py` | walk test + edit surface + write/ingest | 20 local dashboard actions: memory inspection, editing, tidy, measure, note writing through the fact gate, verify, database import, workspace scaffold/brief/save/check/archive/audit/quotes/map, restructure plan and system map; preview mode read-only or disabled |
 | `docs/ICM_MEMORY.md` | method docs | Grove-specific operator documentation and honest limits |
 
 The method's full surface, and where each part lives in Grove:
@@ -182,9 +189,16 @@ The method's full surface, and where each part lives in Grove:
 | `viz.py` | `icm_viz` self-contained HTML/SVG map | adopted without the jsDelivr dependency |
 | Context measurement (`measure_context.py`) | `/icm measure`, `icm_memory.measure` | adopted offline, chars/4 estimate, no API key |
 | Tool walk with read budget | `icm_memory.walk` (`list_dir`/`read_file`/`grep`/`answer`) | available to callers; deterministic `retrieve` is Grove's default |
+| Write tools (`tools_write.py`) | `icm_write.WRITE_TOOLS`, `Writer`, `walk(writes=True)` | adopted, gated; the `bash` verb is not |
+| Building a memory step by step (`lme/ingest.py`, `lme/build.py`) | `icm_ingest.apply` from `assistant.db`, `packs.db`, `knowledge.db`; `/icm ingest` | adopted, retargeted at SQLite instead of LongMemEval sessions |
+| Evidence lifecycle (stub → verified → stale) | `icm_write.verify`, `/icm verify`, `icmWrite`/`icmVerify` actions | adopted |
+| `_core` conventions (`CONVENTIONS.md`, templates) | `setup/questionnaire.md`, `skills/`, `Checkpoints` + `Audit` sections, `_tools/status.py` pipeline diagram, `{{PLACEHOLDER}}` naming | adopted as formatting, not as a runtime |
+| Example workspaces and skill assets | used as the shape imported cards and stage contracts copy | adopted as formatting reference |
+| LongMemEval harness (`data.py`, `judge.py`, `metrics.py`, `baselines.py`, `llm.py`) | not ported | needs the dataset and paid API keys; Grove's claim is measurement, not scoring |
 | Memory lifecycle / "most recent wins" | `/icm tidy`: duplicate collapse, digest archival by `keep_days`, index rebuild | adopted (Grove-specific) |
 | Auto-loaded `CLAUDE.md`/`AGENTS.md` agents | not adopted: Grove's dashboard is the owner's surface | rejected |
-| LLM-built memory filing, shell write verb, CDN `viz.py`, `ICM™` naming | not adopted | rejected |
+| Shell write verb (`bash` in `tools_write.py`), CDN `viz.py`, `ICM™` naming | not adopted | rejected |
+| Unchecked model writes into memory | replaced by `icm_write`'s fact gate | rejected as-is, adopted gated |
 
 Design decisions for Grove:
 - **Deterministic by default, no new model calls, no network, no embeddings.** Filing and

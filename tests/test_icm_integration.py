@@ -7,8 +7,10 @@ from unittest.mock import patch
 from assistant import Assistant
 import dashboard_icm
 import icm_forms
+import icm_ingest
 import icm_memory
 import icm_workspace
+import icm_write
 import request_validation
 import user_settings
 
@@ -20,8 +22,9 @@ class DashboardICM(unittest.TestCase):
         self.root = Path(self.folder.name)
         self.cfg = {'icm_root': str(self.root / 'icm-memory'), 'icm': {'enabled': True, 'budget_chars': 1200}}
 
-    def call(self, action, **extra):
-        return dashboard_icm.handle_icm(dict(action=action, session='owner', **extra), self.cfg, 'owner')
+    def call(self, action, chat_db=None, **extra):
+        return dashboard_icm.handle_icm(dict(action=action, session='owner', **extra),
+                                        self.cfg, 'owner', chat_db=chat_db)
 
     def test_status_read_edit_and_preview_block(self):
         status = self.call('icmStatus')
@@ -147,6 +150,61 @@ class DashboardICM(unittest.TestCase):
             with self.subTest(action=action), self.assertRaises(request_validation.RequestValidationError):
                 request_validation.validate_request({'action': action, 'session': 'owner'})
 
+    def test_write_verify_and_ingest_actions(self):
+        icm_memory.init(self.root / 'icm-memory', 'owner')
+        session = icm_memory.session_root(self.root / 'icm-memory', 'owner')
+        (session / 'sources/raw').mkdir(parents=True, exist_ok=True)
+        (session / 'notes.md').write_text('Renewal runs to 2027-06-30.\n')
+        written = self.call('icmWrite', path='topics/acme.md', content=(
+            '---\ntype: note\ndescription: renewal\nstatus: verified\n---\n\n'
+            '# Acme\n\n- Renewal runs to 2027-06-30 [source: notes.md]\n'))
+        self.assertEqual(written['status'], 'verified')
+        self.assertTrue((session / 'topics/acme.md').is_file())
+        refused = self.call('icmWrite', path='_meta/schema.md', content='---\ntype: note\n---\n\n# x\n')
+        self.assertFalse(refused['ok'])
+        verified = self.call('icmVerify')
+        self.assertEqual(verified['notes'], 1)
+        self.assertEqual(verified['verified'], 1)
+
+        db = self.root / 'assistant.db'
+        self.bot = Assistant({'models': {}, 'profiles': {}, 'index': False,
+                              'packs_db': str(self.root / 'packs.db')}, str(db))
+        from memory import history
+        history(str(db), 'owner', append=('when is the renewal?', 'June 2027.'))
+        report = self.call('icmIngest', chat_db=str(db), dry_run=True)
+        self.assertTrue(report['dry_run'])
+        self.assertIn('Nothing written yet', report['summary'])
+        report = self.call('icmIngest', chat_db=str(db), dry_run=False)
+        self.assertGreaterEqual(report['totals']['written'], 1)
+        self.assertIn('Imported into', report['summary'])
+        self.assertIn('turns', report['available'])
+        with self.assertRaises(ValueError):
+            self.call('icmIngest', sources=['everything'])
+        with self.assertRaisesRegex(ValueError, 'local-only'):
+            dashboard_icm.handle_icm(dict(action='icmIngest', session='owner'), self.cfg, 'owner', preview=True)
+        built = self.call('icmWorkspaceBuild', name='bundle ws', form='bundle')
+        self.assertEqual(built['form'], 'bundle')
+        into = self.call('icmIngest', chat_db=str(db), name='bundle ws', sources=['turns'])
+        self.assertEqual(into['form'], 'bundle')
+        self.assertTrue((Path(built['path']) / 'sources/raw/turns-assistant.md').is_file())
+        workspace_verify = self.call('icmVerify', name='bundle ws')
+        self.assertGreaterEqual(workspace_verify['notes'], 1)
+
+    def test_pipeline_workspace_ships_the_setup_and_status_assets(self):
+        built = self.call('icmWorkspaceBuild', name='run', form='pipeline', stages=['gather'])
+        root = Path(built['path'])
+        for rel in ('setup/questionnaire.md', 'skills/README.md', '_tools/status.py'):
+            self.assertTrue((root / rel).is_file(), rel)
+        contract = (root / 'stages/01_gather/CONTEXT.md').read_text()
+        self.assertIn('## Checkpoints', contract)
+        self.assertIn('## Audit', contract)
+        diagram = self.call('icmWorkspaceStatus', name='run')['diagram']
+        self.assertIn('[01_gather]', diagram)
+        self.assertIn('PENDING', diagram)
+        (root / 'stages/01_gather/output/notes.md').write_text('# notes\n')
+        self.assertIn('COMPLETE', icm_workspace.diagram(root))
+        self.assertIn('[01_gather]', self.call('icmWorkspaceAudit', name='run')['diagram'])
+
     def test_settings_validate_icm(self):
         user_settings.validate('settings', {'icm': {'enabled': True, 'budget_chars': 1200}})
         for bad in ({'icm': True}, {'icm': {'enabled': 'yes'}}, {'icm': {'budget_chars': 10}},
@@ -202,6 +260,26 @@ class AssistantChatWiring(unittest.TestCase):
             self.bot.ask('I prefer metric units.', 'owner', 'Test model', 'Default')
         route, measured = self.bot.ask('/icm measure what units', 'owner', 'Test model', 'Default')
         self.assertIn('below the whole memory', measured)
+
+    def test_chat_can_write_verify_and_ingest(self):
+        route, reply = self.bot.ask('/icm write topics/acme.md :: - Renewal runs to 2027-06-30',
+                                    'owner', 'Test model', 'Default')
+        self.assertEqual(route, 'ICM memory')
+        self.assertIn('stub', reply)
+        session = icm_memory.session_root(self.root / 'icm-memory', 'owner')
+        self.assertTrue((session / 'topics/acme.md').is_file())
+        route, usage = self.bot.ask('/icm write', 'owner', 'Test model', 'Default')
+        self.assertIn('name where it goes', usage.lower())
+        route, verified = self.bot.ask('/icm verify', 'owner', 'Test model', 'Default')
+        self.assertIn('typed note', verified)
+        with patch.object(self.bot, '_model_answer', return_value=('Test model', 'Noted.')):
+            self.bot.ask('I prefer metric units.', 'owner', 'Test model', 'Default')
+        route, planned = self.bot.ask('/icm ingest plan', 'owner', 'Test model', 'Default')
+        self.assertIn('Plan:', planned)
+        route, imported = self.bot.ask('/icm ingest turns', 'owner', 'Test model', 'Default')
+        self.assertIn('Imported into', imported)
+        route, bad = self.bot.ask('/icm ingest nonsense', 'owner', 'Test model', 'Default')
+        self.assertIn('Unknown source', bad)
 
     def test_chat_can_brief_and_save_a_stage_workspace(self):
         folder = icm_memory.workspace_base(self.root / 'icm-memory')

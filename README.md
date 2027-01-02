@@ -29,7 +29,10 @@ machines join the same dashboard and contribute what they are good at.
   a multi-stage job (`/icm brief`, `/icm run`, `/icm check`) with each stage
   seeing only its own contract. Workspaces come in five shapes - pipeline,
   record library, knowledge bundle, context map, system map - and a bundle's
-  quotes are checked against its raw sources; see
+  quotes are checked against its raw sources. `/icm ingest` fills them from the
+  databases Grove already keeps (notes, `/teach` answers, work items, chat
+  turns, installed packs, indexed documents), and notes written by the model
+  pass a fact gate before they can be called verified; see
   [docs/ICM_MEMORY.md](docs/ICM_MEMORY.md).
 - **Build with Grove**: create and run small applications, inspect and
   edit code, run tests, and optionally enable the REA coding agent from

@@ -211,10 +211,12 @@ hybrid92.py
 hypothesis.py
 icm_core.py
 icm_forms.py
+icm_ingest.py
 icm_memory.py
 icm_quotes.py
 icm_viz.py
 icm_workspace.py
+icm_write.py
 ideation.py
 idle_autonomy.py
 improvement.json

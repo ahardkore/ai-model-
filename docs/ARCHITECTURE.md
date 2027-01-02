@@ -57,8 +57,9 @@ without live models; existing workspace tests cover actual filesystem behavior.
 server. `state_lock` protects Studio actions/status; neither is a cross-process
 lock. `workspace.py` owns portable session records; `memory.py` owns history and
 clearing; `icm_core.py` / `icm_memory.py` own the file-backed context memory
-under `<data_root>/icm-memory/`, and `icm_workspace.py` owns scaffolded ICM
-stage workspaces. `books.py` owns extracted library text and derived indexes. SQLite
+under `<data_root>/icm-memory/`, `icm_write.py` owns gated model writes,
+`icm_ingest.py` owns database imports, and `icm_workspace.py` owns scaffolded
+ICM stage workspaces. `books.py` owns extracted library text and derived indexes. SQLite
 transactions serialize writes. `session_state.py` invalidates imports accepted
 before a workspace clear, including across process restarts.
 
@@ -206,6 +207,18 @@ standalone `_tools/index.py`, and the structural checks each form must pass.
 `_meta/keep-out.txt` enforcement - as a library call rather than a script.
 `icm_viz.py` renders a self-contained `_map.html` (inline CSS and SVG, no CDN)
 so the map opens offline.
+
+`icm_write.py` is the write side: `memory_write`, `memory_edit`,
+`memory_append`, `memory_verify` and `memory_done` behind a mechanical fact
+gate (typed frontmatter, verbatim quotes in `sources/raw/`, resolvable
+citations, keep-out phrases, stub-first promotion), plus `verify()` which
+demotes `verified` notes to `stale` when their evidence moves. Model writes are
+therefore allowed, but only what a script can check is stored as a fact.
+`icm_memory.walk(..., writes=True)` adds those verbs to a tool walk.
+`icm_ingest.py` copies rows out of `assistant.db`, `packs.db` and the document
+index into whichever ICM shape the target uses (memory leaves, `records/`,
+`sources/raw/` + `concepts/`, `input/`), with provenance frontmatter and
+content-compare idempotency; forms with no shelf are refused.
 
 `icm_workspace.py` scaffolds numbered stage workspaces with contracts,
 `_shared/rules.md`, `_shared/done.md`, a fresh-context check stage and a

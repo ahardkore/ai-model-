@@ -1381,10 +1381,28 @@
         <button id="icmTidy" type="button">Tidy memory</button>
         <button id="icmMeasure" type="button">Measure context</button>
         <pre id="icmStatus"></pre>
+        <details><summary>Import from the databases (notes, packs, documents)</summary>
+          <label>Source<select id="icmIngestSource">
+            <option value="all">Everything available</option>
+            <option value="notes">Saved notes</option>
+            <option value="preferences">Preferences</option>
+            <option value="facts">Taught answers</option>
+            <option value="work">Work items</option>
+            <option value="turns">Chat turns</option>
+            <option value="packs">Installed packs</option>
+            <option value="documents">Indexed documents</option>
+          </select></label>
+          <label><input id="icmIngestPlan" type="checkbox"> Plan only, write nothing</label>
+          <button id="icmIngest" type="button">Import now</button>
+          <pre id="icmIngestInfo"></pre>
+        </details>
         <label>Memory file<select id="icmFiles"><option value="">Choose a file</option></select></label>
         <button id="icmLoad" type="button">Open file</button>
         <label>Edit leaf<textarea id="icmContent" rows="12" spellcheck="false"></textarea></label>
         <button id="icmSave" type="button">Save leaf</button>
+        <label>New or replaced note (memory, or the chosen workspace)<input id="icmNotePath" placeholder="topics/acme.md"></label>
+        <button id="icmNoteWrite" type="button">Write note (fact-checked)</button>
+        <button id="icmVerify" type="button">Verify notes</button>
         <p id="icmMessage" role="status"></p>
         <details><summary>Folder workspaces (stages and checks)</summary>
           <label>Workspace name<input id="icmWorkspaceName" placeholder="weekly-digest"></label>
@@ -1404,6 +1422,7 @@
           <button id="icmWorkspaceAudit" type="button">Audit structure</button>
           <button id="icmQuotes" type="button">Check quotes</button>
           <button id="icmViz" type="button">Open map</button>
+          <button id="icmWorkspaceVerify" type="button">Verify workspace notes</button>
           <button id="icmWorkspaceSave" type="button">Save editor text to stage</button>
           <button id="icmWorkspaceCheckPass" type="button">Record pass</button>
           <button id="icmWorkspaceCheckFail" type="button">Record fail</button>

@@ -270,7 +270,7 @@ def _extract_signals(question, answer, date):
 
 
 def _leaf_header(title, date, status=None):
-    lines = ['---', f'title: {title}', f'date: {date}']
+    lines = ['---', 'type: note', f'title: {title}', f'date: {date}']
     if status:
         lines.append(f'status: {status}')
     lines += ['---', '', f'# {title}', '']
@@ -448,23 +448,37 @@ def retrieve(base, session, question, *, budget_chars=1200, compare_chars=None, 
             ]}
 
 
-def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000):
+def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000,
+         writes=False):
     """Optional tool-driven ICM walk mirroring cost-of-remembering/lme/walk.py.
 
     `complete(messages, tools)` must return {'text': str, 'tool_calls': [...]}.
     The fallback when Grove's local model cannot use tools is `retrieve()` above.
+
+    With `writes=True` the model may also file notes as it goes: the write tools
+    from `icm_write` are added and every write passes their fact gate, so a
+    claim without a resolvable citation stays a stub and the reasons come back
+    into the transcript for the next turn.
     """
     path = init(base, session)
     ws = Workspace(path)
+    writer = None
+    if writes:
+        import icm_write
+        writer = icm_write.Writer(path)
     system = ('You are answering from a plain-file memory. Read AGENTS.md first, '
               'follow its routing, open only the leaves you need, ground every claim '
-              'in a file you actually read, and call the answer tool when done.')
+              'in a file you actually read, and call the answer tool when done.'
+              + (' While you work, file anything durable with memory_write: a note only '
+                 'keeps status verified when its quotes are found in the sources, so '
+                 'fix what it reports back.' if writes else ''))
+    tools = list(icm_core.TOOLS) + (list(icm_write.WRITE_TOOLS) if writes else [])
     messages = [{'role': 'user', 'content': f'Question: {_clean(question, 2000)}'}]
     tokens = {'input': 0, 'output': 0}
     hypothesis, stopped = None, 'answered'
     used_chars = 0
     for _ in range(max_turns):
-        reply = complete(system, messages, icm_core.TOOLS)
+        reply = complete(system, messages, tools)
         if not isinstance(reply, dict):
             stopped = 'invalid_completion'
             break
@@ -484,6 +498,14 @@ def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000)
                 hypothesis = str(args.get('answer') or '')
                 done = True
                 pairs.append((call, 'Answer recorded.'))
+            elif name == 'memory_done':
+                writer.dispatch('memory_done', args)
+                done = True
+                pairs.append((call, 'Filed.'))
+            elif writer is not None and name.startswith('memory_'):
+                result = writer.dispatch(name, args)
+                used_chars += len(result)
+                pairs.append((call, result))
             else:
                 result = ws.dispatch(name, args)
                 used_chars += len(result)
@@ -498,9 +520,13 @@ def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000)
             break
     else:
         stopped = 'turn_budget_exhausted'
-    return {'hypothesis': hypothesis or '', 'files_read': list(ws.reads),
-            'n_tool_calls': len(ws.calls), 'stopped': stopped,
-            'chars_read': used_chars, 'tokens': tokens}
+    result = {'hypothesis': hypothesis or '', 'files_read': list(ws.reads),
+              'n_tool_calls': len(ws.calls), 'stopped': stopped,
+              'chars_read': used_chars, 'tokens': tokens}
+    if writer is not None:
+        result.update({'writes': list(dict.fromkeys(writer.writes)),
+                       'rejections': writer.rejections[:20], 'notes': writer.notes[:20]})
+    return result
 
 
 def rewrite_leaf(base, session, path, content):
@@ -656,9 +682,117 @@ def consolidate(base, session, *, keep_days=90, when=None):
             'status': stats(base, session)}
 
 
-MEMORY_VERBS = ('status', 'files', 'tidy', 'measure')
+MEMORY_VERBS = ('status', 'files', 'tidy', 'measure', 'write', 'verify', 'ingest')
 WORKSPACE_VERBS = ('brief', 'save', 'check', 'archive', 'workspaces', 'map',
                    'new', 'audit', 'quotes', 'viz')
+
+
+def _as_note(path, text, *, answer=None):
+    """Wrap loose chat text in a typed stub, so the fact gate can read it."""
+    body = str(text or '').strip() or str(answer or '').strip()
+    title = Path(path).stem.replace('-', ' ').replace('_', ' ').capitalize()
+    if body.lstrip().startswith('---'):
+        return body
+    description = next((line.strip('# ').strip() for line in body.splitlines() if line.strip()), title)
+    return (f'---\ntype: note\ndescription: {description[:120]}\nstatus: stub\n---\n\n'
+            f'# {title}\n\n{body}\n')
+
+
+def _write_verb(base, session, rest, answer):
+    """`/icm write <path> :: <markdown>` - the model-side gate, from chat."""
+    import icm_write
+    path, marker, inline = str(rest or '').partition('::')
+    path = path.strip()
+    if not path:
+        return ('Name where it goes and separate the text with `::`: '
+                '`/icm write topics/acme.md :: - Renewal runs to 2027-06-30 [source: notes.md]`')
+    init(base, session)
+    content = _as_note(path, inline if marker else '', answer=answer)
+    result = icm_write.write(session_root(base, session), path, content)
+    if not result.get('ok'):
+        return result['message']
+    lines = [result['message']]
+    if result['status'] == 'stub' and not result['problems'] and not result['rejects']:
+        lines.append('It is a stub: add a cited quote or `[source: path]` and set '
+                     '`status: verified` to promote it.')
+    elif result['problems']:
+        lines.append('Fix these to promote it from stub to verified: '
+                     + '; '.join(result['problems'][:4]))
+    lines.append('`/icm verify` re-checks every note; `/icm files` lists the leaves.')
+    return '\n'.join(lines)
+
+
+def _verify_verb(base, session, rest):
+    import icm_write
+    target = session_root(base, session)
+    label = 'session memory'
+    if rest:
+        folder = workspace_base(base)
+        candidate = folder / re.sub(r'[^a-z0-9]+', '-', rest.casefold()).strip('-')
+        if candidate.is_dir():
+            target, label = candidate, f'workspace `{candidate.name}`'
+        else:
+            return f'No workspace named {rest!r}; `/icm workspaces` lists them.'
+    if not target.is_dir():
+        return 'No context memory yet for this workspace. It fills as you chat.'
+    report = icm_write.verify(target)
+    lines = [f'{label}: {report["notes"]} typed note(s) - {report["verified"]} verified, '
+             f'{report["stub"]} stub, {report["active"]} in use, {report["stale"]} stale.']
+    if report['demoted']:
+        lines.append('Demoted to stale:')
+        lines += [f'- {row["path"]}: {row["reason"]}' for row in report['demoted'][:5]]
+    if report['problems']:
+        lines.append('Open problems:')
+        lines += [f'- {problem}' for problem in report['problems'][:5]]
+    if not report['problems'] and not report['demoted']:
+        lines.append('Every citation resolves and every quote is where it says it is.')
+    return '\n'.join(lines)
+
+
+def _ingest_verb(base, session, rest, paths):
+    """`/icm ingest [sources] [into <workspace>] [plan]` - databases into files."""
+    import icm_ingest
+    if not paths:
+        return ('Importing needs the dashboard or the chat, which know where the '
+                'databases live. Run `/icm ingest` from a chat session.')
+    tokens = str(rest or '').split()
+    dry = any(token.casefold() in ('plan', 'dry', 'dry-run') for token in tokens)
+    tokens = [token for token in tokens if token.casefold() not in ('plan', 'dry', 'dry-run')]
+    workspace = None
+    if 'into' in [token.casefold() for token in tokens]:
+        at = [token.casefold() for token in tokens].index('into')
+        name = ' '.join(tokens[at + 1:]).strip()
+        tokens = tokens[:at]
+        if not name:
+            return 'Name the workspace after `into`: `/icm ingest notes into clients`.'
+        folder = workspace_base(base)
+        workspace = folder / re.sub(r'[^a-z0-9]+', '-', name.casefold()).strip('-')
+        if not workspace.is_dir():
+            return f'No workspace named {name!r}. `/icm new <form> <name>` builds one first.'
+    available = icm_ingest.available(paths)
+    chosen = None
+    if tokens and tokens[0].casefold() not in ('all', '*'):
+        chosen = [token.casefold() for token in re.split(r'[,\s]+', tokens[0]) if token]
+        unknown = [name for name in chosen if name not in icm_ingest.SOURCES]
+        if unknown:
+            return ('Unknown source ' + ', '.join(unknown) + '. Use one of: '
+                    + ', '.join(icm_ingest.SOURCES) + ' (or `all`).')
+    if not any(available.get(name) for name in (chosen or available)):
+        return ('No rows to import yet. Saved notes, `/teach` answers, work items, chat '
+                'turns, installed packs and indexed documents all count.')
+    target = workspace if workspace else session_root(base, session)
+    if not workspace:
+        init(base, session)
+    report = icm_ingest.apply(paths, session, sources=chosen or icm_ingest.SOURCES,
+                              workspace=target, dry_run=dry)
+    text = icm_ingest.summary(report)
+    if dry:
+        sample = report.get('plan', [])[:6]
+        if sample:
+            text += '\nWould write: ' + ', '.join(f'`{row["path"]}`' for row in sample)
+        return text
+    text += '\n`/icm verify` checks what was imported; `/icm quotes <workspace>` checks a bundle.'
+    return text
 
 
 def _cap(text, limit):
@@ -715,7 +849,8 @@ def _memory_verb(base, session, verb, *, keep_days=None):
     if walk['problems']:
         lines.append('First problem: ' + walk['problems'][0])
     lines.append('Use `/icm <question>` to search these leaves, `/icm files`, `/icm tidy`, '
-                 '`/icm workspaces`, `/icm brief <name>`, or edit them in the dashboard.')
+                 '`/icm ingest` to import the databases, `/icm write <path> :: <text>`, '
+                 '`/icm verify`, `/icm workspaces`, `/icm brief <name>`, or edit them in the dashboard.')
     return '\n'.join(lines)
 
 
@@ -774,6 +909,11 @@ def _workspace_verb(base, verb, rest, answer):
                  f'{"pass" if report["checks"]["ok"] else "fail"}.']
         problems = list(report['walk']['problems']) + list(report['checks']['problems'])
         lines += [f'- {problem}' for problem in problems[:12]] or ['- no problems found']
+        try:
+            if report['form'] == 'pipeline':
+                lines += ['', icm_workspace.diagram(path)]
+        except (OSError, ValueError):
+            pass
         return '\n'.join(lines)
     if verb == 'quotes':
         import icm_quotes
@@ -850,7 +990,7 @@ def _new_workspace(folder, rest):
             f'({len(built["files"])} files, walk test pass) in `{folder}`. Next: {next_step}.')
 
 
-def command(base, session, text, *, answer=None, keep_days=None):
+def command(base, session, text, *, answer=None, keep_days=None, paths=None):
     """Handle Grove's `/icm` command with deterministic, grounded output."""
     parts = str(text or '').strip().split(None, 2)
     verb = parts[1].strip() if len(parts) > 1 else ''
@@ -866,6 +1006,12 @@ def command(base, session, text, *, answer=None, keep_days=None):
             f'{len(result["files_read"])} file(s); {result["saved_pct"]}% below the whole memory '
             f'({result["workspace_chars"]} characters, {result["files"]} files).\n'
             f'Files: ' + (', '.join(result['files_read']) or 'none'))
+    if lowered == 'write':
+        return 'ICM memory', _write_verb(base, session, rest, answer)
+    if lowered == 'verify':
+        return 'ICM memory', _verify_verb(base, session, rest)
+    if lowered == 'ingest':
+        return 'ICM memory', _ingest_verb(base, session, rest, paths)
     if lowered == 'run':
         return 'ICM workspace', 'Name a workspace to run: `/icm run <workspace>` (Grove runs the stage on the selected model with no chat history).'
     if lowered in MEMORY_VERBS:

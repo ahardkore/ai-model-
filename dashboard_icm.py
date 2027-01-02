@@ -10,11 +10,11 @@ ICM_ACTIONS = frozenset({
     'icmStatus', 'icmRead', 'icmEdit', 'icmTidy', 'icmMeasure', 'icmWorkspaceList',
     'icmWorkspaceBuild', 'icmWorkspaceStatus', 'icmWorkspaceCheck', 'icmWorkspaceArchive',
     'icmWorkspaceSave', 'icmWorkspaceBrief', 'icmWorkspaceAudit', 'icmQuotes', 'icmViz',
-    'icmRestructurePlan', 'icmSystemMap',
+    'icmRestructurePlan', 'icmSystemMap', 'icmWrite', 'icmVerify', 'icmIngest',
 })
 ICM_MUTATIONS = frozenset({'icmEdit', 'icmTidy', 'icmWorkspaceBuild', 'icmWorkspaceCheck',
                            'icmWorkspaceSave', 'icmWorkspaceArchive', 'icmViz',
-                           'icmRestructurePlan'})
+                           'icmRestructurePlan', 'icmWrite', 'icmVerify', 'icmIngest'})
 
 MAX_WORKSPACES = 60
 MAX_PLAN_ROWS = 120
@@ -51,7 +51,17 @@ def _named_workspace(cfg, name):
     return folder, icm_workspace.workspace_path(folder, name)
 
 
-def handle_icm(req, cfg, session, preview=False):
+def _chat_db(cfg):
+    """The session database, wherever the dashboard put it."""
+    db = cfg.get('assistant_db') if isinstance(cfg, dict) else None
+    if db:
+        return str(db)
+    import dashboard
+    bot = getattr(dashboard, 'bot', None)
+    return str(getattr(bot, 'db', '') or '') or None
+
+
+def handle_icm(req, cfg, session, preview=False, chat_db=None):
     action = req['action']
     if action not in ICM_ACTIONS:
         raise ValueError('Unknown ICM action.')
@@ -86,6 +96,60 @@ def handle_icm(req, cfg, session, preview=False):
         if text.startswith(('No such file:', 'Error:')):
             raise ValueError(text)
         return {'path': path, 'text': text}
+
+    if action == 'icmWrite':
+        import icm_write
+        content = req.get('content')
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError('Write some text for the note first.')
+        name = req.get('name')
+        if isinstance(name, str) and name.strip():
+            _, target = _named_workspace(cfg, name)
+            if not target.is_dir():
+                raise ValueError('No workspace with that name.')
+        else:
+            import icm_memory
+            icm_memory.init(base, session)
+            target = icm_memory.session_root(base, session)
+        return icm_write.write(target, req.get('path'), content)
+
+    if action == 'icmVerify':
+        import icm_write
+        name = req.get('name')
+        if isinstance(name, str) and name.strip():
+            _, target = _named_workspace(cfg, name)
+            if not target.is_dir():
+                raise ValueError('No workspace with that name.')
+        else:
+            target = icm_memory.session_root(base, session)
+            if not target.is_dir():
+                raise ValueError('No context memory yet for this workspace.')
+        return icm_write.verify(target)
+
+    if action == 'icmIngest':
+        import icm_ingest
+        import icm_memory
+        sources = req.get('sources')
+        if sources is not None:
+            if not isinstance(sources, list) or len(sources) > len(icm_ingest.SOURCES):
+                raise ValueError('sources must be a short list of source names.')
+            unknown = [name for name in sources if name not in icm_ingest.SOURCES]
+            if unknown:
+                raise ValueError('Unknown source(s): ' + ', '.join(unknown))
+        name = req.get('name')
+        if isinstance(name, str) and name.strip():
+            _, target = _named_workspace(cfg, name)
+            if not target.is_dir():
+                raise ValueError('No workspace with that name.')
+        else:
+            icm_memory.init(base, session)
+            target = icm_memory.session_root(base, session)
+        paths = icm_ingest.paths_from(cfg, chat_db or _chat_db(cfg))
+        report = icm_ingest.apply(paths, session, sources=sources or icm_ingest.SOURCES,
+                                  workspace=target, dry_run=bool(req.get('dry_run')))
+        report['summary'] = icm_ingest.summary(report)
+        report['available'] = icm_ingest.available(paths)
+        return report
 
     if action == 'icmMeasure':
         question = req.get('question') if isinstance(req.get('question'), str) else ''
@@ -125,7 +189,12 @@ def handle_icm(req, cfg, session, preview=False):
         _, path = _named_workspace(cfg, req.get('name'))
         if not path.is_dir():
             raise ValueError('No workspace with that name.')
-        return {'name': path.name, 'status': icm_core.status(path), 'walk': icm_core.walk_test(path)}
+        result = {'name': path.name, 'status': icm_core.status(path), 'walk': icm_core.walk_test(path)}
+        try:
+            result['diagram'] = icm_workspace.diagram(path)
+        except (OSError, ValueError):
+            result['diagram'] = ''
+        return result
 
     if action == 'icmWorkspaceBrief':
         _, path = _named_workspace(cfg, req.get('name'))
@@ -144,7 +213,12 @@ def handle_icm(req, cfg, session, preview=False):
         if not path.is_dir():
             raise ValueError('No workspace with that name.')
         import icm_forms
-        return icm_forms.forms_report(path)
+        report = icm_forms.forms_report(path)
+        try:
+            report['diagram'] = icm_workspace.diagram(path)
+        except (OSError, ValueError):
+            report['diagram'] = ''
+        return report
 
     if action == 'icmQuotes':
         _, path = _named_workspace(cfg, req.get('name'))

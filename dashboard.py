@@ -760,7 +760,8 @@ class Handler(BaseHTTPRequestHandler):
         if action in SYSTEM_ACTIONS:
             return self.reply(handle_system(req,Path('.'),bot,args.preview))
         if action in ICM_ACTIONS:
-            return self.reply(handle_icm(req, cfg, session, args.preview))
+            return self.reply(handle_icm(req, cfg, session, args.preview,
+                                        getattr(bot, 'db', None)))
         if action in ('pauseAutonomy', 'resumeAutonomy', 'directAutonomy'):
             if args.preview:
                 raise ValueError('Autonomy controls are unavailable in shared preview')

@@ -132,6 +132,49 @@ function openIcmEditor() {
         message("");
       } catch (error) { message(error.message); }
     };
+    $("icmIngest").onclick = async () => {
+      const source = $("icmIngestSource").value;
+      const payload = {dry_run: $("icmIngestPlan").checked};
+      if (source && source !== "all") payload.sources = [source];
+      if (selectedWorkspace()) payload.name = selectedWorkspace();
+      try {
+        const data = await apiRequest("icmIngest", payload);
+        const lines = [data.summary];
+        if (data.plan && data.plan.length) lines.push("Would write:\n" + data.plan.map((row) => row.path).join("\n"));
+        $("icmIngestInfo").textContent = lines.join("\n\n");
+        message("");
+      } catch (error) { message(error.message); }
+    };
+    $("icmNoteWrite").onclick = async () => {
+      const path = $("icmNotePath").value.trim();
+      if (!path) return message("Give the note a path, for example topics/acme.md.");
+      const content = $("icmContent").value;
+      const payload = {path, content};
+      if (selectedWorkspace()) payload.name = selectedWorkspace();
+      try {
+        const data = await apiRequest("icmWrite", payload);
+        $("icmIngestInfo").textContent = data.message + (data.problems && data.problems.length ? "\n" + data.problems.join("\n") : "");
+        message(`Note stored as ${data.status}.`);
+        await refresh();
+      } catch (error) { message(error.message); }
+    };
+    $("icmVerify").onclick = () => verifyNotes(selectedWorkspace());
+    $("icmWorkspaceVerify").onclick = () => verifyNotes(selectedWorkspace());
+
+    async function verifyNotes(name) {
+      if (name === undefined) return message("Choose a saved workspace.");
+      try {
+        const data = await apiRequest("icmVerify", name ? {name} : {});
+        const lines = [
+          `${data.notes} note(s): ${data.verified} verified, ${data.stub} stub, ${data.active} in use, ${data.stale} stale.`,
+        ];
+        for (const row of data.demoted || []) lines.push(`stale ${row.path}: ${row.reason}`);
+        if ((data.problems || []).length) lines.push("Problems:\n" + data.problems.join("\n"));
+        else lines.push("Every citation resolves and every quote is where it says it is.");
+        $("icmIngestInfo").textContent = lines.join("\n");
+        message("");
+      } catch (error) { message(error.message); }
+    }
     $("icmMeasure").onclick = async () => {
       try {
         const data = await apiRequest("icmMeasure");

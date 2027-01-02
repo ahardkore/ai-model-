@@ -16,3 +16,7 @@ rapidocr==3.10.1
 # GitHub-release wheel; elsewhere install llama-cpp-python yourself. Not a
 # hard dependency here, so Pi/Linux installs that never use GGUF stay lean.
 onnxruntime>=1.20,<2
+# Pillow is imported directly by Grove features and is pulled in by rapidocr, which leaves it unpinned.
+# 13.0.0 is the first release that fixes CVE-2026-128066 and CVE-2026-128067. CVE-2026-137940 has no fix yet;
+# dependency_audit.py holds it as a dated exception.
+pillow>=13.0.0

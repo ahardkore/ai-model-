@@ -131,8 +131,8 @@ def handle_icm(req, cfg, session, preview=False, chat_db=None):
         import icm_memory
         sources = req.get('sources')
         if sources is not None:
-            if not isinstance(sources, list) or len(sources) > len(icm_ingest.SOURCES):
-                raise ValueError('sources must be a short list of source names.')
+            if not isinstance(sources, list) or not sources or len(sources) > len(icm_ingest.SOURCES):
+                raise ValueError('sources must be a list of one to seven source names.')
             unknown = [name for name in sources if name not in icm_ingest.SOURCES]
             if unknown:
                 raise ValueError('Unknown source(s): ' + ', '.join(unknown))
@@ -145,7 +145,7 @@ def handle_icm(req, cfg, session, preview=False, chat_db=None):
             icm_memory.init(base, session)
             target = icm_memory.session_root(base, session)
         paths = icm_ingest.paths_from(cfg, chat_db or _chat_db(cfg))
-        report = icm_ingest.apply(paths, session, sources=sources or icm_ingest.SOURCES,
+        report = icm_ingest.apply(paths, session, sources=sources if sources is not None else icm_ingest.SOURCES,
                                   workspace=target, dry_run=bool(req.get('dry_run')))
         report['summary'] = icm_ingest.summary(report)
         report['available'] = icm_ingest.available(paths)

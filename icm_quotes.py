@@ -56,11 +56,27 @@ def _straighten(text):
     return text.replace("\u201c", '"').replace("\u201d", '"')
 
 
+def _find_word(haystack, piece, start):
+    """First place ``piece`` occurs at word boundaries, or -1.
+
+    ``_norm`` leaves single spaces between words, so a match must start and
+    end on a space (or the edge). Without this, "oil was dry" would verify
+    against "soil was dry".
+    """
+    at = haystack.find(piece, start)
+    while at >= 0:
+        end = at + len(piece)
+        if (at == 0 or haystack[at - 1] == ' ') and (end == len(haystack) or haystack[end] == ' '):
+            return at
+        at = haystack.find(piece, at + 1)
+    return -1
+
+
 def _match_in_order(pieces, haystack):
     """Return (missing piece or None, gaps between consecutive pieces)."""
     pos, gaps = 0, []
     for index, piece in enumerate(pieces):
-        found = haystack.find(piece, pos)
+        found = _find_word(haystack, piece, pos)
         if found < 0:
             return piece, gaps
         if index:
@@ -86,7 +102,7 @@ def load_sources(root):
     files = {}
     if raw.is_dir():
         for path in sorted(raw.iterdir()):
-            if path.is_file() and not path.name.startswith('.'):
+            if path.is_file() and not path.is_symlink() and not path.name.startswith('.'):
                 files[path.stem] = path
     aliases = root / '_meta' / 'sources.txt'
     if aliases.is_file():

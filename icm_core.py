@@ -106,7 +106,8 @@ def frontmatter(text):
                 value = json.loads(value)
             except ValueError:
                 value = value[1:-1]
-        elif value.endswith(' #') and ' #' in value:
+        elif ' #' in value:
+            # YAML comment: ` #` starts one, exactly as in a real parser.
             value = value.split(' #', 1)[0].strip()
         data[key] = value
     return data, text[end + 4:].lstrip('\n')
@@ -120,6 +121,9 @@ def _iter_files(root, skip=None):
             if name.startswith('.') and name != '.gitkeep':
                 continue
             full = os.path.join(dirpath, name)
+            if os.path.islink(full):
+                # A symlink can point outside the workspace; never list or read it.
+                continue
             yield os.path.relpath(full, root).replace('\\', '/'), full
 
 
@@ -252,14 +256,23 @@ class Workspace:
         except ValueError as error:
             return f'Error: {error}'
         parent = os.path.dirname(target)
-        os.makedirs(parent, exist_ok=True)
+        try:
+            os.makedirs(parent, exist_ok=True)
+        except OSError as error:
+            return f'Error: {error.strerror or error}'
         if os.path.islink(parent) or (os.path.exists(target) and os.path.islink(target)):
             return 'Error: refusing to write through a symlink.'
         existed = os.path.exists(target)
         tmp = target + '.tmp'
-        with open(tmp, 'wb') as stream:
-            stream.write(data)
-        os.replace(tmp, target)
+        try:
+            with open(tmp, 'wb') as stream:
+                stream.write(data)
+            os.replace(tmp, target)
+        except OSError as error:
+            # A directory or a locked file is an answer, not a crash.
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            return f'Error: {error.strerror or error}'
         rel = self._rel(target, self.root)
         self.writes.append(rel)
         return f'{"Overwrote" if existed else "Created"} {rel} ({len(data)} bytes)'

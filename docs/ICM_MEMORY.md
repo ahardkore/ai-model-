@@ -125,11 +125,13 @@ comes back as a stub with the reason, not as a fact.
 | Rule | What happens |
 |---|---|
 | Typed frontmatter | `type:` and `description:` are required; `status:` is `stub`, `verified`, `stale`, `active` or `archived` |
-| Quotes are checked | `"a line" (source 12:30)` must appear, in order, in `sources/raw/` — same matcher as `/icm quotes`, cuts and negations included |
+| Quotes are checked | `"a line" (source 12:30)` must appear, in order, on word boundaries, in `sources/raw/` — same matcher as `/icm quotes`, cuts and negations included |
+| Evidence | `status: verified` needs at least one quote that checks out, and every claim line of a verified note needs its own checked quote. A path citation shows where a claim came from; it does not verify it |
 | "In their words" | every bullet under that heading must be a cited quote |
-| Citations resolve | `[source: path]` and `[[path]]` must name a file in the workspace; `assistant.db#notes/acme` is accepted as database provenance |
+| Citations resolve | `[source: path]` and `[[path]]` must name an existing file; template placeholders and external links are refused as evidence. `assistant.db#notes/acme` is database provenance: accepted, but never evidence on its own |
 | Keep-out | `_meta/keep-out.txt` phrases are refused anywhere in the note, frontmatter included |
-| `status: verified` | only survives when all of the above hold; otherwise the note is written as a stub and the problems are returned to the model |
+| `status: verified` | only survives when all of the above hold; otherwise the note is written as a stub and the problems are returned to the model. `edit` and `append` follow the same rule |
+| Attempts | a run may make at most 200 write calls (`icm_write.MAX_WRITES`) |
 
 `/icm verify` re-runs the gate over every typed note and demotes `verified`
 notes to `status: stale` when a quote no longer matches or a citation stopped
@@ -147,12 +149,19 @@ them into whichever ICM shape fits the target:
 | `assistant.db` | notes, preferences, `/teach` facts, open work, chat turns | `topics/*.md`, `events/timeline.md` lines | `records/<slug>.md` cards | `sources/raw/<table>.md` | `input/<table>.md` |
 | `packs.db` | installed packs and their facts | `topics/packs.md` lines | `records/<pack>.md` | `sources/raw/<pack>.md` plus a `concepts/<subject>.md` card quoting it | `input/<pack>.md` |
 | `knowledge.db` | the FTS document index | `topics/documents.md` lines | `records/<doc>.md` | verbatim `sources/raw/<doc>.md` plus a `sources/<doc>.md` card | `input/<doc>.md` |
+| `assistant.db` | `/study` passages (`readings`) | `topics/readings.md` lines | `records/<passage>.md` | verbatim `sources/raw/reading-<passage>.md` | `input/reading-<passage>.md` |
+| `assistant.db` | uploaded books (`books`, `book_text`) | `topics/books.md` lines, eight sections per book | `records/<book>.md` listing its sections | `sources/raw/book-<book>.md`, split into files under the import limit, headed by section | `input/book-<book>.md` |
 
 Each imported file carries `source:` (the store and row) and `imported:` in its
 frontmatter; the body copies the row rather than summarising it, so it can be
 quoted and checked. Re-running compares file contents: a changed row updates the
 card, an unchanged one is left alone, and `/icm ingest plan` shows the file list
-without writing anything. Forms with no sensible shelf (context map, system
+without writing anything. Memory leaves are keyed by each bullet's citation, so
+an edited row replaces its own line and a leaf never holds two versions of one
+row. Two rows that would share a file name get a short, stable suffix. Nothing
+is silently dropped: a document, passage or book section that is too long is
+cut and the cut is marked; a file over 60 KiB is skipped and reported. An empty
+source list imports nothing. Forms with no sensible shelf (context map, system
 map) are refused instead of being filled with noise.
 
 ### Measuring the claim

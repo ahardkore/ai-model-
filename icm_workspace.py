@@ -643,7 +643,8 @@ def archive(path, *, when=None):
         suffix += 1
     folder.mkdir(parents=True)
     moved = []
-    sources = [root / 'input'] + [p / 'output' for p in sorted((root / 'stages').iterdir()) if p.is_dir()]
+    stage_dirs = sorted(p for p in (root / 'stages').iterdir() if p.is_dir()) if (root / 'stages').is_dir() else []
+    sources = [root / 'input'] + [p / 'output' for p in stage_dirs]
     for source in sources:
         if not source.is_dir():
             continue

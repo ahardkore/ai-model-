@@ -633,10 +633,13 @@ def consolidate(base, session, *, keep_days=90, when=None):
     cutoff = _days_ago(keep_days, when)
     ws = Workspace(path)
     deduped, changed = 0, []
+    # Only the memory's own leaves are tidied. Verbatim sources (sources/raw/),
+    # catalogs, templates and metadata are never rewritten, and neither are
+    # the daily digests, which are archived below instead.
+    leaf_shelves = frozenset(SHELVES) - {'sessions'}
     for rel, full in icm_core._iter_files(path):
         if (not rel.endswith('.md') or rel in ('AGENTS.md', 'CONTEXT.md', '_index.md')
-                or rel.endswith('/_index.md')
-                or rel.startswith(('_shared/', 'sessions/', '_archive/'))):
+                or rel.endswith('/_index.md') or rel.split('/', 1)[0] not in leaf_shelves):
             continue
         try:
             text = Path(full).read_text(encoding='utf-8', errors='replace')
@@ -658,7 +661,7 @@ def consolidate(base, session, *, keep_days=90, when=None):
         header = ('---\n' + '\n'.join(f'{k}: {v}' for k, v in meta.items()) + '\n---\n\n') if meta else ''
         ws.write_file(rel, header + '\n'.join(out).strip() + '\n')
         changed.append(rel)
-    archived = []
+    archived, skipped = [], []
     sessions = path / 'sessions'
     for digest in sorted(sessions.glob('*.md')) if sessions.is_dir() else []:
         match = re.fullmatch(r'(\d{4}-\d{2}-\d{2})\.md', digest.name)
@@ -670,7 +673,10 @@ def consolidate(base, session, *, keep_days=90, when=None):
             body = Path(digest).read_text(encoding='utf-8', errors='replace')
         except OSError:
             continue
-        ws.write_file(dest, body)
+        # write_file reports failure as text, so check it before removing anything.
+        if ws.write_file(dest, body).startswith(('Error:', 'No such')):
+            skipped.append({'path': rel, 'reason': 'could not archive; left in place'})
+            continue
         ws.remove(rel)
         archived.append(dest)
     index(path, recursive=True)
@@ -678,7 +684,7 @@ def consolidate(base, session, *, keep_days=90, when=None):
         if (path / shelf).is_dir() and any((path / shelf).glob('*.md')):
             index(path, shelf)
     return {'tidied': True, 'deduped': deduped, 'leaves_changed': changed,
-            'archived': archived, 'keep_days': keep_days, 'cutoff': cutoff,
+            'archived': archived, 'skipped': skipped, 'keep_days': keep_days, 'cutoff': cutoff,
             'status': stats(base, session)}
 
 
@@ -728,8 +734,9 @@ def _verify_verb(base, session, rest):
     label = 'session memory'
     if rest:
         folder = workspace_base(base)
-        candidate = folder / re.sub(r'[^a-z0-9]+', '-', rest.casefold()).strip('-')
-        if candidate.is_dir():
+        slug_name = re.sub(r'[^a-z0-9]+', '-', rest.casefold()).strip('-')
+        candidate = folder / slug_name if slug_name else folder
+        if slug_name and candidate.is_dir():
             target, label = candidate, f'workspace `{candidate.name}`'
         else:
             return f'No workspace named {rest!r}; `/icm workspaces` lists them.'
@@ -766,8 +773,10 @@ def _ingest_verb(base, session, rest, paths):
         if not name:
             return 'Name the workspace after `into`: `/icm ingest notes into clients`.'
         folder = workspace_base(base)
-        workspace = folder / re.sub(r'[^a-z0-9]+', '-', name.casefold()).strip('-')
-        if not workspace.is_dir():
+        slug_name = re.sub(r'[^a-z0-9]+', '-', name.casefold()).strip('-')
+        # An empty slug would name the folder that holds every workspace.
+        workspace = folder / slug_name if slug_name else folder / '.none'
+        if not slug_name or not workspace.is_dir():
             return f'No workspace named {name!r}. `/icm new <form> <name>` builds one first.'
     available = icm_ingest.available(paths)
     chosen = None
@@ -783,7 +792,9 @@ def _ingest_verb(base, session, rest, paths):
     target = workspace if workspace else session_root(base, session)
     if not workspace:
         init(base, session)
-    report = icm_ingest.apply(paths, session, sources=chosen or icm_ingest.SOURCES,
+    if chosen is not None and not chosen:
+        return 'Name at least one source, for example `/icm ingest notes`.'
+    report = icm_ingest.apply(paths, session, sources=chosen if chosen is not None else icm_ingest.SOURCES,
                               workspace=target, dry_run=dry)
     text = icm_ingest.summary(report)
     if dry:

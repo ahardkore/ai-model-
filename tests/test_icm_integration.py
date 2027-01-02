@@ -154,10 +154,10 @@ class DashboardICM(unittest.TestCase):
         icm_memory.init(self.root / 'icm-memory', 'owner')
         session = icm_memory.session_root(self.root / 'icm-memory', 'owner')
         (session / 'sources/raw').mkdir(parents=True, exist_ok=True)
-        (session / 'notes.md').write_text('Renewal runs to 2027-06-30.\n')
+        (session / 'sources/raw/notes.md').write_text('Renewal runs to 2027-06-30.\n')
         written = self.call('icmWrite', path='topics/acme.md', content=(
             '---\ntype: note\ndescription: renewal\nstatus: verified\n---\n\n'
-            '# Acme\n\n- Renewal runs to 2027-06-30 [source: notes.md]\n'))
+            '# Acme\n\n- "Renewal runs to 2027-06-30" (notes) [source: sources/raw/notes.md]\n'))
         self.assertEqual(written['status'], 'verified')
         self.assertTrue((session / 'topics/acme.md').is_file())
         refused = self.call('icmWrite', path='_meta/schema.md', content='---\ntype: note\n---\n\n# x\n')

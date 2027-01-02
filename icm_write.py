@@ -104,22 +104,45 @@ def _cited(line):
             for match in CITATION.finditer(line)]
 
 
-def _resolvable(root, rel, target):
-    """A citation resolves when it names a real file, or a database row."""
+def _check_target(root, rel, target):
+    """Classify one citation as ``(state, problem or None)``.
+
+    Only ``raw`` is evidence: a file under ``sources/raw/``, which no model write
+    can change. Everything else may be cited, but proves nothing. A note that
+    cites another model note, a row the gate cannot open, or an external link
+    is not checked, so it cannot promote itself to verified.
+    """
     raw = str(target).strip()
-    if not raw or '<' in raw or '{' in raw:
-        return True  # template placeholder, not a citation
+    if not raw:
+        return 'empty', None
+    if '<' in raw or '{' in raw:
+        return 'placeholder', f'cites `{raw}`, which is a template placeholder, not a source'
     if raw.startswith(('http://', 'https://', 'mailto:')):
-        return True
+        return 'external', None
     # A database row is provenance, not a workspace path: importers write the
-    # row out and name the table it came from, so there is no file to open.
+    # row out and name the table it came from. The gate cannot open the row.
     if '#' in raw and raw.split('#', 1)[0].endswith(('.db', '.sqlite', '.sqlite3')):
-        return True
+        return 'provenance', None
     path = raw.split('#', 1)[0].split('?', 1)[0].strip()
     if not path:
-        return True
-    candidates = [Path(root) / path, (Path(root) / rel).parent / path]
-    return any(candidate.exists() for candidate in candidates)
+        return 'empty', None
+    base = Path(root)
+    for candidate in (base / path, (base / rel).parent / path):
+        if candidate.is_file() and not candidate.is_symlink():
+            try:
+                parts = candidate.resolve().relative_to(base.resolve()).parts
+            except ValueError:
+                continue
+            return ('raw' if parts[:2] == ('sources', 'raw') else 'file'), None
+    return 'missing', f'cites `{target}`, which does not exist in this workspace'
+
+
+def _settle(candidate, verdict):
+    """A note that fails the gate may not keep claiming `status: verified`."""
+    wanted = str(_body(candidate)[0].get('status', '')).strip().casefold()
+    if wanted == 'verified' and verdict['status'] != 'verified':
+        return _set_status(candidate, 'stub')
+    return candidate
 
 
 def audit(root, rel, content, *, sources=None, keep_out=None):
@@ -139,6 +162,7 @@ def audit(root, rel, content, *, sources=None, keep_out=None):
     if keep_out is None:
         keep_out = icm_quotes.keep_out_patterns(root)
     body = _body(content)[1]
+    wants_verified = str(_body(content)[0].get('status', '')).strip().casefold() == 'verified'
     problems, warnings, quotes, citations = [], [], 0, 0
     # 1. keep-out: a phrase that must never leave the room.
     for pattern in keep_out:
@@ -148,8 +172,11 @@ def audit(root, rel, content, *, sources=None, keep_out=None):
                                              + hit.group(0)],
                     'problems': [], 'status': 'rejected', 'citations': 0,
                     'quotes': 0, 'warnings': []}
-    # 2. every quote must be found where it says it is.
-    for line in body.splitlines():
+    # 2. every quote must be found where it says it is. A quote that checks
+    #    out is the only evidence a claim can have: it is checked word for word.
+    checked = set()
+    lines = body.splitlines()
+    for index, line in enumerate(lines):
         for match in icm_quotes.QUOTE.finditer(line):
             text, key = match.group(1), match.group(2)
             citations += 1
@@ -160,34 +187,41 @@ def audit(root, rel, content, *, sources=None, keep_out=None):
             error, warn, gaps = icm_quotes.check_quote(text, key, match.group(3), sources)
             if error:
                 problems.append(f'quote {text[:40]!r}: {error}')
+            else:
+                checked.add(index)
             if warn:
                 warnings.append(f'quote {text[:40]!r}: {warn}')
             if gaps and any(icm_quotes.NEGATION.search(gap) for gap in gaps):
                 problems.append(f'quote {text[:40]!r}: a cut drops a negation')
-    # 3. a bullet under "In their words" has to be a cited quote.
+    # 3. in a verified note every claim line must carry a checked quote. Under
+    #    "In their words" the quote must also cite a real source key.
     inside = False
-    for line in body.splitlines():
+    for index, line in enumerate(lines):
         if line.lstrip().startswith('#'):
             inside = bool(icm_quotes.WORDS_HEADING.match(line.strip()))
             continue
-        if not inside or not BULLET.match(line):
+        if not line.strip():
             continue
-        if not any(match.group(2) in sources for match in icm_quotes.QUOTE.finditer(line)):
-            problems.append('a bullet under "In their words" has no cited quote: '
-                            + line.strip()[:60])
-    # 4. path citations must point at something real.
-    for line in body.splitlines():
+        if inside and BULLET.match(line):
+            if not any(match.group(2) in sources for match in icm_quotes.QUOTE.finditer(line)):
+                problems.append('a bullet under "In their words" has no cited quote: '
+                                + line.strip()[:60])
+        elif wants_verified and index not in checked:
+            problems.append('a claim in a verified note has no quote checked against '
+                            '`sources/raw/`: ' + line.strip()[:60])
+    # 4. citations must resolve. A citation is provenance, never proof by itself.
+    for line in lines:
         if line.lstrip().startswith('#'):
             continue
         for target in _cited(line):
             if not target:
                 continue
             citations += 1
-            if not _resolvable(root, rel, target):
-                problems.append(f'cites `{target}`, which does not exist in this workspace')
-    wants_verified = str(_body(content)[0].get('status', '')).strip().casefold() == 'verified'
-    if wants_verified and not citations:
-        problems.append('`status: verified` needs at least one cited source')
+            _state, problem = _check_target(root, rel, target)
+            if problem:
+                problems.append(problem)
+    if wants_verified and not checked:
+        problems.append('`status: verified` needs at least one quote checked against `sources/raw/`')
     status = 'verified' if wants_verified and not problems else 'stub'
     return {'ok': True, 'rejects': [], 'problems': problems, 'status': status,
             'citations': citations, 'quotes': quotes, 'warnings': warnings}
@@ -279,6 +313,7 @@ def append(root, rel, lines):
         return {'ok': False, 'path': rel, 'status': 'rejected', 'added': 0,
                 'rejects': verdict['rejects'],
                 'message': 'Rejected: ' + '; '.join(verdict['rejects'])}
+    candidate = _settle(candidate, verdict)
     icm_core.Workspace(root).write_file(rel, candidate)
     return {'ok': True, 'path': rel, 'status': verdict['status'], 'added': len(fresh),
             'problems': verdict['problems'],
@@ -313,6 +348,7 @@ def edit(root, rel, old, new):
         return {'ok': False, 'path': rel, 'status': 'rejected',
                 'rejects': verdict['rejects'],
                 'message': 'Rejected: ' + '; '.join(verdict['rejects'])}
+    candidate = _settle(candidate, verdict)
     icm_core.Workspace(root).write_file(rel, candidate)
     return {'ok': True, 'path': rel, 'status': verdict['status'],
             'problems': verdict['problems'],
@@ -432,10 +468,15 @@ class Writer:
         self.sources, self.source_problems = icm_quotes.load_sources(self.root)
         self.keep_out = icm_quotes.keep_out_patterns(self.root)
         self._written_chars = 0
+        self._attempts = 0
 
     def dispatch(self, name, args):
         args = args if isinstance(args, dict) else {}
         self.calls.append({'tool': name, 'args': {k: v for k, v in args.items() if k != 'content'}})
+        if name in ('memory_write', 'memory_edit', 'memory_append'):
+            self._attempts += 1
+            if self._attempts > MAX_WRITES:
+                return 'Write limit reached; finish and call memory_done.'
         if name == 'memory_write':
             if self._written_chars > self.budget_chars:
                 return 'Write budget exhausted; finish and call memory_done.'

@@ -140,7 +140,8 @@ autonomy loop fall into those categories and should stay code.
    $2.46 per memory, so Grove still files deterministically on-device by default. A model
    may write notes too (that is `tools_write.py`, now `icm_write.py`), but only through the
    fact gate: quotes are matched against `sources/raw/`, path citations must resolve,
-   keep-out phrases are refused, and `status: verified` survives only when all of it holds.
+   keep-out phrases are refused, and `status: verified` survives only when every claim
+   carries a quote that checks out (see the deep audit below).
    A claim the model cannot support becomes a stub with the reasons attached, which is the
    difference between a model checking itself and a script checking the model.
 4. **`viz.py` CDN dependency.** jsDelivr at view time conflicts with offline-first.
@@ -164,7 +165,7 @@ Implemented on this branch, all standard library at import time:
 | `icm_quotes.py` | `icm-architect` `scripts/quotes.py` | Quote integrity: verbatim matching, timed and paged sources, ordered cuts, negation guard, "In their words" citations, `_meta/keep-out.txt` enforcement |
 | `icm_viz.py` | `icm-architect` `scripts/viz.py`, without the CDN | Self-contained `_map.html`: inline CSS and SVG link graph coloured by note type, plus stage, record and check summaries |
 | `icm_write.py` | `cost-of-remembering` `lme/tools_write.py`, without the shell | Write-side tool schemas (`memory_write`, `memory_edit`, `memory_append`, `memory_verify`, `memory_done`) behind a mechanical fact gate: typed frontmatter, verbatim quotes, resolvable citations, keep-out enforcement, stub-first promotion and `verify()` demotion to `stale` |
-| `icm_ingest.py` | `cost-of-remembering` `lme/ingest.py`, retargeted at SQLite | Copies notes, preferences, `/teach` answers, work items, turns, installed packs and indexed documents out of Grove's stores into session memory, `records/`, `sources/raw/` + `concepts/`, or `input/`, with provenance frontmatter, content-compare idempotency and a plan-only mode |
+| `icm_ingest.py` | `cost-of-remembering` `lme/ingest.py`, retargeted at SQLite | Copies notes, preferences, `/teach` answers, work items, turns, studied passages, uploaded books, installed packs and indexed documents out of Grove's stores into session memory, `records/`, `sources/raw/` + `concepts/`, or `input/`, with provenance frontmatter, content-compare idempotency and a plan-only mode |
 | `icm_workspace.py` | `icm-architect` Build + Restructure + System map, `agentless`, `_core/templates` | Numbered stage workspaces with contracts, `_shared/rules.md` + `done.md`, check stage and `check.md` verdicts, run status/archive, fresh-context `brief`, `save_output`, read-only restructure migration plan and readable system map |
 | `dashboard_icm.py` | walk test + edit surface + write/ingest | 20 local dashboard actions: memory inspection, editing, tidy, measure, note writing through the fact gate, verify, database import, workspace scaffold/brief/save/check/archive/audit/quotes/map, restructure plan and system map; preview mode read-only or disabled |
 | `docs/ICM_MEMORY.md` | method docs | Grove-specific operator documentation and honest limits |
@@ -213,6 +214,38 @@ Design decisions for Grove:
 - **Checks before moves.** Restructure mode only proposes; it never moves Grove's files.
 - **Respect existing boundaries.** Stdlib only, no numpy import at startup, strict request
   validation, preview-mode restrictions, and no new unauthenticated HTTP routes.
+
+## Deep audit (second pass)
+
+The second pass read every ICM module end to end, then checked each suspected
+defect against a fixture before changing code. `tests/test_icm_audit.py` pins
+each defect. On the previous commit 21 of its 22 tests fail; the one that passes
+(`test_a_cut_quote_must_not_drop_a_negation`) guards behaviour that already held.
+All 22 pass now.
+
+| # | Area | Defect | Fix |
+|---|---|---|---|
+| 1 | fact gate | `verified` with no real evidence: a placeholder, a URL, a database row or another model note each counted as a citation | Only a quote checked against `sources/raw/` is evidence; every claim line of a verified note needs one |
+| 2 | fact gate | `edit` and `append` wrote a failing note still marked `verified` | Both demote to `stub`, as `write` does |
+| 3 | quotes | A plain-source quote matched inside other words: "oil was dry" verified against "soil was dry" | Matches must start and end on word boundaries |
+| 4 | frontmatter | `status: verified # note` parsed as the literal value, so it could never verify | A ` #` starts a YAML comment, as in a real parser |
+| 5 | memory tidy | `consolidate` deleted an old digest even when its archive copy failed | Archive first; on failure the digest stays and is reported |
+| 6 | memory tidy | Dedupe rewrote `sources/raw/`, which is verbatim | Tidy touches only the memory's own leaf shelves |
+| 7 | chat `/icm` | A name that slugs to nothing (`!!!`) pointed at the folder holding every workspace, and an import wrote there | Empty slugs are refused |
+| 8 | import | Documents over about 60 KB were always skipped, and the bundle card pointed at a raw copy that was never written | Raw copies are cut to fit, with the cut marked |
+| 9 | import | An edited row appended beside its old line, so a memory leaf held both values | Memory rows are keyed by citation; a changed row replaces its line |
+| 10 | import | Two rows with the same file name overwrote each other on every run | Colliding names get a stable suffix; a re-run is unchanged |
+| 11 | import | `sources=[]` imported everything | An empty list imports nothing; the dashboard refuses it |
+| 12 | import | A pack name with `_` was quoted against a raw file named differently | The raw file's stem is the citation key |
+| 13 | import | `index: false` fell back to a `knowledge.db` in the working directory | Matches Grove: off means off |
+| 14 | core files | Writing onto a directory raised an uncaught error | Returned as a rejection |
+| 15 | core files | `grep` and listing followed symlinks out of the workspace | Symlinks are skipped |
+| 16 | workspace | `archive` crashed when the workspace had no `stages/` folder | Archives the input alone |
+| 17 | gate | `MAX_WRITES` was defined but never enforced | A run is capped at 200 write calls |
+| 18 | import | Imported files and citations embedded the absolute path of the database, leaking the home directory into shareable workspaces | Files cite the database's name only |
+
+Seeding added two sources from the session database that the ingest did not
+read: studied passages (`readings`) and uploaded books (`book_text`).
 
 ## Verification record
 

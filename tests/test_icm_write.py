@@ -8,7 +8,7 @@ import icm_memory
 import icm_write
 
 
-def note(status='verified', body='# A\n\n- Renewal runs to 2027-06-30 [source: notes.md]\n', kind='concept'):
+def note(status='verified', body='# A\n\n- "Renewal runs to 2027-06-30" (notes) [source: sources/raw/notes.md]\n', kind='concept'):
     return f'---\ntype: {kind}\ndescription: a note\nstatus: {status}\n---\n\n{body}'
 
 
@@ -26,7 +26,7 @@ class WriteGate(unittest.TestCase):
         result = icm_write.write(self.root, 'concepts/renewal.md', note())
         self.assertTrue(result['ok'], result)
         self.assertEqual(result['status'], 'verified')
-        self.assertEqual(result['citations'], 1)
+        self.assertEqual(result['citations'], 2)  # one quote, one path citation
         self.assertIn('status: verified', (self.root / 'concepts/renewal.md').read_text())
 
     def test_a_claim_without_evidence_is_stored_as_a_stub(self):
@@ -46,7 +46,7 @@ class WriteGate(unittest.TestCase):
     def test_keep_out_phrases_and_protected_folders_are_refused(self):
         (self.root / '_meta/keep-out.txt').write_text('Project Nightjar\n')
         refused = icm_write.write(self.root, 'concepts/leak.md',
-                                  note(body='# A\n\n- Project Nightjar ships in May [source: notes.md]\n'))
+                                  note(body='# A\n\n- Project Nightjar ships in May [source: sources/raw/notes.md]\n'))
         self.assertFalse(refused['ok'])
         self.assertFalse((self.root / 'concepts/leak.md').exists())
         self.assertIn('keep-out', refused['message'])
@@ -68,10 +68,10 @@ class WriteGate(unittest.TestCase):
     def test_append_skips_duplicates_and_edit_needs_one_occurrence(self):
         icm_write.write(self.root, 'concepts/renewal.md', note())
         first = icm_write.append(self.root, 'concepts/renewal.md',
-                                 ['- Contact is Priya [source: notes.md]'])
+                                 ['- Contact is Priya [source: sources/raw/notes.md]'])
         self.assertEqual(first['added'], 1)
         again = icm_write.append(self.root, 'concepts/renewal.md',
-                                 ['- Contact is Priya [source: notes.md]'])
+                                 ['- Contact is Priya [source: sources/raw/notes.md]'])
         self.assertEqual(again['added'], 0)
         self.assertEqual(again['status'], 'unchanged')
         missing = icm_write.edit(self.root, 'concepts/renewal.md', 'not there', 'x')
@@ -93,11 +93,52 @@ class WriteGate(unittest.TestCase):
         again = icm_write.verify(self.root)
         self.assertEqual(again['stale'], 1)  # reported, not re-rewritten
 
-    def test_database_citations_are_provenance_not_paths(self):
+    def test_database_citations_are_provenance_not_evidence(self):
+        # A row the gate cannot open is not a missing path, but it does not verify.
         body = '# A\n\n- Renewal runs to 2027-06-30 [source: assistant.db#notes/acme]\n'
         result = icm_write.write(self.root, 'records/acme.md', note(kind='record', body=body))
         self.assertTrue(result['ok'], result)
-        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(result['status'], 'stub')
+        self.assertFalse(any('does not exist' in problem for problem in result['problems']))
+        both = ('# A\n\n- "Renewal runs to 2027-06-30" (notes) [source: assistant.db#notes/acme]'
+                ' [source: sources/raw/notes.md]\n')
+        self.assertEqual(icm_write.write(self.root, 'records/acme.md', note(kind='record', body=both))['status'],
+                         'verified')
+
+    def test_placeholder_url_and_self_citations_are_not_evidence(self):
+        (self.root / 'concepts/stub.md').write_text('---\ntype: note\nstatus: stub\n---\n\n- A model claim.\n')
+        cases = {
+            'placeholder': '[source: <path>]',
+            'url': '[source: https://example.com/x]',
+            'self stub': '[[concepts/stub.md]]',
+            'root file': '[source: notes.md]',
+        }
+        for label, cite in cases.items():
+            body = f'# A\n\n- Renewal runs to 2029-01-01 {cite}\n'
+            result = icm_write.write(self.root, 'concepts/bypass.md', note(body=body))
+            self.assertEqual(result['status'], 'stub', label)
+            self.assertIn('status: stub', (self.root / 'concepts/bypass.md').read_text(), label)
+            self.assertTrue(result['problems'], label)
+
+    def test_edit_and_append_cannot_keep_verified_over_a_fabricated_quote(self):
+        self.assertEqual(icm_write.write(self.root, 'concepts/renewal.md', note())['status'], 'verified')
+        edited = icm_write.edit(self.root, 'concepts/renewal.md', 'Renewal runs', 'Lease runs')
+        self.assertEqual(edited['status'], 'stub', edited)
+        self.assertIn('status: stub', (self.root / 'concepts/renewal.md').read_text())
+        self.assertNotIn('status: verified', (self.root / 'concepts/renewal.md').read_text())
+        icm_write.write(self.root, 'concepts/renewal.md', note())
+        appended = icm_write.append(self.root, 'concepts/renewal.md',
+                                    ['"Renewal ends in 2031" (notes 12:00)'])
+        self.assertEqual(appended['status'], 'stub', appended)
+        self.assertIn('status: stub', (self.root / 'concepts/renewal.md').read_text())
+
+    def test_a_quote_must_match_whole_words(self):
+        (self.root / 'sources/raw/soil.md').write_text('The soil was dry in August.\n')
+        result = icm_write.audit(self.root, 'concepts/q.md',
+                                 '---\ntype: claim\ndescription: q\nstatus: verified\n---\n\n'
+                                 '"oil was dry" (soil)\n')
+        self.assertEqual(result['status'], 'stub')
+        self.assertTrue(any('not found' in problem for problem in result['problems']), result)
 
 
 class WriterAndWalk(unittest.TestCase):

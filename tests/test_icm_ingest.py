@@ -179,3 +179,90 @@ class Ingest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class StudiedAndBooks(unittest.TestCase):
+    """Studied passages (/study) and uploaded books come from the session database."""
+
+    def setUp(self):
+        self.folder = TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.tmp = Path(self.folder.name)
+        self.db = str(self.tmp / 'assistant.db')
+        import reader
+        import books
+        from contextlib import closing
+        import database
+        with closing(sqlite3.connect(self.db)) as con, con:
+            reader.init(con)
+            books.init(con)
+            con.executescript("CREATE TABLE notes(session,title,body,PRIMARY KEY(session,title));"
+                              "CREATE TABLE preferences(session,title,body,PRIMARY KEY(session,title));"
+                              "CREATE TABLE facts(session,question,answer,PRIMARY KEY(session,question));"
+                              "CREATE TABLE work(id INTEGER PRIMARY KEY,session,body,due,done);"
+                              "CREATE TABLE turns(id INTEGER PRIMARY KEY,session,question,answer);")
+        self.reader = reader
+        self.passage = 'Helium has atomic number 2. The gas is lighter than air.'
+        with closing(sqlite3.connect(self.db)) as con, con:
+            con.execute("INSERT INTO readings VALUES('dana','d1','Gases','" + self.passage + "','[]')")
+            con.execute("INSERT INTO books(session,name,digest,parts,chars,examples) VALUES('dana','Chem Primer','bk1',3,0,0)")
+            book_id = con.execute("SELECT id FROM books WHERE digest='bk1'").fetchone()[0]
+            self.book_id = book_id
+            for seq, label, body in [(1, 'Chapter 1', 'Helium is the second element.'),
+                                     (2, 'Chapter 2', 'Oxygen supports burning.'),
+                                     (3, '', 'An unlabelled closing section.')]:
+                con.execute('INSERT INTO book_text VALUES(?,?,?,?,?)', ('dana', book_id, seq, label, body))
+        self.paths = icm_ingest.paths_from({}, self.db)
+
+    def test_available_counts_readings_and_books(self):
+        counts = icm_ingest.available(self.paths)
+        self.assertEqual(counts['readings'], 1)
+        self.assertEqual(counts['books'], 1)
+
+    def test_a_studied_passage_is_a_verbatim_source_that_quotes_check_against(self):
+        bundle = self.tmp / 'bundle'
+        (bundle / '_meta').mkdir(parents=True)
+        (bundle / 'sources').mkdir()
+        (bundle / 'concepts').mkdir()
+        report = icm_ingest.apply(self.paths, 'dana', sources=['readings'], workspace=bundle, form='bundle')
+        paths = [row for row in report['written']]
+        reading = [p for p in paths if p.startswith('sources/raw/reading-')]
+        self.assertEqual(len(reading), 1, paths)
+        text = (bundle / reading[0]).read_text()
+        self.assertIn(self.passage, text)
+        key = Path(reading[0]).stem
+        verdict = icm_write.audit(bundle, 'concepts/helium.md',
+                                  '---\ntype: claim\ndescription: helium\nstatus: verified\n---\n\n'
+                                  f'"Helium has atomic number 2" ({key})\n')
+        self.assertEqual(verdict['status'], 'verified', verdict)
+
+    def test_memory_cites_each_reading_and_book_part_by_a_stable_key(self):
+        session_root = self.tmp / 'mem' / 'sessions' / 'dana'
+        icm_memory.init(self.tmp / 'mem', 'dana')
+        session_root = icm_memory.session_root(self.tmp / 'mem', 'dana')
+        report = icm_ingest.apply(self.paths, 'dana', sources=['readings', 'books'], workspace=session_root)
+        readings = (session_root / 'topics/readings.md').read_text()
+        self.assertIn('[source: assistant.db#readings/d1]', readings)
+        books_leaf = (session_root / 'topics/books.md').read_text()
+        self.assertIn(f'[source: assistant.db#books/{self.book_id}/2]', books_leaf)
+        again = icm_ingest.apply(self.paths, 'dana', sources=['readings', 'books'], workspace=session_root)
+        self.assertEqual(again['totals']['updated'], 0)
+
+    def test_a_long_book_is_split_into_files_under_the_limit(self):
+        con = sqlite3.connect(self.db)
+        for seq in range(4, 204):
+            con.execute('INSERT INTO book_text VALUES(?,?,?,?,?)',
+                        ('dana', self.book_id, seq, f'Section {seq}', 'word ' * 600))
+        con.execute('UPDATE books SET parts=203 WHERE id=?', (self.book_id,))
+        con.commit()
+        con.close()
+        bundle = self.tmp / 'bundle2'
+        (bundle / '_meta').mkdir(parents=True)
+        (bundle / 'sources').mkdir()
+        report = icm_ingest.apply(self.paths, 'dana', sources=['books'], workspace=bundle, form='bundle')
+        files = sorted((bundle / 'sources/raw').glob('book-chem-primer*.md'))
+        self.assertGreater(len(files), 1)
+        self.assertLessEqual(len(files), icm_ingest.MAX_BOOK_FILES)
+        for path in files:
+            self.assertLessEqual(len(path.read_bytes()), icm_ingest.MAX_IMPORT_CHARS, path.name)
+        self.assertEqual(report['skipped'], [])

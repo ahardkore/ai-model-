@@ -27,7 +27,10 @@ machines join the same dashboard and contribute what they are good at.
   so small local models do not re-read whole transcripts on every question.
   You can read and edit every leaf from the dashboard, tidy old notes, and run
   a multi-stage job (`/icm brief`, `/icm run`, `/icm check`) with each stage
-  seeing only its own contract; see [docs/ICM_MEMORY.md](docs/ICM_MEMORY.md).
+  seeing only its own contract. Workspaces come in five shapes - pipeline,
+  record library, knowledge bundle, context map, system map - and a bundle's
+  quotes are checked against its raw sources; see
+  [docs/ICM_MEMORY.md](docs/ICM_MEMORY.md).
 - **Build with Grove**: create and run small applications, inspect and
   edit code, run tests, and optionally enable the REA coding agent from
   the dashboard.

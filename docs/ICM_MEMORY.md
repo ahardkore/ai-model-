@@ -68,6 +68,60 @@ character budget, matching the `cost-of-remembering` harness. Grove's default
 path is the deterministic `retrieve` function; `walk` is available to callers
 with a tool-capable completion callback.
 
+## Five forms, not one
+
+A workspace is shaped to the work (`/icm new <form> <name>` in chat, or the form
+selector in the dashboard):
+
+| Form | Use it when | Shelves it creates |
+|---|---|---|
+| `pipeline` | the same sequence runs repeatedly and every stage ends at a check | `stages/`, `_shared/`, `_tools/`, `setup/` |
+| `library` | records (people, clients, sessions) accumulate and are looked up | `records/`, `_templates/record/`, `_shared/` |
+| `bundle` | the product is knowledge built from sources | `sources/raw/`, `sources/`, `concepts/`, `plans/`, `claims/`, `_meta/` |
+| `context-map` | who does what, and which processes are ripe for help | `teams/`, `patterns/`, `dashboards/`, `_meta/` |
+| `system-map` | a tree someone will change needs to be walkable | `objects/`, `processes/`, `effects/`, `_meta/` |
+
+Every form ships the same three tools into the workspace: `_tools/check.py`
+(links and contract paths), `_tools/index.py` (regenerates each `_index.md`
+from frontmatter) and the templates under `_templates/`. A new note is a copy of
+a stamp, never a blank page. `/icm audit <name>` re-checks the structure the
+chosen form requires: a record without `status:`, a bundle note without `type:`,
+a context-map process without `value`/`pain`/`ai-level`, or a system-map card
+without `If you change this` all fail.
+
+### Quote integrity (bundles)
+
+`icm_quotes.check` is a Grove port of `icm-architect/scripts/quotes.py`. A quote
+is `"verbatim line" (key position)`:
+
+- the key names a file in `sources/raw/` (its stem, or an alias from
+  `_meta/sources.txt`);
+- transcripts are timed (`[12:30]` lines) and checked near the cited position,
+  documents are paged (`Page 2`) and checked on the cited page, anything else is
+  matched anywhere;
+- a cut written `...` must keep each piece in order and may not drop a negation;
+- every bullet under **In their words** must be a cited quote;
+- every phrase in `_meta/keep-out.txt` fails anywhere outside `sources/raw/` and
+  `_meta/`, frontmatter included.
+
+`/icm quotes <name>` prints problems and warnings separately. A script can prove
+a quote exists; only a reader can judge whether a paraphrase is fair.
+
+### Offline map
+
+`/icm viz <name>` (dashboard **Open map**) writes `_map.html` beside the notes:
+one self-contained page with inline CSS and an inline SVG link graph, coloured by
+frontmatter `type`, plus the stage table, record statuses and failing checks.
+`icm-architect`'s `viz.py` loads Cytoscape and marked from a CDN; Grove's map
+loads nothing, so it opens on an unplugged machine.
+
+### Measuring the claim
+
+`/icm measure [question]` reports what a request actually costs: characters and
+estimated tokens read, the files opened, and the saving against loading the whole
+memory. That is the `cost-of-remembering` measurement reduced to something you
+can print on the machine that runs it, with no API key and no dataset.
+
 ## Using the whole method
 
 Every ICM primitive that survived the audit is reachable, not just loading:
@@ -86,6 +140,10 @@ Every ICM primitive that survived the audit is reachable, not just loading:
 | Restructure | read-only inventory, referrer map and collision checks in the dashboard |
 | System map (5th form) | `/icm map [folder]` or **System map** in the dashboard: entry points, stage order, role counts, orphans, largest files |
 | Memory lifecycle | `/icm tidy` dedupes notes, archives daily digests older than `icm.keep_days` and rebuilds indexes |
+| Five forms | `/icm new <form> <name>` scaffolds pipeline, library, bundle, context-map or system-map |
+| Quote integrity | `/icm quotes <name>` checks every cited quote against `sources/raw/` and enforces `_meta/keep-out.txt` |
+| Offline graph | `/icm viz <name>` writes a self-contained `_map.html` (no CDN) |
+| Context measurement | `/icm measure [question]` reports read characters, tokens and the saving |
 | Tool walk (research harness) | `icm_memory.walk` exposes `list_dir` / `read_file` / `grep` / `answer` for tool-capable callers with a hard read budget |
 
 ### Chat commands
@@ -96,7 +154,12 @@ Every ICM primitive that survived the audit is reachable, not just loading:
 | `/icm files` | every note file with its size and note count |
 | `/icm tidy` | collapse duplicates, archive old digests, rebuild indexes |
 | `/icm <question>` | grounded note lines with their file and date |
-| `/icm workspaces` | stage workspaces with current stage, verdict and walk test |
+| `/icm workspaces` | every workspace with its form, current stage and walk test |
+| `/icm new <form> <name>` | scaffold one of the five forms (pipeline takes `[stage,stage]`) |
+| `/icm audit <name>` | walk test plus the structural checks the form requires |
+| `/icm quotes <name>` | quote integrity and keep-out enforcement for a bundle |
+| `/icm viz <name>` | write the offline `_map.html` map |
+| `/icm measure [question]` | context cost of a real question against the whole memory |
 | `/icm brief <name>` | the fresh-context brief for the stage you are on |
 | `/icm run <name>` | run that stage on the selected model with **no chat history** and file the result (shows the result in chat) |
 | `/icm save <name>` | file the last model answer as the stage result (`:: <text>` for explicit text) |
@@ -119,6 +182,10 @@ never the transcript. A small local model can therefore do one bounded stage.
   team shape) with contracts, `_shared/rules.md`, `_shared/done.md`, a
   fresh-context check stage and a standalone `_tools/check.py`; record `pass`
   or `fail` verdicts, inspect disk status and walk test, and archive a run;
+- **Form selector**: build any of the five forms, not just pipelines;
+- **Audit structure**, **Check quotes**, **Open map**: the form check, the quote
+  checker and the offline HTML map, all without leaving the dashboard;
+- **Measure context**: what a request reads against the whole memory;
 - **Tidy memory**: collapse duplicate notes and archive daily digests older
   than `icm.keep_days`, then rebuild the generated indexes;
 - **Stage brief** / **Save editor text to stage**: read the current stage's cold

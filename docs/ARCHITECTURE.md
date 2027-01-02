@@ -198,6 +198,15 @@ retrieval, indexing and the walk test skip) and rebuilds the generated indexes.
 scores terms, and returns a `trace` of catalog and leaf layers so the injected
 context is auditable.
 
+`icm_forms.py` owns the five shapes a workspace can take (pipeline, record
+library, knowledge bundle, context map, system map): their shelves, stamps,
+standalone `_tools/index.py`, and the structural checks each form must pass.
+`icm_quotes.py` ports icm-architect's quote checker - verbatim matching against
+`sources/raw/`, timed and paged positions, ordered cuts, negation guard and
+`_meta/keep-out.txt` enforcement - as a library call rather than a script.
+`icm_viz.py` renders a self-contained `_map.html` (inline CSS and SVG, no CDN)
+so the map opens offline.
+
 `icm_workspace.py` scaffolds numbered stage workspaces with contracts,
 `_shared/rules.md`, `_shared/done.md`, a fresh-context check stage and a
 standalone `_tools/check.py`, and validates them with `walk_test` before

@@ -7,12 +7,14 @@ with icm_core's realpath checks; no shell is ever invoked.
 from pathlib import Path
 
 ICM_ACTIONS = frozenset({
-    'icmStatus', 'icmRead', 'icmEdit', 'icmTidy', 'icmWorkspaceList', 'icmWorkspaceBuild',
-    'icmWorkspaceStatus', 'icmWorkspaceCheck', 'icmWorkspaceArchive', 'icmWorkspaceSave',
-    'icmWorkspaceBrief', 'icmRestructurePlan', 'icmSystemMap',
+    'icmStatus', 'icmRead', 'icmEdit', 'icmTidy', 'icmMeasure', 'icmWorkspaceList',
+    'icmWorkspaceBuild', 'icmWorkspaceStatus', 'icmWorkspaceCheck', 'icmWorkspaceArchive',
+    'icmWorkspaceSave', 'icmWorkspaceBrief', 'icmWorkspaceAudit', 'icmQuotes', 'icmViz',
+    'icmRestructurePlan', 'icmSystemMap',
 })
 ICM_MUTATIONS = frozenset({'icmEdit', 'icmTidy', 'icmWorkspaceBuild', 'icmWorkspaceCheck',
-                           'icmWorkspaceSave', 'icmWorkspaceArchive', 'icmRestructurePlan'})
+                           'icmWorkspaceSave', 'icmWorkspaceArchive', 'icmViz',
+                           'icmRestructurePlan'})
 
 MAX_WORKSPACES = 60
 MAX_PLAN_ROWS = 120
@@ -85,6 +87,11 @@ def handle_icm(req, cfg, session, preview=False):
             raise ValueError(text)
         return {'path': path, 'text': text}
 
+    if action == 'icmMeasure':
+        question = req.get('question') if isinstance(req.get('question'), str) else ''
+        return icm_memory.measure(base, session, question[:400],
+                                  budget_chars=settings['budget_chars'])
+
     if action == 'icmEdit':
         result = icm_memory.rewrite_leaf(base, session, req.get('path'), req.get('content', ''))
         return {'saved': True, **result}
@@ -104,7 +111,11 @@ def handle_icm(req, cfg, session, preview=False):
         if stages is not None and (not isinstance(stages, list) or len(stages) > 8
                                    or not all(isinstance(s, str) for s in stages)):
             raise ValueError('stages must be a list of at most 8 short names.')
-        built = icm_workspace.build(folder, req.get('name'), stages=stages,
+        import icm_forms
+        form = req.get('form') if isinstance(req.get('form'), str) else 'pipeline'
+        if form not in icm_forms.FORMS:
+            raise ValueError('Unknown form; use one of: ' + ', '.join(icm_forms.FORMS))
+        built = icm_workspace.build(folder, req.get('name'), stages=stages, form=form,
                                     description=str(req.get('description') or ''))
         if len(built['files']) > 120:
             built['files'] = built['files'][:120]
@@ -127,6 +138,30 @@ def handle_icm(req, cfg, session, preview=False):
         if not path.is_dir():
             raise ValueError('No workspace with that name.')
         return icm_workspace.save_output(path, req.get('content'))
+
+    if action == 'icmWorkspaceAudit':
+        _, path = _named_workspace(cfg, req.get('name'))
+        if not path.is_dir():
+            raise ValueError('No workspace with that name.')
+        import icm_forms
+        return icm_forms.forms_report(path)
+
+    if action == 'icmQuotes':
+        _, path = _named_workspace(cfg, req.get('name'))
+        if not path.is_dir():
+            raise ValueError('No workspace with that name.')
+        import icm_quotes
+        return icm_quotes.check(path)
+
+    if action == 'icmViz':
+        _, path = _named_workspace(cfg, req.get('name'))
+        if not path.is_dir():
+            raise ValueError('No workspace with that name.')
+        import icm_forms
+        import icm_viz
+        written = icm_viz.write(path, report=icm_forms.forms_report(path))
+        html = icm_viz.render(path, report=icm_forms.forms_report(path))
+        return {**written, 'html': html}
 
     if action == 'icmSystemMap':
         raw = req.get('path') or '.'

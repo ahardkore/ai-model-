@@ -557,6 +557,9 @@ def walk_test(root):
     for rel, full in _iter_files(root):
         if not rel.endswith('CONTEXT.md'):
             continue
+        # A stamp in _templates/ is copied, not run: it is not a stage contract.
+        if rel.startswith(('_templates/', '_archive/')) or '/_templates/' in rel:
+            continue
         if os.path.getsize(full) > MAX_FILE_BYTES:
             problems.append(f'{rel} exceeds the per-file limit.')
             continue

@@ -86,6 +86,10 @@ const readActions = new Set([
   "icmWorkspaceStatus",
   "icmWorkspaceBrief",
   "icmSystemMap",
+  "icmWorkspaceAudit",
+  "icmQuotes",
+  "icmViz",
+  "icmMeasure",
 ]);
 async function apiRequest(action, extra = {}, options = {}) {
   return requestJSON(

@@ -542,6 +542,43 @@ def stats(base, session, *, budget_chars=1200):
             'walk': walk_test(path)}
 
 
+def measure(base, session, question='', *, budget_chars=1200):
+    """Context economy for one workspace: what a request reads against the whole memory.
+
+    This is the measurement claim of the method reduced to something a local
+    install can print: the character and token cost of a real retrieval next to
+    the cost of loading every note in the workspace.
+    """
+    path = session_root(base, session)
+    if not path.is_dir():
+        return {'measured': False, 'reason': 'no memory yet'}
+    files = [rel for rel, _full in icm_core._iter_files(path) if rel.endswith('.md')]
+    workspace_chars = 0
+    for rel, full in icm_core._iter_files(path):
+        if not rel.endswith('.md'):
+            continue
+        try:
+            workspace_chars += os.path.getsize(full)
+        except OSError:
+            continue
+    result = {'measured': True, 'files': len(files), 'workspace_chars': workspace_chars,
+              'workspace_tokens': icm_core._estimate_tokens('x' * workspace_chars),
+              'question': question, 'budget_chars': budget_chars}
+    if question:
+        read = retrieve(base, session, question, budget_chars=budget_chars,
+                        compare_chars=workspace_chars)
+        result.update({'read_chars': read['chars'], 'read_tokens': read['est_tokens'],
+                       'files_read': read['files_read'], 'saved_pct': read['saved_pct'],
+                       'truncated': read['truncated'], 'trace': read.get('trace', [])})
+    else:
+        read = retrieve(base, session, 'status', budget_chars=budget_chars,
+                        compare_chars=workspace_chars)
+        result.update({'read_chars': read['chars'], 'read_tokens': read['est_tokens'],
+                       'files_read': read['files_read'], 'saved_pct': read['saved_pct'],
+                       'truncated': read['truncated'], 'trace': read.get('trace', [])})
+    return result
+
+
 def _days_ago(days, when=None):
     if isinstance(when, (int, float)):
         base = datetime.fromtimestamp(when, timezone.utc)
@@ -619,8 +656,9 @@ def consolidate(base, session, *, keep_days=90, when=None):
             'status': stats(base, session)}
 
 
-MEMORY_VERBS = ('status', 'files', 'tidy')
-WORKSPACE_VERBS = ('brief', 'save', 'check', 'archive', 'workspaces', 'map')
+MEMORY_VERBS = ('status', 'files', 'tidy', 'measure')
+WORKSPACE_VERBS = ('brief', 'save', 'check', 'archive', 'workspaces', 'map',
+                   'new', 'audit', 'quotes', 'viz')
 
 
 def _cap(text, limit):
@@ -644,6 +682,18 @@ def _memory_verb(base, session, verb, *, keep_days=None):
             lines.append(f'- {rel} ({len(body)} chars, {notes} note{"s" if notes != 1 else ""})')
         if len(summary['leaves']) > 40:
             lines.append(f'... and {len(summary["leaves"]) - 40} more')
+        return '\n'.join(lines)
+    if verb == 'measure':
+        result = measure(base, session, '', budget_chars=1200)
+        if not result.get('measured'):
+            return 'No context memory yet for this workspace. It fills as you chat.'
+        lines = [f'Memory: {result["files"]} note file(s), {result["workspace_chars"]} characters '
+                 f'(about {result["workspace_tokens"]} tokens) in total.',
+                 f'A typical request reads {result["read_chars"]} characters '
+                 f'(about {result["read_tokens"]} tokens): {result["saved_pct"]}% below the whole memory.']
+        if result.get('files_read'):
+            lines.append('Read: ' + ', '.join(result['files_read']))
+        lines.append('Ask `/icm measure <question>` to measure a real question.')
         return '\n'.join(lines)
     if verb == 'tidy':
         result = consolidate(base, session, keep_days=keep_days or 90)
@@ -670,8 +720,11 @@ def _memory_verb(base, session, verb, *, keep_days=None):
 
 
 def _workspace_verb(base, verb, rest, answer):
+    import icm_forms
     import icm_workspace
     folder = workspace_base(base)
+    if verb == 'new':
+        return _new_workspace(folder, rest)
     if verb == 'workspaces':
         entries = sorted(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
         if not entries:
@@ -679,11 +732,15 @@ def _workspace_verb(base, verb, rest, answer):
                     'then `/icm brief <name>` starts a run.')
         lines = [f'{len(entries)} stage workspace(s) in `{folder}`:']
         for entry in entries[:20]:
-            state = icm_core.status(entry)
+            form = icm_forms.detect_form(entry)
             walk = icm_core.walk_test(entry)
-            lines.append(f'- {entry.name}: {len(state["stages"])} stage(s), current '
-                         f'{state["current"] or "not started"}, verdict {state["verdict"] or "none"}, '
-                         f'walk test {"pass" if walk["ok"] else "fail"}')
+            detail = ''
+            if form == 'pipeline':
+                state = icm_core.status(entry)
+                detail = (f', {len(state["stages"])} stage(s), current '
+                          f'{state["current"] or "not started"}, verdict {state["verdict"] or "none"}')
+            lines.append(f'- {entry.name} ({form}{detail}), walk test '
+                         f'{"pass" if walk["ok"] else "fail"}')
         return '\n'.join(lines)
     if verb == 'map':
         root = Path(__file__).resolve().parent
@@ -710,6 +767,34 @@ def _workspace_verb(base, verb, rest, answer):
         known = sorted(p.name for p in folder.iterdir() if p.is_dir())[:8] if folder.is_dir() else []
         return (f'No stage workspace named {name!r}.' +
                 (f' Known: {", ".join(known)}.' if known else ''))
+    if verb == 'audit':
+        report = icm_forms.forms_report(path)
+        lines = [f'{path.name}: {report["form"]} form, walk test '
+                 f'{"pass" if report["walk"]["ok"] else "fail"}, structure '
+                 f'{"pass" if report["checks"]["ok"] else "fail"}.']
+        problems = list(report['walk']['problems']) + list(report['checks']['problems'])
+        lines += [f'- {problem}' for problem in problems[:12]] or ['- no problems found']
+        return '\n'.join(lines)
+    if verb == 'quotes':
+        import icm_quotes
+        result = icm_quotes.check(path)
+        lines = [f'{result["notes"]} notes, {result["quotes"]} quotes checked, '
+                 f'{len(result["cuts"])} with cuts.']
+        if result['warnings']:
+            lines.append(f'{len(result["warnings"])} warning(s):')
+            lines += [f'- {warning}' for warning in result['warnings'][:8]]
+        if result['problems']:
+            lines.append(f'{len(result["problems"])} problem(s):')
+            lines += [f'- {problem}' for problem in result['problems'][:10]]
+            return '\n'.join(lines)
+        lines.append('OK: every quote matches its source.')
+        return '\n'.join(lines)
+    if verb == 'viz':
+        import icm_viz
+        report = icm_forms.forms_report(path)
+        written = icm_viz.write(path, report=report)
+        return (f'Wrote `{written["path"]}` ({written["chars"]} characters, no network): '
+                f'open it from the dashboard panel with **Open map**.')
     if verb == 'brief':
         brief = icm_workspace.brief(path, budget_chars=6000)
         return _cap(brief['text'], 6000)
@@ -736,12 +821,51 @@ def _workspace_verb(base, verb, rest, answer):
     return f'Unknown workspace action: {verb}'
 
 
+def _new_workspace(folder, rest):
+    import icm_forms
+    tokens = str(rest or '').split()
+    if not tokens:
+        return ('Name the form and the workspace: `/icm new <form> <name> [stage,stage]`. '
+                'Forms: ' + ', '.join(icm_forms.FORMS))
+    form = tokens[0].casefold()
+    if form not in icm_forms.FORMS:
+        return ('Unknown form ' + repr(tokens[0]) + '. Forms: ' + ', '.join(icm_forms.FORMS))
+    remainder = ' '.join(tokens[1:]).strip()
+    stages = None
+    if remainder.endswith(']') and '[' in remainder:
+        remainder, _, raw = remainder.rpartition('[')
+        stages = [part.strip() for part in raw.rstrip(']').split(',') if part.strip()] or None
+        if stages:
+            stages = [re.sub(r'\s+', '-', stage.casefold()) for stage in stages]
+    name = remainder.strip()
+    if not name:
+        return f'Name the workspace: `/icm new {form} <name>`.'
+    built = icm_forms.build_form(folder, name, form, stages=stages)
+    next_step = {'pipeline': '`/icm brief <name>` starts the first stage',
+                 'library': 'copy `_templates/record/` into `records/<slug>/`',
+                 'bundle': 'put raw sources in `sources/raw/`, then `/icm quotes <name>`',
+                 'context-map': 'copy `_templates/team.md` into `teams/<slug>/team.md`',
+                 'system-map': 'copy `_templates/object.md` for each noun you map'}[form]
+    return (f'Built {built["form"]} workspace `{Path(built["path"]).name}` '
+            f'({len(built["files"])} files, walk test pass) in `{folder}`. Next: {next_step}.')
+
+
 def command(base, session, text, *, answer=None, keep_days=None):
     """Handle Grove's `/icm` command with deterministic, grounded output."""
     parts = str(text or '').strip().split(None, 2)
     verb = parts[1].strip() if len(parts) > 1 else ''
     rest = parts[2].strip() if len(parts) > 2 else ''
     lowered = verb.casefold()
+    if lowered == 'measure' and rest:
+        result = measure(base, session, rest, budget_chars=1200)
+        if not result.get('measured'):
+            return 'ICM memory', 'No context memory yet for this workspace. It fills as you chat.'
+        return 'ICM memory', (
+            f'Question: {_clean(rest, 200)}\n'
+            f'Read {result["read_chars"]} characters (about {result["read_tokens"]} tokens) from '
+            f'{len(result["files_read"])} file(s); {result["saved_pct"]}% below the whole memory '
+            f'({result["workspace_chars"]} characters, {result["files"]} files).\n'
+            f'Files: ' + (', '.join(result['files_read']) or 'none'))
     if lowered == 'run':
         return 'ICM workspace', 'Name a workspace to run: `/icm run <workspace>` (Grove runs the stage on the selected model with no chat history).'
     if lowered in MEMORY_VERBS:

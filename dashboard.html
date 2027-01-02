@@ -1379,6 +1379,7 @@
         <p>Conversation memory lives as plain markdown folders under Grove's data folder. Edit any leaf and the next question uses your edit. Nothing here calls a cloud service.</p>
         <button id="icmRefresh" type="button">Refresh status</button>
         <button id="icmTidy" type="button">Tidy memory</button>
+        <button id="icmMeasure" type="button">Measure context</button>
         <pre id="icmStatus"></pre>
         <label>Memory file<select id="icmFiles"><option value="">Choose a file</option></select></label>
         <button id="icmLoad" type="button">Open file</button>
@@ -1387,12 +1388,22 @@
         <p id="icmMessage" role="status"></p>
         <details><summary>Folder workspaces (stages and checks)</summary>
           <label>Workspace name<input id="icmWorkspaceName" placeholder="weekly-digest"></label>
-          <label>Stages, comma separated (optional)<input id="icmWorkspaceStages" placeholder="collect, draft"></label>
+          <label>Form<select id="icmWorkspaceForm">
+            <option value="pipeline">Pipeline - one checked stage per stop</option>
+            <option value="library">Record library - records that accumulate</option>
+            <option value="bundle">Knowledge bundle - knowledge built from sources</option>
+            <option value="context-map">Context map - teams, jobs, processes</option>
+            <option value="system-map">System map - a tree someone will change</option>
+          </select></label>
+          <label>Stages, comma separated (pipeline only)<input id="icmWorkspaceStages" placeholder="collect, draft"></label>
           <button id="icmWorkspaceCreate" type="button">Create folder workspace</button>
           <button id="icmWorkspaceList" type="button">Load saved workspaces</button>
           <label>Saved workspace<select id="icmWorkspaceSelect"><option value="">Choose a workspace</option></select></label>
           <button id="icmWorkspaceInspect" type="button">Inspect and walk test</button>
           <button id="icmWorkspaceBrief" type="button">Stage brief</button>
+          <button id="icmWorkspaceAudit" type="button">Audit structure</button>
+          <button id="icmQuotes" type="button">Check quotes</button>
+          <button id="icmViz" type="button">Open map</button>
           <button id="icmWorkspaceSave" type="button">Save editor text to stage</button>
           <button id="icmWorkspaceCheckPass" type="button">Record pass</button>
           <button id="icmWorkspaceCheckFail" type="button">Record fail</button>

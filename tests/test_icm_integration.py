@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from assistant import Assistant
 import dashboard_icm
+import icm_forms
 import icm_memory
 import icm_workspace
 import request_validation
@@ -94,6 +95,40 @@ class DashboardICM(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'No context memory'):
             self.call('icmTidy')
 
+
+    def test_forms_quotes_audit_viz_and_measure_actions(self):
+        built = self.call('icmWorkspaceBuild', name='course', form='bundle')
+        self.assertEqual(built['form'], 'bundle')
+        root = Path(built['path'])
+        quotes = self.call('icmQuotes', name='course')
+        self.assertTrue(quotes['ok'])
+        self.assertEqual(quotes['quotes'], 0)
+        audit = self.call('icmWorkspaceAudit', name='course')
+        self.assertEqual(audit['form'], 'bundle')
+        self.assertTrue(audit['ok'])
+        (root / 'sources/raw/talk.txt').write_text('[00:10] I budget with envelopes.\n')
+        (root / 'concepts/envelopes.md').write_text(
+            '---\ntype: concept\n---\n\n# Envelopes\n\n## In their words\n\n'
+            '- "I budget with envelopes" (talk 00:10)\n')
+        self.assertEqual(self.call('icmQuotes', name='course')['quotes'], 1)
+        (root / 'concepts/envelopes.md').write_text(
+            '---\ntype: concept\n---\n\n# Envelopes\n\n## In their words\n\n'
+            '- "I never budget" (talk 00:10)\n')
+        broken = self.call('icmQuotes', name='course')
+        self.assertFalse(broken['ok'])
+        viz = self.call('icmViz', name='course')
+        self.assertIn('<svg', viz['html'])
+        self.assertTrue((root / viz['path']).is_file())
+        icm_memory.file_turn(self.root / 'icm-memory', 'owner', 'I prefer metric units.', 'Noted.', turn_id=1)
+        measured = self.call('icmMeasure')
+        self.assertTrue(measured['measured'])
+        self.assertGreater(measured['workspace_chars'], 0)
+        with self.assertRaisesRegex(ValueError, 'local-only'):
+            dashboard_icm.handle_icm(dict(action='icmViz', session='owner', name='course'),
+                                     self.cfg, 'owner', preview=True)
+        with self.assertRaises(ValueError):
+            self.call('icmWorkspaceBuild', name='bad', form='blueprint')
+
     def test_actions_are_registered_in_request_validation(self):
         for action in dashboard_icm.ICM_ACTIONS:
             self.assertIn(action, request_validation.ACTIONS)
@@ -108,6 +143,9 @@ class DashboardICM(unittest.TestCase):
         with self.assertRaises(request_validation.RequestValidationError):
             request_validation.validate_request({'action': 'icmWorkspaceSave', 'session': 'owner',
                                                  'name': 'x'})
+        for action in ('icmWorkspaceAudit', 'icmQuotes', 'icmViz'):
+            with self.subTest(action=action), self.assertRaises(request_validation.RequestValidationError):
+                request_validation.validate_request({'action': action, 'session': 'owner'})
 
     def test_settings_validate_icm(self):
         user_settings.validate('settings', {'icm': {'enabled': True, 'budget_chars': 1200}})
@@ -147,6 +185,23 @@ class AssistantChatWiring(unittest.TestCase):
         route, reply = self.bot.ask('/icm status', 'owner', 'Test model', 'Default')
         self.assertEqual(route, 'ICM memory')
         self.assertIn('2 turns filed', reply)
+
+    def test_chat_can_build_forms_audit_quotes_and_measure(self):
+        route, built = self.bot.ask('/icm new library clients', 'owner', 'Test model', 'Default')
+        self.assertEqual(route, 'ICM workspace')
+        self.assertIn('library', built)
+        route, listed = self.bot.ask('/icm workspaces', 'owner', 'Test model', 'Default')
+        self.assertIn('clients (library)', listed)
+        route, audited = self.bot.ask('/icm audit clients', 'owner', 'Test model', 'Default')
+        self.assertIn('walk test pass', audited)
+        route, quotes = self.bot.ask('/icm quotes clients', 'owner', 'Test model', 'Default')
+        self.assertIn('quotes checked', quotes)
+        route, viz = self.bot.ask('/icm viz clients', 'owner', 'Test model', 'Default')
+        self.assertIn('_map.html', viz)
+        with patch.object(self.bot, '_model_answer', return_value=('Test model', 'Noted.')):
+            self.bot.ask('I prefer metric units.', 'owner', 'Test model', 'Default')
+        route, measured = self.bot.ask('/icm measure what units', 'owner', 'Test model', 'Default')
+        self.assertIn('below the whole memory', measured)
 
     def test_chat_can_brief_and_save_a_stage_workspace(self):
         folder = icm_memory.workspace_base(self.root / 'icm-memory')

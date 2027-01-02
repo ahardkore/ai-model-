@@ -155,6 +155,9 @@ Implemented on this branch, all standard library at import time:
 |---|---|---|
 | `icm_core.py` | `lme/tools.py`, `links.py`, `index.py`, `references/core.md` | Sandboxed markdown workspace verbs, layered context assembly with explicit char/token budget, generated `_index.md`, link/Inputs validation, disk-status reader, walk test |
 | `icm_memory.py` | `lme/build.py`, `lme/walk.py`, `cost-of-remembering` conventions | Per-session file-backed chat memory under the data root: catalog, factory rules, shelves (`people/`, `topics/`, `events/`, `sessions/`), deterministic filing, layered retrieval with token accounting, optional tool-walk callback |
+| `icm_forms.py` | `icm-architect` `references/forms.md`, `system-map.md`, `bundle-from-sources.md`, `assets/templates/*` | All five forms (pipeline, record library, knowledge bundle, context map, system map) with their shelves, stamps and structural checks, plus the standalone `_tools/index.py` |
+| `icm_quotes.py` | `icm-architect` `scripts/quotes.py` | Quote integrity: verbatim matching, timed and paged sources, ordered cuts, negation guard, "In their words" citations, `_meta/keep-out.txt` enforcement |
+| `icm_viz.py` | `icm-architect` `scripts/viz.py`, without the CDN | Self-contained `_map.html`: inline CSS and SVG link graph coloured by note type, plus stage, record and check summaries |
 | `icm_workspace.py` | `icm-architect` Build + Restructure + System map, `agentless` | Numbered stage workspaces with contracts, `_shared/rules.md` + `done.md`, check stage and `check.md` verdicts, run status/archive, fresh-context `brief`, `save_output`, read-only restructure migration plan and readable system map |
 | `dashboard_icm.py` | walk test + edit surface | 13 local dashboard actions: memory inspection, editing, tidy, walk test, workspace scaffold/brief/save/check/archive, restructure plan and system map; preview mode read-only or disabled |
 | `docs/ICM_MEMORY.md` | method docs | Grove-specific operator documentation and honest limits |
@@ -172,7 +175,12 @@ The method's full surface, and where each part lives in Grove:
 | Factory vs product, archive closed runs | `_shared/`, `_archive/<date>/` | adopted |
 | Walk test and link/Inputs validation | `icm_core.walk_test`, `links`, generated `_tools/check.py` | adopted |
 | Restructure (7 steps) | read-only `plan_restructure`: inventory, classify, referrers, collisions, proposal | adopted as proposal only |
-| System map form | `icm_workspace.system_map` | adopted |
+| System map form | `icm_workspace.system_map` plus the `system-map` scaffold form | adopted |
+| Record library and context map forms | `icm_forms` scaffolds, stamps and structural checks | adopted |
+| Knowledge bundle from sources | `icm_forms` bundle scaffold + `icm_quotes` quote integrity | adopted |
+| `quotes.py` | `icm_quotes.check` (same rules, no `sys.exit`, no shell) | adopted |
+| `viz.py` | `icm_viz` self-contained HTML/SVG map | adopted without the jsDelivr dependency |
+| Context measurement (`measure_context.py`) | `/icm measure`, `icm_memory.measure` | adopted offline, chars/4 estimate, no API key |
 | Tool walk with read budget | `icm_memory.walk` (`list_dir`/`read_file`/`grep`/`answer`) | available to callers; deterministic `retrieve` is Grove's default |
 | Memory lifecycle / "most recent wins" | `/icm tidy`: duplicate collapse, digest archival by `keep_days`, index rebuild | adopted (Grove-specific) |
 | Auto-loaded `CLAUDE.md`/`AGENTS.md` agents | not adopted: Grove's dashboard is the owner's surface | rejected |
@@ -198,10 +206,10 @@ Checked on this branch (Python 3.11, `OPENBLAS_NUM_THREADS=1`):
 
 | Check | Result |
 |---|---|
-| `python -m unittest discover -s tests -p 'test_icm_*.py'` | 41 ICM unit/integration tests, OK |
-| `python run_tests.py` | 1863 tests, OK (4 skipped: platform/optional) |
+| `python -m unittest discover -s tests -p 'test_icm_*.py'` | 64 ICM unit/integration tests, OK |
+| `python run_tests.py` | 1886 tests, OK (4 skipped: platform/optional) |
 | `python reasoning_eval.py`, `python growth_benchmark.py --no-save` | both exit 0 |
-| Live dashboard smoke (real `dashboard.Handler`, no mocks) | all 13 ICM actions return HTTP 200; missing required fields and `../` escapes are rejected with 400 |
+| Live dashboard smoke (real `dashboard.Handler`, no mocks) | all 17 ICM actions return HTTP 200, including all five forms, quote checks, the offline map and measurement; missing fields, unknown forms and `../` escapes are rejected with 400 |
 | `node --check web/icm.js web/shared.js web/editor_loader.js` | clean |
 | `tests/payload_golden.txt` | regenerated for the seven new payload files |
 

@@ -380,8 +380,11 @@ def system_map(root, *, limit=300, generated=None, budget_chars=6000):
             'problems': problems, 'moved': False}
 
 
-def build(base, name, *, stages=None, description='', rules=None, done=None):
+def build(base, name, *, stages=None, description='', rules=None, done=None, form='pipeline'):
     """Scaffold a small ICM workspace in a fresh folder and walk-test it."""
+    if form != 'pipeline':
+        import icm_forms
+        return icm_forms.build_form(base, name, form, stages=stages, description=description)
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
         raise ValueError('Give the workspace a name of 1-80 characters.')
     name = name.strip()
@@ -425,6 +428,8 @@ The check tests the finished result against each line.
 - [ ] (assumed) Every factual claim is grounded in the inputs.
 """)
     ws.write_file('_tools/check.py', CHECK_TOOL)
+    import icm_forms
+    ws.write_file('_tools/index.py', icm_forms.INDEX_TOOL)
     for index, stage in enumerate(stages, 1):
         folder = f'stages/{index:02d}_{stage}'
         ws.mkdir(folder)
@@ -439,7 +444,8 @@ The check tests the finished result against each line.
     result = walk_test(target)
     if not result['ok']:
         raise ValueError('Walk test failed: ' + '; '.join(result['problems'][:5]))
-    return {'name': name, 'path': str(target), 'shape': 'specialist' if len(stages) == 1 else 'team',
+    return {'name': name, 'path': str(target), 'form': 'pipeline',
+            'shape': 'specialist' if len(stages) == 1 else 'team',
             'stages': [f'{i:02d}_{s}' for i, s in enumerate(stages, 1)] + [f'{len(stages) + 1:02d}_check'],
             'files': sorted(rel for rel, _ in icm_core._iter_files(target)), 'walk': result}
 

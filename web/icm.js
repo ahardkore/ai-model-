@@ -52,9 +52,13 @@ function openIcmEditor() {
       const name = $("icmWorkspaceName").value.trim();
       if (!name) return message("Give the workspace a name.");
       const stages = $("icmWorkspaceStages").value.split(",").map((s) => s.trim().toLowerCase().replace(/\s+/g, "-")).filter(Boolean);
+      const form = $("icmWorkspaceForm").value;
       try {
-        const data = await apiRequest("icmWorkspaceBuild", {name, ...(stages.length ? {stages} : {})});
-        $("icmWorkspaceInfo").textContent = `Created ${data.shape} workspace with stages: ${(data.stages || []).join(", ")}. Walk test: ${data.walk && data.walk.ok ? "pass" : "fail"}.`;
+        const data = await apiRequest("icmWorkspaceBuild", {name, form, ...(stages.length ? {stages} : {})});
+        $("icmWorkspaceInfo").textContent =
+          `Created ${data.form || data.shape} workspace (${(data.files || []).length} files). ` +
+          `Walk test: ${data.walk && data.walk.ok ? "pass" : "fail"}.` +
+          (data.stages && data.stages.length ? ` Stages: ${data.stages.join(", ")}.` : "");
         message("");
         await listWorkspaces();
       } catch (error) { message(error.message); }
@@ -91,6 +95,52 @@ function openIcmEditor() {
       try {
         const data = await apiRequest("icmWorkspaceSave", {name: selectedWorkspace(), content});
         $("icmWorkspaceInfo").textContent = `Saved ${data.chars} characters to ${data.path}.`;
+      } catch (error) { message(error.message); }
+    };
+    $("icmWorkspaceAudit").onclick = async () => {
+      if (!selectedWorkspace()) return message("Choose a saved workspace.");
+      try {
+        const data = await apiRequest("icmWorkspaceAudit", {name: selectedWorkspace()});
+        const problems = [...(data.walk.problems || []), ...(data.checks.problems || [])];
+        $("icmWorkspaceInfo").textContent =
+          `Form: ${data.form}. Walk test: ${data.walk.ok ? "pass" : "fail"}. ` +
+          `Structure: ${data.checks.ok ? "pass" : "fail"}. ` +
+          (problems.length ? "\n" + problems.join("\n") : "No problems found.");
+        message("");
+      } catch (error) { message(error.message); }
+    };
+    $("icmQuotes").onclick = async () => {
+      if (!selectedWorkspace()) return message("Choose a saved workspace.");
+      try {
+        const data = await apiRequest("icmQuotes", {name: selectedWorkspace()});
+        const lines = [`${data.notes} notes, ${data.quotes} quotes checked, ${data.cuts.length} with cuts.`];
+        if (data.warnings.length) lines.push(`Warnings:\n` + data.warnings.join("\n"));
+        if (data.problems.length) lines.push(`Problems:\n` + data.problems.join("\n"));
+        else lines.push("Every quote matches its source.");
+        $("icmWorkspaceInfo").textContent = lines.join("\n\n");
+        message("");
+      } catch (error) { message(error.message); }
+    };
+    $("icmViz").onclick = async () => {
+      if (!selectedWorkspace()) return message("Choose a saved workspace.");
+      try {
+        const data = await apiRequest("icmViz", {name: selectedWorkspace()});
+        const url = URL.createObjectURL(new Blob([data.html], {type: "text/html"}));
+        window.open(url, "_blank", "noopener");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        $("icmWorkspaceInfo").textContent = `Wrote ${data.path} (${data.chars} characters, no network). Opened in a new tab.`;
+        message("");
+      } catch (error) { message(error.message); }
+    };
+    $("icmMeasure").onclick = async () => {
+      try {
+        const data = await apiRequest("icmMeasure");
+        $("icmStatus").textContent =
+          `Memory: ${data.files} files, ${data.workspace_chars} characters in total.\n` +
+          `A typical request reads ${data.read_chars} characters (~${data.read_tokens} tokens): ` +
+          `${data.saved_pct}% below the whole memory.\n` +
+          `Read: ${(data.files_read || []).join(", ") || "nothing yet"}`;
+        message("");
       } catch (error) { message(error.message); }
     };
     $("icmWorkspaceInspect").onclick = async () => {

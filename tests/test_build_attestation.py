@@ -13,6 +13,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Pinned to the commit the actions/attest v4 tag resolved to when the pin was taken.
+ATTEST_SHA = '1e69f48acb82d1966a394da916b4c1698aa569d6'
 BUILD = (ROOT / '.github' / 'workflows' / 'build-installers.yml').read_text(encoding='utf-8')
 PUBLISH = (ROOT / '.github' / 'workflows' / 'publish-installers.yml').read_text(encoding='utf-8')
 
@@ -47,7 +49,7 @@ class BuildAttestationTest(unittest.TestCase):
         job = build_job()
         block = step_block(job, 'Attest Windows installer')
         self.assertIn("if: matrix.platform == 'windows'", block)
-        self.assertIn('uses: actions/attest@v4', block)
+        self.assertIn('uses: actions/attest@' + ATTEST_SHA + ' # v4', block)
         self.assertIn('subject-path: installer-build/GroveSetup-${{ steps.ver.outputs.version }}.exe', block)
         self.assertLess(job.index('Attest Windows installer'), job.index('name: Preserve tested installers'))
 
@@ -55,7 +57,7 @@ class BuildAttestationTest(unittest.TestCase):
         job = build_job()
         block = step_block(job, 'Attest Raspberry Pi archives')
         self.assertIn("if: matrix.platform == 'pi'", block)
-        self.assertIn('uses: actions/attest@v4', block)
+        self.assertIn('uses: actions/attest@' + ATTEST_SHA + ' # v4', block)
         self.assertIn('installer-build/grove-${{ steps.ver.outputs.version }}.tar.gz', block)
         self.assertIn('installer-build/zero-w/grove-zero-w-${{ steps.ver.outputs.version }}.tar.gz', block)
         self.assertLess(job.index('Attest Raspberry Pi archives'), job.index('name: Preserve tested installers'))
@@ -92,10 +94,11 @@ class BuildAttestationTest(unittest.TestCase):
     def test_the_release_notes_tell_users_how_to_verify(self):
         self.assertIn('gh attestation verify <file> --repo ${GITHUB_REPOSITORY}', PUBLISH)
 
-    def test_every_attest_action_is_a_current_major(self):
+    def test_every_attest_action_is_pinned_to_a_commit_of_the_current_major(self):
         for text in (BUILD, PUBLISH):
-            for match in re.finditer(r'uses: actions/attest@(\S+)', text):
-                self.assertEqual(match.group(1), 'v4')
+            for match in re.finditer(r'uses: actions/attest@(\S+) # (\S+)', text):
+                self.assertEqual(match.group(1), ATTEST_SHA)
+                self.assertEqual(match.group(2), 'v4')
 
 
 if __name__ == '__main__':

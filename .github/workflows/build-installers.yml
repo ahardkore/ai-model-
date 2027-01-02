@@ -28,7 +28,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Resolve version
         id: ver
         shell: bash
@@ -38,7 +38,7 @@ jobs:
           if ! printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "bad version: $v" >&2; exit 1; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "GROVE_VERSION=$v" >> "$GITHUB_ENV"
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.11'
       - name: Build current source payload
@@ -289,19 +289,19 @@ jobs:
           cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/ 2>/dev/null || true
       - name: Attest Windows installer
         if: matrix.platform == 'windows'
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: installer-build/GroveSetup-${{ steps.ver.outputs.version }}.exe
       - name: Attest Raspberry Pi archives
         if: matrix.platform == 'pi'
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |-
             installer-build/grove-${{ steps.ver.outputs.version }}.tar.gz
             installer-build/zero-w/grove-zero-w-${{ steps.ver.outputs.version }}.tar.gz
       - name: Preserve tested installers
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: grove-${{ steps.ver.outputs.version }}-${{ matrix.platform }}
           path: installer-build/*

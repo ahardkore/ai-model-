@@ -5,6 +5,12 @@ deliberately parked. Each entry records why it is parked and what
 would make it worth revisiting, so the evaluation does not have to
 be repeated from scratch.
 
+### Licensing rule for candidate repositories
+
+- Candidates are screened on technical merit first. A missing licence is not a reason to reject a repository.
+- **Documented licence** (for example MIT, BSD or Apache-2.0): code may be copied or adapted only when the copyright and licence notice are kept, any NOTICE file is kept, the changes are marked, and the source is credited. Grove's own licence does not change these terms.
+- **No licence:** the code is still the author's copyrighted work, because copyright exists from creation and does not depend on registration. Grove uses the approach only: it reimplements the idea from the description and does not copy the code or text. Code is copied only with the author's written permission, recorded in the repository.
+
 ## ICM repositories (audited and adopted 2027-01-01, against Grove 1.8.4)
 
 The four RinDig repositories were evaluated together and **implemented**, not
@@ -451,8 +457,8 @@ Revisit when: a Pi appliance is deployed unattended, or an SD card
 fails.
 
 If adopted: document the partition layout first, add an overlay
-status check to `diagnostics.py`, and copy no code from repositories
-without a licence.
+status check to `diagnostics.py`, and copy code from the reference
+repository only as the licensing rule above allows.
 
 ### Read-only offline MCP server for packs
 

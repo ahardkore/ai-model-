@@ -80,6 +80,10 @@ const readActions = new Set([
   "skillInfo",
   "readingExamples",
   "feedback",
+  "icmStatus",
+  "icmRead",
+  "icmWorkspaceList",
+  "icmWorkspaceStatus",
 ]);
 async function apiRequest(action, extra = {}, options = {}) {
   return requestJSON(

@@ -5,6 +5,24 @@ deliberately parked. Each entry records why it is parked and what
 would make it worth revisiting, so the evaluation does not have to
 be repeated from scratch.
 
+## ICM repositories (audited and adopted 2027-01-01, against Grove 1.8.4)
+
+The four RinDig repositories were evaluated together and **implemented**, not
+parked: [Interpretable-Context-Methodology](https://github.com/RinDig/Interpretable-Context-Methodology),
+[icm-architect](https://github.com/RinDig/icm-architect),
+[cost-of-remembering](https://github.com/RinDig/cost-of-remembering) and
+[agentless](https://github.com/RinDig/agentless) (all MIT). The complete audit,
+including the LongMemEval numbers, statistical caveats, license/trademark
+notes and what did *not* transfer, is in [ICM_AUDIT.md](ICM_AUDIT.md).
+
+What was adopted: layered plain-markdown context loading under an explicit
+budget, deterministic per-session filing and retrieval with token accounting,
+a dashboard edit surface, a cold walk test and link validator, numbered stage
+workspaces with fresh-context checks, and a read-only restructure planner.
+What was rejected: `CLAUDE.md`/`AGENTS.md` auto-discovery, API-priced
+LLM-built memory ($2.46 per memory with Sonnet 5), a shell write verb, and
+`viz.py`'s jsDelivr dependency. See [ICM_MEMORY.md](ICM_MEMORY.md).
+
 ## openset-llm (evaluated 2027-01-01, against Grove 1.8.2)
 
 [opensetlabs/openset-llm](https://github.com/opensetlabs/openset-llm)

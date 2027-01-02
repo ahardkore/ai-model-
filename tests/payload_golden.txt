@@ -115,6 +115,7 @@ dashboard.py
 dashboard_applications.py
 dashboard_assets.py
 dashboard_coding.py
+dashboard_icm.py
 dashboard_research.py
 dashboard_skills.py
 dashboard_system.py
@@ -139,6 +140,8 @@ docs/DAILY_IMPROVEMENT.md
 docs/FOUNDATION_AUDIT.md
 docs/FUTURE_OPTIONS.md
 docs/HOST_ACTIONS.md
+docs/ICM_AUDIT.md
+docs/ICM_MEMORY.md
 docs/INTERNET_RESEARCH.md
 docs/LOW_POWER.md
 docs/PI5_AI_HAT.md
@@ -206,6 +209,9 @@ hostmods.py
 hybrid.py
 hybrid92.py
 hypothesis.py
+icm_core.py
+icm_memory.py
+icm_workspace.py
 ideation.py
 idle_autonomy.py
 improvement.json
@@ -499,6 +505,7 @@ web/dashboard.css
 web/dashboard.js
 web/dialog.css
 web/editor_loader.js
+web/icm.js
 web/navigation.js
 web/research.js
 web/shared.js

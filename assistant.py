@@ -127,6 +127,55 @@ class Assistant:
         from chat_routing import state_root
         return state_root(self.cfg, self.db)
 
+    def icm_root(self):
+        """Root of the file-backed ICM conversation memories."""
+        import icm_memory
+        return icm_memory.root(self.cfg)
+
+    def _icm_settings(self):
+        icm = self.cfg.get('icm') if isinstance(self.cfg.get('icm'), dict) else {}
+        budget = icm.get('budget_chars', 1200)
+        if type(budget) is not int or not 300 <= budget <= 16000:
+            budget = 1200
+        return icm.get('enabled', True) is not False, budget
+
+    def _icm_context(self, session, text):
+        """Layered read of the session's ICM memory; never raises or breaks chat."""
+        enabled, budget = self._icm_settings()
+        if not enabled:
+            return ''
+        try:
+            import icm_memory
+            import session_state
+            self._icm_generation = session_state.current(self.db, session)
+            result = icm_memory.retrieve(self.icm_root(), session, text, budget_chars=budget)
+            self.icm_stats = result
+            # No catalog-only overhead when nothing has been filed yet.
+            return result['text'] if result['sources'] else ''
+        except Exception:
+            return ''
+
+    def _icm_file_turn(self, session, text, answer):
+        """Best-effort deterministic filing of one completed turn."""
+        enabled, _budget = self._icm_settings()
+        if not enabled:
+            return
+        try:
+            import database
+            import icm_memory
+            import session_state
+            from contextlib import closing
+            current = session_state.current(self.db, session)
+            if getattr(self, '_icm_generation', None) is not None and current != self._icm_generation:
+                return  # Workspace was cleared while this answer was in flight.
+            with closing(database.connect(self.db)) as db:
+                row = db.execute('SELECT id FROM turns WHERE session=? ORDER BY id DESC LIMIT 1',
+                                 (session,)).fetchone()
+            icm_memory.file_turn(self.icm_root(), session, text, answer,
+                                 turn_id=row[0] if row else None)
+        except Exception:
+            pass
+
     def routing_snapshot(self):
         from chat_routing import snapshot
         return snapshot(self.routing_root(), self.cfg.get('models', {}))
@@ -409,6 +458,7 @@ class Assistant:
         return self._ask(text, session, run.names[0], profile, auto=run)
 
     def _ask(self, text, session, model, profile, auto=None, auto_disabled=False, auto_error=None):
+        self._icm_generation = None
         policy = self.cfg['profiles'][profile]
         try:
             import self_state
@@ -422,6 +472,11 @@ class Assistant:
             answer = handle(self, session, text, model)
             history(self.db, session, append=(text, answer))
             return 'Reliability tools · explicit request', answer
+        if text.partition(' ')[0] == '/icm':
+            import icm_memory
+            route, answer = icm_memory.command(self.icm_root(), session, text)
+            history(self.db, session, append=(text, answer))
+            return route, answer
         if not text.startswith('/'):
             from reasoning_tools import tool_route
             checked = tool_route(text)
@@ -908,6 +963,9 @@ class Assistant:
                     policy += '\nUser-approved preferences (not evidence):\n' + remembered
                 if prefs:
                     policy = (policy+'\nPreferences: '+prefs).strip()
+                icm_context = self._icm_context(session, text)
+                if icm_context:
+                    policy = policy + '\n' + icm_context
                 recent = recent[:2]+older+recent[2:]
                 if auto:
                     route, answer = self._auto_answer(auto, session, question if grounding else text, policy, recent, profile, grounding)
@@ -917,6 +975,7 @@ class Assistant:
             history(self.db, session, append=(text, answer), routing=self.chat_routing)
         else:
             history(self.db, session, append=(text, answer))
+        self._icm_file_turn(session, text, answer)
         return route, answer
 
     def _auto_answer(self, run, session, text, policy, recent, profile, grounding):

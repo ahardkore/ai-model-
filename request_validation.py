@@ -6,6 +6,7 @@ from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
 from dashboard_skills import SKILL_ACTIONS
 from dashboard_system import SYSTEM_ACTIONS
+from dashboard_icm import ICM_ACTIONS
 
 
 class RequestValidationError(ValueError):
@@ -14,7 +15,7 @@ class RequestValidationError(ValueError):
         super().__init__(message)
 
 
-ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | SYSTEM_ACTIONS | frozenset({
+ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | SYSTEM_ACTIONS | ICM_ACTIONS | frozenset({
     'ask', 'listen', 'history', 'historyPage', 'clear', 'releaseModel', 'writePassage',
     'setupChatModel', 'setupLamqModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
@@ -69,12 +70,15 @@ _REQUIRED = {
     'restore': ('data',), 'installPack': ('slug',), 'removePack': ('slug',),
     'compare': ('names', 'reference'), 'train': ('steps', 'width', 'heads', 'layers', 'context', 'merges'),
     'resume': ('steps',), 'saveChatRouting': ('settings',), 'saveUserSettings': ('settings',),
+    'icmRead': ('path',), 'icmEdit': ('path', 'content'),
+    'icmWorkspaceBuild': ('name',), 'icmWorkspaceStatus': ('name',),
+    'icmWorkspaceCheck': ('name', 'verdict'), 'icmWorkspaceArchive': ('name',),
 }
 _STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
     'model_size', 'lamq_model', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
-    'provider','address','target','destination','other','command','values',
+    'provider','address','target','destination','other','command','values','verdict','detail',
     'credential_name','secret','passphrase','new_passphrase','username','sender','subject','mailbox','recipients','host'})
 _INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id', 'sample_rate', 'port', 'ttl_days', 'limit'})
@@ -115,7 +119,7 @@ def validate_request(req, config=None):
         if field == 'args':
             if not isinstance(value, list) or len(value) > 64 or not all(isinstance(item, str) and len(item) <= 1000 for item in value):
                 raise RequestValidationError(field, 'args must be a list of at most 64 short text arguments.')
-        if field in ('paths', 'references', 'names', 'proposals','research_ids'):
+        if field in ('paths', 'references', 'names', 'proposals', 'research_ids', 'stages'):
             if not isinstance(value, list) or len(value) > 128 or not all(isinstance(item, str) for item in value):
                 raise RequestValidationError(field, f'{field} must be a list of names (at most 128).')
         if field in ('data', 'report','files','plan','settings','arguments') and not isinstance(value, dict):

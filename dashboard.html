@@ -776,6 +776,13 @@
                 ><span class="arrow" aria-hidden="true">›</span>
               </button>
               <button class="quick" id="openApplications" type="button"><span class="quick-icon" aria-hidden="true">＋</span><span class="quick-copy"><strong>Create application</strong><small>New projects, tests, revisions and export</small></span><span class="arrow" aria-hidden="true">›</span></button>
+              <button class="quick" id="openIcm" type="button">
+                <span class="quick-icon" aria-hidden="true">▦</span
+                ><span class="quick-copy"
+                  ><strong>Context memory</strong
+                  ><small>Plain markdown files, stage workspaces and walk tests</small></span
+                ><span class="arrow" aria-hidden="true">›</span>
+              </button>
               <button class="quick" id="quickMath" type="button">
                 <span class="quick-icon" aria-hidden="true">⌁</span
                 ><span class="quick-copy"
@@ -1364,6 +1371,36 @@
           type="file"
           accept=".txt,.md,.json,application/json,text/plain"
         />
+      </dialog>
+    </template>
+    <template id="icmTemplate">
+      <dialog id="icmDialog" aria-labelledby="icmTitle">
+        <div class="dialog-head"><h2 id="icmTitle">Context memory</h2><button type="button" id="closeIcm">Close</button></div>
+        <p>Conversation memory lives as plain markdown folders under Grove's data folder. Edit any leaf and the next question uses your edit. Nothing here calls a cloud service.</p>
+        <button id="icmRefresh" type="button">Refresh status</button>
+        <pre id="icmStatus"></pre>
+        <label>Memory file<select id="icmFiles"><option value="">Choose a file</option></select></label>
+        <button id="icmLoad" type="button">Open file</button>
+        <label>Edit leaf<textarea id="icmContent" rows="12" spellcheck="false"></textarea></label>
+        <button id="icmSave" type="button">Save leaf</button>
+        <p id="icmMessage" role="status"></p>
+        <details><summary>Folder workspaces (stages and checks)</summary>
+          <label>Workspace name<input id="icmWorkspaceName" placeholder="weekly-digest"></label>
+          <label>Stages, comma separated (optional)<input id="icmWorkspaceStages" placeholder="collect, draft"></label>
+          <button id="icmWorkspaceCreate" type="button">Create folder workspace</button>
+          <button id="icmWorkspaceList" type="button">Load saved workspaces</button>
+          <label>Saved workspace<select id="icmWorkspaceSelect"><option value="">Choose a workspace</option></select></label>
+          <button id="icmWorkspaceInspect" type="button">Inspect and walk test</button>
+          <button id="icmWorkspaceCheckPass" type="button">Record pass</button>
+          <button id="icmWorkspaceCheckFail" type="button">Record fail</button>
+          <button id="icmWorkspaceArchive" type="button">Archive run</button>
+          <pre id="icmWorkspaceInfo"></pre>
+        </details>
+        <details><summary>Restructure plan (proposal only, moves nothing)</summary>
+          <label>Folder inside Grove<input id="icmPlanPath" value="."></label>
+          <button id="icmPlanRun" type="button">Propose structure</button>
+          <pre id="icmPlanResult"></pre>
+        </details>
       </dialog>
     </template>
     <template id="applicationTemplate">

@@ -56,7 +56,9 @@ without live models; existing workspace tests cover actual filesystem behavior.
 `assistant_lock` serializes assistant requests and session mutations within one
 server. `state_lock` protects Studio actions/status; neither is a cross-process
 lock. `workspace.py` owns portable session records; `memory.py` owns history and
-clearing. `books.py` owns extracted library text and derived indexes. SQLite
+clearing; `icm_core.py` / `icm_memory.py` own the file-backed context memory
+under `<data_root>/icm-memory/`, and `icm_workspace.py` owns scaffolded ICM
+stage workspaces. `books.py` owns extracted library text and derived indexes. SQLite
 transactions serialize writes. `session_state.py` invalidates imports accepted
 before a workspace clear, including across process restarts.
 
@@ -164,6 +166,39 @@ are never replayed. The dashboard polls an in-process session-scoped progress
 snapshot while the request is in flight and persists final model-route metadata
 alongside the turn in SQLite. History remains session-scoped, bounded and
 independent of the model; failed attempts are not saved as chat turns.
+
+## ICM context memory and folder workspaces
+
+`icm_core.py` implements the deterministic half of Interpretable Context
+Methodology (arXiv:2603.16021): a confined markdown `Workspace` (realpath
+containment, no shell, 64 KiB per file / 8 MiB total / 1000 files), layered
+`context_bundle` loading under a hard character budget, generated `_index.md`,
+relative-link and contract-Inputs validation, disk `status`, and `walk_test`.
+It is standard library only.
+
+`icm_memory.py` applies those primitives to conversation history: one isolated
+folder per Grove workspace under `<data_root>/icm-memory/sessions/`, with a
+small catalog (`AGENTS.md`, `CONTEXT.md`), stable rules (`_shared/rules.md`),
+shelves (`people/`, `topics/`, `events/`, `sessions/`) and generated indexes.
+`file_turn` is deterministic and idempotent by SQLite turn id: it extracts
+bounded signals and writes a digest linking to leaves, best-effort after every
+answer. `retrieve` walks the catalog and scores leaves under `icm.budget_chars`
+(default 1200), returning the text plus `files_read`, `chars`, `est_tokens`
+and `saved_pct` accounting. `Assistant._icm_context` appends only non-catalog
+results to the model policy as labelled evidence (not instructions), and
+`Assistant._icm_file_turn` checks `session_state.current` before filing so an
+answer in flight cannot refile after `/clear`. `icm_memory.walk` exposes the
+`list_dir` / `read_file` / `grep` / `answer` tool loop for tool-capable
+callers; Grove's default path is `retrieve`.
+
+`icm_workspace.py` scaffolds numbered stage workspaces with contracts,
+`_shared/rules.md`, `_shared/done.md`, a fresh-context check stage and a
+standalone `_tools/check.py`, and validates them with `walk_test` before
+returning. `plan_restructure` is read-only: it inventories, classifies, finds
+referrers and flags case-folded collisions, but never moves files.
+`dashboard_icm.py` exposes the corresponding local actions; mutations are
+blocked in shared preview, and `dashboard.py` calls `icm_memory.clear` on
+`/clear`. See [ICM_MEMORY.md](ICM_MEMORY.md) and [ICM_AUDIT.md](ICM_AUDIT.md).
 
 ## Database policy and history search
 

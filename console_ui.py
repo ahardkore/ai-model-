@@ -25,6 +25,7 @@ HELP = """Console commands
   /exit, /quit         Close the console
 
 Assistant commands such as /teach, /tasks, /history and /summary still work.
+Context memory: /icm for status, /icm QUESTION to search its markdown leaves.
 Reliability helpers: /coach help (evidence, verification, memory, plans, cases).
 Logic checker: /reason help (explicit facts/rules; no model needed).
 Optional internet: /online wiki QUERY, /online github QUERY, /online-read TITLE.

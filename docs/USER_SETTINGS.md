@@ -10,6 +10,11 @@ Two defaults changed with this panel:
 - **Web access is on by default** (`internet.enabled` in `settings.json`).
   Only an explicit `false` turns it off. Ordinary questions stay offline;
   only explicit requests (`/online`, research) go online.
+- **File-backed context memory is on by default** (`icm.enabled` in
+  `settings.json`, with `icm.budget_chars` = 1200). It files compact notes as
+  plain markdown under the data folder and reads only the relevant leaves on
+  each request; see [ICM_MEMORY.md](ICM_MEMORY.md). Set `icm.enabled` to
+  `false` to stop both filing and retrieval.
 
 ## Where each file lives in the menu
 

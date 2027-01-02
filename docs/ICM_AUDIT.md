@@ -1,0 +1,200 @@
+# Audit: Interpretable Context Methodology for Grove
+
+**Audited 2027-01-01 against Grove 1.8.4** (branch `arena/14e31a63-ai-model`).
+Four repositories by Jake Van Clief / RinDig, all MIT-licensed:
+
+| Repository | Last push | Size | Role |
+|---|---|---|---|
+| [Interpretable-Context-Methodology](https://github.com/RinDig/Interpretable-Context-Methodology) | 2026-10-06 | 400 KB | Method specification (`_core/CONVENTIONS.md`), 15 patterns, 4 example workspaces |
+| [icm-architect](https://github.com/RinDig/icm-architect) | 2026-10-24 | 91 KB | `SKILL.md` builder/restructurer, 15 templates, 4 standard-library Python tools |
+| [cost-of-remembering](https://github.com/RinDig/cost-of-remembering) | 2026-08-05 | 6.7 MB | LongMemEval harness, run data, 129 agent-built memories, LaTeX paper |
+| [agentless](https://github.com/RinDig/agentless) | 2026-10-21 | 26 KB | Thin `/agentless` skill: 2-4 questions to numbered stage folders |
+
+Related paper: *Interpretable Context Methodology: Folder Structure as Agent Architecture*
+([arXiv:2603.16021](https://arxiv.org/abs/2603.16021), Van Clief & McDermott).
+
+## Verdict
+
+**Adopt the method, not the harness.** ICM is a good fit for Grove's central constraint:
+small local models with small context windows (1024 tokens for Grove's resident GGUF worker,
+2048 for the native runtime) running on ARM single-board computers. Grove currently replays
+only the last 6 turns (`memory.py:history`) plus two FTS5 "older" snippets
+(`workspace.py:context`) into every model call. That is a fixed-size, opaque, database-only
+window. ICM's contribution is a *layered, bounded, human-readable* context loader in which a
+small catalog points to plain markdown leaves and a step loads only the leaves it needs.
+
+The strongest part of the four repos is the **measurement** in `cost-of-remembering`, and
+what it measures is **context economy**, not an accuracy win. Grove should adopt ICM for
+context economy, inspectability and editability, and should **not** expect an accuracy gain
+or a need for a cloud model.
+
+## What each repository actually contains
+
+### 1. Interpretable-Context-Methodology (specification)
+
+Five-layer routing hierarchy, read down and stop as soon as the step has enough:
+
+| Layer | File | Question | Role |
+|---|---|---|---|
+| L0 | `AGENTS.md` / `CLAUDE.md` | Where am I? | small routing catalog |
+| L1 | root `CONTEXT.md` | Where do I go? | task routing |
+| L2 | stage `CONTEXT.md` | What do I do? | **control point**: explicit Inputs table |
+| L3 | `references/`, `_shared/` | What rules apply? | factory (stable across runs) |
+| L4 | `output/`, run artifacts | What am I working with? | product (new every run) |
+
+Fifteen patterns in `_core/CONVENTIONS.md`, notably: **stage contracts** (Inputs / Process /
+Outputs, plus Check in `icm-architect`), **output folders as handoffs** (a person can edit the
+file and the next stage picks up the edit), **checkpoints** between process steps, **stage
+audits** with unambiguous pass conditions, **docs over outputs** (do not learn quality from
+earlier, worse outputs), **shared constants**, **one-way cross-references**, and
+`{{PLACEHOLDER}}` onboarding with section-scoped `{{?SECTION}}` conditionals
+(`_core/placeholder-syntax.md`).
+
+Guardrails: `CONTEXT.md` under 80 lines, references under 200 lines, plain English,
+`.gitkeep` for persistent empty folders, no em dashes.
+
+### 2. icm-architect (build & restructure tooling)
+
+`SKILL.md` defines ten invariants, three primitives (**sequence**, **shelf**, **catalog**),
+five forms (Pipeline, Record library, Knowledge bundle, Context map, System map), two modes
+(Build, Restructure), and a **walk test**: an agent with no memory must be able to orient,
+act, and report status from files alone.
+
+The Restructure mode is unusually careful and worth copying verbatim in spirit:
+inventory before touching, classify every file as catalog / contract / factory / product /
+dead, **find what points at each file before proposing a move**, present a migration map for
+approval, then copy / verify parity / remove, then walk-test. It also warns about
+case-folded destination collisions on Windows and macOS (`CONTEXT.md` vs `context.md`).
+
+Its four tools are standard-library Python 3: `links.py` (relative links and contract Inputs
+resolution, optional JSONL graph), `index.py` (generated `_index.md` from frontmatter),
+`quotes.py` (verbatim quote checking with position and negation checks), `viz.py` (589 lines
+of Cytoscape HTML). `links.py` and `index.py` are small and clean; `quotes.py` is niche;
+`viz.py` loads Cytoscape and marked from jsDelivr, which violates Grove's offline-first rule.
+
+### 3. cost-of-remembering (empirical evidence)
+
+Harness under `lme-icm/`: an agent files conversations one at a time into a markdown
+directory (`lme/build.py`, `GUIDED_SYSTEM` with 7 invariants versus `AUTONOMOUS_SYSTEM` with
+no conventions), and a second agent answers LongMemEval questions by walking the folders with
+`list_dir`, `read_file`, `grep`, `answer` (`lme/walk.py`, `lme/tools.py`). No embeddings, no
+vector database. `Workspace._resolve` confines every path to the archive root; `BuildWorkspace`
+in `lme/tools_write.py` adds `write_file`, `edit_file` and a confined `bash` allowlist.
+
+Numbers from the generated paper tables (`paper/tables/main.tex`, `significance.tex`,
+`marginal.tex`, `portability.tex`), 39 shared questions, ~48 sessions per history,
+Claude Sonnet 5 writer/reader, GPT-4o judge:
+
+| System | Accuracy | Tokens/query | $/query | $/build |
+|---|---|---|---|---|
+| Long-context | 0.872 | 184,186 | 0.3720 | - |
+| ICM (guided) | 0.744 | 5,314 | 0.0177 | 2.46 |
+| Autonomous (no conventions) | 0.615 | 4,540 | 0.0154 | 1.69 |
+
+- 97.1% fewer tokens per query, 95.2% lower query cost; break-even after ~7 queries.
+- Long-context vs guided: 8 vs 3 discordant pairs, **p = 0.227** (not significant).
+- Long-context vs autonomous: 13 vs 3, **p = 0.021** (significant).
+- Guided vs autonomous: 6 vs 1, **p = 0.125** (not significant). The paper is explicit that
+  this is an *asymmetry argument* for the conventions, not a direct demonstration.
+- Marginal ingestion cost rises early then flattens (~$0.049 to ~$0.055 per session across
+  buckets), so the gap widens as history grows.
+- Cross-vendor portability (5 questions): GPT-5.5 reading a Sonnet-built memory scored 0.800
+  at 6,098 tokens/query versus 0.800 at 115,476 for GPT-5.5 long-context.
+
+**Limitations stated by the authors, confirmed by reading the results:** one user, one
+writer, one reader, synthetic English chat history; accuracy ordering reversed twice between
+n=5, n=20 and n=39; cost figures moved under 4%; build cost is dominated by an LLM agent
+($2.46 per memory), which is not replicable with Grove's local models; no multi-user or
+multi-month evidence. The harness's bash confinement (`_check_command` in `tools_write.py`)
+only checks tokens split by `shlex`, not redirections, newlines, or `$(...)`, so it is weaker
+than its docstring suggests.
+
+### 4. agentless
+
+A single `SKILL.md` plus 7 templates. It narrows ICM to the smallest useful shape:
+2-4 questions, then `CLAUDE.md` (map + routing table), `AGENTS.md` (one-line pointer),
+`CONTEXT.md` (stages on one screen), `input/`, `_shared/rules.md`, `_shared/done.md`, and
+numbered `stages/NN_<job>/CONTEXT.md` plus a `NN_check/CONTEXT.md` check stage.
+
+Three practices are genuinely good and transfer directly:
+- **Fresh-context check**: the check stage must run in a context that did *not* produce the
+  work, and it may not fix anything, only emit `SHIP` or `FIX`.
+- **`(assumed)`** markers on every default the agent chose, removed once the owner confirms.
+- **Walk it cold** after scaffolding: start at the entry file, open only named paths, and
+  verify status can be read from `stages/*/output/` alone, under ~4,000 tokens for the
+  entry + one contract + that stage's every-run files.
+
+It also states plainly when a folder is the wrong tool: real-time multi-agent collaboration,
+many users sharing one pipeline, or mid-run autonomous branching. Grove's cluster relay and
+autonomy loop fall into those categories and should stay code.
+
+## What does not transfer to Grove
+
+1. **Auto-loaded `CLAUDE.md` / `AGENTS.md`.** Those conventions belong to Claude Code /
+   Codex. Grove has no such runtime; the loading must be explicit Python with budgets, not
+   a hope that a third-party agent notices a file.
+2. **API-priced economics.** Sonnet 5 prices and GPT-4o judgments are not Grove's costs.
+   What transfers is *token count*, which is the scarce resource on a 1024-token GGUF or
+   native model. A 97% reduction in retrieved tokens is worth more on Grove than in the paper.
+3. **LLM-built memory.** Filing every conversation through a frontier model costs $2.46 per
+   memory. Grove must file deterministically on-device (stdlib only, including Pi Zero W),
+   with the file workspace still inspectable and editable by the owner and by any model.
+4. **`viz.py` CDN dependency.** jsDelivr at view time conflicts with offline-first.
+5. **Shell-based agent writes.** Grove already has path confinement conventions in
+   `code_workspace.py` and `workspace.py`; adding a shell verb to memory would enlarge the
+   attack surface of the local HTTP dashboard for no benefit.
+6. **Trademark.** Several documents write `ICM™` / `Interpretable Context Methodology™`.
+   The repositories are MIT-licensed for code and text, but Grove should attribute the
+   method and cite the paper without adopting the trademark as Grove's own product name.
+
+## Implementation in Grove
+
+Implemented on this branch, all standard library at import time:
+
+| Module | Maps to | What Grove gets |
+|---|---|---|
+| `icm_core.py` | `lme/tools.py`, `links.py`, `index.py`, `references/core.md` | Sandboxed markdown workspace verbs, layered context assembly with explicit char/token budget, generated `_index.md`, link/Inputs validation, disk-status reader, walk test |
+| `icm_memory.py` | `lme/build.py`, `lme/walk.py`, `cost-of-remembering` conventions | Per-session file-backed chat memory under the data root: catalog, factory rules, shelves (`people/`, `topics/`, `events/`, `sessions/`), deterministic filing, layered retrieval with token accounting, optional tool-walk callback |
+| `icm_workspace.py` | `icm-architect` Build + Restructure, `agentless` | Numbered stage workspaces with contracts, `_shared/rules.md` + `done.md`, check stage and `check.md` verdicts, run status/archive, read-only restructure migration plan |
+| `dashboard_icm.py` | walk test + edit surface | Local dashboard actions for memory inspection, editing, walk test, workspace scaffold/check, restructure plan; preview mode read-only or disabled |
+| `docs/ICM_MEMORY.md` | method docs | Grove-specific operator documentation and honest limits |
+
+Design decisions for Grove:
+- **Deterministic by default, no new model calls, no network, no embeddings.** Filing and
+  retrieval are pure Python so a Pi Zero W gets the same behavior as a desktop.
+- **Session isolation.** Each Grove workspace name gets its own memory directory; a slug
+  hash keeps arbitrary session names safe on disk. `/clear` removes that memory too, and a
+  `session_state` generation counter prevents stale writes.
+- **Prevent, not compress.** Context is capped before it reaches the model; each request
+  reports `files_read`, `chars` and estimated tokens so the saving is auditable.
+- **Every output is an edit surface.** Leaves are plain UTF-8 markdown; the owner can edit
+  them in the dashboard or with any editor and the next request uses the edited text.
+- **Checks before moves.** Restructure mode only proposes; it never moves Grove's files.
+- **Respect existing boundaries.** Stdlib only, no numpy import at startup, strict request
+  validation, preview-mode restrictions, and no new unauthenticated HTTP routes.
+
+## Verification record
+
+Checked on this branch (Python 3.11, `OPENBLAS_NUM_THREADS=1`):
+
+| Check | Result |
+|---|---|
+| `python -m unittest discover -s tests -p 'test_icm_*.py'` | 29 tests, OK |
+| `python run_tests.py` | 1851 tests, OK (4 skipped: platform/optional) |
+| `python reasoning_eval.py`, `python growth_benchmark.py --no-save` | both exit 0 |
+| Live dashboard smoke (real `dashboard.Handler`, no mocks) | `icmStatus`, `icmWorkspaceBuild`, `icmWorkspaceCheck`, `icmRestructurePlan`, `/assets/icm.js` all HTTP 200 |
+| `node --check web/icm.js web/shared.js web/editor_loader.js` | clean |
+| `tests/payload_golden.txt` | regenerated for the seven new payload files |
+
+Browser `playwright` specs (`npm run test:browser`) were not run here because the
+sandbox cannot download Chromium; the CI `browser` job covers them. The three
+ICM behaviours they exercise are covered in `tests/test_icm_integration.py`
+through the same actions the browser calls.
+
+## References
+
+- Van Clief & McDermott, *Interpretable Context Methodology: Folder Structure as Agent
+  Architecture*, [arXiv:2603.16021](https://arxiv.org/abs/2603.16021).
+- Van Clief, McDermott & Kumar, *The Cost of Remembering: Filesystem Memory Against Long
+  Context on LongMemEval*, 2026 (`cost-of-remembering/paper/main.tex`).
+- Wu et al., *LongMemEval*, ICLR 2025, [arXiv:2410.10813](https://arxiv.org/abs/2410.10813).

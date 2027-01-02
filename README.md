@@ -22,6 +22,11 @@ machines join the same dashboard and contribute what they are good at.
 - **Answer from your own material**: documents and PDFs you add to the
   index, plus 50 bundled reference collections (encyclopedia, manuals,
   science and more) that work fully offline.
+- **Remember in plain files**: a layered, inspectable context memory of
+  markdown folders under your data folder, loaded within an explicit budget
+  so small local models do not re-read whole transcripts on every question.
+  You can read and edit every leaf from the dashboard; see
+  [docs/ICM_MEMORY.md](docs/ICM_MEMORY.md).
 - **Build with Grove**: create and run small applications, inspect and
   edit code, run tests, and optionally enable the REA coding agent from
   the dashboard.

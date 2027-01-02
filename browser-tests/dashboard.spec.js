@@ -14,7 +14,7 @@ async function setup(page, answer) {
     const request=route.request(), path=new URL(request.url()).pathname;
     if(path==='/')return route.fulfill({contentType:'text/html',body:html});
     const assets={'/assets/dashboard.css':['web/dashboard.css','text/css'], '/assets/dialog.css':['web/dialog.css','text/css']};
-    for(const name of ['research','applications','shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','activity','autonomy_settings','chat_routing','user_settings','bootstrap'])
+    for(const name of ['research','applications','shared','dashboard','workspace','editor_loader','coding','writing','writing_recovery','navigation','activity','autonomy_settings','chat_routing','user_settings','icm','bootstrap'])
       assets[`/assets/${name}.js`]=[`web/${name}.js`,'text/javascript'];
     if(assets[path])return route.fulfill({contentType:assets[path][1],body:fs.readFileSync(assets[path][0],'utf8')});
     if(path==='/status')return route.fulfill({json:status});

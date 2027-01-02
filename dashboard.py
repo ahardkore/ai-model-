@@ -43,6 +43,7 @@ from dashboard_coding import CODING_ACTIONS, handle_coding
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
 from dashboard_system import SYSTEM_ACTIONS, handle_system
+from dashboard_icm import ICM_ACTIONS, handle_icm
 import system_tuning
 import rea_mcp
 import politeness
@@ -722,7 +723,7 @@ class Handler(BaseHTTPRequestHandler):
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
                           'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition','setSubconsciousModel'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead', *ICM_ACTIONS,'createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition','setSubconsciousModel'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -758,6 +759,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(handle_skills(req,studio.root/'improvement',bot,args.preview))
         if action in SYSTEM_ACTIONS:
             return self.reply(handle_system(req,Path('.'),bot,args.preview))
+        if action in ICM_ACTIONS:
+            return self.reply(handle_icm(req, cfg, session, args.preview))
         if action in ('pauseAutonomy', 'resumeAutonomy', 'directAutonomy'):
             if args.preview:
                 raise ValueError('Autonomy controls are unavailable in shared preview')
@@ -1146,6 +1149,11 @@ class Handler(BaseHTTPRequestHandler):
                 speak(answer)
         if action == 'clear':
             history(bot.db, session, clear=True)
+            try:
+                import icm_memory
+                icm_memory.clear(cfg.get('icm_root'), session)
+            except Exception:
+                pass
         from memory import history_page
         page = history_page(bot.db, session)
         routing = getattr(bot, 'chat_routing', None) if route else None
@@ -1206,6 +1214,7 @@ if __name__ == '__main__':
     data_file_defaults(cfg, root)
     cfg['chat_routing_root'] = str(root.resolve())
     cfg['chat_runtime_root'] = str(root.resolve())
+    cfg['icm_root'] = str((root / 'icm-memory').resolve())
     studio = Studio(root, cfg, args.preview)
     if not args.preview:
         from chat_model_setup import register

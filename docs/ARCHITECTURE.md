@@ -212,6 +212,51 @@ To check the bind address by hand: on Linux, `ss -ltn | grep 11434` should show
 The doctor never changes anything, and it adds only the version probe to its
 usual host checks. `ollama_exposure.report(probe=False)` makes no network request.
 
+## Prometheus metrics endpoint
+
+`GET /metrics` on the dashboard returns Prometheus text exposition (format
+0.0.4, `text/plain; version=0.0.4`). `metrics_export.py` writes it by hand with
+the standard library. The route sits behind `authorized()` like every other GET,
+so the Host allowlist applies and a scraper must use a host listed in
+`GROVE_ALLOWED_HOSTS`. In shared preview the basic-auth check applies too. The
+route is GET-only: a POST to it returns 403.
+
+What is exported, and where each value comes from:
+
+- `grove_build_info{version}`: the `VERSION` file.
+- `grove_memory_total_bytes`, `grove_memory_available_bytes`: `memory_policy.host_memory()`.
+  Available RAM is a snapshot, not a reservation.
+- `grove_load_average_1m`: `os.getloadavg()`.
+- `grove_temperature_celsius`: `/sys/class/thermal/thermal_zone0/temp`. Absent on
+  hosts with no sensor, never 0.
+- `grove_model_resident`: 1 when the dashboard process has a chat model loaded.
+- `grove_process_resident_memory_bytes{process="dashboard"|"model_worker"}`: RSS
+  from `/proc`. The worker sample is present only while a worker runs.
+- `grove_asks_total`, `grove_ask_duration_seconds_total`: counters of completed
+  chat requests and their wall time, counted in the dispatcher after the answer
+  is produced. A failed request is not counted. Both reset when the dashboard
+  restarts, which scrapers read as a counter reset.
+- `grove_cluster_workers_configured`: workers listed in the cluster inventory. This
+  is a configured count and does not check reachability. A missing inventory is
+  0; an invalid one omits the sample.
+
+Rules the module enforces: a reading that is unknown produces no sample, and a
+family with no samples is omitted. Counter names end in `_total`. Label values
+escape backslash, quote and newline. Values are finite numbers in base units
+(bytes, seconds, celsius).
+
+Not exported, because Grove does not record them at runtime. Tokens per second is
+measured only by the `pi_ai` CLI benchmark. Model load time is not stored.
+The dashboard's request timings are end-to-end latency, not tokens per second,
+so they are not turned into a throughput metric.
+
+Scraping does not take `state_lock`, so a scrape cannot wait behind a model answer.
+Tests: `tests/test_metrics_export.py` (format rules, counters under threads, the
+temperature reader) and `tests/test_metrics_route.py` (the route over a socket,
+the ask counter through the real dispatcher, and the worker count). The reference
+parser cross-check runs on demand with `GROVE_CROSSCHECK_PROMETHEUS=1` and
+`prometheus_client` installed. It is not a Grove dependency.
+
 ## GGUF header estimate and bounded reads
 
 `gguf_header.py` is a stdlib reader for the GGUF metadata that sizes a model's

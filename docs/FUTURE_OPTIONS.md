@@ -587,6 +587,12 @@ release notes.
 
 ### Prometheus-style metrics endpoint
 
+Status: built on `arena/14e31a63-ai-model` (`metrics_export.py`, `GET /metrics`
+in `dashboard.py`). It exports RAM, load, temperature, residency, process
+memory, ask counters and the configured cluster worker count. Tokens per
+second and model load time are not exported, because Grove does not record
+them at runtime. See `docs/ARCHITECTURE.md`, "Prometheus metrics endpoint".
+
 Idea: a read-only `/metrics` route in the dashboard, in the Prometheus
 text exposition format. The format is line oriented, with `# HELP` and
 `# TYPE` lines, and label values escape backslash, quote and newline.
@@ -602,9 +608,10 @@ Sources: the format is specified in the
 dependency. Grove's stdlib rule favours writing the handful of lines by
 hand.
 
-Why it is not built yet: no operator has asked to scrape the Pi, and
-the dashboard's existing numbers need a check before they are
-exported.
+Why it was not built earlier: no operator had asked to scrape the Pi, and
+the dashboard's existing numbers needed checking before export. The check
+found that tokens per second and model load time are not recorded at runtime,
+so they are left out rather than invented.
 
 Revisit when: the owner runs Grove on a monitored fleet, or wants to
 graph cluster health.

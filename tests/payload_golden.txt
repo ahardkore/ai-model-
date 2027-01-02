@@ -262,6 +262,7 @@ mdhtml.py
 memory.py
 memory_policy.py
 meta_cognition.py
+metrics_export.py
 mobile20.py
 model_benchmark.py
 model_lifecycle.py

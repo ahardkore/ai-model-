@@ -39,6 +39,7 @@ from contextlib import closing
 from worker import discover
 from book_jobs import BookJobs
 from dashboard_assets import dashboard_page, dashboard_assets, restart_needed
+import metrics_export
 from dashboard_coding import CODING_ACTIONS, handle_coding
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
@@ -172,6 +173,64 @@ def http_slots():
 def autonomy_enabled():
     """Idle autonomy needs a spare core and the operator's permission."""
     return not pi_zero.enabled() and low_power.autonomy_allowed()
+
+
+def _version():
+    try:
+        return Path(__file__).resolve().with_name('VERSION').read_text(encoding='utf8').strip()[:40] or None
+    except OSError:
+        return None
+
+
+def _configured_workers():
+    """Workers listed in the cluster inventory, or None when it cannot be read.
+
+    A missing inventory is 0 workers. An unreadable or invalid one is None, so
+    the scrape omits the sample rather than reporting a false zero.
+    """
+    from cluster_client import load_inventory
+    raw = cfg.get('cluster_inventory') if isinstance(cfg, dict) else None
+    path = Path(raw) if isinstance(raw, str) and raw else Path(__file__).resolve().parent / 'cluster.json'
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parent / path
+    try:
+        return len(load_inventory(path))
+    except FileNotFoundError:
+        return 0
+    except Exception:
+        return None
+
+
+def metrics_readings():
+    """What /metrics reports for one scrape. Missing sources give None, never zero.
+
+    Nothing here takes state_lock. A scrape must not wait behind a model
+    answer, so the resident model and worker are read as plain attributes.
+    """
+    readings = dict(version=_version(), temperature_c=metrics_export.read_temperature(),
+                    server_rss_mib=rss(os.getpid()))
+    try:
+        from memory_policy import host_memory
+        memory = host_memory()
+        readings['memory_total_mib'] = memory.get('MemTotal')
+        readings['memory_available_mib'] = memory.get('MemAvailable')
+    except Exception:
+        pass
+    try:
+        readings['load_1m'] = round(os.getloadavg()[0], 2)
+    except (OSError, AttributeError):
+        pass
+    engine = globals().get('bot')
+    if engine is not None:
+        readings['model_resident'] = bool(engine.loaded)
+        worker = getattr(getattr(engine.engine, 'proc', None), 'pid', None)
+        readings['worker_rss_mib'] = rss(worker) if worker else None
+    readings['asks_total'], readings['ask_seconds_total'] = metrics_export.ASKS.snapshot()
+    try:
+        readings['cluster_workers_configured'] = _configured_workers()
+    except Exception:
+        readings['cluster_workers_configured'] = None
+    return readings
 
 
 def status():
@@ -570,7 +629,26 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 payload['inbox_unread'] = 0
             return self.reply(payload)
+        if self.path == '/metrics':
+            return self.metrics_reply()
         self.send_error(404)
+
+    def metrics_reply(self):
+        # Read-only text for a Prometheus scraper. It sits behind authorized(),
+        # like every other GET route, and it is GET-only (do_POST refuses it).
+        try:
+            body = metrics_export.render(metrics_export.snapshot(metrics_readings())).encode('utf-8')
+        except ValueError:
+            return self.send_error(500)
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', metrics_export.CONTENT_TYPE)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            self.close_connection = True
 
     def _worker_relay(self):
         # Machine-to-machine fallback: a model-less worker dashboard (for
@@ -1143,7 +1221,9 @@ class Handler(BaseHTTPRequestHandler):
                 route, answer = bot.ask(text, session, req['model'], req['profile'], routing_id=req['routing_id'])
             else:
                 route, answer = bot.ask(text, session, req['model'], req['profile'])
-            timings.append(round((perf_counter()-started)*1000,2))
+            elapsed = perf_counter()-started
+            timings.append(round(elapsed*1000,2))
+            metrics_export.ASKS.record(elapsed)
             del timings[:-60]
             if req.get('speak') and cfg.get('speaker'):
                 from devices import speak

@@ -338,3 +338,179 @@ Verdict: watch. Gemma 4 E2B's speed/RAM numbers make it a
 candidate future compact profile if Grove adds Gemma 4 GGUF
 options — validate on-device first; several of their Pi
 measurements are explicitly unmeasured or emulator-only.
+
+## Second GitHub survey: candidate ideas (recorded 2027-01-01, against Grove 1.10.0)
+
+These are ideas, not repositories to adopt. Each one names the Grove
+workflow it would touch. Nothing in this section is implemented.
+
+### Retrieval evaluation harness for pack lookup
+
+Idea: a golden set of questions, each with an expected source and
+subject, scored by hit rate, MRR and nDCG against
+`packs08.evidence()`. It is a stdlib test with no LLM, so it can gate
+CI. The pattern comes from `orrevua/simple-local-ragkit`, whose
+evaluation is source-anchored and deterministic (no licence declared;
+last pushed 2026-10-22).
+
+Why it is not built yet: no retrieval in Grove has any measurement.
+This is the prerequisite for the embedding idea below.
+
+Revisit when: before any change to `knowledge.search()` or to
+`packs08.lookup()` ranking.
+
+If adopted: `tests/test_pack_retrieval.py` with a golden JSON file
+under `tests/fixtures/`, built from a seeded fixture database rather
+than the owner's data.
+
+### Structured output from Ollama (`format` JSON schema)
+
+Idea: send a JSON schema in Ollama's `format` field for any Grove call
+that expects model-produced JSON. Ollama documents this in its
+[structured outputs guide](https://docs.ollama.com/capabilities/structured-outputs),
+and the feature arrived in v0.5 ([release notes](https://newreleases.io/project/github/ollama/ollama/release/v0.5.0)).
+
+Grove's Ollama chat payload in `ollama88.py` (around lines 103 to 117)
+sets `options`, `keep_alive` and `num_predict`, but never `format`.
+Only `assistant.py` calls the model directly today. A schema enforces
+shape, not content, so the output must still be validated.
+
+Why it is not built yet: few call sites parse model JSON. It overlaps
+the parked TinyBrain GBNF idea, and Grove pins no minimum Ollama
+version to check against.
+
+Revisit when: a feature needs model-produced JSON (tool-call planning
+or structured extraction), or a failure is traced to malformed JSON.
+
+If adopted: add `format` only behind an explicit argument, check the
+Ollama version at startup, and keep the existing repair path.
+
+### Hybrid embedding retrieval (sqlite-vec with nomic-embed-text)
+
+Idea: replace the random-indexing leg in `semantic.rank()` with
+`nomic-embed-text` vectors stored in sqlite-vec (`vec0`). Keep the FTS5
+leg and the rank fusion that `knowledge.search()` already does. Keep
+random indexing as the offline fallback. The gain is the semantic leg
+only; the fusion already exists.
+
+Sources: [sqlite-vec](https://github.com/asg017/sqlite-vec) (Apache-2.0,
+last pushed 2026-05-18; the README says it is pre-v1 and may change
+incompatibly). [ProjectRecall](https://github.com/mishazim/ProjectRecall)
+and [sqlite-rag-mcp](https://github.com/giuseppeferretti/sqlite-rag-mcp)
+show hybrid RRF patterns, but their metrics are self-reported.
+
+Why it is not built yet: there are no retrieval measurements (see the
+harness above). sqlite-vec is a native extension, which the ICM code's
+stdlib-only rule rules out for that package. Zero W has 512 MB of RAM
+and cannot run an embedding model beside a chat model.
+
+Revisit when: the harness exists and shows that the random-index leg
+misses paraphrased questions the packs are asked.
+
+If adopted: Pi 5 and desktop only, gated by `model_profile()`. The
+index records its embedding model and dimension, and vectors from two
+models never share a table.
+
+### Placement preview for cluster jobs
+
+Idea: before a cluster job loads a model, show the memory each worker
+would need, as a dry run. exo exposes `GET /instance/previews`, which
+lists valid placements with a memory delta per node (see the
+[exo write-up](https://dev.to/private_localai/exo-splitting-one-model-across-several-machines-and-the-rules-it-sets-for-joining-5g4e)).
+Grove's only dry run is `switch_mode(dry_run=True)` in
+`cluster_setup.py`, which prints systemd steps and says nothing about
+placement.
+
+Why it is not built yet: exo itself does not run here (MLX on Apple
+silicon, Linux CPU only). The idea needs the memory figures each
+worker reports, and I have not confirmed that those exist.
+
+Revisit when: a cluster user hits an out-of-memory failure after a
+model loads, or a second worker class is added.
+
+If adopted: a read-only `cluster preview <model>` action in the
+dashboard, built on the worker memory figures once confirmed.
+
+### Read-only root overlay for Pi appliances
+
+Idea: an optional overlay root, so SD-card writes stop, with all
+owner data on a separate partition. Sources:
+[chesty/overlayroot](https://github.com/chesty/overlayroot) (last
+meaningful change 2022),
+[marklister/overlayRoot](https://github.com/marklister/overlayRoot)
+(2019), and
+[chrisramsay/pi-overlay-toolkit](https://github.com/chrisramsay/pi-overlay-toolkit)
+(no licence declared; last pushed 2026-11-21), which warns that every
+change vanishes at reboot unless the overlay is switched off.
+
+Why it is not built yet: Grove writes its databases, ICM files and
+logs to the same disk. Without a separate data partition, a reboot
+discards them. `docs/LOW_POWER.md` already covers SD wear.
+
+Revisit when: a Pi appliance is deployed unattended, or an SD card
+fails.
+
+If adopted: document the partition layout first, add an overlay
+status check to `diagnostics.py`, and copy no code from repositories
+without a licence.
+
+### Read-only offline MCP server for packs
+
+Idea: a stdio MCP server that exposes `packs08.lookup()` and
+`evidence()` as read-only tools, with the catalog as resources. No
+network, no writes, and errors returned as tool results with
+`isError: true`. The pattern comes from
+[constructelligence-lab/construction-mcp](https://github.com/constructelligence-lab/construction-mcp)
+(MIT; last pushed 2027-01-01).
+
+Grove has an MCP client (`rea_mcp.py`) and no MCP server.
+
+Why it is not built yet: it exposes owner data to an agent outside
+Grove. The use is a coding agent on the same machine, which Grove does
+not target today.
+
+Revisit when: the owner asks to query packs from Claude Code or Codex
+on the same machine.
+
+If adopted: stdio only and read-only, with no tool that writes memory.
+Test the handshake against the protocol versions the reference server
+accepts.
+
+### whisper.cpp as a second speech engine
+
+Idea: a second speech-to-text engine beside Vosk, chosen by config, for
+`assistant.listen()` (which calls `listen(cfg['vosk'], 5)`).
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) is MIT licensed
+(last pushed 2026-12-11) and documents Raspberry Pi support.
+
+Claims: one [comparison](https://www.promptquorum.com/power-local-llm/local-whisper-stt-comparison)
+reports that tiny and base run at or above real time on a Pi 5. It
+says those figures are community-reported, not measured. In the same
+comparison, Vosk uses less RAM.
+
+Why it is not built yet: there is no same-clip measurement on Grove's
+hardware, and Vosk works. This is a Pi 5 option only, not Zero W.
+
+Revisit when: voice commands misrecognise often enough to matter, and
+a Pi 5 measurement exists.
+
+If adopted: use the second-engine acceptance pattern from the
+openset-llm entry. Run the same clip through both engines and record
+word error rate and latency. Keep Vosk as the default.
+
+### Rejected in the second survey
+
+- **exo:** MLX on Apple silicon; Linux runs CPU only.
+- **llama.cpp RPC, kluster-llm, AMD cluster playbooks:** `rpc-server`
+  has no authentication, and the upstream README says not to run it on
+  an open network.
+- **local-mcp-server:** homelab control with SSH keys, Proxmox and
+  write tools.
+- **ai-dev-toolkit-mcp:** unrelated tools, plus a hosted endpoint on a
+  third-party domain.
+- **my-localmcp:** code context, which is not a Grove workflow, and it
+  overlaps the embedding idea.
+- **github-mcp-server:** built for coding agents. Grove uses `gh`
+  directly.
+- **construction-mcp:** domain data. Only its MCP pattern is borrowed,
+  as described above.

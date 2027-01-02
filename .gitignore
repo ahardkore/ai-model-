@@ -97,3 +97,7 @@ test-results/
 /ai-model-deliverables/packaging/windows/dist/
 
 /grove.new
+
+# Optional wake-word model files (docs/WAKE_WORD.md). Pre-trained models are
+# CC BY-NC-SA 4.0; keep them out of Git.
+models/wake/

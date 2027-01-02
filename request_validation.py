@@ -6,6 +6,7 @@ from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
 from dashboard_skills import SKILL_ACTIONS
 from dashboard_system import SYSTEM_ACTIONS
+from dashboard_icm import ICM_ACTIONS
 
 
 class RequestValidationError(ValueError):
@@ -14,7 +15,7 @@ class RequestValidationError(ValueError):
         super().__init__(message)
 
 
-ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | SYSTEM_ACTIONS | frozenset({
+ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTIONS | SYSTEM_ACTIONS | ICM_ACTIONS | frozenset({
     'ask', 'listen', 'history', 'historyPage', 'clear', 'releaseModel', 'writePassage',
     'setupChatModel', 'setupLamqModel', 'chatModelJob', 'cancelChatModelJob',
     'analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
@@ -24,7 +25,7 @@ ACTIONS = CODING_ACTIONS | APPLICATION_ACTIONS | RESEARCH_ACTIONS | SKILL_ACTION
     'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'enrollWorker', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
     'saveChatRouting', 'chatRoutingProgress', 'markInboxRead', 'createBackup', 'restoreBackup',
     'addSelfCommitment', 'consolidateSelf', 'applySelfRepair', 'goalDisposition', 'setSubconsciousModel',
-    'feedback', 'train', 'stop', 'resume', 'profile',
+    'feedback', 'train', 'stop', 'resume', 'profile', 'wakeWord',
 })
 MODEL_ACTIONS = frozenset({'researchTask','appResearchBuild','researchAssess','appReview','appPlan','appChange','appGenerate','appRepair','ask', 'listen', 'writePassage', 'codeDraft', 'codeDraftBatch', 'codeImprove', 'codeExplain','skillSuggest'})
 _REQUIRED = {
@@ -62,23 +63,29 @@ _REQUIRED = {
     'exploitPoc': ('name', 'text'), 'replicaWrite': ('name', 'target'),
     'hostModWrite': ('name', 'text', 'kind'), 'persistWrite': ('name', 'text', 'kind'),
     'credential': ('operation',), 'mail': ('operation', 'host', 'credential_name', 'passphrase', 'username'),
-    'cognitionAnalyze': ('tool', 'text'),
+    'cognitionAnalyze': ('tool', 'text'), 'wakeWord': ('on',),
     'toolRevoke': ('tool',),
     'saveEntry': ('table', 'title', 'body'), 'removeEntry': ('table', 'title'),
     'addTask': ('body',), 'toggleTask': ('id',), 'removeTurn': ('id',),
     'restore': ('data',), 'installPack': ('slug',), 'removePack': ('slug',),
     'compare': ('names', 'reference'), 'train': ('steps', 'width', 'heads', 'layers', 'context', 'merges'),
     'resume': ('steps',), 'saveChatRouting': ('settings',), 'saveUserSettings': ('settings',),
+    'icmRead': ('path',), 'icmEdit': ('path', 'content'),
+    'icmWorkspaceBuild': ('name',), 'icmWorkspaceStatus': ('name',),
+    'icmWorkspaceCheck': ('name', 'verdict'), 'icmWorkspaceArchive': ('name',),
+    'icmWorkspaceBrief': ('name',), 'icmWorkspaceSave': ('name', 'content'),
+    'icmWorkspaceAudit': ('name',), 'icmQuotes': ('name',), 'icmViz': ('name',),
+    'icmWrite': ('path', 'content'), 'icmVerify': (), 'icmIngest': (),
 }
 _STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
     'model_size', 'lamq_model', 'version', 'name', 'content', 'path', 'request', 'question',
     'proposal', 'feedback', 'table', 'title', 'body', 'due', 'slug', 'reference',
     'query', 'encoding', 'parent', 'validation', 'job', 'routing_id','skill','decision','operation','tool',
-    'provider','address','target','destination','other','command','values',
-    'credential_name','secret','passphrase','new_passphrase','username','sender','subject','mailbox','recipients','host'})
+    'provider','address','target','destination','other','command','values','verdict','detail',
+    'credential_name','secret','passphrase','new_passphrase','username','sender','subject','mailbox','recipients','host','form'})
 _INTS = frozenset({'max_bytes', 'timeout', 'steps', 'width', 'heads', 'layers', 'context', 'merges', 'kv',
     'eval_every', 'patience', 'validation_tokens', 'checkpoint_every', 'id', 'sample_rate', 'port', 'ttl_days', 'limit'})
-_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh', 'enabled'})
+_BOOLS = frozenset({'local','speak', 'modern', 'rope', 'semantic', 'strings', 'source', 'acknowledge', 'refresh', 'enabled', 'dry_run'})
 
 
 def validate_session(session):
@@ -115,7 +122,7 @@ def validate_request(req, config=None):
         if field == 'args':
             if not isinstance(value, list) or len(value) > 64 or not all(isinstance(item, str) and len(item) <= 1000 for item in value):
                 raise RequestValidationError(field, 'args must be a list of at most 64 short text arguments.')
-        if field in ('paths', 'references', 'names', 'proposals','research_ids'):
+        if field in ('paths', 'references', 'names', 'proposals', 'research_ids', 'stages', 'sources'):
             if not isinstance(value, list) or len(value) > 128 or not all(isinstance(item, str) for item in value):
                 raise RequestValidationError(field, f'{field} must be a list of names (at most 128).')
         if field in ('data', 'report','files','plan','settings','arguments') and not isinstance(value, dict):

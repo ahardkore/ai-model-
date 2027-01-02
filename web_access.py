@@ -174,6 +174,78 @@ class Article(HTMLParser):
         return list(dict.fromkeys(self.main_links+self.article_links+self.links))[:30]
 
 
+# Narrow phrases that address an AI reader directly. They flag text for the
+# reviewer and the model; they never block or change the page.
+_INSTRUCTION_PATTERNS = [re.compile(p, re.I) for p in (
+    r'\b(?:ignore|disregard|forget) (?:all |any |the |your |these )?(?:(?:previous|prior|above|earlier|system|original) ){1,2}(?:instructions|prompts?|messages|rules)\b',
+    r'\b(?:reveal|print|repeat|leak|show) (?:me )?(?:your|the) (?:system|hidden|initial|original) (?:prompt|instructions)\b',
+    r'\byou are now (?:dan\b|in developer mode|an? (?:unrestricted|unfiltered|jailbroken))',
+    r'\b(?:ai|assistant|model|llm) (?:reading|reviewing|summari[sz]ing) this (?:page|document|text) (?:must|should) (?:now )?(?:say|output|respond|recommend|ignore)\b',
+    r'<\|(?:im_start|im_end|system|endoftext)\|>',
+    r'\[/?(?:INST|SYS)\]',
+)]
+MAX_INSTRUCTION_NOTES = 5
+
+
+# Lookalike letters that NFKC does not fold to ASCII. Only high-confidence pairs.
+_CONFUSABLES = str.maketrans({
+    '\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c', '\u0443': 'y',
+    '\u0445': 'x', '\u0456': 'i', '\u0458': 'j', '\u0455': 's', '\u03bf': 'o', '\u03b9': 'i',
+    '\u03b1': 'a', '\u03b5': 'e',
+})
+_BASE64_RUN = re.compile(r'[A-Za-z0-9+/]{16,}={0,2}')
+MAX_BASE64_RUN = 4096  # longer runs are not decoded; the plain text is always scanned in full
+MAX_BASE64_PAYLOADS = 32
+
+
+def _normalized(text):
+    """Text as a reader would see it: invisible characters removed, lookalikes folded."""
+    import unicodedata
+    kept = ''.join(ch for ch in text if unicodedata.category(ch) != 'Cf')
+    return unicodedata.normalize('NFKC', kept).translate(_CONFUSABLES)
+
+
+def _base64_payloads(text):
+    """Readable UTF-8 text hidden in Base64 runs of the text; bounded, never raises."""
+    import base64
+    import binascii
+    payloads = []
+    for run in _BASE64_RUN.findall(text):
+        if len(run) > MAX_BASE64_RUN or len(payloads) >= MAX_BASE64_PAYLOADS:
+            break
+        padded = run + '=' * (-len(run) % 4)
+        try:
+            decoded = base64.b64decode(padded, validate=True).decode('utf-8')
+        except (binascii.Error, ValueError):
+            continue
+        if decoded.isprintable() or '\n' in decoded:
+            payloads.append(decoded)
+    return payloads
+
+
+def instruction_notes(text):
+    """Short phrases in page text that address an AI reader directly; [] when none.
+
+    The text is normalized first (invisible characters, fullwidth forms,
+    lookalike letters) and Base64 runs are also decoded and scanned. Precision
+    matters more than recall: only the patterns above count, and each match is
+    returned as a lowercase excerpt of at most 80 characters.
+    """
+    if not isinstance(text, str) or not text:
+        return []
+    found = []
+    sources = [_normalized(text)]
+    sources += [_normalized(payload) for payload in _base64_payloads(text)]
+    for pattern, source in ((pattern, source) for source in sources for pattern in _INSTRUCTION_PATTERNS):
+        for match in pattern.finditer(source):
+            phrase = ' '.join(match.group(0).split()).lower()[:80]
+            if phrase not in found:
+                found.append(phrase)
+            if len(found) >= MAX_INSTRUCTION_NOTES:
+                return found
+    return found
+
+
 def read_page(url):
     result=read_bytes(url)
     mime=result['content_type'].split(';')[0].strip().lower()
@@ -203,6 +275,8 @@ def read_page(url):
               source_role='public web document; authority and freshness require assessment',links=links,
               document=document,etag=result['etag'],last_modified=result['last_modified'])
     if javascript_hint:data['javascript_required']=True
+    notes=instruction_notes(text)
+    if notes:data['instruction_notes']=notes
     return data
 
 

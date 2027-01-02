@@ -12,6 +12,7 @@ from cpu_policy import configure_cpu_threads
 configure_cpu_threads()  # Before assistant.py imports NumPy; applies the resource profiles.
 import low_power
 import pi_zero
+import wake_word
 import hailo_hat
 import nvidia_cuda
 import user_settings
@@ -39,10 +40,12 @@ from contextlib import closing
 from worker import discover
 from book_jobs import BookJobs
 from dashboard_assets import dashboard_page, dashboard_assets, restart_needed
+import metrics_export
 from dashboard_coding import CODING_ACTIONS, handle_coding
 from dashboard_applications import APPLICATION_ACTIONS
 from dashboard_research import RESEARCH_ACTIONS
 from dashboard_system import SYSTEM_ACTIONS, handle_system
+from dashboard_icm import ICM_ACTIONS, handle_icm
 import system_tuning
 import rea_mcp
 import politeness
@@ -57,6 +60,57 @@ chat_jobs = None
 code_workspace = None
 state_lock = threading.RLock()
 assistant_lock = threading.Lock()
+# Opt-in wake word (settings.json wake_word). Built in the __main__ block; None until then.
+wake_listener = None
+WAKE_SESSION = 'wake-word'
+
+
+def wake_status():
+    if wake_listener is None:
+        return dict(enabled=False, state=wake_word.OFF, reason=None, model=None,
+                    threshold=None, triggers=0, last=None)
+    return wake_listener.status()
+
+
+def wake_control(on):
+    """Turn the wake listener on (resume) or off (pause). The off switch releases the microphone."""
+    if type(on) is not bool:
+        raise ValueError('on must be true or false.')
+    if wake_listener is None:
+        raise ValueError('The wake word is not configured.')
+    if on:
+        wake_listener.resume()  # raises WakeWordError if the settings block is invalid
+    else:
+        wake_listener.pause()
+    return wake_status()
+
+
+def _with_wake_paused(action):
+    """Run action with the wake listener paused, then restore it if it was listening.
+
+    The listener must not hear the speaker or the microphone while this runs:
+    speech output can be heard as the wake word, and recording holds the mic.
+    """
+    listener = wake_listener
+    was_on = listener is not None and listener.status()['state'] in (wake_word.LISTENING, wake_word.COMMAND)
+    if was_on:
+        listener.pause()
+    try:
+        return action()
+    finally:
+        if was_on:
+            listener.resume()
+
+
+def listen_with_wake_paused(bot):
+    """The microphone button. Pauses the wake listener while it records, then restores it."""
+    return _with_wake_paused(bot.listen)
+
+
+def speak_with_wake_paused(answer):
+    """Speak a typed answer without the wake listener hearing the speaker."""
+    from devices import speak
+    return _with_wake_paused(lambda: speak(answer))
 upload_slots = threading.BoundedSemaphore(2)
 
 
@@ -171,6 +225,64 @@ def http_slots():
 def autonomy_enabled():
     """Idle autonomy needs a spare core and the operator's permission."""
     return not pi_zero.enabled() and low_power.autonomy_allowed()
+
+
+def _version():
+    try:
+        return Path(__file__).resolve().with_name('VERSION').read_text(encoding='utf8').strip()[:40] or None
+    except OSError:
+        return None
+
+
+def _configured_workers():
+    """Workers listed in the cluster inventory, or None when it cannot be read.
+
+    A missing inventory is 0 workers. An unreadable or invalid one is None, so
+    the scrape omits the sample rather than reporting a false zero.
+    """
+    from cluster_client import load_inventory
+    raw = cfg.get('cluster_inventory') if isinstance(cfg, dict) else None
+    path = Path(raw) if isinstance(raw, str) and raw else Path(__file__).resolve().parent / 'cluster.json'
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parent / path
+    try:
+        return len(load_inventory(path))
+    except FileNotFoundError:
+        return 0
+    except Exception:
+        return None
+
+
+def metrics_readings():
+    """What /metrics reports for one scrape. Missing sources give None, never zero.
+
+    Nothing here takes state_lock. A scrape must not wait behind a model
+    answer, so the resident model and worker are read as plain attributes.
+    """
+    readings = dict(version=_version(), temperature_c=metrics_export.read_temperature(),
+                    server_rss_mib=rss(os.getpid()))
+    try:
+        from memory_policy import host_memory
+        memory = host_memory()
+        readings['memory_total_mib'] = memory.get('MemTotal')
+        readings['memory_available_mib'] = memory.get('MemAvailable')
+    except Exception:
+        pass
+    try:
+        readings['load_1m'] = round(os.getloadavg()[0], 2)
+    except (OSError, AttributeError):
+        pass
+    engine = globals().get('bot')
+    if engine is not None:
+        readings['model_resident'] = bool(engine.loaded)
+        worker = getattr(getattr(engine.engine, 'proc', None), 'pid', None)
+        readings['worker_rss_mib'] = rss(worker) if worker else None
+    readings['asks_total'], readings['ask_seconds_total'] = metrics_export.ASKS.snapshot()
+    try:
+        readings['cluster_workers_configured'] = _configured_workers()
+    except Exception:
+        readings['cluster_workers_configured'] = None
+    return readings
 
 
 def status():
@@ -560,7 +672,7 @@ class Handler(BaseHTTPRequestHandler):
                         auto_chat = load(studio.root)['enabled']
                     except (OSError, ValueError):
                         pass  # The dedicated settings endpoint reports the precise error.
-                payload = dict(**status(), studio=state, models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
+                payload = dict(**status(), studio=state, wake=wake_status(), models=['Local tools','Auto',*(name for name in cfg['models'] if name not in ('Auto','Local tools'))],
                                profiles=list(cfg['profiles']), auto_chat=auto_chat,
                                mic=bool(cfg.get('vosk')), camera=bool(cfg.get('camera')), speaker=cfg.get('speaker'), fetch=politeness.snapshot())
             try:
@@ -569,7 +681,26 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 payload['inbox_unread'] = 0
             return self.reply(payload)
+        if self.path == '/metrics':
+            return self.metrics_reply()
         self.send_error(404)
+
+    def metrics_reply(self):
+        # Read-only text for a Prometheus scraper. It sits behind authorized(),
+        # like every other GET route, and it is GET-only (do_POST refuses it).
+        try:
+            body = metrics_export.render(metrics_export.snapshot(metrics_readings())).encode('utf-8')
+        except ValueError:
+            return self.send_error(500)
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', metrics_export.CONTENT_TYPE)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            self.close_connection = True
 
     def _worker_relay(self):
         # Machine-to-machine fallback: a model-less worker dashboard (for
@@ -720,9 +851,9 @@ class Handler(BaseHTTPRequestHandler):
                 from idle_autonomy import note_activity
                 note_activity(studio.root)
             if action in ('analysisJob', 'cancelAnalysisJob', 'evaluationJob', 'cancelEvaluationJob',
-                          'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due',
+                          'bookJob', 'cancelBookJob', 'chatModelJob', 'cancelChatModelJob', 'due', 'wakeWord',
                           'pauseAutonomy', 'resumeAutonomy', 'directAutonomy', 'checkWorkers', 'scanWorkers', 'userActivity', 'saveAutonomySettings', 'saveUserSettings',
-                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead','createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition','setSubconsciousModel'):
+                          'saveChatRouting', 'chatRoutingProgress','skillInfo','skillReview','markInboxRead', *ICM_ACTIONS,'createBackup','restoreBackup','addSelfCommitment','consolidateSelf','applySelfRepair','goalDisposition','setSubconsciousModel'):
                 self.dispatch(req)
             elif action in ('evaluate', 'compare', 'embedLibrary', 'index', 'train', 'stop', 'resume', 'profile'):
                 with state_lock:
@@ -753,11 +884,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, req):
         action, session = req['action'], req['session']
+        if action == 'wakeWord':
+            return self.reply(dict(wake=wake_control(req['on'])))
         if action in ('skillInfo','skillReview','skillSuggest'):
             from dashboard_skills import handle_skills
             return self.reply(handle_skills(req,studio.root/'improvement',bot,args.preview))
         if action in SYSTEM_ACTIONS:
             return self.reply(handle_system(req,Path('.'),bot,args.preview))
+        if action in ICM_ACTIONS:
+            return self.reply(handle_icm(req, cfg, session, args.preview,
+                                        getattr(bot, 'db', None)))
         if action in ('pauseAutonomy', 'resumeAutonomy', 'directAutonomy'):
             if args.preview:
                 raise ValueError('Autonomy controls are unavailable in shared preview')
@@ -1133,19 +1269,25 @@ class Handler(BaseHTTPRequestHandler):
         if action in ('ask','listen'):
             if args.preview and req['model'] == 'Auto':
                 raise ValueError('Auto model selection is unavailable in shared preview. Choose a model explicitly.')
-            text = bot.listen() if action=='listen' else req['text']
+            text = listen_with_wake_paused(bot) if action=='listen' else req['text']
             started = perf_counter()
             if req['model'] == 'Auto' and req.get('routing_id'):
                 route, answer = bot.ask(text, session, req['model'], req['profile'], routing_id=req['routing_id'])
             else:
                 route, answer = bot.ask(text, session, req['model'], req['profile'])
-            timings.append(round((perf_counter()-started)*1000,2))
+            elapsed = perf_counter()-started
+            timings.append(round(elapsed*1000,2))
+            metrics_export.ASKS.record(elapsed)
             del timings[:-60]
             if req.get('speak') and cfg.get('speaker'):
-                from devices import speak
-                speak(answer)
+                speak_with_wake_paused(answer)
         if action == 'clear':
             history(bot.db, session, clear=True)
+            try:
+                import icm_memory
+                icm_memory.clear(cfg.get('icm_root'), session)
+            except Exception:
+                pass
         from memory import history_page
         page = history_page(bot.db, session)
         routing = getattr(bot, 'chat_routing', None) if route else None
@@ -1206,6 +1348,7 @@ if __name__ == '__main__':
     data_file_defaults(cfg, root)
     cfg['chat_routing_root'] = str(root.resolve())
     cfg['chat_runtime_root'] = str(root.resolve())
+    cfg['icm_root'] = str((root / 'icm-memory').resolve())
     studio = Studio(root, cfg, args.preview)
     if not args.preview:
         from chat_model_setup import register
@@ -1221,6 +1364,37 @@ if __name__ == '__main__':
         code_workspace = CodeWorkspace(os.environ['GROVE_PROJECT_ROOT'])
     timings = []
     bot = Assistant(cfg, 'preview.db' if args.preview else assistant_db_path(root))
+
+    def answer_after_wake():
+        # Runs on the wake thread after the listener has released the microphone.
+        # It takes the same lock as the chat and microphone routes, so no two
+        # requests share the device or the resident model.
+        started = perf_counter()
+        with assistant_lock:
+            text = bot.listen()
+            route, answer = bot.ask(text, WAKE_SESSION, wake_listener.config.route_model,
+                                    wake_listener.config.profile)
+            touch = getattr(bot, 'touch_engine', None)
+            if touch:
+                touch()
+        metrics_export.ASKS.record(perf_counter() - started)
+        if cfg.get('speaker'):
+            from devices import speak
+            speak(answer)
+        return {'text': text, 'route': route, 'answer': answer[:400]}
+
+    if args.preview:
+        wake_reason = 'The wake word is unavailable in shared preview.'
+    elif pi_zero.enabled():
+        wake_reason = wake_word.PI_ZERO_REASON
+    else:
+        wake_reason = None
+    wake_listener = wake_word.make_listener(cfg, on_trigger=answer_after_wake, unavailable=wake_reason)
+    if wake_listener.config.enabled:
+        try:
+            wake_listener.start()
+        except wake_word.WakeWordError:
+            pass  # the listener's state already carries the reason for the dashboard
     if not args.preview:
         # Best-effort host tuning: audit this machine and adjust performance
         # parameters (never privacy/permission switches). Failures are

@@ -171,6 +171,16 @@ def _validate_settings(data):
         for key in ('key_env', 'url'):
             if key in search and (not isinstance(search[key], str) or len(search[key]) > 2000):
                 raise ValueError('internet.search.%s must be text up to 2000 characters' % key)
+    icm = data.get('icm')
+    if icm is not None:
+        if not isinstance(icm, dict):
+            raise ValueError('icm must be an object')
+        if 'enabled' in icm and type(icm['enabled']) is not bool:
+            raise ValueError('icm.enabled must be true or false')
+        if 'budget_chars' in icm and (not _int(icm['budget_chars'], 300, 16000)):
+            raise ValueError('icm.budget_chars must be an integer from 300 to 16000')
+        if 'keep_days' in icm and (not _int(icm['keep_days'], 7, 3650)):
+            raise ValueError('icm.keep_days must be an integer from 7 to 3650')
     if 'speaker' in data and type(data['speaker']) is not bool:
         raise ValueError('speaker must be true or false')
     if 'led_pin' in data and data['led_pin'] is not None and not _int(data['led_pin'], 0, 9999):

@@ -22,6 +22,18 @@ machines join the same dashboard and contribute what they are good at.
 - **Answer from your own material**: documents and PDFs you add to the
   index, plus 50 bundled reference collections (encyclopedia, manuals,
   science and more) that work fully offline.
+- **Remember in plain files**: a layered, inspectable context memory of
+  markdown folders under your data folder, loaded within an explicit budget
+  so small local models do not re-read whole transcripts on every question.
+  You can read and edit every leaf from the dashboard, tidy old notes, and run
+  a multi-stage job (`/icm brief`, `/icm run`, `/icm check`) with each stage
+  seeing only its own contract. Workspaces come in five shapes - pipeline,
+  record library, knowledge bundle, context map, system map - and a bundle's
+  quotes are checked against its raw sources. `/icm ingest` fills them from the
+  databases Grove already keeps (notes, `/teach` answers, work items, chat
+  turns, installed packs, indexed documents), and notes written by the model
+  pass a fact gate before they can be called verified; see
+  [docs/ICM_MEMORY.md](docs/ICM_MEMORY.md).
 - **Build with Grove**: create and run small applications, inspect and
   edit code, run tests, and optionally enable the REA coding agent from
   the dashboard.
@@ -129,6 +141,8 @@ Deeper technical documents live in [`docs/`](docs/):
 - [LOW_POWER.md](docs/LOW_POWER.md) — running well on small boards
 - [PI_ZERO_W.md](docs/PI_ZERO_W.md) — the Zero W edition
 - [PI5_AI_HAT.md](docs/PI5_AI_HAT.md) — Pi 5 + AI HAT (Hailo)
+- [WAKE_WORD.md](docs/WAKE_WORD.md) — optional hands-free wake word (opt-in;
+  the pre-trained models are non-commercial, CC BY-NC-SA 4.0)
 - [USER_SETTINGS.md](docs/USER_SETTINGS.md) — every dashboard setting
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — code layout and test tiers
 - [DAILY_IMPROVEMENT.md](docs/DAILY_IMPROVEMENT.md) ·

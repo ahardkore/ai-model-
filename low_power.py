@@ -46,6 +46,8 @@ import os
 import platform
 import sys
 
+MIB = 1024 * 1024
+
 PROFILE_ENV = 'GROVE_PROFILE'
 AUTONOMY_ENV = 'GROVE_IDLE_AUTONOMY'
 ALIASES = ('laptop', 'low-power', 'low_power', 'low', 'eco', 'power-saver', 'pi5')
@@ -274,15 +276,29 @@ def tight_gguf_cap_mib(available_mib=None):
     return 1024
 
 
-def gguf_memory_error(path):
+def _gguf_estimate(path, n_ctx, cache_type):
+    """Header-based estimate, or None when the header cannot be trusted."""
+    try:
+        import gguf_header
+        info = gguf_header.read_header(path)
+        return gguf_header.estimate(info, n_ctx=n_ctx, cache_type=cache_type)
+    except (OSError, ValueError):
+        return None
+
+
+def gguf_memory_error(path, n_ctx=1024, cache_type=None):
     """Refuse an oversized GGUF under the tight tier; otherwise None.
 
     llama.cpp memory-maps the file, but on a host with ~2 GiB free a
     multi-GiB GGUF still pages the whole machine into swap. Under the
-    tight tier only, refuse a file larger than three quarters of the
-    currently free RAM and name the alternatives. Any failure to measure
-    (missing file, unreadable /proc/meminfo) returns None so the normal
-    load path reports the real error. The laptop tier never refuses.
+    tight tier only, refuse a model that needs more than three quarters of
+    the currently free RAM, and name the alternatives.
+
+    The need is the header estimate (weights, KV cache for ``n_ctx``, logits
+    buffer and a runtime allowance; see gguf_header.py). When the header
+    cannot be read, the need is the file size, as before. Any failure to
+    measure (missing file, unreadable /proc/meminfo) returns None so the
+    normal load path reports the real error. The laptop tier never refuses.
     """
     if not tight():
         return None
@@ -293,14 +309,24 @@ def gguf_memory_error(path):
         if type(available_mib) is not int or available_mib <= 0:
             return None
         budget = available_mib * 1024 * 1024 * 3 // 4
-        if size <= budget:
+        estimate = _gguf_estimate(path, n_ctx, cache_type)
+        need = estimate['total_bytes'] if estimate else size
+        if need <= budget:
             return None
-        return ('%s is %d MiB but only %d MiB of RAM is free on this host, and the '
+        if estimate:
+            how = ('needs about %d MiB at %d tokens of context (estimate: %d MiB weights, '
+                   '%d MiB KV cache, %d MiB logits buffer, %d MiB runtime)'
+                   % (need // MIB, estimate['n_ctx'], estimate['weights_bytes'] // MIB,
+                      estimate['kv_cache_bytes'] // MIB, estimate['logits_bytes'] // MIB,
+                      estimate['runtime_bytes'] // MIB))
+        else:
+            how = 'is %d MiB' % (size // MIB)
+        return ('%s %s, but only %d MiB of RAM is free on this host, and the '
                 'pi5-4gb profile caps a single GGUF at three quarters of free RAM. '
-                'Choose a smaller GGUF, a built-in native model, or point Grove at a '
-                'model on another machine (ollama:/lamq:/cluster:) so the weights '
-                'stay off this board.'
-                % (Path(path).name, size // (1024 * 1024), available_mib))
+                'Choose a smaller GGUF or a shorter context, a built-in native model, '
+                'or point Grove at a model on another machine (ollama:/lamq:/cluster:) '
+                'so the weights stay off this board.'
+                % (Path(path).name, how, available_mib))
     except Exception:
         return None
 

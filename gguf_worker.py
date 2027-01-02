@@ -74,11 +74,16 @@ class GGUFWorker(Worker):
     def __init__(self, model, n_ctx=1024, timeout=120, memory_mib=None):
         if memory_mib is None:
             memory_mib = default_memory_mib()
+        import grove_speculation
+        self.speculation = grove_speculation.plan(model, n_ctx)
+        memory_mib += self.speculation['extra_mib']
         self.timeout, self.closed = timeout, False
         self._lock = threading.Lock()
         self._ctx = _Context(self)
         self.proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()),
-                                      str(model), str(n_ctx), str(memory_mib), str(os.getpid())],
+                                      str(model), str(n_ctx), str(memory_mib), str(os.getpid()),
+                                      self.speculation['mode'], self.speculation['draft'] or '-',
+                                      str(self.speculation['tokens'])],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL)
         try:
@@ -113,6 +118,9 @@ class GGUFWorker(Worker):
         # Interrupt even while another thread is blocked reading a native call.
         if self.proc.poll() is None:
             self.proc.kill()
+
+    def speculation_totals(self):
+        return self._request('speculation')
 
     def tokenize(self, text, **kwargs):
         return self._request('tokenize', list(text), **kwargs)
@@ -164,7 +172,7 @@ def streamed(iterator, chat):
     return {'choices':[{'message':{'content':content}}]} if chat else {'choices':[{'text':content}]}
 
 
-def serve(engine, source, output):
+def serve(engine, source, output, speculation=None):
     def send(value):
         data = json.dumps(value).encode()
         if len(data) > MAX_FRAME:
@@ -190,6 +198,8 @@ def serve(engine, source, output):
             handoff = kwargs.pop('grove_handoff', False)
             if type(handoff) is not bool:
                 raise ValueError('Invalid GGUF handoff flag')
+            if op in ('call', 'chat') and speculation is not None:
+                speculation.begin()
             if op == 'tokenize':
                 value = engine.tokenize(bytes(args[0]), **kwargs)
             elif op == 'detokenize':
@@ -213,8 +223,12 @@ def serve(engine, source, output):
                 value = float(engine._ctx.get_logits()[index])
             elif op in ('n_ctx', 'reset', 'eval'):
                 value = getattr(engine, op)(*args, **kwargs)
+            elif op == 'speculation':
+                value = dict(speculation.totals, mode=speculation.mode) if speculation else dict(mode='off')
             else:
                 raise ValueError('Unsupported GGUF operation')
+            if op in ('call', 'chat') and speculation is not None:
+                speculation.finish()
             send({'value': value})
         except Exception as error:
             from chat_routing import Handoff
@@ -249,7 +263,9 @@ def _apply_memory_limit(limit_bytes):
 def main():
     from cpu_policy import configure_cpu_threads, inference_threads
     configure_cpu_threads()
-    model, context, memory, parent = sys.argv[1:]
+    model, context, memory, parent = sys.argv[1:5]
+    extra = sys.argv[5:8]
+    mode, draft, tokens = extra + ['off', '-', '4'][len(extra):]
     from job_supervisor import worker_parent_death
     worker_parent_death(int(parent))
     _apply_memory_limit(int(memory) * 1024**2)
@@ -260,6 +276,12 @@ def main():
             from llama_cpp import Llama
             kwargs = dict(model_path=model, n_ctx=int(context), n_threads=inference_threads(),
                           n_threads_batch=inference_threads(), verbose=False)
+            import grove_speculation
+            draft_path = None if draft == '-' else draft
+            draft_model = grove_speculation.build_draft(mode, draft_path, int(tokens), int(context),
+                                                        inference_threads())
+            if draft_model is not None:
+                kwargs['draft_model'] = draft_model
             cache_type = _kv_cache_type()
             if cache_type:
                 kwargs.update(type_k=cache_type, type_v=cache_type)
@@ -271,7 +293,14 @@ def main():
                 kwargs.pop('type_k', None)
                 kwargs.pop('type_v', None)
                 engine = Llama(**kwargs)
-            serve(engine, sys.stdin.buffer, output)
+            speculation = None
+            if draft_model is not None:
+                speculation = grove_speculation.Speculation(
+                    engine, draft_model, mode, os.path.basename(model),
+                    os.path.basename(draft_path) if draft_path else None,
+                    log_path=os.environ.get('GROVE_GGUF_SPECULATION_LOG') or
+                    Path(__file__).resolve().parent / 'grove-data' / 'speculation-log.jsonl')
+            serve(engine, sys.stdin.buffer, output, speculation)
         except Exception as error:
             data = json.dumps({'error': 'Cannot load GGUF model: ' + str(error)[:800]}).encode()
             output.write(struct.pack('<I', len(data)) + data)

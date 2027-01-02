@@ -2,6 +2,7 @@
 const editorAssets = new Map(),
   editorLoads = new Map();
 const editorDefinitions = {
+  icm: {button: "openIcm", template: "icmTemplate", files: ["icm"], open: () => openIcmEditor()},
   applications: {button: "openApplications", template: "applicationTemplate", files: ["applications"], open: () => openApplicationBuilder()},
   coding: {
     button: "openCode",

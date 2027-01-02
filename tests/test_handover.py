@@ -13,6 +13,26 @@ from pathlib import Path
 import grove_handover
 
 
+def _database(path, rows=1):
+    import sqlite3
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.execute('CREATE TABLE IF NOT EXISTS notes(x)')
+    conn.executemany('INSERT INTO notes VALUES(?)', [(i,) for i in range(rows)])
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _row_count(path):
+    import sqlite3
+    conn = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    try:
+        return conn.execute('SELECT count(*) FROM notes').fetchone()[0]
+    finally:
+        conn.close()
+
+
 def _write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(content, bytes):
@@ -39,7 +59,7 @@ class Handover(unittest.TestCase):
         }))
         _write(program / 'improvement.json', '{"model": "x"}')
         _write(program / 'cluster.json', '{"workers": [{"id": "gpu-box"}]}')
-        _write(data / 'assistant.db', b'sqlite-bytes')
+        _database(data / 'assistant.db', rows=3)
         _write(data / 'improvement' / 'state.json', '{"paused": true}')
         _write(data / 'applications' / 'demo' / 'app.py', 'print("hi")')
         _write(data / 'training.lock', '')
@@ -90,7 +110,7 @@ class Handover(unittest.TestCase):
             result = grove_handover.restore_bundle(bundle, new_program, new_data)
             self.assertEqual(result['restored_data_files'], 3)
             self.assertTrue(result['designation_cleared'])
-            self.assertEqual((new_data / 'assistant.db').read_bytes(), b'sqlite-bytes')
+            self.assertEqual(_row_count(new_data / 'assistant.db'), 3)
             self.assertFalse((new_data / 'training.lock').exists())
             restored = json.loads((new_program / 'settings.json').read_text())
             self.assertNotIn('coordinator_machine', restored)
@@ -113,7 +133,7 @@ class Handover(unittest.TestCase):
                 grove_handover.restore_bundle(bundle, new_program, new_data)
             grove_handover.restore_bundle(bundle, new_program, new_data, force=True)
             self.assertEqual((new_data / 'precious.db').read_bytes(), b'keep me')
-            self.assertEqual((new_data / 'assistant.db').read_bytes(), b'sqlite-bytes')
+            self.assertEqual(_row_count(new_data / 'assistant.db'), 3)
 
     def test_restore_refuses_tampered_bundle_without_force(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -190,6 +210,112 @@ class Handover(unittest.TestCase):
             remaining = sorted(p.name for p in backups.glob('grove-backup-*.zip'))
             self.assertEqual(len(remaining), 3)
             self.assertEqual(zip_path.name, remaining[-1])
+
+    def test_live_wal_database_is_snapshotted_consistently(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            program, data = self._fixture(base)
+            live = sqlite3.connect(data / 'knowledge.db')
+            live.execute('PRAGMA journal_mode=WAL')
+            live.execute('CREATE TABLE notes(x)')
+            live.executemany('INSERT INTO notes VALUES(?)', [(i,) for i in range(40)])
+            live.commit()  # these rows sit in knowledge.db-wal until a checkpoint
+            bundle = base / 'bundle'
+            manifest = grove_handover.build_bundle(program, data, bundle)
+            live.close()
+            self.assertIn('knowledge.db', manifest['data_files'])
+            self.assertNotIn('knowledge.db-wal', manifest['data_files'])
+            self.assertNotIn('knowledge.db-shm', manifest['data_files'])
+            self.assertEqual(_row_count(bundle / 'data' / 'knowledge.db'), 40)
+            self.assertTrue(grove_handover.verify_bundle(bundle)['ok'])
+            copy = sqlite3.connect(f"file:{bundle / 'data' / 'knowledge.db'}?mode=ro", uri=True)
+            try:
+                self.assertEqual(copy.execute('PRAGMA journal_mode').fetchone()[0], 'delete')
+            finally:
+                copy.close()
+
+    def test_writes_and_a_checkpoint_just_before_the_snapshot_are_all_captured(self):
+        # Regression for a torn copy: the main file was copied, then the app
+        # checkpointed and wrote, then the -wal was copied. The snapshot must
+        # capture a single consistent state whatever the app writes meanwhile.
+        import sqlite3
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            program, data = self._fixture(base)
+            live = sqlite3.connect(data / 'knowledge.db')
+            live.execute('PRAGMA journal_mode=WAL')
+            live.execute('CREATE TABLE notes(x)')
+            live.executemany('INSERT INTO notes VALUES(?)', [(i,) for i in range(40)])
+            live.commit()
+            real_snapshot = grove_handover.snapshot_database
+            state = {'done': False}
+
+            def write_then_snapshot(source, target):
+                if Path(source).name == 'knowledge.db' and not state['done']:
+                    state['done'] = True
+                    live.executemany('INSERT INTO notes VALUES(?)', [(1000 + i,) for i in range(500)])
+                    live.commit()
+                    live.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+                    live.executemany('INSERT INTO notes VALUES(?)', [(5000 + i,) for i in range(20)])
+                    live.commit()
+                return real_snapshot(source, target)
+
+            bundle = base / 'bundle'
+            with patch.object(grove_handover, 'snapshot_database', side_effect=write_then_snapshot):
+                grove_handover.build_bundle(program, data, bundle)
+            live.close()
+            self.assertTrue(state['done'])
+            self.assertEqual(_row_count(bundle / 'data' / 'knowledge.db'), 560)
+            self.assertTrue(grove_handover.verify_bundle(bundle)['ok'])
+
+    def test_verify_rejects_a_damaged_database_even_when_checksums_match(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            program, data = self._fixture(base)
+            bundle = base / 'bundle'
+            grove_handover.build_bundle(program, data, bundle)
+            db = bundle / 'data' / 'assistant.db'
+            raw = bytearray(db.read_bytes())
+            raw[4096:4096 + 200] = b'\x00' * 200  # damage page 2 in place
+            db.write_bytes(bytes(raw))
+            manifest_path = bundle / 'manifest.json'
+            manifest = json.loads(manifest_path.read_text())
+            # A copy re-hashed after damage passes checksums, so only the database check can catch it.
+            manifest['data_files']['assistant.db'] = hashlib.sha256(bytes(raw)).hexdigest()
+            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+            result = grove_handover.verify_bundle(bundle)
+            self.assertFalse(result['ok'])
+            self.assertTrue(any(p.startswith('data/assistant.db:') for p in result['problems']),
+                            result['problems'])
+
+    def test_export_refuses_a_damaged_live_database_and_leaves_no_bundle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            program, data = self._fixture(base)
+            raw = bytearray((data / 'assistant.db').read_bytes())
+            raw[4096:4096 + 200] = b'\x00' * 200
+            (data / 'assistant.db').write_bytes(bytes(raw))
+            bundle = base / 'bundle'
+            with self.assertRaises(grove_handover.HandoverError):
+                grove_handover.build_bundle(program, data, bundle)
+            self.assertFalse(bundle.exists())
+
+    def test_damaged_database_keeps_the_existing_backup_zips(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            program, data = self._fixture(base)
+            backups = base / 'backups'
+            grove_handover.create_backup_zip(program, data, backups, keep=3)
+            before = sorted(p.name for p in backups.glob('grove-backup-*.zip'))
+            raw = bytearray((data / 'assistant.db').read_bytes())
+            raw[4096:4096 + 200] = b'\x00' * 200
+            (data / 'assistant.db').write_bytes(bytes(raw))
+            with self.assertRaises(grove_handover.HandoverError):
+                grove_handover.create_backup_zip(program, data, backups, keep=3)
+            self.assertEqual(sorted(p.name for p in backups.glob('grove-backup-*.zip')), before)
 
     def test_missing_manifest_is_an_error(self):
         with tempfile.TemporaryDirectory() as folder:

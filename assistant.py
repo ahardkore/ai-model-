@@ -45,7 +45,7 @@ from tools import invoke
 from natural import route as route_request
 from workspace import recall, context as project_context
 from worker import Worker, discover
-from gguf_worker import GGUFWorker
+from gguf_worker import GGUFWorker, _kv_cache_type as gguf_cache_type
 from memory import history, messages
 from pi_ai import classify, vision
 from coding_skills import guidance as coding_guidance, contextual as contextual_skills
@@ -127,6 +127,103 @@ class Assistant:
         from chat_routing import state_root
         return state_root(self.cfg, self.db)
 
+    def icm_root(self):
+        """Root of the file-backed ICM conversation memories."""
+        import icm_memory
+        return icm_memory.root(self.cfg)
+
+    def _icm_settings(self):
+        icm = self.cfg.get('icm') if isinstance(self.cfg.get('icm'), dict) else {}
+        budget = icm.get('budget_chars', 1200)
+        if type(budget) is not int or not 300 <= budget <= 16000:
+            budget = 1200
+        keep_days = icm.get('keep_days', 90)
+        if type(keep_days) is not int or not 7 <= keep_days <= 3650:
+            keep_days = 90
+        return icm.get('enabled', True) is not False, budget, keep_days
+
+    def _icm_last_answer(self, session):
+        """Most recent saved answer, so `/icm save <workspace>` can file it.
+
+        Command turns (`/icm ...`, `/coach ...`) are skipped: the owner wants the
+        model's stage result, not an earlier command reply.
+        """
+        try:
+            from memory import history_page
+            page = history_page(self.db, session, limit=4)
+            for pair in reversed(page.get('turns') or []):
+                if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+                    continue
+                question, answer = pair[0], pair[1]
+                if isinstance(question, str) and question.lstrip().startswith('/'):
+                    continue
+                if isinstance(answer, str) and answer.strip():
+                    return answer
+        except Exception:
+            pass
+        return None
+
+    def _icm_context(self, session, text):
+        """Layered read of the session's ICM memory; never raises or breaks chat."""
+        enabled, budget, _keep = self._icm_settings()
+        if not enabled:
+            return ''
+        try:
+            import icm_memory
+            import session_state
+            self._icm_generation = session_state.current(self.db, session)
+            result = icm_memory.retrieve(self.icm_root(), session, text, budget_chars=budget)
+            self.icm_stats = result
+            # No catalog-only overhead when nothing has been filed yet.
+            return result['text'] if result['sources'] else ''
+        except Exception:
+            return ''
+
+    def _icm_file_turn(self, session, text, answer):
+        """Best-effort deterministic filing of one completed turn."""
+        enabled, _budget, _keep = self._icm_settings()
+        if not enabled:
+            return
+        try:
+            import database
+            import icm_memory
+            import session_state
+            from contextlib import closing
+            current = session_state.current(self.db, session)
+            if getattr(self, '_icm_generation', None) is not None and current != self._icm_generation:
+                return  # Workspace was cleared while this answer was in flight.
+            with closing(database.connect(self.db)) as db:
+                row = db.execute('SELECT id FROM turns WHERE session=? ORDER BY id DESC LIMIT 1',
+                                 (session,)).fetchone()
+            icm_memory.file_turn(self.icm_root(), session, text, answer,
+                                 turn_id=row[0] if row else None)
+        except Exception:
+            pass
+
+    def _icm_run(self, name, session, model, profile):
+        """Run one ICM stage in a fresh context: brief in, stage output out.
+
+        This is the method's core loop with no transcript in the way: the model
+        sees only the entry catalog, the stage contract, the shared rules, the
+        done definition and this run's material - never the chat history.
+        """
+        import icm_memory
+        import icm_workspace
+        folder = icm_memory.workspace_base(self.icm_root())
+        path = icm_workspace.workspace_path(folder, name)
+        if not path.is_dir():
+            return 'ICM workspace', f'No stage workspace named {name!r}. `/icm workspaces` lists them.'
+        brief = icm_workspace.brief(path, budget_chars=6000)
+        route, answer = self._model_answer(model, brief['text'], brief['text'], [], profile, None)
+        saved = icm_workspace.save_output(path, answer)
+        shown = answer if len(answer) <= 2000 else answer[:2000].rsplit(' ', 1)[0] + '...'
+        reply = (f'*** {brief["stage"]} result ***\n{shown}\n\n'
+                 f'Ran with {route} on a {brief["chars"]}-character brief (about '
+                 f'{brief["est_tokens"]} tokens, no chat history). Saved to `{saved["path"]}`. '
+                 f'Read it, then `/icm check {name} pass` or `/icm check {name} fail: <why>`.')
+        history(self.db, session, append=(f'/icm run {name}', reply))
+        return 'ICM workspace', reply
+
     def routing_snapshot(self):
         from chat_routing import snapshot
         return snapshot(self.routing_root(), self.cfg.get('models', {}))
@@ -177,17 +274,19 @@ class Assistant:
         # decode on a 1 GHz ARMv6 core, with a message that names one that fits.
         pi_zero.check_model(path)
         gguf = path.endswith('.gguf')
+        context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
         if gguf and low_power.tight():
             # Pi 5 with 4 GB (~2 GiB free): refuse a GGUF that cannot fit
             # beside the dashboard instead of swapping the board frozen.
-            # The check lives in low_power so it stays unit-testable.
-            problem = low_power.gguf_memory_error(path)
+            # The check lives in low_power so it stays unit-testable. It is
+            # given the same context and KV cache type the load will use.
+            problem = low_power.gguf_memory_error(path, n_ctx=context,
+                                                  cache_type=gguf_cache_type())
             if problem:
                 raise ValueError(problem)
         if self.loaded != model or (isinstance(self.engine, Worker) and self.engine.closed):
             self.release_engine()
             if gguf:
-                context = 2048 if model in (qwen09.NAME, teacher11.NAME) else 1024
                 self.engine = GGUFWorker(path, n_ctx=context)
             elif path.endswith('.grove'):
                 self.engine = Worker(path, stats=True, timeout=pi_zero.worker_timeout())
@@ -409,6 +508,7 @@ class Assistant:
         return self._ask(text, session, run.names[0], profile, auto=run)
 
     def _ask(self, text, session, model, profile, auto=None, auto_disabled=False, auto_error=None):
+        self._icm_generation = None
         policy = self.cfg['profiles'][profile]
         try:
             import self_state
@@ -422,6 +522,19 @@ class Assistant:
             answer = handle(self, session, text, model)
             history(self.db, session, append=(text, answer))
             return 'Reliability tools · explicit request', answer
+        if text.partition(' ')[0] == '/icm':
+            import icm_memory
+            parts = text.split(None, 2)
+            if len(parts) > 2 and parts[1].casefold() == 'run':
+                return self._icm_run(parts[2].strip(), session, model, profile)
+            _enabled, _budget, keep_days = self._icm_settings()
+            import icm_ingest
+            route, answer = icm_memory.command(self.icm_root(), session, text,
+                                               answer=self._icm_last_answer(session),
+                                               keep_days=keep_days,
+                                               paths=icm_ingest.paths_from(self.cfg, self.db))
+            history(self.db, session, append=(text, answer))
+            return route, answer
         if not text.startswith('/'):
             from reasoning_tools import tool_route
             checked = tool_route(text)
@@ -908,15 +1021,23 @@ class Assistant:
                     policy += '\nUser-approved preferences (not evidence):\n' + remembered
                 if prefs:
                     policy = (policy+'\nPreferences: '+prefs).strip()
+                icm_context = self._icm_context(session, text)
+                if icm_context:
+                    policy = policy + '\n' + icm_context
+                import prompt_canary
+                policy = prompt_canary.wrap(policy)
                 recent = recent[:2]+older+recent[2:]
                 if auto:
                     route, answer = self._auto_answer(auto, session, question if grounding else text, policy, recent, profile, grounding)
                 else:
                     route, answer = self._model_answer(model, question if grounding else text, policy, recent, profile, grounding)
+        import prompt_canary
+        answer = prompt_canary.guard(answer)
         if auto and self.chat_routing:
             history(self.db, session, append=(text, answer), routing=self.chat_routing)
         else:
             history(self.db, session, append=(text, answer))
+        self._icm_file_turn(session, text, answer)
         return route, answer
 
     def _auto_answer(self, run, session, text, policy, recent, profile, grounding):
@@ -1139,10 +1260,52 @@ class Assistant:
         return route, answer
 
     def listen(self):
-        from devices import listen
+        from devices import listen_until_silence
         if not self.cfg.get('vosk'):
             raise ValueError('Microphone not configured')
-        return listen(self.cfg['vosk'], 5)
+        return listen_until_silence(self.cfg['vosk'])
+
+
+def wake_word_terminal(bot, args, speak):
+    """Hands-free terminal loop: wait for the openWakeWord trigger, then answer one command.
+
+    The listener releases the microphone before each command, so the five-second
+    command capture never overlaps the wake-word stream. Returns a process exit code.
+    """
+    import time
+    import wake_word
+    import pi_zero
+
+    def answer_after_wake():
+        try:
+            text = bot.listen()
+            route, answer = bot.ask(text, args.session, args.model, args.profile)
+        except Exception as error:  # the listener records it; the terminal must show it too
+            print(error, flush=True)
+            return {'error': str(error)}
+        print(route, answer, flush=True)
+        if bot.cfg.get('speaker'):
+            speak(answer)
+        return {'text': text, 'route': route, 'answer': answer[:400]}
+
+    unavailable = (wake_word.PI_ZERO_REASON if pi_zero.enabled() else None)
+    listener = wake_word.make_listener(bot.cfg, on_trigger=answer_after_wake, unavailable=unavailable)
+    status = listener.status()
+    if status['state'] in (wake_word.ERROR, wake_word.UNAVAILABLE):
+        print('Wake word is off: ' + (status['reason'] or status['state']), flush=True)
+        return 1
+    listener.start()
+    print('Listening for the wake word (' + status['model'] + '). Press Ctrl-C to stop.', flush=True)
+    try:
+        while True:
+            current = listener.status()
+            if current['state'] in (wake_word.ERROR, wake_word.UNAVAILABLE):
+                print('Wake word stopped: ' + (current['reason'] or current['state']), flush=True)
+                return 1
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        listener.stop()
+        return 0
 
 
 if __name__ == '__main__':
@@ -1151,7 +1314,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--model', default='Local tools')
     parser.add_argument('--profile', default='Default')
-    parser.add_argument('--wake', help='Require this phrase at the start of each five-second recording')
+    parser.add_argument('--wake', help='Require this phrase at the start of each five-second recording. '
+                        'With wake_word enabled in settings.json, the openWakeWord trigger is used instead and this phrase is ignored.')
     parser.add_argument('--session', default='terminal')
     parser.add_argument('--plain', action='store_true', help='disable terminal banner, colors and answer decorations')
     args = parser.parse_args()
@@ -1167,6 +1331,8 @@ if __name__ == '__main__':
         from console_ui import Console
         Console(bot, args.session, args.model, args.profile, plain=args.plain).run()
         raise SystemExit(0)
+    if args.wake and (config.get('wake_word') or {}).get('enabled'):
+        raise SystemExit(wake_word_terminal(bot, args, speak))
     while True:
         try:
             if args.wake:

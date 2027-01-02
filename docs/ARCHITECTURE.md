@@ -56,7 +56,10 @@ without live models; existing workspace tests cover actual filesystem behavior.
 `assistant_lock` serializes assistant requests and session mutations within one
 server. `state_lock` protects Studio actions/status; neither is a cross-process
 lock. `workspace.py` owns portable session records; `memory.py` owns history and
-clearing. `books.py` owns extracted library text and derived indexes. SQLite
+clearing; `icm_core.py` / `icm_memory.py` own the file-backed context memory
+under `<data_root>/icm-memory/`, `icm_write.py` owns gated model writes,
+`icm_ingest.py` owns database imports, and `icm_workspace.py` owns scaffolded
+ICM stage workspaces. `books.py` owns extracted library text and derived indexes. SQLite
 transactions serialize writes. `session_state.py` invalidates imports accepted
 before a workspace clear, including across process restarts.
 
@@ -164,6 +167,288 @@ are never replayed. The dashboard polls an in-process session-scoped progress
 snapshot while the request is in flight and persists final model-route metadata
 alongside the turn in SQLite. History remains session-scoped, bounded and
 independent of the model; failed attempts are not saved as chat turns.
+
+## Ollama endpoint exposure and version floor
+
+Grove's `ollama:` chat and `grove_doctor.py` read one endpoint from
+`hailo_hat.ollama_endpoint()`: `GROVE_OLLAMA_HOST` (default `127.0.0.1`) and
+`GROVE_OLLAMA_PORT` (default `11434`, or the Hailo LLM port when that is
+selected). `ollama_exposure.py` reports that endpoint and two problems:
+
+- **`exposed`**: the host is not loopback. Only literal loopback addresses and
+  the name `localhost` count as loopback. Any other name is treated as exposed,
+  because proving it is loopback would need a lookup.
+- **`old`**: the server reports a version below 0.31.2. The doctor asks with one
+  `GET /api/version`, reads at most 4 KiB, and treats an unreachable or
+  unrecognised answer as "version not reported", never as an error.
+
+Why this matters: Ollama's API has no authentication, and its `/api/create` and
+`/api/blobs` routes accept uploaded GGUF data. Upstream issue
+[ollama/ollama#16189](https://github.com/ollama/ollama/issues/16189) reports that
+a crafted upload can crash the server or exhaust its memory. It was still open
+when this section was written (2027-01-01). Upstream PR
+[#17062](https://github.com/ollama/ollama/pull/17062), "harden GGUF create flows",
+merged on 2026-07-06 and changes the GGUF readers and the create handler. The
+first release that contains it is v0.31.2. v0.31.1 does not. The PR is a partial
+fix, so 0.31.2 is a floor, not a clearance. The latest release checked on
+2027-01-01 was v0.40.26.
+
+Grove itself calls only `POST /api/pull` (`chat_model_setup.py`). It never calls
+`/api/create` or `/api/blobs`. The exposure therefore comes from other clients
+that can reach the same port.
+
+What the doctor does not check:
+
+- **The server's bind address.** Grove checks where it connects. An Ollama that
+  the owner started outside Grove may still listen on all interfaces. Grove's own
+  Ollama is started with `OLLAMA_HOST=127.0.0.1:11434` (`grove_ollama.py`).
+- **Whether the version is current.** The floor is 0.31.2. Use the latest release.
+
+To check the bind address by hand: on Linux, `ss -ltn | grep 11434` should show
+`127.0.0.1:11434`, not `0.0.0.0:11434`, `*:11434` or `[::]:11434`. On Windows,
+`netstat -ano | findstr 11434` shows the listening address. To fix it, set
+`OLLAMA_HOST=127.0.0.1:11434` where Ollama is started, then restart Ollama.
+
+The doctor never changes anything, and it adds only the version probe to its
+usual host checks. `ollama_exposure.report(probe=False)` makes no network request.
+
+## Prometheus metrics endpoint
+
+`GET /metrics` on the dashboard returns Prometheus text exposition (format
+0.0.4, `text/plain; version=0.0.4`). `metrics_export.py` writes it by hand with
+the standard library. The route sits behind `authorized()` like every other GET,
+so the Host allowlist applies and a scraper must use a host listed in
+`GROVE_ALLOWED_HOSTS`. In shared preview the basic-auth check applies too. The
+route is GET-only: a POST to it returns 403.
+
+What is exported, and where each value comes from:
+
+- `grove_build_info{version}`: the `VERSION` file.
+- `grove_memory_total_bytes`, `grove_memory_available_bytes`: `memory_policy.host_memory()`.
+  Available RAM is a snapshot, not a reservation.
+- `grove_load_average_1m`: `os.getloadavg()`.
+- `grove_temperature_celsius`: `/sys/class/thermal/thermal_zone0/temp`. Absent on
+  hosts with no sensor, never 0.
+- `grove_model_resident`: 1 when the dashboard process has a chat model loaded.
+- `grove_process_resident_memory_bytes{process="dashboard"|"model_worker"}`: RSS
+  from `/proc`. The worker sample is present only while a worker runs.
+- `grove_asks_total`, `grove_ask_duration_seconds_total`: counters of completed
+  chat requests and their wall time, counted in the dispatcher after the answer
+  is produced. A failed request is not counted. Both reset when the dashboard
+  restarts, which scrapers read as a counter reset.
+- `grove_cluster_workers_configured`: workers listed in the cluster inventory. This
+  is a configured count and does not check reachability. A missing inventory is
+  0; an invalid one omits the sample.
+
+Rules the module enforces: a reading that is unknown produces no sample, and a
+family with no samples is omitted. Counter names end in `_total`. Label values
+escape backslash, quote and newline. Values are finite numbers in base units
+(bytes, seconds, celsius).
+
+Not exported, because Grove does not record them at runtime. Tokens per second is
+measured only by the `pi_ai` CLI benchmark. Model load time is not stored.
+The dashboard's request timings are end-to-end latency, not tokens per second,
+so they are not turned into a throughput metric.
+
+Scraping does not take `state_lock`, so a scrape cannot wait behind a model answer.
+Tests: `tests/test_metrics_export.py` (format rules, counters under threads, the
+temperature reader) and `tests/test_metrics_route.py` (the route over a socket,
+the ask counter through the real dispatcher, and the worker count). The reference
+parser cross-check runs on demand with `GROVE_CROSSCHECK_PROMETHEUS=1` and
+`prometheus_client` installed. It is not a Grove dependency.
+
+## Build provenance for installers
+
+`build-installers.yml` attests the files it tests and `publish-installers.yml`
+verifies them before it uploads any release asset. The attestations are
+GitHub artifact attestations made with `actions/attest@v4`.
+
+- Windows leg: `GroveSetup-<version>.exe`.
+- Raspberry Pi leg: `grove-<version>.tar.gz` and
+  `zero-w/grove-zero-w-<version>.tar.gz`.
+
+The attest steps come after every build and smoke step and before the upload.
+Only files that passed are attested, and the attested files are the uploaded
+ones.
+
+Permissions are scoped. The workflow default stays `contents: read`. Only the
+build job adds `id-token: write` and `attestations: write`. Publish adds
+`attestations: read` and keeps `contents: write` and `actions: read`.
+
+Verification: publish runs `gh attestation verify <file> --repo <repo>
+--signer-workflow <repo>/.github/workflows/build-installers.yml` for each file.
+A failure stops the run before the release is written. Release notes give the
+same command to people who download a file.
+
+```
+gh attestation verify GroveSetup-<version>.exe --repo ahardkore/ai-model-
+```
+
+What this proves: a file was produced by a run of this repository's build
+workflow, from the commit it names. It does not prove the source is safe. The
+SHA-256 sidecars still show only that the file was not corrupted in transit.
+
+Tests: `tests/test_build_attestation.py` checks the permissions, the order of
+attest before upload and verify before publish, the attested paths, and the
+`@v4` major. The YAML was parsed with PyYAML outside the suite, since the suite
+is stdlib only. The signature check itself needs a GitHub run. Run a build with
+`gh workflow run build-installers.yml --ref <branch>` and verify the result.
+
+## Optional hands-free wake word
+
+`wake_word.py` is the only module that imports openWakeWord. It is off unless
+`settings.json` sets `wake_word.enabled` and `accept_licence`. The Pi Zero W
+profile and the shared preview report it as unavailable, and never open a
+microphone. Setup, licences and the privacy rules are in `docs/WAKE_WORD.md`.
+
+Shape:
+
+- `load_config()` validates the block. Relative paths resolve from the repo
+  root. Missing or wrong-type values name the setting. Nothing is downloaded.
+- `Listener` runs one daemon thread. It opens the microphone (`ArecordSource`:
+  16 kHz mono S16_LE from `arecord`), scores each 1280-sample (80 ms) frame with
+  `OpenWakeWordDetector`, and keeps at most one partial frame. A frame at or
+  above the threshold, outside the cooldown, closes the microphone and then runs
+  `on_trigger()`. The trigger is the five-second command capture and the chat
+  answer. The listener then reopens the microphone.
+- Two failure kinds. A configuration or unavailability error is fatal: the state
+  is `error` or `unavailable`, and `start()` refuses until restart. A runtime
+  microphone or model fault is `error` but not fatal, so `resume()` retries it.
+- Pause and stop release the microphone under the lock. The thread checks
+  ownership of its source before it treats a closed stream as a fault, so a
+  pause, stop or trigger is never reported as an error.
+- The heavy imports (`openwakeword`, `numpy`, `onnxruntime`, `scipy`) happen only
+  when the detector opens. `wake_word` itself imports with the standard library.
+
+Integration:
+
+- `dashboard.py`: `wake_listener` is built in the `__main__` block and started
+  when enabled. `/status` carries a `wake` object (state, reason, model name,
+  threshold, trigger count, last heard text and answer). The `wakeWord` action
+  with `{"on": true|false}` is the indicator's switch. The trigger takes
+  `assistant_lock`, so it cannot overlap a chat answer or the microphone button.
+  `listen_with_wake_paused()` pauses the listener only while it records.
+- `assistant.py`: `wake_word_terminal()` implements `--wake` when the feature is
+  on. The `--wake` phrase is ignored in that case.
+- `requirements-wakeword.txt` holds the optional libraries. No Zero W
+  requirements file changes.
+
+Tests: `tests/test_wake_word.py` (stdlib, fake sources and detectors: config,
+cooldown, microphone released before the command, pause and resume, error kinds,
+the wiring, no file writes) and `tests/test_wake_word_runtime.py` (the real
+openWakeWord path on synthetic fixtures, skipped unless the optional libraries
+are installed).
+
+## GGUF header estimate and bounded reads
+
+`gguf_header.py` is a stdlib reader for the GGUF metadata that sizes a model's
+runtime memory: the block count, the head counts, the key and value lengths,
+and the vocabulary size. It stops reading once it has them, and it never reads
+tensors. Versions 2 and 3 are accepted; version 1 is refused rather than
+guessed at.
+
+Every length the file declares is checked against the bytes left in the file,
+and against a fixed cap (`MAX_KV_COUNT`, `MAX_KEY_BYTES`, `MAX_ARRAY_ELEMENTS`,
+`MAX_LAYER_ARRAY`, `MAX_DIMENSION`), before anything is read or skipped. A
+crafted header cannot make the reader allocate more than a small bounded
+amount. Upstream Ollama issue
+[#16189](https://github.com/ollama/ollama/issues/16189) describes the failure
+this prevents.
+
+`estimate()` returns the resident need for one load, in bytes:
+
+- the weights, which are the exact file size;
+- the KV cache, for the requested context and cache type (f16 at 2 bytes per
+  element; q8_0 at 34/32; q4_0 at 18/32, the llama.cpp block sizes);
+- a logits buffer of `min(n_ctx, 512) * n_vocab * 4` bytes;
+- a fixed 128 MiB runtime allowance.
+
+`low_power.gguf_memory_error(path, n_ctx, cache_type)` uses this on the
+pi5-4gb tight tier. It refuses a model whose estimate is above three quarters
+of `MemAvailable`. `assistant.load_engine` passes the same context length
+(2048 for the Qwen and teacher models, 1024 otherwise) and the cache type that
+`gguf_worker` will set (`GROVE_GGUF_CACHE_TYPE`, defaulting to q8_0 on the
+tight tier). When the header cannot be read, the check falls back to the file
+size, as it did before. That covers a non-GGUF file, an unsupported version,
+an adapter with no dimensions, and a malformed header. The laptop tier never
+refuses.
+
+The estimate is not calibrated. Its terms are exact or documented; the
+runtime allowance and the logits term are round figures. Calibrate them
+against resident memory measured on a Pi 5 before relying on the refusal for
+more than a guard against swapping the board. `releases/v0.99-lora/adapter99.gguf`
+(an adapter with no block count) is the repository's real-file case. It
+reads, and it is refused by the estimate, so the size fallback applies.
+Tests: `tests/test_gguf_header.py`, which cross-checks against the official
+`gguf` package when it is installed.
+
+## ICM context memory and folder workspaces
+
+`icm_core.py` implements the deterministic half of Interpretable Context
+Methodology (arXiv:2603.16021): a confined markdown `Workspace` (realpath
+containment, no shell, 64 KiB per file / 8 MiB total / 1000 files), layered
+`context_bundle` loading under a hard character budget, generated `_index.md`,
+relative-link and contract-Inputs validation, disk `status`, and `walk_test`.
+It is standard library only.
+
+`icm_memory.py` applies those primitives to conversation history: one isolated
+folder per Grove workspace under `<data_root>/icm-memory/sessions/`, with a
+small catalog (`AGENTS.md`, `CONTEXT.md`), stable rules (`_shared/rules.md`),
+shelves (`people/`, `topics/`, `events/`, `sessions/`) and generated indexes.
+`file_turn` is deterministic and idempotent by SQLite turn id: it extracts
+bounded signals and writes a digest linking to leaves, best-effort after every
+answer. `retrieve` walks the catalog and scores leaves under `icm.budget_chars`
+(default 1200), returning the text plus `files_read`, `chars`, `est_tokens`
+and `saved_pct` accounting. `Assistant._icm_context` appends only non-catalog
+results to the model policy as labelled evidence (not instructions), and
+`Assistant._icm_file_turn` checks `session_state.current` before filing so an
+answer in flight cannot refile after `/clear`. `icm_memory.walk` exposes the
+`list_dir` / `read_file` / `grep` / `answer` tool loop for tool-capable
+callers; Grove's default path is `retrieve`.
+
+`icm_memory.consolidate` is the lifecycle step: it collapses duplicate notes,
+moves daily digests older than `icm.keep_days` into `_archive/sessions/` (which
+retrieval, indexing and the walk test skip) and rebuilds the generated indexes.
+`icm_memory.retrieve` routes by the memory's own `CONTEXT.md` rules before it
+scores terms, and returns a `trace` of catalog and leaf layers so the injected
+context is auditable.
+
+`icm_forms.py` owns the five shapes a workspace can take (pipeline, record
+library, knowledge bundle, context map, system map): their shelves, stamps,
+standalone `_tools/index.py`, and the structural checks each form must pass.
+`icm_quotes.py` ports icm-architect's quote checker - verbatim matching against
+`sources/raw/`, timed and paged positions, ordered cuts, negation guard and
+`_meta/keep-out.txt` enforcement - as a library call rather than a script.
+`icm_viz.py` renders a self-contained `_map.html` (inline CSS and SVG, no CDN)
+so the map opens offline.
+
+`icm_write.py` is the write side: `memory_write`, `memory_edit`,
+`memory_append`, `memory_verify` and `memory_done` behind a mechanical fact
+gate (typed frontmatter, verbatim quotes in `sources/raw/`, resolvable
+citations, keep-out phrases, stub-first promotion), plus `verify()` which
+demotes `verified` notes to `stale` when their evidence moves. Model writes are
+therefore allowed, but only what a script can check is stored as a fact.
+`icm_memory.walk(..., writes=True)` adds those verbs to a tool walk.
+`icm_ingest.py` copies rows out of `assistant.db`, `packs.db` and the document
+index into whichever ICM shape the target uses (memory leaves, `records/`,
+`sources/raw/` + `concepts/`, `input/`), with provenance frontmatter and
+content-compare idempotency; forms with no shelf are refused.
+
+`icm_workspace.py` scaffolds numbered stage workspaces with contracts,
+`_shared/rules.md`, `_shared/done.md`, a fresh-context check stage and a
+standalone `_tools/check.py`, and validates them with `walk_test` before
+returning. `plan_restructure` is read-only: it inventories, classifies, finds
+referrers and flags case-folded collisions, but never moves files.
+`brief()` renders a stage's cold start (entry catalog, contract, rules, done
+definition, this run's material) inside a character budget; `save_output()`
+files one stage result; `system_map()` composes the restructure inventory into a
+readable map. `Assistant._icm_run` sends exactly that brief to the selected
+model with an empty `recent` list - no chat history - and saves the answer, so
+`/icm run <stage>` is one bounded model call per stage.
+
+`dashboard_icm.py` exposes the corresponding local actions; mutations are
+blocked in shared preview, and `dashboard.py` calls `icm_memory.clear` on
+`/clear`. See [ICM_MEMORY.md](ICM_MEMORY.md) and [ICM_AUDIT.md](ICM_AUDIT.md).
 
 ## Database policy and history search
 

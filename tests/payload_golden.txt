@@ -115,6 +115,7 @@ dashboard.py
 dashboard_applications.py
 dashboard_assets.py
 dashboard_coding.py
+dashboard_icm.py
 dashboard_research.py
 dashboard_skills.py
 dashboard_system.py
@@ -139,6 +140,8 @@ docs/DAILY_IMPROVEMENT.md
 docs/FOUNDATION_AUDIT.md
 docs/FUTURE_OPTIONS.md
 docs/HOST_ACTIONS.md
+docs/ICM_AUDIT.md
+docs/ICM_MEMORY.md
 docs/INTERNET_RESEARCH.md
 docs/LOW_POWER.md
 docs/PI5_AI_HAT.md
@@ -149,6 +152,7 @@ docs/SCIENTIFIC_AUDIT.md
 docs/SELF_STATE.md
 docs/TOOL_AUDIT.md
 docs/USER_SETTINGS.md
+docs/WAKE_WORD.md
 docs/ZERO_W_PAIR.md
 docxgen.py
 drives.py
@@ -190,12 +194,14 @@ foundation.py
 fuzz_parsers.py
 geo32.py
 geo54.py
+gguf_header.py
 gguf_worker.py
 graph99.py
 grove.cpp
 grove_doctor.py
 grove_handover.py
 grove_ollama.py
+grove_speculation.py
 grove_update.py
 growth_benchmark.py
 hailo_hat.py
@@ -206,6 +212,14 @@ hostmods.py
 hybrid.py
 hybrid92.py
 hypothesis.py
+icm_core.py
+icm_forms.py
+icm_ingest.py
+icm_memory.py
+icm_quotes.py
+icm_viz.py
+icm_workspace.py
+icm_write.py
 ideation.py
 idle_autonomy.py
 improvement.json
@@ -250,6 +264,7 @@ mdhtml.py
 memory.py
 memory_policy.py
 meta_cognition.py
+metrics_export.py
 mobile20.py
 model_benchmark.py
 model_lifecycle.py
@@ -271,6 +286,7 @@ numeric_range.py
 nvidia_cuda.py
 odtgen.py
 ollama88.py
+ollama_exposure.py
 ollama_launcher.py
 openapi_tools.py
 optimizer.py
@@ -385,6 +401,7 @@ program10.py
 progress35.py
 progress_summary.py
 project_dependencies.py
+prompt_canary.py
 proptest.py
 prose99.py
 push_events.py
@@ -430,6 +447,7 @@ reminder_time.py
 replication.py
 repo_map.py
 request_validation.py
+requirements-wakeword.txt
 requirements-zero-extras.txt
 requirements-zero.txt
 requirements.txt
@@ -487,6 +505,7 @@ user_settings.py
 value_stability.py
 verify99.py
 voice_service.py
+wake_word.py
 wavgen.py
 web/README.md
 web/activity.js
@@ -499,6 +518,7 @@ web/dashboard.css
 web/dashboard.js
 web/dialog.css
 web/editor_loader.js
+web/icm.js
 web/navigation.js
 web/research.js
 web/shared.js

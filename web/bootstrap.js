@@ -20,6 +20,7 @@ document.querySelector("form").onsubmit = (e) => {
   if (value("text").trim()) run("ask", value("text"));
 };
 $("mic").onclick = () => run("listen");
+$("wakeToggle").onclick = () => toggleWake();
 $("cam").onclick = () => run("ask", "camera");
 $("model").onchange = updateChatBadge;
 $("autoChatSettings").addEventListener("toggle", async () => {

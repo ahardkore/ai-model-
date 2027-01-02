@@ -34,6 +34,7 @@ import hashlib
 import json
 import re
 import shutil
+import sqlite3
 import sys
 import zipfile
 from datetime import datetime, timezone
@@ -53,6 +54,12 @@ SKIP_DIRS = {'__pycache__', '.rollback'}
 WEIGHT_SUFFIXES = {'.gguf', '.ggml', '.safetensors', '.tflite', '.npz',
                    '.onnx', '.pt', '.pth', '.ckpt', '.sft', '.mar'}
 BACKUP_DIR_NAME = 'backups'     # dashboard-managed backup zips/staging
+# SQLite databases are snapshotted with the backup API, never copied byte by
+# byte: a live WAL database keeps recent commits in its -wal file, and a copy
+# taken between a checkpoint and a write can open cleanly yet lack tables.
+SQLITE_DB_SUFFIXES = {'.db', '.sqlite', '.sqlite3'}
+SQLITE_SIDECAR_SUFFIXES = ('-wal', '-shm', '-journal')
+SQLITE_HEADER = b'SQLite format 3\x00'
 
 
 class HandoverError(ValueError):
@@ -96,6 +103,72 @@ def _redact_settings(data):
     return cleaned, redacted
 
 
+def _is_live_sidecar(path):
+    """True for a SQLite -wal/-shm/-journal file whose database sits beside it."""
+    for suffix in SQLITE_SIDECAR_SUFFIXES:
+        if path.name.endswith(suffix):
+            return path.with_name(path.name[:-len(suffix)]).is_file()
+    return False
+
+
+def _is_sqlite_database(path):
+    """A SQLite database by suffix and by its file header, not by name alone."""
+    if path.suffix.lower() not in SQLITE_DB_SUFFIXES:
+        return False
+    try:
+        with path.open('rb') as handle:
+            return handle.read(len(SQLITE_HEADER)) == SQLITE_HEADER
+    except OSError:
+        return False
+
+
+def _database_problems(path):
+    """Read-only integrity and foreign-key checks; an empty list means sound."""
+    try:
+        conn = sqlite3.connect(f'{Path(path).resolve().as_uri()}?mode=ro', uri=True, timeout=5)
+    except sqlite3.Error as error:
+        return [f'cannot open as a SQLite database: {error}']
+    problems = []
+    try:
+        integrity = [row[0] for row in conn.execute('PRAGMA integrity_check')]
+        if integrity != ['ok']:
+            problems.append(f'integrity_check failed: {integrity[0] if integrity else "no result"}')
+        elif conn.execute('PRAGMA foreign_key_check').fetchall():
+            problems.append('foreign_key_check found violations')
+    except sqlite3.Error as error:
+        problems.append(f'SQLite error during checks: {error}')
+    finally:
+        conn.close()
+    return problems
+
+
+def snapshot_database(source, target):
+    """Write a consistent, self-contained copy of one live SQLite database.
+
+    The backup API reads a point-in-time image even while the app writes. The
+    copy is switched to rollback-journal mode so it needs no -wal/-shm beside
+    it. Raises HandoverError when the source cannot be read.
+    """
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        src = sqlite3.connect(f'{Path(source).resolve().as_uri()}?mode=ro', uri=True, timeout=30)
+    except sqlite3.Error as error:
+        raise HandoverError(f'cannot open {Path(source).name} for a consistent copy: {error}') from error
+    try:
+        dst = sqlite3.connect(target)
+        try:
+            src.backup(dst)
+            dst.execute('PRAGMA journal_mode=DELETE').fetchone()
+        finally:
+            dst.close()
+    except sqlite3.Error as error:
+        target.unlink(missing_ok=True)
+        raise HandoverError(f'cannot snapshot {Path(source).name}: {error}') from error
+    finally:
+        src.close()
+
+
 def _collect_data_files(data_root):
     """(pairs, skipped, excluded_weights) for bundling data_root."""
     data_root = Path(data_root)
@@ -114,7 +187,7 @@ def _collect_data_files(data_root):
             continue
         if path.is_dir():
             continue
-        if path.suffix.lower() in SKIP_SUFFIXES:
+        if path.suffix.lower() in SKIP_SUFFIXES or _is_live_sidecar(path):
             skipped += 1
             continue
         if path.suffix.lower() in WEIGHT_SUFFIXES:
@@ -161,12 +234,23 @@ def build_bundle(program_dir, data_root, out_dir):
     files, skipped, weights = _collect_data_files(data_root)
     manifest['skipped_files'] = skipped
     manifest['excluded_weights'] = weights
-    for relative, source in files:
-        target = out_dir / 'data' / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-        manifest['data_files'][relative] = sha256_of(target)
-        manifest['data_bytes'] += target.stat().st_size
+    try:
+        for relative, source in files:
+            target = out_dir / 'data' / relative
+            if _is_sqlite_database(source):
+                snapshot_database(source, target)
+                problems = _database_problems(target)
+                if problems:
+                    raise HandoverError(f'{relative} is not sound, so no bundle was written: '
+                                        + '; '.join(problems))
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+            manifest['data_files'][relative] = sha256_of(target)
+            manifest['data_bytes'] += target.stat().st_size
+    except HandoverError:
+        shutil.rmtree(out_dir, ignore_errors=True)  # never leave a partial bundle behind
+        raise
     (out_dir / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     return manifest
 
@@ -190,6 +274,15 @@ def verify_bundle(bundle_dir):
                 problems.append(f'missing {folder}/{relative}')
             elif sha256_of(path) != digest:
                 problems.append(f'checksum mismatch {folder}/{relative}')
+    # Checksums only prove a copy matches itself, so also check the databases.
+    for relative in (manifest.get('data_files') or {}):
+        path = bundle_dir / 'data' / relative
+        if not path.is_file() or path.suffix.lower() not in SQLITE_DB_SUFFIXES:
+            continue
+        if not _is_sqlite_database(path):
+            problems.append(f'data/{relative}: not a SQLite database')
+            continue
+        problems.extend(f'data/{relative}: {problem}' for problem in _database_problems(path))
     warnings = []
     for folder in ('config', 'data'):
         base = bundle_dir / folder

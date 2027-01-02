@@ -1,0 +1,17 @@
+# Optional: hands-free wake word (docs/WAKE_WORD.md). Pi 5 and desktop only.
+#
+# Not part of requirements.txt, requirements-dev.txt or requirements-zero*.txt:
+# the Pi Zero W never installs these. Grove ships no wake-word model. The
+# pre-trained openWakeWord models are CC BY-NC-SA 4.0 (non-commercial); you
+# download a model yourself and accept its licence in settings.json.
+#
+#   python3 -m pip install -r requirements-wakeword.txt
+#
+# openWakeWord also pulls in tflite-runtime (a Linux-only dependency of the
+# library's TensorFlow Lite path). Grove uses only the ONNX path and never
+# imports it, so it is unused disk space, not a runtime cost.
+openwakeword==0.6.0
+scipy>=1.10,<2
+scikit-learn>=1.2,<2
+tqdm>=4.60,<5
+requests>=2.28,<3

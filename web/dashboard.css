@@ -394,6 +394,30 @@ main {
 .status-line {
   color: #68816d;
 }
+.wake {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin: 4px 0;
+  color: #4b5d4f;
+}
+.wake-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #9aa59c;
+  flex: none;
+}
+.wake[data-state="listening"] .wake-dot,
+.wake[data-state="command"] .wake-dot {
+  background: #c0392b;
+  box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.2);
+}
+.wake[data-state="error"] .wake-dot {
+  background: var(--orange, #d35400);
+}
 #err {
   color: var(--orange);
   font-size: 13px;

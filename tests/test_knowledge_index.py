@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import sqlite3
+import re
 import unittest
 
 from knowledge import chunks, excerpts, rebuild, search
@@ -91,7 +92,9 @@ class ChunkBoundaries(unittest.TestCase):
         for piece in pieces:
             self.assertTrue(piece.startswith('Sentence number '), piece[:40])
             self.assertTrue(piece.endswith('marker token.'), piece[-40:])
-        self.assertEqual(sum(piece.count('marker token.') for piece in pieces), 200)
+        # neighbouring chunks share the carried sentence, so every sentence is present, some twice
+        numbers = {int(token) for piece in pieces for token in re.findall(r'Sentence number (\d+)', piece)}
+        self.assertEqual(numbers, set(range(200)))
 
     def test_a_phrase_across_what_used_to_be_a_cut_is_found(self):
         filler = ' '.join(f'Filler sentence {i} is short.' for i in range(60))
@@ -111,11 +114,31 @@ class ChunkBoundaries(unittest.TestCase):
             with self.subTest(text=text[:8]):
                 pieces = chunks(text)
                 self.assertTrue(all(0 < len(piece) <= 800 for piece in pieces))
-                self.assertEqual(''.join(piece.replace(' ', '') for piece in pieces), text.replace(' ', ''))
+                # pieces may overlap at a forced cut, so check coverage: every window of the text is in a piece
+                squashed = [''.join(piece.split()) for piece in pieces]
+                plain = ''.join(text.split())
+                for start in range(0, len(plain) - 20, 37):
+                    window = plain[start:start + 20]
+                    self.assertTrue(any(window in piece for piece in squashed), window)
 
     def test_long_space_separated_text_keeps_whole_words(self):
         pieces = chunks('word ' * 500)
         self.assertTrue(all(token == 'word' for piece in pieces for token in piece.split()))
+
+    def test_a_phrase_across_a_sentence_cut_is_in_one_chunk(self):
+        # "refund window" ends one packed chunk and "fourteen" starts the next without overlap.
+        text = 'F' * 760 + '. The refund window is open. Fourteen days apply.'
+        pieces = chunks(text)
+        self.assertTrue(any('refund window' in piece.lower() and 'fourteen' in piece.lower() for piece in pieces), pieces)
+
+    def test_a_forced_cut_keeps_an_overlap_so_nothing_is_lost(self):
+        words = ['w%03d' % i for i in range(400)]  # 400 words, each unique
+        pieces = chunks(' '.join(words))
+        self.assertTrue(all(len(piece) <= 800 for piece in pieces))
+        for first, second in zip(pieces, pieces[1:]):
+            self.assertTrue(set(first.split()[-3:]) & set(second.split()), (first[-40:], second[:40]))
+        seen = set(token for piece in pieces for token in piece.split())
+        self.assertEqual(seen, set(words))
 
     def test_paragraphs_stay_separate_chunks(self):
         self.assertEqual(chunks('one two.\n\nthree four.'), ['one two.', 'three four.'])

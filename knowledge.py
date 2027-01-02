@@ -33,19 +33,38 @@ def _index_text(text):
     return ' '.join(token for group in _groups(text) for token in group)
 
 
+OVERLAP = 120  # characters repeated at a forced cut so a phrase across it is still found
+
+
 def _cut(text, size):
-    """Cut an over-long sentence at its last soft break, or at the limit if it has none."""
+    """Cut an over-long sentence at its last soft break, or at the limit if it has none.
+
+    Each piece after the first starts with about OVERLAP characters of the
+    previous piece, on a word boundary, so a phrase across a cut stays whole
+    in at least one piece."""
     pieces = []
+    tail = ''
     while len(text) > size:
-        breaks = [m.end() for m in _SOFT_BREAK.finditer(text[:size])]
-        cut = breaks[-1] if breaks and breaks[-1] >= size // 2 else size
-        piece = text[:cut].strip()
-        if piece:
-            pieces.append(piece)
+        room = size - (len(tail) + 1 if tail else 0)
+        breaks = [m.end() for m in _SOFT_BREAK.finditer(text[:room])]
+        cut = breaks[-1] if breaks and breaks[-1] >= room // 2 else room
+        body = text[:cut].strip()
+        if body:
+            pieces.append((tail + ' ' + body).strip() if tail else body)
+        tail = _overlap_tail(body)
         text = text[cut:].strip()
     if text:
-        pieces.append(text)
+        pieces.append((tail + ' ' + text).strip() if tail else text)
     return pieces
+
+
+def _overlap_tail(piece):
+    """The last OVERLAP characters of `piece`, starting at a word boundary."""
+    if len(piece) <= OVERLAP:
+        return piece
+    start = len(piece) - OVERLAP
+    space = piece.find(' ', start)
+    return piece[space + 1:] if space != -1 else piece[start:]
 
 
 def chunks(text, size=CHUNK):
@@ -70,6 +89,11 @@ def chunks(text, size=CHUNK):
             else:
                 if current:
                     out.append(current)
+                    # carry the last sentence forward so a phrase across the cut stays whole
+                    last = _SENTENCE.findall(current)[-1].strip()
+                    if len(last) + 1 + len(sentence) <= size:
+                        current = last + ' ' + sentence
+                        continue
                 current = sentence
         if current:
             out.append(current)

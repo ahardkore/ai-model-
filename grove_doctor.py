@@ -57,6 +57,13 @@ RECOMMENDATIONS = {
     'hailo_llm': 'A Hailo-10H hat is fitted but Grove still talks to upstream Ollama. '
                  'To run language models on the hat, start hailo-ollama and point '
                  'Grove at it (see docs/PI5_AI_HAT.md).',
+    'ollama_exposed': 'Grove is set to reach Ollama on an address other than this machine. '
+                      'Ollama has no authentication, and its create and blob routes accept '
+                      'uploads, so other hosts can crash or exhaust it. Keep Ollama on '
+                      '127.0.0.1, or reach it only over a private network (see '
+                      'docs/ARCHITECTURE.md, Ollama endpoint exposure).',
+    'ollama_old': 'The Ollama server is older than 0.31.2, the first release with the GGUF '
+                  'create hardening (upstream PR 17062). Update Ollama to a current release.',
 }
 
 
@@ -286,6 +293,11 @@ def collect(probe=True, root=None):
         report['model_benchmarks'] = model_benchmark.count(root if root is not None else Path(__file__).parent)
     except Exception:
         report['model_benchmarks'] = 0
+    try:
+        import ollama_exposure
+        report['ollama_exposure'] = ollama_exposure.report(probe=probe)
+    except Exception:
+        report['ollama_exposure'] = dict(problems=[])
     if probe:
         report['host']['cpu_percent'] = cpu_percent()
         report['ollama'] = ollama()
@@ -393,6 +405,11 @@ def recommend(report):
 
     if (report.get('ollama') or {}).get('listening') and (report.get('processes') or []):
         add('ollama')
+    exposure_problems = (report.get('ollama_exposure') or {}).get('problems') or []
+    if 'exposed' in exposure_problems:
+        add('ollama_exposed')
+    if 'old' in exposure_problems:
+        add('ollama_old')
     if len([row for row in (report.get('processes') or [])
             if 'dashboard.py' in (row.get('command') or '')]) > 1:
         add('resident')
@@ -456,6 +473,13 @@ def summary(report):
     if (report.get('ollama') or {}).get('listening'):
         lines.append('  ollama            listening on 127.0.0.1:%s' %
                      (report.get('ollama') or {}).get('port'))
+    exposure = report.get('ollama_exposure') or {}
+    if exposure.get('host'):
+        lines.append('  ollama endpoint   %s:%s, %s, %s' % (
+            exposure.get('host'), exposure.get('port'),
+            'loopback' if exposure.get('loopback') else 'NOT loopback',
+            ('version %s' % exposure.get('version')) if exposure.get('version')
+            else 'version not reported'))
     if hailo.get('present'):
         lines.append('  ai hat            %s (%s), %s, %s' % (
             hailo.get('name'), hailo.get('arch') or 'chip',

@@ -636,6 +636,10 @@ wake word.
 
 ### Ollama API exposure and a minimum version
 
+Status: built on `arena/14e31a63-ai-model` (`ollama_exposure.py`, doctor
+advice, `docs/ARCHITECTURE.md`, Ollama endpoint exposure). The minimum
+version is the floor 0.31.2 from PR 17062, not a full fix.
+
 Idea: document a minimum Ollama version, keep Ollama on localhost by
 default, and add a diagnostics check for both. Upstream issue
 [ollama/ollama#16189](https://github.com/ollama/ollama/issues/16189)

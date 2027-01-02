@@ -168,6 +168,50 @@ snapshot while the request is in flight and persists final model-route metadata
 alongside the turn in SQLite. History remains session-scoped, bounded and
 independent of the model; failed attempts are not saved as chat turns.
 
+## Ollama endpoint exposure and version floor
+
+Grove's `ollama:` chat and `grove_doctor.py` read one endpoint from
+`hailo_hat.ollama_endpoint()`: `GROVE_OLLAMA_HOST` (default `127.0.0.1`) and
+`GROVE_OLLAMA_PORT` (default `11434`, or the Hailo LLM port when that is
+selected). `ollama_exposure.py` reports that endpoint and two problems:
+
+- **`exposed`**: the host is not loopback. Only literal loopback addresses and
+  the name `localhost` count as loopback. Any other name is treated as exposed,
+  because proving it is loopback would need a lookup.
+- **`old`**: the server reports a version below 0.31.2. The doctor asks with one
+  `GET /api/version`, reads at most 4 KiB, and treats an unreachable or
+  unrecognised answer as "version not reported", never as an error.
+
+Why this matters: Ollama's API has no authentication, and its `/api/create` and
+`/api/blobs` routes accept uploaded GGUF data. Upstream issue
+[ollama/ollama#16189](https://github.com/ollama/ollama/issues/16189) reports that
+a crafted upload can crash the server or exhaust its memory. It was still open
+when this section was written (2027-01-01). Upstream PR
+[#17062](https://github.com/ollama/ollama/pull/17062), "harden GGUF create flows",
+merged on 2026-07-06 and changes the GGUF readers and the create handler. The
+first release that contains it is v0.31.2. v0.31.1 does not. The PR is a partial
+fix, so 0.31.2 is a floor, not a clearance. The latest release checked on
+2027-01-01 was v0.40.26.
+
+Grove itself calls only `POST /api/pull` (`chat_model_setup.py`). It never calls
+`/api/create` or `/api/blobs`. The exposure therefore comes from other clients
+that can reach the same port.
+
+What the doctor does not check:
+
+- **The server's bind address.** Grove checks where it connects. An Ollama that
+  the owner started outside Grove may still listen on all interfaces. Grove's own
+  Ollama is started with `OLLAMA_HOST=127.0.0.1:11434` (`grove_ollama.py`).
+- **Whether the version is current.** The floor is 0.31.2. Use the latest release.
+
+To check the bind address by hand: on Linux, `ss -ltn | grep 11434` should show
+`127.0.0.1:11434`, not `0.0.0.0:11434`, `*:11434` or `[::]:11434`. On Windows,
+`netstat -ano | findstr 11434` shows the listening address. To fix it, set
+`OLLAMA_HOST=127.0.0.1:11434` where Ollama is started, then restart Ollama.
+
+The doctor never changes anything, and it adds only the version probe to its
+usual host checks. `ollama_exposure.report(probe=False)` makes no network request.
+
 ## ICM context memory and folder workspaces
 
 `icm_core.py` implements the deterministic half of Interpretable Context

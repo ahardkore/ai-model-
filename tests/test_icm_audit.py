@@ -294,5 +294,160 @@ class DashboardEdges(unittest.TestCase):
                           (bundle / 'sources/raw/notes-assistant.md').read_text(encoding='utf-8'))
 
 
+class NothingSilentlyCut(unittest.TestCase):
+    """Every cut the importer makes is named in its report."""
+
+    def setUp(self):
+        self.folder = TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+
+    def chat(self, notes):
+        db = self.root / 'assistant.db'
+        con = sqlite3.connect(db)
+        con.executescript("CREATE TABLE notes(session TEXT,title TEXT,body TEXT,PRIMARY KEY(session,title));"
+                          "CREATE TABLE preferences(session TEXT,title TEXT,body TEXT,PRIMARY KEY(session,title));"
+                          "CREATE TABLE facts(session TEXT,question TEXT,answer TEXT,PRIMARY KEY(session,question));"
+                          "CREATE TABLE work(id INTEGER PRIMARY KEY,session TEXT,body TEXT,due TEXT,done INTEGER DEFAULT 0);"
+                          "CREATE TABLE turns(id INTEGER PRIMARY KEY,session TEXT,question TEXT,answer TEXT);")
+        con.executemany('INSERT INTO notes VALUES(?,?,?)',
+                        [('dana', f'Note {i:03d}', f'Body {i}.') for i in range(notes)])
+        con.commit(); con.close()
+        return icm_ingest.paths_from({}, str(db))
+
+    def test_notes_over_the_row_limit_are_reported_as_cut(self):
+        paths = self.chat(icm_ingest.MAX_ROWS + 5)
+        bundle = self.root / 'bundle'
+        for name in ('_meta', 'sources', 'concepts'):
+            (bundle / name).mkdir(parents=True)
+        plan = icm_ingest.plan(paths, 'dana', sources=['notes'], workspace=bundle, form='bundle')
+        self.assertEqual(plan['counts']['notes'], icm_ingest.MAX_ROWS)
+        self.assertEqual(plan['clipped'], ['notes'])
+        report = icm_ingest.apply(paths, 'dana', sources=['notes'], workspace=bundle, form='bundle', dry_run=True)
+        self.assertIn('Cut at the import limit for notes', icm_ingest.summary(report))
+
+    def test_a_small_import_reports_no_cut(self):
+        paths = self.chat(3)
+        bundle = self.root / 'bundle'
+        for name in ('_meta', 'sources', 'concepts'):
+            (bundle / name).mkdir(parents=True)
+        report = icm_ingest.apply(paths, 'dana', sources=['notes'], workspace=bundle, form='bundle')
+        self.assertEqual(report['clipped'], [])
+        self.assertNotIn('Cut', icm_ingest.summary(report))
+
+    def test_every_pack_is_represented_and_sampled_facts_are_reported(self):
+        db = self.root / 'packs.db'
+        con = sqlite3.connect(db)
+        con.executescript("CREATE TABLE packs(name TEXT PRIMARY KEY,title,source,license,version,sha256,rows);"
+                          "CREATE TABLE facts(pack,subject,relation,value,ref,s,r,v);")
+        for pack in ('alpha', 'beta', 'gamma', 'zeta'):
+            con.execute('INSERT INTO packs VALUES(?,?,?,?,?,?,?)', (pack, pack.title(), 'src', 'MIT', '08-x', 'h', 40))
+            for i in range(40):
+                con.execute('INSERT INTO facts VALUES(?,?,?,?,?,?,?,?)',
+                            (pack, f'subject {i:02d}', 'is', f'value {i}', '', '', '', ''))
+        con.commit(); con.close()
+        paths = icm_ingest.paths_from({}, None)
+        paths['packs'] = str(db)
+        bundle = self.root / 'bundle'
+        for name in ('_meta', 'sources', 'concepts'):
+            (bundle / name).mkdir(parents=True)
+        plan = icm_ingest.plan(paths, 'dana', sources=['packs'], workspace=bundle, form='bundle')
+        self.assertEqual(plan['counts']['packs'], 4)
+        self.assertIn('packs', plan['clipped'])
+        # The last pack alphabetically is reached too: the sample is per pack, not a global prefix.
+        raw = [entry for entry in plan['entries'] if entry['path'].startswith('sources/raw/')]
+        self.assertTrue(any('zeta' in entry['path'] for entry in raw), [e['path'] for e in raw])
+
+
+class StableReimport(unittest.TestCase):
+    """Re-importing unchanged rows is a no-op, and a cut quote still checks out."""
+
+    def setUp(self):
+        self.folder = TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.db = self.root / 'packs.db'
+        con = sqlite3.connect(self.db)
+        con.executescript("CREATE TABLE packs(name TEXT PRIMARY KEY,title,source,license,version,sha256,rows);"
+                          "CREATE TABLE facts(pack,subject,relation,value,ref,s,r,v);")
+        con.execute('INSERT INTO packs VALUES(?,?,?,?,?,?,?)', ('wiki', 'Climate', 'src', 'CC0', '08-x', 'h', 1))
+        long_value = ('The 100,000-year problem refers to a discrepancy between the reconstructed temperature '
+                      'record and the reconstructed insolation over the past 800,000 years. ' * 3)
+        con.execute('INSERT INTO facts VALUES(?,?,?,?,?,?,?,?)', ('wiki', 'Orbit', 'summary', long_value, '', '', '', ''))
+        con.commit(); con.close()
+        self.paths = icm_ingest.paths_from({}, None)
+        self.paths['packs'] = str(self.db)
+        self.bundle = self.root / 'bundle'
+        for name in ('_meta', 'sources', 'concepts'):
+            (self.bundle / name).mkdir(parents=True)
+
+    def test_a_second_import_of_the_same_rows_writes_nothing(self):
+        first = icm_ingest.apply(self.paths, 'dana', sources=['packs'], workspace=self.bundle, form='bundle',
+                                 when=1798761600)
+        self.assertTrue(first['written'])
+        again = icm_ingest.apply(self.paths, 'dana', sources=['packs'], workspace=self.bundle, form='bundle',
+                                 when=1798863000)
+        self.assertEqual(again['updated'], [])
+        self.assertEqual(again['written'], [])
+        self.assertEqual(again['unchanged'], len(first['written']))
+        card = (self.bundle / 'concepts' / 'orbit.md').read_text(encoding='utf-8')
+        self.assertIn('imported: 2027-01-01T00:00:00Z', card)
+
+    def test_a_changed_row_still_updates_its_file(self):
+        icm_ingest.apply(self.paths, 'dana', sources=['packs'], workspace=self.bundle, form='bundle',
+                         when=1798761600)
+        con = sqlite3.connect(self.db)
+        con.execute("UPDATE facts SET value='A different value that is not in the old card.'")
+        con.commit(); con.close()
+        again = icm_ingest.apply(self.paths, 'dana', sources=['packs'], workspace=self.bundle, form='bundle',
+                                 when=1798863000)
+        self.assertTrue(again['updated'], again)
+
+    def test_an_imported_bundle_verifies_clean(self):
+        icm_ingest.apply(self.paths, 'dana', sources=['packs'], workspace=self.bundle, form='bundle',
+                         when=1798761600)
+        result = icm_write.verify(self.bundle)
+        self.assertTrue(result['ok'], result['problems'])
+        self.assertEqual(result['stale'], 0)
+
+    def test_a_cut_quote_ends_on_a_word_and_checks_out(self):
+        icm_ingest.apply(self.paths, 'dana', sources=['packs'], workspace=self.bundle, form='bundle',
+                         when=1798761600)
+        card = (self.bundle / 'concepts' / 'orbit.md').read_text(encoding='utf-8')
+        quote = [line for line in card.splitlines() if line.startswith('- "')][0]
+        self.assertTrue(quote.endswith('" (wiki)'), quote)
+        self.assertIn(' ..." (wiki)', quote)
+        self.assertIn('status: active', card)
+        # The cut quote, cited from a verified note, passes the same gate a model's note would.
+        note = ('---\ntype: claim\ndescription: orbit\nstatus: verified\n---\n\n'
+                + quote.replace('- ', '', 1) + '\n')
+        verdict = icm_write.audit(self.bundle, 'concepts/orbit-claim.md', note)
+        self.assertEqual(verdict['status'], 'verified', verdict)
+
+
+class VerifyReadsEverything(unittest.TestCase):
+    def test_verify_does_not_say_ok_over_notes_it_did_not_read(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            root = raw_workspace(Path(tmp))
+            for i in range(5):
+                (root / 'concepts' / f'n{i}.md').write_text(
+                    '---\ntype: concept\ndescription: n\nstatus: active\n---\n\nA prose line.\n', encoding='utf-8')
+            with patch('icm_write.MAX_NOTES', 3):
+                result = icm_write.verify(root)
+            self.assertFalse(result['ok'])
+            self.assertTrue(any('only the first 3 were checked' in p for p in result['problems']), result['problems'])
+            self.assertEqual(icm_write.verify(root)['ok'], True)
+
+
+class OversizedSources(unittest.TestCase):
+    def test_a_source_too_large_to_read_is_reported_not_skipped_silently(self):
+        import icm_quotes
+        with TemporaryDirectory() as tmp:
+            root = raw_workspace(Path(tmp), {'big.md': 'x' * (icm_quotes.MAX_SOURCE_BYTES + 10)})
+            _sources, problems = icm_quotes.load_sources(root)
+            self.assertTrue(any('big.md' in p and 'cannot be checked' in p for p in problems), problems)
+
+
 if __name__ == '__main__':
     unittest.main()

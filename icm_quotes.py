@@ -115,6 +115,11 @@ def load_sources(root):
                     problems.append(f'_meta/sources.txt: {key} -> {name} is not in sources/raw/')
     sources = {}
     for key, path in files.items():
+        if path.stat().st_size > MAX_SOURCE_BYTES:
+            # Said out loud: a quote from this file could never be checked.
+            problems.append(f'sources/raw/{path.name} is over {MAX_SOURCE_BYTES // (1024 * 1024)} MB '
+                            'and was not read, so quotes from it cannot be checked')
+            continue
         text = _read(path)
         paragraphs = []
         for line in text.splitlines():

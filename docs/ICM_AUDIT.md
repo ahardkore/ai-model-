@@ -219,9 +219,9 @@ Design decisions for Grove:
 
 The second pass read every ICM module end to end, then checked each suspected
 defect against a fixture before changing code. `tests/test_icm_audit.py` pins
-each defect. On the previous commit 21 of its 22 tests fail; the one that passes
-(`test_a_cut_quote_must_not_drop_a_negation`) guards behaviour that already held.
-All 22 pass now.
+each defect. On the previous commit 29 of its 31 tests fail. The two that pass guard behaviour that
+already held (`test_a_cut_quote_must_not_drop_a_negation`, `test_a_changed_row_still_updates_its_file`).
+All 31 pass now.
 
 | # | Area | Defect | Fix |
 |---|---|---|---|
@@ -243,9 +243,39 @@ All 22 pass now.
 | 16 | workspace | `archive` crashed when the workspace had no `stages/` folder | Archives the input alone |
 | 17 | gate | `MAX_WRITES` was defined but never enforced | A run is capped at 200 write calls |
 | 18 | import | Imported files and citations embedded the absolute path of the database, leaking the home directory into shareable workspaces | Files cite the database's name only |
+| 19 | import | A source with more rows than the limit was cut with nothing said (notes, packs, documents) | Each source reads `limit + 1` rows to detect a cut; the plan, report and summary name the cut sources |
+| 20 | import | Packs were read in alphabetical order under one global cap, so only the first few packs were ever imported; the pack list itself stopped at 40 | Every pack gets a fair sample (12 facts each, window query); up to 60 packs |
+| 21 | import | Re-importing unchanged rows rewrote every file, because the import date changed | A re-import renders the file with its own first-import date; only a real change in the data writes |
+| 22 | import | A quote cut mid-word (`Due to var`) could never be checked, so imported quotes failed the gate | Cuts fall between words and end with `...`, the form the checker accepts |
+| 23 | import | Imported concept cards were `verified` but held prose with no quote, so every card was demoted by the first `/icm verify` | Imported cards are `active` (a copy), not `verified`; source cards are `verbatim` |
+| 24 | gate | `verify` read only the first 400 notes and reported ok; the map stopped at 400 too | The walk reads up to 5,000 notes and reports a workspace past that as not ok |
+| 25 | gate | `verify` treated verbatim raw copies as notes and rejected their status | Raw copies are not notes; `verbatim` is a valid status on source cards |
+| 26 | gate | A source over 4 MB was read as empty, so every quote from it said "not found" | Reported as a source that cannot be checked |
 
 Seeding added two sources from the session database that the ingest did not
 read: studied passages (`readings`) and uploaded books (`book_text`).
+
+### Seeding record
+
+Grove's databases are per-user. The sandbox holds no user's `assistant.db` or
+`knowledge.db`, so the one Grove database with content to seed from here is the
+offline pack store. The 50 bundled packs were installed into a scratch
+`packs.db` with `packs08.install_all` (439,600 facts, the same installer the app
+uses). The ingest then wrote the `Grove packs` bundle, in the dashboard's own
+workspace folder:
+
+| Check | Result |
+|---|---|
+| Files written | 586 (2.5 MB), under the 600-file cap; 50 raw copies, 536 concept cards |
+| Re-import of the same rows | 0 new, 0 updated, 586 unchanged |
+| `/icm quotes` | 544 quotes checked, 0 problems |
+| `/icm verify` | 536 notes read (the whole bundle), 0 problems, 0 stale |
+| Absolute paths in the bundle | none |
+
+The pack bundle samples 12 facts per pack; a cut is reported on each import.
+Personal memory (notes, preferences, turns, studied passages, books) needs the
+user's own session database, so it is seeded from the dashboard's *Import from
+the databases* on their machine, not from this sandbox.
 
 ## Verification record
 
@@ -253,8 +283,8 @@ Checked on this branch (Python 3.11, `OPENBLAS_NUM_THREADS=1`):
 
 | Check | Result |
 |---|---|
-| `python -m unittest discover -s tests -p 'test_icm_*.py'` | 89 ICM unit/integration tests, OK |
-| `python run_tests.py` | 1911 tests, OK (4 skipped: platform/optional) |
+| `python -m unittest discover -s tests -p 'test_icm_*.py'` | 126 ICM unit/integration tests, OK |
+| `python run_tests.py` | 1949 tests: all pass except one intermittent error in `test_lamq88` (temp-folder cleanup race in a worker test this branch does not touch; passes on re-run). 4 skipped: platform/optional |
 | `python reasoning_eval.py`, `python growth_benchmark.py --no-save` | both exit 0 |
 | Live dashboard smoke (real `dashboard.Handler`, no mocks) | all 20 ICM actions return HTTP 200, including all five forms, quote checks, the offline map, measurement, a fact-gated note, verify and a database import into memory, a library and a bundle; missing fields, unknown forms and sources, bad flag types, unsupported import targets and `../` escapes are rejected with 400 |
 | `node --check web/icm.js web/shared.js web/editor_loader.js` | clean |

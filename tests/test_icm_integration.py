@@ -188,7 +188,10 @@ class DashboardICM(unittest.TestCase):
         self.assertEqual(into['form'], 'bundle')
         self.assertTrue((Path(built['path']) / 'sources/raw/turns-assistant.md').is_file())
         workspace_verify = self.call('icmVerify', name='bundle ws')
-        self.assertGreaterEqual(workspace_verify['notes'], 1)
+        # A raw copy is verbatim source text, not a note: verify checks claims, so a
+        # bundle holding only imported sources has nothing to check, and is ok.
+        self.assertEqual(workspace_verify['notes'], 0)
+        self.assertTrue(workspace_verify['ok'], workspace_verify['problems'])
 
     def test_pipeline_workspace_ships_the_setup_and_status_assets(self):
         built = self.call('icmWorkspaceBuild', name='run', form='pipeline', stages=['gather'])

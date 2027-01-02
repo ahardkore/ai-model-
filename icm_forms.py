@@ -840,7 +840,7 @@ def check_form(root, form='pipeline'):
     if form == 'library':
         if not (root / '_templates/record/CONTEXT.md').is_file():
             problems.append('Missing `_templates/record/`: a new record must be a copy.')
-        for record in sorted((root / 'records').glob('*/CONTEXT.md'))[:MAX_NOTES]:
+        for record in sorted((root / 'records').glob('*/CONTEXT.md')):
             text = record.read_text(encoding='utf-8', errors='replace')
             meta, _body = icm_core.frontmatter(text)
             notes += 1

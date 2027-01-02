@@ -124,7 +124,7 @@ comes back as a stub with the reason, not as a fact.
 
 | Rule | What happens |
 |---|---|
-| Typed frontmatter | `type:` and `description:` are required; `status:` is `stub`, `verified`, `stale`, `active` or `archived` |
+| Typed frontmatter | `type:` and `description:` are required; `status:` is `stub`, `verified`, `stale`, `active` or `archived` (`verbatim` on a `type: source` card) |
 | Quotes are checked | `"a line" (source 12:30)` must appear, in order, on word boundaries, in `sources/raw/` — same matcher as `/icm quotes`, cuts and negations included |
 | Evidence | `status: verified` needs at least one quote that checks out, and every claim line of a verified note needs its own checked quote. A path citation shows where a claim came from; it does not verify it |
 | "In their words" | every bullet under that heading must be a cited quote |
@@ -135,7 +135,8 @@ comes back as a stub with the reason, not as a fact.
 
 `/icm verify` re-runs the gate over every typed note and demotes `verified`
 notes to `status: stale` when a quote no longer matches or a citation stopped
-resolving. Long walks can also write: `icm_memory.walk(..., writes=True)` adds
+resolving. It reads up to 5,000 notes; a workspace past that is reported, never
+passed as ok. Verbatim copies in `sources/raw/` are not notes and are not checked. Long walks can also write: `icm_memory.walk(..., writes=True)` adds
 `memory_write`, `memory_edit`, `memory_append`, `memory_verify` and
 `memory_done` to the tool list, with a write budget and the same gate.
 
@@ -147,7 +148,7 @@ them into whichever ICM shape fits the target:
 | Store | Rows | Into session memory | Into a library | Into a bundle | Into a pipeline |
 |---|---|---|---|---|---|
 | `assistant.db` | notes, preferences, `/teach` facts, open work, chat turns | `topics/*.md`, `events/timeline.md` lines | `records/<slug>.md` cards | `sources/raw/<table>.md` | `input/<table>.md` |
-| `packs.db` | installed packs and their facts | `topics/packs.md` lines | `records/<pack>.md` | `sources/raw/<pack>.md` plus a `concepts/<subject>.md` card quoting it | `input/<pack>.md` |
+| `packs.db` | installed packs: up to 12 facts per pack, so every pack is represented (up to 60 packs) | `topics/packs.md` lines | `records/<pack>.md` | `sources/raw/<pack>.md` plus a `concepts/<subject>.md` card quoting it | `input/<pack>.md` |
 | `knowledge.db` | the FTS document index | `topics/documents.md` lines | `records/<doc>.md` | verbatim `sources/raw/<doc>.md` plus a `sources/<doc>.md` card | `input/<doc>.md` |
 | `assistant.db` | `/study` passages (`readings`) | `topics/readings.md` lines | `records/<passage>.md` | verbatim `sources/raw/reading-<passage>.md` | `input/reading-<passage>.md` |
 | `assistant.db` | uploaded books (`books`, `book_text`) | `topics/books.md` lines, eight sections per book | `records/<book>.md` listing its sections | `sources/raw/book-<book>.md`, split into files under the import limit, headed by section | `input/book-<book>.md` |
@@ -155,14 +156,22 @@ them into whichever ICM shape fits the target:
 Each imported file carries `source:` (the store and row) and `imported:` in its
 frontmatter; the body copies the row rather than summarising it, so it can be
 quoted and checked. Re-running compares file contents: a changed row updates the
-card, an unchanged one is left alone, and `/icm ingest plan` shows the file list
-without writing anything. Memory leaves are keyed by each bullet's citation, so
-an edited row replaces its own line and a leaf never holds two versions of one
-row. Two rows that would share a file name get a short, stable suffix. Nothing
-is silently dropped: a document, passage or book section that is too long is
-cut and the cut is marked; a file over 60 KiB is skipped and reported. An empty
-source list imports nothing. Forms with no sensible shelf (context map, system
-map) are refused instead of being filled with noise.
+card, an unchanged one is left alone (the file keeps the date it was first
+imported), and `/icm ingest plan` shows the file list without writing anything.
+Memory leaves are keyed by each bullet's citation, so an edited row replaces its
+own line and a leaf never holds two versions of one row. Two rows that would
+share a file name get a short, stable suffix. Imported concept cards are
+`status: active`, a copy of pack rows rather than a checked claim; imported
+source cards are `status: verbatim`. Neither is `verified`, so `/icm verify`
+does not demand a quote for every line the import wrote around them.
+
+Nothing is cut silently. Each source reads at most 120 rows (`MAX_ROWS`); when a
+source has more, the report and the chat summary say which sources were cut. A
+document, passage or book section that is too long is cut at a word boundary and
+the cut is marked; a file over 60 KiB is skipped and reported. Files past 600 in
+one import are left out and counted in the report. An empty source list imports
+nothing. Forms with no sensible shelf (context map, system map) are refused
+instead of being filled with noise.
 
 ### Measuring the claim
 

@@ -35,7 +35,7 @@ import icm_core
 import icm_quotes
 
 MAX_NOTE_CHARS = 24000
-MAX_NOTES = 400
+MAX_NOTES = 5000          # one workspace walk; `verify` reports when it is reached
 MAX_WRITES = 200
 STATUSES = ('stub', 'verified', 'stale', 'active', 'archived')
 TYPES = frozenset({'note', 'record', 'concept', 'claim', 'plan', 'source',
@@ -93,8 +93,10 @@ def _fatal(root, rel, content):
         problems.append(f'unknown type `{kind}`; use one of ' + ', '.join(sorted(TYPES)))
     if meta.get('status') is not None:
         state = str(meta.get('status', '')).strip().casefold()
-        if state not in STATUSES:
-            problems.append('`status:` must be one of ' + ', '.join(STATUSES))
+        # An imported source card is a copy of its rows, so it is `verbatim`.
+        allowed = STATUSES + ('verbatim',) if kind == 'source' else STATUSES
+        if state not in allowed:
+            problems.append('`status:` must be one of ' + ', '.join(allowed))
     return problems
 
 
@@ -356,15 +358,17 @@ def edit(root, rel, old, new):
                                            if verdict['problems'] else '')}
 
 
-def _notes(root, limit=MAX_NOTES):
+def _notes(root, limit=None):
     """Every typed note in the workspace, catalogs and templates excluded."""
+    limit = MAX_NOTES if limit is None else limit
     root = Path(root)
     found = []
     for path in sorted(root.rglob('*.md')):
         rel = path.relative_to(root).as_posix()
         if any(part in PROTECTED_DIRS for part in _rel_parts(rel)):
             continue
-        if _is_catalog(rel):
+        if _is_catalog(rel) or rel.startswith('sources/raw/'):
+            # Verbatim source text has no claims to check, and a note never rewrites it.
             continue
         try:
             text = path.read_text(encoding='utf-8', errors='replace')
@@ -394,7 +398,11 @@ def verify(root):
     counts = {'notes': 0, 'verified': 0, 'stub': 0, 'stale': 0, 'active': 0}
     stale, problems = [], list(source_problems)
     workspace = icm_core.Workspace(root)
-    for rel, text in _notes(root):
+    notes = _notes(root)
+    if len(notes) >= MAX_NOTES:
+        # Never report ok over notes that were not read.
+        problems.append(f'The workspace has {MAX_NOTES} or more notes; only the first {MAX_NOTES} were checked.')
+    for rel, text in notes:
         counts['notes'] += 1
         meta, _ = _body(text)
         state = str(meta.get('status', 'stub') or 'stub').strip().casefold()
@@ -411,7 +419,7 @@ def verify(root):
             counts['verified'] += 1
         elif state == 'stale':
             counts['stale'] += 1
-        elif state in ('active', 'archived'):
+        elif state in ('active', 'archived', 'verbatim'):
             counts['active'] += 1
         else:
             counts['stub'] += 1

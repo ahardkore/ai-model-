@@ -52,6 +52,9 @@ SOURCE_LABELS = {
 CHAT_SOURCES = ('notes', 'preferences', 'facts', 'work', 'turns')
 CHAT_BOOKS = ('readings', 'books')  # also in the session database, read differently
 MAX_BOOK_FILES = 20
+SOURCE_OF = {'docs': 'documents', 'book_text': 'books'}
+MAX_PACKS = 60          # packs read per import; the catalog ships 50
+PACK_FACTS = 12         # facts sampled per pack, so every pack is represented
 MAX_ROWS = 120
 MAX_IMPORT_CHARS = 60000
 MAX_ENTRIES = 600
@@ -92,13 +95,19 @@ def _tables(db):
         return set()
 
 
-def _rows(db, table, sql, params=(), limit=MAX_ROWS):
+def _fetch(db, table, sql, params=(), limit=MAX_ROWS):
+    """Up to ``limit`` rows, and whether more existed, so a cut is never silent."""
     if table not in _tables(db):
-        return []
+        return [], False
     try:
-        return list(db.execute(sql, params).fetchmany(limit))
+        got = list(db.execute(sql, params).fetchmany(limit + 1))
     except (sqlite3.Error, ValueError):
-        return []
+        return [], False
+    return got[:limit], len(got) > limit
+
+
+def _rows(db, table, sql, params=(), limit=MAX_ROWS):
+    return _fetch(db, table, sql, params, limit)[0]
 
 
 def _count(db, table):
@@ -152,32 +161,39 @@ def _frontmatter(meta, body):
 
 
 def _read_rows(paths, session, sources, limit=MAX_ROWS):
+    """Read the chosen rows once. Returns ``(rows, clipped)``: ``clipped`` names the
+    sources that had more rows than the limit, so the report can say so."""
     """Read the chosen rows once, normalised to ``{'title', 'body', ...}``."""
-    wanted, rows = set(sources), {}
+    wanted, rows, clipped = set(sources), {}, set()
+    def take(db, table, sql, params=(), cap=None):
+        got, over = _fetch(db, table, sql, params, limit if cap is None else cap)
+        if over:
+            clipped.add(SOURCE_OF.get(table, table))
+        return got
     db = _connect(paths.get('chat')) if wanted & set(CHAT_SOURCES + CHAT_BOOKS) else None
     if db:
         if 'notes' in wanted:
             rows['notes'] = [{'title': _clean(title, 120), 'body': str(body or '')}
-                             for title, body in _rows(
+                             for title, body in take(
                                  db, 'notes',
                                  'SELECT title, body FROM notes WHERE session=? ORDER BY title',
                                  (session,), limit)]
         if 'preferences' in wanted:
             rows['preferences'] = [{'title': _clean(title, 120), 'body': str(body or '')}
-                                   for title, body in _rows(
+                                   for title, body in take(
                                        db, 'preferences',
                                        'SELECT title, body FROM preferences WHERE session=? ORDER BY title',
                                        (session,), limit)]
         if 'facts' in wanted:
             rows['facts'] = [{'title': _clean(question, 200), 'body': str(answer or '')}
-                             for question, answer in _rows(
+                             for question, answer in take(
                                  db, 'facts',
                                  'SELECT question, answer FROM facts WHERE session=? ORDER BY question',
                                  (session,), limit)]
         if 'work' in wanted:
             rows['work'] = [{'id': int(row_id), 'title': _clean(body, 80), 'body': str(body or ''),
                              'due': _clean(due, 40) or 'unscheduled'}
-                            for row_id, body, due in _rows(
+                            for row_id, body, due in take(
                                 db, 'work',
                                 'SELECT id, body, due FROM work WHERE session=? AND done=0 ORDER BY due, id',
                                 (session,), limit)]
@@ -185,13 +201,13 @@ def _read_rows(paths, session, sources, limit=MAX_ROWS):
             rows['turns'] = [{'title': f'Turn {int(row_id)}',
                               'body': f'Q: {_clean(question, 200)}\nA: {str(answer or "")[:600]}',
                               'id': int(row_id)}
-                             for row_id, question, answer in _rows(
+                             for row_id, question, answer in take(
                                  db, 'turns',
                                  'SELECT id, question, answer FROM turns WHERE session=? ORDER BY id DESC',
                                  (session,), limit)][::-1]
         if 'readings' in wanted:
             rows['readings'] = []
-            for digest, source, body, cards in _rows(
+            for digest, source, body, cards in take(
                     db, 'readings',
                     'SELECT digest, source, body, cards FROM readings WHERE session=? ORDER BY rowid',
                     (session,), limit):
@@ -203,10 +219,10 @@ def _read_rows(paths, session, sources, limit=MAX_ROWS):
                                          'body': str(body or ''), 'cards': examples})
         if 'books' in wanted:
             rows['books'] = []
-            for book_id, name, parts in _rows(
+            for book_id, name, parts in take(
                     db, 'books', 'SELECT id, name, parts FROM books WHERE session=? ORDER BY id',
                     (session,), limit):
-                texts = _rows(db, 'book_text',
+                texts = take(db, 'book_text',
                               'SELECT seq, label, body FROM book_text WHERE session=? AND book=? ORDER BY seq',
                               (session, book_id), limit)
                 rows['books'].append({
@@ -220,19 +236,29 @@ def _read_rows(paths, session, sources, limit=MAX_ROWS):
         if db:
             packs = [{'name': str(name), 'title': _clean(title, 120), 'source': _clean(source, 160),
                       'license': _clean(license, 40), 'version': _clean(version, 20)}
-                     for name, title, source, license, version in _rows(
+                     for name, title, source, license, version in take(
                          db, 'packs',
-                         'SELECT name, title, source, license, version FROM packs ORDER BY name', (), 40)]
-            facts = {}
-            for pack, subject, relation, value, ref in _rows(
-                    db, 'facts',
-                    'SELECT pack, subject, relation, value, ref FROM facts ORDER BY pack, subject, relation',
-                    (), limit * 8):
-                facts.setdefault(pack, []).append(
+                         'SELECT name, title, source, license, version FROM packs ORDER BY name', (),
+                         MAX_PACKS)]
+            # Every pack gets up to PACK_FACTS facts (by subject), so the import
+            # covers the whole catalog instead of the first packs alphabetically.
+            facts, over = _fetch(
+                db, 'facts',
+                'SELECT pack, subject, relation, value, ref FROM ('
+                ' SELECT pack, subject, relation, value, ref, ROW_NUMBER() OVER ('
+                ' PARTITION BY pack ORDER BY subject, relation) AS n FROM facts)'
+                ' WHERE n <= ? ORDER BY pack, subject, relation',
+                (PACK_FACTS,), MAX_PACKS * PACK_FACTS)
+            if over or db.execute('SELECT 1 FROM facts GROUP BY pack HAVING COUNT(*) > ? LIMIT 1',
+                                  (PACK_FACTS,)).fetchone():
+                clipped.add('packs')
+            by_pack = {}
+            for pack, subject, relation, value, ref in facts:
+                by_pack.setdefault(pack, []).append(
                     {'subject': str(subject), 'relation': str(relation),
                      'value': str(value), 'ref': str(ref or '')})
-            rows['packs'] = [dict(pack, facts=facts[pack['name']])
-                             for pack in packs if pack['name'] in facts]
+            rows['packs'] = [dict(pack, facts=by_pack[pack['name']]) for pack in packs
+                             if pack['name'] in by_pack]
             db.close()
     if 'documents' in wanted:
         for key in ('documents', 'library'):
@@ -240,13 +266,13 @@ def _read_rows(paths, session, sources, limit=MAX_ROWS):
             if not db:
                 continue
             docs = [{'source': str(source), 'body': str(body or '')}
-                    for source, body in _rows(db, 'docs', 'SELECT source, body FROM docs ORDER BY source',
+                    for source, body in take(db, 'docs', 'SELECT source, body FROM docs ORDER BY source',
                                               (), limit)]
             db.close()
             if docs:
                 rows['documents'] = docs
                 break
-    return rows
+    return rows, sorted(clipped)
 
 
 def _record_card(row, *, when):
@@ -286,6 +312,20 @@ def _fit(rows):
     if left:
         kept.append(f'- ({left} more row(s) were left out to keep this file under 60 KiB)')
     return kept
+
+
+def _words(text, limit):
+    """Shorten text to at most ``limit`` characters, at a word boundary, marking the cut.
+
+    A quote cut mid-word cannot be checked against its source, so the cut always
+    falls between words and ends with ``...``, the form the quote checker accepts.
+    """
+    text = ' '.join(str(text or '').split())
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    head = head.rsplit(' ', 1)[0] if ' ' in head else head
+    return head + ' ...'
 
 
 def _cut(text, room=IMPORT_ROOM):
@@ -351,7 +391,7 @@ def _concept_card(subject, facts, pack, when):
     key = pack['key']
     quotes, rows = [], []
     for fact in facts[:12]:
-        value = _clean(fact['value'], 300)
+        value = _words(fact['value'], 300)
         if value and '"' not in value:
             quotes.append(f'- "{value}" ({key})')
         rows.append(f'- {fact["relation"]}: {value}'
@@ -480,7 +520,7 @@ def plan(paths, session='', *, sources=SOURCES, limit=MAX_ROWS, workspace=None, 
     if target['kind'] == 'unsupported':
         raise ValueError(f'A {form} workspace has no shelf for imported rows: use a library '
                          '(records/), a bundle (sources/ + concepts/), a pipeline (input/) or session memory.')
-    rows = _read_rows(paths, session, chosen, limit=limit)
+    rows, clipped = _read_rows(paths, session, chosen, limit=limit)
     # Cite the database's file name, never its directory: workspace files can be
     # shared, and the gate recognises provenance by the `.db#` shape alone.
     def name_of(key):
@@ -580,8 +620,10 @@ def plan(paths, session='', *, sources=SOURCES, limit=MAX_ROWS, workspace=None, 
                     by_subject.setdefault(_slug(fact['subject']), []).append(fact)
                 for slug, facts in list(by_subject.items())[:60]:
                     cpath = _unique(f'concepts/{slug}.md', used, f'{ident}/{slug}')
+                    # A copy of pack rows, not a checked claim: `active`, so the gate does not
+                    # demand a quote for every line of prose the import wrote around them.
                     meta = {'type': 'concept', 'description': _clean(facts[0]['subject'], 120),
-                            'status': 'verified', 'source': ident, 'imported': when}
+                            'status': 'active', 'source': ident, 'imported': when}
                     entries.append({'source': 'packs', 'path': cpath, 'mode': 'file',
                                     'content': _frontmatter(meta, _concept_card(facts[0]['subject'], facts,
                                                                                 pack, when))})
@@ -600,13 +642,28 @@ def plan(paths, session='', *, sources=SOURCES, limit=MAX_ROWS, workspace=None, 
                 if target['kind'] != 'bundle':
                     continue
                 meta = {'type': 'source', 'description': _clean(Path(doc['source']).name, 120),
-                        'status': 'verified', 'source': ident, 'imported': when}
+                        'status': 'verbatim', 'source': ident, 'imported': when}
                 cpath = _unique(f'sources/{key}.md', used, f'{ident}/card')
                 entries.append({'source': 'documents', 'path': cpath, 'mode': 'file',
                                 'content': _frontmatter(meta, _doc_card(doc, key, when))})
     return {'form': target['form'], 'target': str(target['root']), 'when': when,
             'entries': entries[:MAX_ENTRIES], 'sources': chosen,
+            'clipped': clipped, 'dropped': max(0, len(entries) - MAX_ENTRIES),
             'counts': {source: len(rows.get(source) or []) for source in chosen}}
+
+
+def _same_data(before, content, when):
+    """True when a re-import would write the same file, ignoring the import date.
+
+    The file keeps the date it was first imported. Render the new content with that
+    date in place of this run's date, then compare it with the file. Only a real
+    change in the data can make the two differ.
+    """
+    match = re.search(r'^imported: (\S+)$', before, re.M)
+    if not match:
+        return before == content
+    kept = match.group(1)
+    return before == content.replace(when, kept).replace(when[:10], kept[:10])
 
 
 def _existing(path):
@@ -654,7 +711,8 @@ def apply(paths, session='', *, sources=SOURCES, limit=MAX_ROWS, workspace=None,
     root = Path(result['target'])
     report = {'form': result['form'], 'root': str(root), 'dry_run': bool(dry_run),
               'written': [], 'updated': [], 'unchanged': 0, 'skipped': [],
-              'sources': result['counts'], 'when': result['when']}
+              'sources': result['counts'], 'when': result['when'],
+              'clipped': result['clipped'], 'dropped': result['dropped']}
     if result['form'] != 'memory' and not root.is_dir():
         raise ValueError('That workspace folder does not exist.')
     if dry_run:
@@ -695,7 +753,7 @@ def apply(paths, session='', *, sources=SOURCES, limit=MAX_ROWS, workspace=None,
         if len(content.encode('utf-8')) > MAX_IMPORT_CHARS:
             report['skipped'].append({'path': entry['path'], 'reason': 'more than 60 KiB of rows'})
             continue
-        if before == content:
+        if before and _same_data(before, content, result['when']):
             report['unchanged'] += 1
             continue
         written = workspace_api.write_file(entry['path'], content)
@@ -718,9 +776,16 @@ def summary(report):
                                       'updated': len(report.get('updated', [])),
                                       'unchanged': report.get('unchanged', 0),
                                       'skipped': len(report.get('skipped', []))}
+    # A cut is said out loud: the import never silently keeps a prefix.
+    cuts = []
+    if report.get('clipped'):
+        cuts.append('Cut at the import limit for ' + ', '.join(report['clipped'])
+                    + '; the rest was left out.')
+    if report.get('dropped'):
+        cuts.append(f'{report["dropped"]} more file(s) were over the {MAX_ENTRIES}-file cap and left out.')
     if report.get('dry_run'):
         return (f'Plan: {report.get("planned", 0)} file(s) into `{report["root"]}` '
-                f'({report["form"]}). Nothing written yet.')
+                f'({report["form"]}). Nothing written yet.' + ''.join(' ' + cut for cut in cuts))
     parts = [f'Imported into `{report["root"]}` ({report["form"]}): {totals["written"]} new, '
              f'{totals["updated"]} updated, {totals["unchanged"]} unchanged']
     if totals['skipped']:
@@ -733,4 +798,4 @@ def summary(report):
         line += ' New: ' + ', '.join(f'`{path}`' for path in report['written'][:6]) + '.'
     if report.get('skipped'):
         line += ' First skip: ' + report['skipped'][0]['reason']
-    return line
+    return line + ''.join(' ' + cut for cut in cuts)

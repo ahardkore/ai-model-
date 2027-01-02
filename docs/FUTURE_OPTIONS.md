@@ -514,3 +514,169 @@ word error rate and latency. Keep Vosk as the default.
   directly.
 - **construction-mcp:** domain data. Only its MCP pattern is borrowed,
   as described above.
+
+## Third GitHub survey: candidate ideas (recorded 2027-01-01, against Grove 1.10.0)
+
+Again these are ideas, not adopted repositories. Nothing here is
+implemented. Licence and last-push dates were read from the GitHub API
+on 2027-01-01.
+
+### Header-only GGUF memory estimate
+
+Idea: read the fixed GGUF header fields (block count, context length,
+KV head counts, key and value lengths) with a stdlib parser, and
+estimate KV-cache and resident memory before a load. Grove does not
+read the header today. `low_power.gguf_memory_error()` compares file
+size with free RAM, and `gguf_worker.DEFAULT_MEMORY_MIB` is a fixed
+2048 MiB cap (the Pi 5 tier derives its cap from free RAM instead).
+
+Sources: [gguf-header-estimator](https://github.com/venumadhav0583/gguf-header-estimator)
+(MIT; pushed 2026-10-25; 0 stars). It is a single-author paper artifact.
+It reads the header in one 4 KB range, and its coefficients were
+calibrated on a 2 vCPU, 8 GB host, so they must be refitted for
+Grove's backend. [gpustack/gguf-parser-go](https://github.com/gpustack/gguf-parser-go)
+(MIT; pushed 2026-12-26) is a Go estimator. Use it only as a reference
+for the estimation logic.
+
+Why it is not built yet: the estimate needs calibration on the Pi 5
+before it can replace the size check. The parser must also bound every
+count, string length and array length before it allocates. The
+upstream Ollama reports show what happens without those bounds (see
+the Ollama entry below).
+
+Revisit when: a GGUF is refused on the Pi 5 when it would have fit, or
+a load swaps despite passing the size check.
+
+If adopted: a stdlib `gguf_header.py` with fixed caps on key count,
+string length and array length, checked before allocation. Test it
+against hand-built headers. Feed the estimate into
+`gguf_memory_error()` only on the tight tier, and keep the size check
+as the fallback.
+
+### Build provenance for release artifacts
+
+Idea: sign build provenance for the installers with
+[actions/attest](https://github.com/actions/attest) (MIT; v4 is the
+current recommendation). Grove's repository is public, so artifact
+attestations are available on every GitHub plan. The build job
+(`.github/workflows/build-installers.yml`) currently has only
+`contents: read`. It would need `id-token: write` and
+`attestations: write`, set at job level. The publish job
+(`publish-installers.yml`) would then run `gh attestation verify`
+before it marks a release public.
+
+The release workflow already writes SHA-256 files, but nothing in the
+repository signs or attests them. Those checksums show that the file
+was not corrupted in transit. They do not show where it was built.
+
+Why it is not built yet: it needs the owner's decision on which
+identity to trust in verification, and a test run on a throwaway tag.
+
+Revisit when: the installers are distributed to people other than the
+owner, or a release is found to differ from what CI built.
+
+If adopted: attest only the installer files, keep the permissions at
+job level, and document the `gh attestation verify` command in the
+release notes.
+
+### Prometheus-style metrics endpoint
+
+Idea: a read-only `/metrics` route in the dashboard, in the Prometheus
+text exposition format. The format is line oriented, with `# HELP` and
+`# TYPE` lines, and label values escape backslash, quote and newline.
+Candidate metrics: model load time, tokens per second, available RAM,
+temperature, and cluster worker count. Grove has no `/metrics` route;
+a search for `/metrics`, `prometheus` and `openmetrics` in the
+repository returns nothing.
+
+Sources: the format is specified in the
+[Prometheus exposition format docs](https://prometheus.io/docs/instrumenting/exposition_formats/).
+[prometheus/client_python](https://github.com/prometheus/client_python)
+(Apache-2.0; pushed 2026-12-30) is the reference client, but it is a
+dependency. Grove's stdlib rule favours writing the handful of lines by
+hand.
+
+Why it is not built yet: no operator has asked to scrape the Pi, and
+the dashboard's existing numbers need a check before they are
+exported.
+
+Revisit when: the owner runs Grove on a monitored fleet, or wants to
+graph cluster health.
+
+If adopted: a stdlib writer in the dashboard. Put the route behind the
+same `authorized()` check that gates the dashboard's other GET routes
+(`dashboard.py`, around line 379). Never export prompts, file names or
+model contents.
+
+### Hands-free wake word
+
+Idea: wake-word detection before `assistant.listen()` (which captures a
+fixed 5 seconds today) using
+[openWakeWord](https://github.com/dscripka/openWakeWord). The code is
+Apache-2.0 (3,053 stars; pushed 2025-12-30). Its README says a single
+Raspberry Pi 3 core can run 15 to 20 models in real time. That is a
+self-reported figure.
+
+Licence blocker: the pre-trained models are CC BY-NC-SA 4.0. That is
+non-commercial and share-alike, so they must not be bundled in the
+installers without an owner decision. The training pipeline in the
+Apache-licensed code is the other route, but the licence of any model
+trained that way has not been checked.
+
+Why it is not built yet: the licence decision is open. A wake word also
+means a microphone that is always listening, which needs explicit
+owner opt-in and a visible indicator.
+
+Revisit when: the owner wants hands-free use, and has made a licence
+decision about the models.
+
+If adopted: opt-in only, with a tray or dashboard indicator while the
+microphone is armed. Keep Vosk as the recogniser for what follows the
+wake word.
+
+### Ollama API exposure and a minimum version
+
+Idea: document a minimum Ollama version, keep Ollama on localhost by
+default, and add a diagnostics check for both. Upstream issue
+[ollama/ollama#16189](https://github.com/ollama/ollama/issues/16189)
+(still open when checked on 2027-01-01) reports that an unauthenticated
+client can crash Ollama or exhaust its memory by uploading a crafted
+GGUF through `/api/blobs` and `/api/create`. The report says it was
+found on Ollama 0.24.0. Upstream PR
+[ollama/ollama#17062](https://github.com/ollama/ollama/pull/17062),
+"harden GGUF create flows", merged 2026-07-06. I did not verify
+whether it covers every case in the issue. The latest release checked
+is v0.40.26 (2026-12-24).
+
+Grove's own code calls only `/api/pull` (`chat_model_setup.py`). It
+never calls `/api/create` or `/api/blobs`. The exposure is therefore
+indirect: any client that can reach the Ollama port can reach those
+endpoints. That depends on the host the owner configures.
+
+Why it is not built yet: Grove pins no Ollama version, and the
+diagnostics do not check the listen address.
+
+Revisit when: the owner exposes Ollama beyond localhost, or a release
+is published that names these endpoints.
+
+If adopted: a minimum version in the docs, a diagnostics warning when
+the configured Ollama host is not loopback, and no use of crafted
+GGUF files. Do not run the public proof-of-concept scripts. One of
+them has no licence.
+
+### Rejected in the third survey
+
+- **pygguf:** its maintainer says it is no longer maintained and points
+  to the official `gguf` package.
+- **gguf-parser-go, as code:** Go, so it is a reference only.
+- **rhasspy/wyoming-openwakeword:** a Wyoming server for the Home
+  Assistant voice path, which is already parked.
+- **openWakeWord-cpp:** last pushed 2024-07.
+- **hirox/gguf-parser:** last pushed 2024-05.
+- **pesti-gguf:** AGPL-3.0 Rust, not Python.
+- **lumen-phone-agent and ShamanAgent:** Android and desktop vision
+  agents, with no licence declared.
+- **diy-alexa:** no licence, and it depends on a cloud model, so it is
+  not offline.
+- **ollama-security-research:** no licence, and it ships exploit
+  scripts. Its findings are used above only through the upstream issue.

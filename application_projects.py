@@ -71,7 +71,37 @@ if __name__ == "__main__":
     return common
 
 
-def validate_files(files):
+# A package name, optional extras, and an optional version range such as
+# requests>=2.31,<3. Anything else (options, URLs, paths, markers) is refused.
+_REQUIREMENT_LINE = re.compile(
+    r'[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?'
+    r'(?:\[[A-Za-z0-9._,\s-]*\])?\s*'
+    r'(?:(?:===|==|~=|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_-]+\s*'
+    r'(?:,\s*(?:===|==|~=|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_-]+\s*)*)?')
+MAX_REQUIREMENTS=32
+
+
+def validate_requirements(text):
+    """Allow only plain package names with optional extras and version ranges.
+
+    A project is exported and may be installed with `pip install -r`. Lines
+    that pip reads as options or sources (-r, -c, --index-url, --extra-index-url,
+    --find-links), git+ or https archives, local paths, and `name @ URL`
+    references would send the installer somewhere other than the package
+    index, so they are refused here. Grove itself never installs these files.
+    """
+    count=0
+    for number,raw in enumerate(text.splitlines(),start=1):
+        line=re.split(r'\s+#|^#',raw,1)[0].strip()
+        if not line:continue
+        count+=1
+        if count>MAX_REQUIREMENTS:raise ValueError(f'lists more than {MAX_REQUIREMENTS} packages')
+        if len(line)>200 or not _REQUIREMENT_LINE.fullmatch(line):
+            raise ValueError(f'line {number} must be a package name with an optional version range, such as requests>=2.31,<3; options, URLs, paths and environment markers are not allowed')
+
+
+def validate_files(files,*,check_requirements=True):
+    # Reads pass check_requirements=False: a project saved before this rule must still open.
     if not isinstance(files,dict) or not 1<=len(files)<=MAX_FILES:raise ValueError('Choose one to sixteen application files')
     total=0
     normalized=set()
@@ -90,6 +120,9 @@ def validate_files(files):
         if total>MAX_TOTAL:raise ValueError('Application exceeds 512 KiB')
         syntax=check_syntax(name,content)
         if syntax.startswith('Syntax issue:'):raise ValueError(f'{name}: {syntax}')
+        if check_requirements and re.fullmatch(r'requirements(?:-[\w.-]+)?\.txt',parts[-1],re.IGNORECASE):
+            try:validate_requirements(content)
+            except ValueError as error:raise ValueError(f'{name}: {error}') from None
     for name in normalized:
         if any('/'.join(name.split('/')[:i]) in normalized for i in range(1,len(name.split('/')))):
             raise ValueError('A file cannot also be a parent directory')
@@ -187,7 +220,7 @@ class ApplicationProjects:
             total+=len(raw)
             if len(raw)>MAX_FILE or total>MAX_TOTAL:raise ValueError('Application files exceed size limits')
             result[name]=raw.decode('utf8')
-        return validate_files(result)
+        return validate_files(result,check_requirements=False)
 
     def generate(self,identifier,bot=None,model=None,instruction='',expected_revision=None,changes=None,*,replacement=None,restored_from=None,targets=None):
         project=self._project(identifier)
@@ -214,7 +247,7 @@ class ApplicationProjects:
                     raise ValueError('Select one to sixteen unique existing target files')
                 request=('Build a complete working application for this request: '+data['description']+'\n'+instruction+
                          '\nReturn complete requested files. Preserve interfaces with the other project files. Include meaningful tests and launch instructions. '
-                         'List dependencies in requirements.txt; do not install anything. Work is in a separate development revision, not live deployment.')
+                         'List dependencies in requirements.txt as plain package names with optional version ranges (for example requests>=2.31,<3), with no options, URLs, paths or environment markers; do not install anything. Work is in a separate development revision, not live deployment.')
                 from coding_quality import guidance
                 request+='\nCoding quality guidance:\n'+guidance(data['kind'])
                 if data.get('research_context'):

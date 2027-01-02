@@ -201,6 +201,7 @@ grove.cpp
 grove_doctor.py
 grove_handover.py
 grove_ollama.py
+grove_speculation.py
 grove_update.py
 growth_benchmark.py
 hailo_hat.py

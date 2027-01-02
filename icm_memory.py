@@ -534,7 +534,10 @@ def rewrite_leaf(base, session, path, content):
     if not isinstance(content, str) or len(content.encode('utf-8')) > icm_core.MAX_FILE_BYTES:
         raise ValueError('Leaf content is too large (64 KiB limit).')
     rel = safe_relative(path, allow_root=False)
-    if '/' not in rel or rel.split('/')[0] not in SHELVES or not rel.endswith('.md'):
+    name = rel.rsplit('/', 1)[-1]
+    # Shelf indexes (`topics/_index.md`) are generated; an edit would be rebuilt away.
+    if ('/' not in rel or rel.split('/')[0] not in SHELVES or not rel.endswith('.md')
+            or name.startswith('_')):
         raise ValueError('Only markdown leaves inside people/, topics/, events/ or sessions/ can be edited.')
     path_dir = session_root(base, session)
     ws = Workspace(path_dir)

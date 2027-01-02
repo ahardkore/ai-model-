@@ -79,7 +79,8 @@ class ICMMemory(unittest.TestCase):
         self.assertIn('confirmed by owner', leaf)
         self.assertIn('oat milk', leaf)
         self.assertTrue(leaf.startswith('---\ntitle: Preference\n---\n'), leaf)
-        for bad_path in ('../AGENTS.md', 'AGENTS.md', 'CONTEXT.md', '_meta.json', 'topics/escape.txt'):
+        for bad_path in ('../AGENTS.md', 'AGENTS.md', 'CONTEXT.md', '_meta.json', 'topics/escape.txt',
+                               'topics/_index.md', 'sessions/_index.md'):
             with self.subTest(bad_path=bad_path), self.assertRaises(ValueError):
                 icm_memory.rewrite_leaf(self.base, 'ada', bad_path, 'bad')
 

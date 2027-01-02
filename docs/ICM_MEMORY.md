@@ -242,7 +242,12 @@ never the transcript. A small local model can therefore do one bounded stage.
 
 - status, walk-test verdict, file count and leaf list for the current workspace;
 - file viewer and an edit box for markdown leaves (the "every output is an
-  edit surface" property: your edit is used on the next request);
+  edit surface" property: your edit is used on the next request). An owner
+  edit is saved directly and is **not** run through the fact gate: the gate
+  checks what the model writes, and your edit is your own statement. Only
+  non-underscore `.md` leaves inside `people/`, `topics/`, `events/` or
+  `sessions/` can be edited this way; catalogs, indexes and metadata
+  (`AGENTS.md`, `CONTEXT.md`, any `_index.md`, `_meta.json`) are refused;
 - **Folder workspaces**: scaffold a numbered ICM stage workflow (specialist or
   team shape) with contracts, `_shared/rules.md`, `_shared/done.md`, a
   fresh-context check stage and a standalone `_tools/check.py`; record `pass`

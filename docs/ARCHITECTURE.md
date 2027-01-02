@@ -191,11 +191,25 @@ answer in flight cannot refile after `/clear`. `icm_memory.walk` exposes the
 `list_dir` / `read_file` / `grep` / `answer` tool loop for tool-capable
 callers; Grove's default path is `retrieve`.
 
+`icm_memory.consolidate` is the lifecycle step: it collapses duplicate notes,
+moves daily digests older than `icm.keep_days` into `_archive/sessions/` (which
+retrieval, indexing and the walk test skip) and rebuilds the generated indexes.
+`icm_memory.retrieve` routes by the memory's own `CONTEXT.md` rules before it
+scores terms, and returns a `trace` of catalog and leaf layers so the injected
+context is auditable.
+
 `icm_workspace.py` scaffolds numbered stage workspaces with contracts,
 `_shared/rules.md`, `_shared/done.md`, a fresh-context check stage and a
 standalone `_tools/check.py`, and validates them with `walk_test` before
 returning. `plan_restructure` is read-only: it inventories, classifies, finds
 referrers and flags case-folded collisions, but never moves files.
+`brief()` renders a stage's cold start (entry catalog, contract, rules, done
+definition, this run's material) inside a character budget; `save_output()`
+files one stage result; `system_map()` composes the restructure inventory into a
+readable map. `Assistant._icm_run` sends exactly that brief to the selected
+model with an empty `recent` list - no chat history - and saves the answer, so
+`/icm run <stage>` is one bounded model call per stage.
+
 `dashboard_icm.py` exposes the corresponding local actions; mutations are
 blocked in shared preview, and `dashboard.py` calls `icm_memory.clear` on
 `/clear`. See [ICM_MEMORY.md](ICM_MEMORY.md) and [ICM_AUDIT.md](ICM_AUDIT.md).

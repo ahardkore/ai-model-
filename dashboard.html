@@ -1378,6 +1378,7 @@
         <div class="dialog-head"><h2 id="icmTitle">Context memory</h2><button type="button" id="closeIcm">Close</button></div>
         <p>Conversation memory lives as plain markdown folders under Grove's data folder. Edit any leaf and the next question uses your edit. Nothing here calls a cloud service.</p>
         <button id="icmRefresh" type="button">Refresh status</button>
+        <button id="icmTidy" type="button">Tidy memory</button>
         <pre id="icmStatus"></pre>
         <label>Memory file<select id="icmFiles"><option value="">Choose a file</option></select></label>
         <button id="icmLoad" type="button">Open file</button>
@@ -1391,6 +1392,8 @@
           <button id="icmWorkspaceList" type="button">Load saved workspaces</button>
           <label>Saved workspace<select id="icmWorkspaceSelect"><option value="">Choose a workspace</option></select></label>
           <button id="icmWorkspaceInspect" type="button">Inspect and walk test</button>
+          <button id="icmWorkspaceBrief" type="button">Stage brief</button>
+          <button id="icmWorkspaceSave" type="button">Save editor text to stage</button>
           <button id="icmWorkspaceCheckPass" type="button">Record pass</button>
           <button id="icmWorkspaceCheckFail" type="button">Record fail</button>
           <button id="icmWorkspaceArchive" type="button">Archive run</button>
@@ -1399,6 +1402,7 @@
         <details><summary>Restructure plan (proposal only, moves nothing)</summary>
           <label>Folder inside Grove<input id="icmPlanPath" value="."></label>
           <button id="icmPlanRun" type="button">Propose structure</button>
+          <button id="icmMapRun" type="button">System map</button>
           <pre id="icmPlanResult"></pre>
         </details>
       </dialog>

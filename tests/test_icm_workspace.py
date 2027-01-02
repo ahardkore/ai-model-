@@ -77,6 +77,55 @@ class ICMWorkspace(unittest.TestCase):
         self.assertEqual(plan['collisions'], [['CONTEXT.md', 'context.md']])
         self.assertIn('Proposal only', plan['note'])
 
+    def test_brief_is_fresh_context_for_the_active_stage(self):
+        built = icm_workspace.build(self.base, 'Digest', stages=['gather', 'write'])
+        root = Path(built['path'])
+        (root / 'input/notes.txt').write_text('source material')
+        brief = icm_workspace.brief(root)
+        self.assertEqual(brief['stage'], '01_gather')
+        self.assertIn('ICM stage brief', brief['text'])
+        self.assertIn('## Inputs', brief['text'])
+        self.assertIn('notes.txt', brief['text'])
+        self.assertIn('This run\'s material', brief['text'])
+        self.assertEqual(brief['files_read'][0], 'AGENTS.md')
+        self.assertLessEqual(brief['chars'], 6000)
+        self.assertEqual(brief['status']['current'], None)
+        saved = icm_workspace.save_output(root, '# Gathered\n\nThree notes.\n')
+        self.assertEqual(saved['path'], 'stages/01_gather/output/output.md')
+        self.assertEqual(saved['status']['current'], '01_gather')
+        self.assertEqual(icm_workspace.brief(root)['stage'], '02_write')
+        self.assertIn('earlier output', icm_workspace.brief(root)['text'])
+
+    def test_save_output_guards_and_names(self):
+        built = icm_workspace.build(self.base, 'Digest', stages=['draft'])
+        root = Path(built['path'])
+        for bad in ('', '   '):
+            with self.assertRaises(ValueError):
+                icm_workspace.save_output(root, bad)
+        with self.assertRaisesRegex(ValueError, 'check stage'):
+            icm_workspace.save_output(root, 'text', stage='02_check')
+        with self.assertRaises(ValueError):
+            icm_workspace.save_output(root, 'text', stage='99_missing')
+        saved = icm_workspace.save_output(root, 'Body without newline', filename='../Odd Name')
+        self.assertEqual(saved['path'], 'stages/01_draft/output/odd-name.md')
+        self.assertTrue((root / saved['path']).read_text().endswith('\n'))
+        with self.assertRaises(ValueError):
+            icm_workspace.save_output(root, 'x' * (icm_core.MAX_FILE_BYTES + 1))
+
+    def test_system_map_is_read_only_and_readable(self):
+        built = icm_workspace.build(self.base, 'Digest', stages=['draft'])
+        root = Path(built['path'])
+        before = sorted(str(p.relative_to(root)) for p in root.rglob('*'))
+        mapped = icm_workspace.system_map(root)
+        self.assertEqual(sorted(str(p.relative_to(root)) for p in root.rglob('*')), before)
+        self.assertFalse(mapped['moved'])
+        self.assertIn('# System map', mapped['text'])
+        self.assertIn('## Stages', mapped['text'])
+        self.assertIn('## Roles', mapped['text'])
+        self.assertIn('AGENTS.md', mapped['entry_points'])
+        self.assertEqual(icm_workspace.system_map(root, budget_chars=200)['text'][-len('[system map truncated]'):],
+                         '[system map truncated]')
+
 
 if __name__ == '__main__':
     unittest.main()

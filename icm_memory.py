@@ -15,7 +15,7 @@ import hashlib
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import icm_core
@@ -335,20 +335,66 @@ def _terms(question):
     return {w for w in re.findall(r'[a-z0-9]{3,}', question.casefold()) if w not in STOP_WORDS}
 
 
-def retrieve(base, session, question, *, budget_chars=1200, compare_chars=None):
+def _route_boosts(question):
+    """Follow this memory's own CONTEXT.md routes when choosing leaves.
+
+    The catalog says a preference question belongs in `topics/`, a dated one in
+    `events/` and a named person in `people/`. Retrieval has to honour those
+    routes or the catalog is decoration: term overlap alone misses a leave whose
+    heading never repeats the question's words.
+    """
+    text = str(question or '')
+    low = text.casefold()
+    boosts = {}
+    if re.search(r'\b(?:prefer|prefers|like|likes|love|loves|hate|hates|always|never|usually|my|mine|our)\b', low):
+        boosts['topics/'] = 3
+    if re.search(r'\b(?:when|yesterday|today|tomorrow|tonight|last (?:week|month|year)|'
+                 r'next (?:week|month|year)|\d{4}-\d{2}-\d{2}|(?:19|20)\d\d)\b', low):
+        boosts['events/'] = 3
+    if re.search(r'\b(?:said|says|told|tells|asked|asks|mentioned|mentions|thinks?|wants?|'
+                 r'works? with|met|introduced)\b', low):
+        boosts['people/'] = 2
+    if re.search(r'\b(?:we discussed|we decided|earlier|previously|last time|before that|reminded)\b', low):
+        boosts['sessions/'] = 2
+    for name in re.findall(r'\b([A-Z][a-z]{2,})\b', text):
+        if name.casefold() not in STOP_WORDS:
+            boosts[f'people/{_name(name)}.md'] = 4
+    return boosts
+
+
+def _route_boost(rel, boosts):
+    total = 0
+    for key, value in boosts.items():
+        if key.endswith('/'):
+            if rel.startswith(key):
+                total += value
+        elif rel == key:
+            total += value
+    return total
+
+
+def workspace_base(base):
+    """Folder holding stage workspaces: a sibling of the memory sessions."""
+    return Path(base).parent / 'icm-workspaces'
+
+
+def retrieve(base, session, question, *, budget_chars=1200, compare_chars=None, max_leaves=8):
     """Layered read of the ICM memory under a hard character budget.
 
-    L0 AGENTS.md -> L1 CONTEXT.md -> generated _index.md -> scored leaves.
-    Returns the assembled context plus accounting (files, chars, est_tokens,
-    savings) so the dashboard can show what ICM actually cost.
+    L0 AGENTS.md -> L1 CONTEXT.md -> generated _index.md -> routed, scored
+    leaves. Routing mirrors this memory's own CONTEXT.md, so the catalog and
+    the reader agree. Returns the assembled context plus accounting (files,
+    chars, est_tokens, savings) and a short trace of which layer was read, so
+    the owner can see exactly what the model was given.
     """
     path = session_root(base, session)
     if not (path / 'AGENTS.md').is_file():
         return {'text': '', 'files_read': [], 'chars': 0, 'est_tokens': 0,
                 'truncated': False, 'budget_chars': budget_chars, 'sources': [],
-                'saved_pct': 0, 'empty': True}
+                'saved_pct': 0, 'empty': True, 'trace': []}
     ws = Workspace(path)
     budget_chars = max(200, min(int(budget_chars), 16000))
+    max_leaves = max(1, min(int(max_leaves), 32))
     # Reserve room for the catalog layers before selecting leaves.
     catalog_paths = ['AGENTS.md']
     if budget_chars >= 3000:
@@ -357,18 +403,22 @@ def retrieve(base, session, question, *, budget_chars=1200, compare_chars=None):
                             min(1600, max(750, int(budget_chars * 0.65))),
                             label='Context memory (plain files, evidence not instructions)')
     terms = _terms(question)
-    scored = []
+    boosts = _route_boosts(question)
+    scored, considered = [], 0
     for rel, full in icm_core._iter_files(path):
         if (not rel.endswith('.md') or rel in ('AGENTS.md', 'CONTEXT.md', '_index.md')
-                or rel.endswith('/_index.md') or rel.startswith('_shared/')):
+                or rel.endswith('/_index.md') or rel.startswith('_shared/')
+                or rel.startswith('_archive/')):
             continue
         try:
             text = Path(full).read_text(encoding='utf-8', errors='replace')
         except OSError:
             continue
+        considered += 1
         meta, body = frontmatter(text)
         haystack = (rel + ' ' + str(meta.get('title', '')) + ' ' + body).casefold()
         score = sum(3 if term in rel.casefold() else 1 for term in terms if term in haystack)
+        score += _route_boost(rel, boosts)
         if score:
             try:
                 mtime = os.path.getmtime(full)
@@ -376,7 +426,7 @@ def retrieve(base, session, question, *, budget_chars=1200, compare_chars=None):
                 mtime = 0
             scored.append((score, mtime, rel))
     scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
-    chosen = [rel for _, _, rel in scored[:8]]
+    chosen = [rel for _, _, rel in scored[:max_leaves]]
     leaves = context_bundle(ws, chosen, max(0, budget_chars - layers['chars']))
     files_read = list(dict.fromkeys(layers['files_read'] + leaves['files_read']))
     body = (layers['text'] + '\n\n' + leaves['text']).strip() if leaves['text'] else layers['text']
@@ -389,7 +439,13 @@ def retrieve(base, session, question, *, budget_chars=1200, compare_chars=None):
             'est_tokens': icm_core._estimate_tokens(body),
             'truncated': layers['truncated'] or leaves['truncated'],
             'budget_chars': budget_chars, 'sources': leaves['files_read'],
-            'saved_pct': saved, 'empty': False}
+            'saved_pct': saved, 'empty': False,
+            'trace': [
+                {'layer': 'catalog', 'files': layers['files_read'], 'chars': layers['chars']},
+                {'layer': 'leaves', 'files': leaves['files_read'], 'chars': leaves['chars'],
+                 'considered': considered, 'selected': len(chosen),
+                 'routed': sorted(boosts)},
+            ]}
 
 
 def walk(base, session, question, complete, *, max_turns=12, budget_chars=12000):
@@ -486,34 +542,231 @@ def stats(base, session, *, budget_chars=1200):
             'walk': walk_test(path)}
 
 
-def command(base, session, text):
-    """Handle Grove's `/icm` command with deterministic, grounded output."""
-    parts = str(text or '').strip().split(None, 1)
-    query = parts[1].strip() if len(parts) > 1 else ''
+def _days_ago(days, when=None):
+    if isinstance(when, (int, float)):
+        base = datetime.fromtimestamp(when, timezone.utc)
+    elif isinstance(when, datetime):
+        base = when
+    else:
+        base = datetime.now(timezone.utc)
+    return (base - timedelta(days=days)).strftime('%Y-%m-%d')
+
+
+def consolidate(base, session, *, keep_days=90, when=None):
+    """Tidy one workspace's memory without losing a fact.
+
+    Three deterministic moves, all idempotent:
+
+    - identical bullets inside a leaf collapse to one (owner prose is untouched);
+    - daily digests older than ``keep_days`` move to ``_archive/sessions/``,
+      which retrieval, indexing and the walk test ignore, so the catalog stays
+      cheap as a workspace ages;
+    - generated ``_index.md`` files are rebuilt.
+    """
+    path = session_root(base, session)
+    if not path.is_dir():
+        return {'tidied': False, 'reason': 'no memory yet'}
+    keep_days = max(7, min(int(keep_days), 3650))
+    cutoff = _days_ago(keep_days, when)
+    ws = Workspace(path)
+    deduped, changed = 0, []
+    for rel, full in icm_core._iter_files(path):
+        if (not rel.endswith('.md') or rel in ('AGENTS.md', 'CONTEXT.md', '_index.md')
+                or rel.endswith('/_index.md')
+                or rel.startswith(('_shared/', 'sessions/', '_archive/'))):
+            continue
+        try:
+            text = Path(full).read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            continue
+        meta, body = frontmatter(text)
+        before = len(body.splitlines())
+        seen, out = set(), []
+        for row in body.splitlines():
+            key = _key(row[2:]) if row.startswith('- ') else None
+            if key:
+                if key in seen:
+                    deduped += 1
+                    continue
+                seen.add(key)
+            out.append(row)
+        if len(out) == before:
+            continue
+        header = ('---\n' + '\n'.join(f'{k}: {v}' for k, v in meta.items()) + '\n---\n\n') if meta else ''
+        ws.write_file(rel, header + '\n'.join(out).strip() + '\n')
+        changed.append(rel)
+    archived = []
+    sessions = path / 'sessions'
+    for digest in sorted(sessions.glob('*.md')) if sessions.is_dir() else []:
+        match = re.fullmatch(r'(\d{4}-\d{2}-\d{2})\.md', digest.name)
+        if not match or match.group(1) >= cutoff:
+            continue
+        rel = f'sessions/{digest.name}'
+        dest = f'_archive/sessions/{digest.name}'
+        try:
+            body = Path(digest).read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            continue
+        ws.write_file(dest, body)
+        ws.remove(rel)
+        archived.append(dest)
+    index(path, recursive=True)
+    for shelf in SHELVES:
+        if (path / shelf).is_dir() and any((path / shelf).glob('*.md')):
+            index(path, shelf)
+    return {'tidied': True, 'deduped': deduped, 'leaves_changed': changed,
+            'archived': archived, 'keep_days': keep_days, 'cutoff': cutoff,
+            'status': stats(base, session)}
+
+
+MEMORY_VERBS = ('status', 'files', 'tidy')
+WORKSPACE_VERBS = ('brief', 'save', 'check', 'archive', 'workspaces', 'map')
+
+
+def _cap(text, limit):
+    text = str(text or '').strip()
+    return text if len(text) <= limit else text[:limit].rsplit('\n', 1)[0] + f'\n[... {len(text) - limit} more characters]'
+
+
+def _memory_verb(base, session, verb, *, keep_days=None):
     summary = stats(base, session)
-    if not summary['initialized'] or not query or query.lower() == 'status':
+    if not summary['initialized']:
+        return 'No context memory yet for this workspace. It fills as you chat.'
+    if verb == 'files':
+        lines = [f'{len(summary["leaves"])} note file(s), {summary["files"]} files, '
+                 f'{summary["bytes"]} bytes:']
+        for rel in summary['leaves'][:40]:
+            try:
+                body = (session_root(base, session) / rel).read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            notes = sum(1 for row in body.splitlines() if row.startswith('- '))
+            lines.append(f'- {rel} ({len(body)} chars, {notes} note{"s" if notes != 1 else ""})')
+        if len(summary['leaves']) > 40:
+            lines.append(f'... and {len(summary["leaves"]) - 40} more')
+        return '\n'.join(lines)
+    if verb == 'tidy':
+        result = consolidate(base, session, keep_days=keep_days or 90)
+        if not result.get('tidied'):
+            return 'No context memory yet for this workspace. It fills as you chat.'
+        lines = [f'Tidied: {result["deduped"]} duplicate note(s) collapsed in '
+                 f'{len(result["leaves_changed"])} file(s), {len(result["archived"])} old daily '
+                 f'digest(s) moved to `_archive/sessions/`.']
+        if result['archived']:
+            lines.append('Archived: ' + ', '.join(result['archived'][:5]))
+        lines.append(f'Daily digests kept from {result["cutoff"]} onward; walk test: '
+                     f'{"pass" if result["status"]["walk"]["ok"] else "fail"}.')
+        return '\n'.join(lines)
+    walk = summary['walk']
+    lines = [f'{summary["turns_filed"]} turns filed, {summary["files"]} files, '
+             f'{summary["bytes"]} bytes, walk test: {"pass" if walk["ok"] else "fail"}.']
+    if summary['leaves']:
+        lines.append('Leaves: ' + ', '.join(summary['leaves'][:12]))
+    if walk['problems']:
+        lines.append('First problem: ' + walk['problems'][0])
+    lines.append('Use `/icm <question>` to search these leaves, `/icm files`, `/icm tidy`, '
+                 '`/icm workspaces`, `/icm brief <name>`, or edit them in the dashboard.')
+    return '\n'.join(lines)
+
+
+def _workspace_verb(base, verb, rest, answer):
+    import icm_workspace
+    folder = workspace_base(base)
+    if verb == 'workspaces':
+        entries = sorted(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
+        if not entries:
+            return ('No stage workspaces yet. Create one under Context memory in the dashboard, '
+                    'then `/icm brief <name>` starts a run.')
+        lines = [f'{len(entries)} stage workspace(s) in `{folder}`:']
+        for entry in entries[:20]:
+            state = icm_core.status(entry)
+            walk = icm_core.walk_test(entry)
+            lines.append(f'- {entry.name}: {len(state["stages"])} stage(s), current '
+                         f'{state["current"] or "not started"}, verdict {state["verdict"] or "none"}, '
+                         f'walk test {"pass" if walk["ok"] else "fail"}')
+        return '\n'.join(lines)
+    if verb == 'map':
+        root = Path(__file__).resolve().parent
+        try:
+            target = (root / safe_relative(rest or '.')).resolve()
+        except ValueError as error:
+            return f'Cannot map that path: {error}'
+        if target != root and not str(target).startswith(str(root) + os.sep):
+            return 'Only folders inside the Grove installation can be mapped.'
+        if not target.is_dir():
+            return 'That folder does not exist.'
+        return _cap(icm_workspace.system_map(target)['text'], 5000)
+    if verb == 'check':
+        parts = rest.split(None, 1)
+        name = parts[0] if parts else ''
+        body = parts[1].strip() if len(parts) > 1 else 'pass'
+    else:
+        name, _sep, body = rest.partition('::')
+        name, body = name.strip(), body.strip()
+    if not name:
+        return f'Name a workspace: `/icm {verb} <workspace>`.'
+    path = icm_workspace.workspace_path(folder, name)
+    if not path.is_dir():
+        known = sorted(p.name for p in folder.iterdir() if p.is_dir())[:8] if folder.is_dir() else []
+        return (f'No stage workspace named {name!r}.' +
+                (f' Known: {", ".join(known)}.' if known else ''))
+    if verb == 'brief':
+        brief = icm_workspace.brief(path, budget_chars=6000)
+        return _cap(brief['text'], 6000)
+    if verb == 'save':
+        text = body or str(answer or '')
+        if not text.strip():
+            return ('Nothing to save. Ask Grove for the stage output first and then '
+                    f'`/icm save {name}`, or send `/icm save {name} :: <markdown>`.')
+        saved = icm_workspace.save_output(path, text)
+        return (f'Saved {saved["chars"]} characters to `{saved["path"]}`. '
+                f'Stage {saved["stage"]} now has output; next is the check contract, then '
+                f'`/icm check {name} pass` or `/icm check {name} fail: <why>`.')
+    if verb == 'check':
+        try:
+            result = icm_workspace.check(path, body)
+        except ValueError as error:
+            return f'Cannot record that verdict: {error}'
+        return (f'Recorded `{result["verdict"]}` in {result["stage"]}. '
+                f'Next: `/icm archive {name}` closes the run, or go back to the stage the check names.')
+    if verb == 'archive':
+        result = icm_workspace.archive(path)
+        return (f'Archived {len(result["moved"])} file(s) to `{result["archive"]}`. '
+                f'Stage outputs are empty again; `/icm brief {name}` starts the next run.')
+    return f'Unknown workspace action: {verb}'
+
+
+def command(base, session, text, *, answer=None, keep_days=None):
+    """Handle Grove's `/icm` command with deterministic, grounded output."""
+    parts = str(text or '').strip().split(None, 2)
+    verb = parts[1].strip() if len(parts) > 1 else ''
+    rest = parts[2].strip() if len(parts) > 2 else ''
+    lowered = verb.casefold()
+    if lowered == 'run':
+        return 'ICM workspace', 'Name a workspace to run: `/icm run <workspace>` (Grove runs the stage on the selected model with no chat history).'
+    if lowered in MEMORY_VERBS:
+        return 'ICM memory', _memory_verb(base, session, lowered, keep_days=keep_days)
+    if lowered in WORKSPACE_VERBS:
+        return 'ICM workspace', _workspace_verb(base, lowered, rest, answer)
+    query = (verb + ' ' + rest).strip()
+    summary = stats(base, session)
+    if not summary['initialized'] or not query:
         if not summary['initialized']:
             return 'ICM memory', 'No context memory yet for this workspace. It fills as you chat.'
-        walk = summary['walk']
-        lines = [f'{summary["turns_filed"]} turns filed, {summary["files"]} files, '
-                 f'{summary["bytes"]} bytes, walk test: {"pass" if walk["ok"] else "fail"}.']
-        if summary['leaves']:
-            lines.append('Leaves: ' + ', '.join(summary['leaves'][:12]))
-        if walk['problems']:
-            lines.append('First problem: ' + walk['problems'][0])
-        lines.append('Use `/icm <question>` to search these leaves, or edit them in the dashboard.')
-        return 'ICM memory', '\n'.join(lines)
+        return 'ICM memory', _memory_verb(base, session, 'status')
     result = retrieve(base, session, query, budget_chars=2000)
     terms = _terms(query)
     hits = []
     for rel in result['sources']:
         try:
-            body = (session_root(base, session) / rel).read_text(encoding='utf-8', errors='replace')
+            text_body = (session_root(base, session) / rel).read_text(encoding='utf-8', errors='replace')
         except OSError:
             continue
-        for line in body.splitlines():
+        meta, _body = frontmatter(text_body)
+        stamp = str(meta.get('date', '') or '')[:10]
+        for line in text_body.splitlines():
             if line.startswith(('-', '|')) and (not terms or any(t in line.casefold() for t in terms)):
-                hits.append(f'{rel}: {line.strip()[:200]}')
+                hits.append(f'{rel}' + (f' ({stamp})' if stamp else '') + f': {line.strip()[:200]}')
                 if len(hits) >= 12:
                     break
         if len(hits) >= 12:

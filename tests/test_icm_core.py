@@ -76,6 +76,21 @@ class WorkspacePrimitives(unittest.TestCase):
         self.assertFalse(icm_core.walk_test(self.ws.root)['generated_index_ok'])
 
 
+class NestedWorkspaceLinks(unittest.TestCase):
+    def test_nested_workspace_contracts_resolve_inside_their_own_folder(self):
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            inner = root / 'jobs' / 'digest'
+            ws = icm_core.Workspace(root)
+            ws.mkdir('jobs/digest/_shared')
+            ws.write_file('jobs/digest/_shared/rules.md', '# Rules\n')
+            ws.write_file('jobs/digest/stages/01_draft/CONTEXT.md',
+                          '# 01_draft\n\n## Inputs\n- Every run: `../../_shared/rules.md`\n'
+                          '## Process\n1. Draft.\n## Outputs\n- `output/draft.md`\n## Check\nA person reads it.\n')
+            self.assertEqual(icm_core.links(root), [])
+            self.assertEqual(icm_core.links(inner), [])
+
+
 class WalkTest(unittest.TestCase):
     def test_accepts_complete_small_workspace_and_reports_status(self):
         with TemporaryDirectory() as d:

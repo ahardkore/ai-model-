@@ -5,6 +5,7 @@ import unittest
 
 import icm_core
 import icm_memory
+import icm_workspace
 
 
 class ICMMemory(unittest.TestCase):
@@ -81,6 +82,80 @@ class ICMMemory(unittest.TestCase):
         for bad_path in ('../AGENTS.md', 'AGENTS.md', 'CONTEXT.md', '_meta.json', 'topics/escape.txt'):
             with self.subTest(bad_path=bad_path), self.assertRaises(ValueError):
                 icm_memory.rewrite_leaf(self.base, 'ada', bad_path, 'bad')
+
+    def test_retrieval_follows_catalog_routes_and_reports_a_trace(self):
+        icm_memory.file_turn(self.base, 'ada', 'My name is Ada. I prefer metric units.', 'Noted.', turn_id=1)
+        icm_memory.file_turn(self.base, 'ada', 'Bob said the relay is ready.', 'I will check the relay.', turn_id=2)
+        result = icm_memory.retrieve(self.base, 'ada', 'Any preferences I should keep in mind?', budget_chars=2000)
+        self.assertIn('topics/preferences.md', result['sources'])
+        self.assertEqual([step['layer'] for step in result['trace']], ['catalog', 'leaves'])
+        self.assertTrue(result['trace'][1]['routed'])
+        self.assertEqual(result['files_read'][0], 'AGENTS.md')
+        self.assertGreaterEqual(result['trace'][1]['considered'], 1)
+        named = icm_memory.retrieve(self.base, 'ada', 'What did Bob say about the relay?', budget_chars=2000)
+        self.assertIn('people/bob.md', named['sources'])
+        self.assertIn('people/bob.md', named['trace'][1]['routed'])
+
+    def test_consolidate_collapses_duplicates_and_archives_old_digests(self):
+        icm_memory.file_turn(self.base, 'ada', 'I prefer metric units.', 'Noted.', turn_id=1)
+        root = icm_memory.session_root(self.base, 'ada')
+        (root / 'topics/preferences.md').write_text(
+            '---\ntitle: Preference\ndate: 2027-01-01\n---\n\n# Preference\n\n'
+            '- Preference: metric units\n- Preference: metric units\n- Owner note: keep this line.\n')
+        (root / 'sessions/2026-01-01.md').write_text(
+            '---\ntitle: Chat digest 2026-01-01\n---\n\n- old turn | leaves: `topics/preferences.md`\n')
+        result = icm_memory.consolidate(self.base, 'ada', keep_days=30, when=1798761600)
+        self.assertTrue(result['tidied'])
+        self.assertGreaterEqual(result['deduped'], 1)
+        self.assertIn('_archive/sessions/2026-01-01.md', result['archived'])
+        self.assertTrue((root / '_archive/sessions/2026-01-01.md').is_file())
+        self.assertFalse((root / 'sessions/2026-01-01.md').exists())
+        leaf = (root / 'topics/preferences.md').read_text()
+        self.assertEqual(leaf.count('- Preference: metric units'), 1)
+        self.assertIn('Owner note: keep this line.', leaf)
+        self.assertTrue(result['status']['walk']['ok'])
+        self.assertNotIn('2026-01-01', icm_memory.retrieve(self.base, 'ada', 'old turns', budget_chars=2000)['text'])
+
+    def test_command_memory_verbs_report_files_and_tidy(self):
+        icm_memory.file_turn(self.base, 'ada', 'I prefer metric units.', 'Noted.', turn_id=1)
+        route, files = icm_memory.command(self.base, 'ada', '/icm files')
+        self.assertEqual(route, 'ICM memory')
+        self.assertIn('topics/preferences.md', files)
+        self.assertIn('note', files)
+        route, tidy = icm_memory.command(self.base, 'ada', '/icm tidy', keep_days=30)
+        self.assertEqual(route, 'ICM memory')
+        self.assertIn('Tidied', tidy)
+        self.assertIn('walk test: pass', tidy)
+        route, status = icm_memory.command(self.base, 'ada', '/icm')
+        self.assertIn('turns filed', status)
+        self.assertIn('/icm files', status)
+
+    def test_command_workspace_verbs_brief_save_check_archive(self):
+        folder = icm_memory.workspace_base(self.base)
+        built = icm_workspace.build(folder, 'Weekly digest', stages=['gather'])
+        root = Path(built['path'])
+        (root / 'input/notes.txt').write_text('material')
+        route, listed = icm_memory.command(self.base, 'ada', '/icm workspaces')
+        self.assertEqual(route, 'ICM workspace')
+        self.assertIn('weekly-digest', listed)
+        route, brief = icm_memory.command(self.base, 'ada', '/icm brief weekly-digest')
+        self.assertIn('ICM stage brief', brief)
+        self.assertIn('notes.txt', brief)
+        route, saved = icm_memory.command(self.base, 'ada', '/icm save weekly-digest :: # Digest\n\nBody.',
+                                          answer='ignored because an explicit body was given')
+        self.assertIn('output.md', saved)
+        self.assertTrue((root / 'stages/01_gather/output/output.md').is_file())
+        route, checked = icm_memory.command(self.base, 'ada', '/icm check weekly-digest pass')
+        self.assertIn('Recorded `pass`', checked)
+        route, archived = icm_memory.command(self.base, 'ada', '/icm archive weekly-digest')
+        self.assertIn('Archived', archived)
+        route, missing = icm_memory.command(self.base, 'ada', '/icm brief nope')
+        self.assertIn('No stage workspace named', missing)
+        route, mapped = icm_memory.command(self.base, 'ada', '/icm map .')
+        self.assertEqual(route, 'ICM workspace')
+        self.assertIn('System map', mapped)
+        route, escaped = icm_memory.command(self.base, 'ada', '/icm map ../../etc')
+        self.assertIn('Cannot map that path', escaped)
 
     def test_sessions_are_isolated_and_clear_removes_only_one(self):
         icm_memory.file_turn(self.base, 'one', 'I prefer tea.', 'Noted.', turn_id=1)

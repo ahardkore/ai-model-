@@ -68,6 +68,31 @@ function openIcmEditor() {
       } catch (error) { message(error.message); }
     };
     $("icmWorkspaceList").onclick = listWorkspaces;
+    $("icmTidy").onclick = async () => {
+      try {
+        const data = await apiRequest("icmTidy");
+        message(`Collapsed ${data.deduped} duplicate note(s); archived ${data.archived.length} old digest(s).`);
+        await refresh();
+      } catch (error) { message(error.message); }
+    };
+    $("icmWorkspaceBrief").onclick = async () => {
+      if (!selectedWorkspace()) return message("Choose a saved workspace.");
+      try {
+        const data = await apiRequest("icmWorkspaceBrief", {name: selectedWorkspace()});
+        $("icmWorkspaceInfo").textContent = data.text;
+        $("icmContent").value = data.text;
+        message(`Stage brief for ${data.stage}: ${data.chars} characters, about ${data.est_tokens} tokens.`);
+      } catch (error) { message(error.message); }
+    };
+    $("icmWorkspaceSave").onclick = async () => {
+      if (!selectedWorkspace()) return message("Choose a saved workspace.");
+      const content = $("icmContent").value.trim();
+      if (!content) return message("Write or load the stage result in the editor first.");
+      try {
+        const data = await apiRequest("icmWorkspaceSave", {name: selectedWorkspace(), content});
+        $("icmWorkspaceInfo").textContent = `Saved ${data.chars} characters to ${data.path}.`;
+      } catch (error) { message(error.message); }
+    };
     $("icmWorkspaceInspect").onclick = async () => {
       if (!selectedWorkspace()) return message("Choose a saved workspace.");
       try {
@@ -93,6 +118,13 @@ function openIcmEditor() {
       try {
         const data = await apiRequest("icmWorkspaceArchive", {name: selectedWorkspace()});
         $("icmWorkspaceInfo").textContent = `Archived ${data.moved.length} file(s) to ${data.archive}.`;
+        message("");
+      } catch (error) { message(error.message); }
+    };
+    $("icmMapRun").onclick = async () => {
+      try {
+        const data = await apiRequest("icmSystemMap", {path: $("icmPlanPath").value.trim() || "."});
+        $("icmPlanResult").textContent = data.text;
         message("");
       } catch (error) { message(error.message); }
     };

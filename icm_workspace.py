@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import icm_core
-from icm_core import Workspace, safe_relative, status, walk_test
+from icm_core import Workspace, context_bundle, safe_relative, status, walk_test
 
 MAX_STAGES = 8
 STAGE_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+){0,3}$')
@@ -54,10 +54,12 @@ def check():
                 continue
             targets = [m.group(1).strip("<>") for m in LINK.finditer(line)]
             if in_inputs and line.lstrip().startswith(("-", "*", "|")):
-                targets += TICK.findall(line)
+                targets += [t for t in TICK.findall(line) if "/" in t or "." in t]
             for target in targets:
                 target = target.split("#", 1)[0].split("?", 1)[0]
                 if not target or "{" in target or target.startswith(("http", "#")):
+                    continue
+                if "/" not in target and "." not in target:
                     continue
                 base = md.parent if (target.startswith(".") or "/" not in target) else ROOT
                 if not (base / target).exists() and not (ROOT / target).exists():
@@ -199,6 +201,183 @@ Do not load: the work stages' contracts, `_archive/`.
 ## Check
 A person reads the result and the FAILs together, then ships or sends it back.
 """
+
+
+def workspace_path(base, name):
+    """Folder for a named stage workspace (same slug rule as build)."""
+    return Path(base) / _slug(name)
+
+
+def _stage_dirs(root):
+    folder = Path(root) / 'stages'
+    return sorted(p for p in folder.iterdir() if p.is_dir() and not p.name.startswith('.')) if folder.is_dir() else []
+
+
+def active_stage(root, stages=None):
+    """First stage with no result yet, else the last stage (usually the check)."""
+    dirs = _stage_dirs(root) if stages is None else list(stages)
+    for stage in dirs:
+        output = stage / 'output'
+        done = any(p.is_file() and not p.name.startswith('.') and p.name != 'check.md'
+                   for p in output.iterdir()) if output.is_dir() else False
+        if not done:
+            return stage
+    return dirs[-1] if dirs else None
+
+
+def brief(root, *, budget_chars=6000, stage=None):
+    """Fresh-context brief for one stage: the method's cold start, rendered.
+
+    Reads only the entry catalog, the stage contract, the shared rules, the
+    done definition and this run's material list, inside a character budget.
+    That is exactly what a person (or a small model) needs to do one stage
+    without the rest of the workspace in context.
+    """
+    root = Path(root)
+    if not root.is_dir():
+        raise ValueError('Workspace does not exist.')
+    stages = _stage_dirs(root)
+    if not stages:
+        raise ValueError('No stages in this workspace.')
+    if stage:
+        matches = [s for s in stages if s.name == stage or s.name.endswith('_' + str(stage))]
+        if not matches:
+            raise ValueError('Unknown stage.')
+        chosen = matches[0]
+    else:
+        chosen = active_stage(root, stages)
+    budget_chars = max(600, min(int(budget_chars), 16000))
+    ws = Workspace(root)
+    bundle = context_bundle(ws, ['AGENTS.md', f'stages/{chosen.name}/CONTEXT.md',
+                                 '_shared/rules.md', '_shared/done.md'], budget_chars,
+                            label=f'ICM stage brief: {root.name} / {chosen.name}')
+    listing = _run_material(root, stages, chosen)
+    text = (bundle['text'] + '\n\n' + listing).strip()
+    return {'workspace': root.name, 'stage': chosen.name, 'text': text,
+            'chars': len(text), 'est_tokens': icm_core._estimate_tokens(text),
+            'files_read': bundle['files_read'], 'budget_chars': budget_chars,
+            'status': status(root)}
+
+
+def _run_material(root, stages, current):
+    input_dir = root / 'input'
+    inputs = sorted(p.name for p in input_dir.iterdir()
+                    if p.is_file() and not p.name.startswith('.')) if input_dir.is_dir() else []
+    lines = ['## This run\'s material', '',
+             '- `input/`: ' + (', '.join(inputs[:20]) if inputs else
+                               'empty - add files, or paste the material into your message')]
+    approved = []
+    for stage in stages:
+        if stage.name >= current.name:
+            continue
+        output = stage / 'output'
+        files = sorted(p.name for p in output.iterdir()
+                       if p.is_file() and not p.name.startswith('.')) if output.is_dir() else []
+        if files:
+            approved.append(f'`stages/{stage.name}/output/{files[-1]}`')
+    if approved:
+        lines.append('- earlier output: ' + ', '.join(approved[-3:]))
+    lines.append(f'- write the result to `stages/{current.name}/output/`'
+                 f' (dashboard **Record pass**, or `/icm save {root.name}`)')
+    return '\n'.join(lines)
+
+
+def save_output(path, text, *, stage=None, filename='output.md'):
+    """Write one stage result into that stage's `output/` folder."""
+    root = Path(path)
+    if not root.is_dir():
+        raise ValueError('Workspace does not exist.')
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError('Nothing to save.')
+    if len(text.encode('utf-8')) > icm_core.MAX_FILE_BYTES:
+        raise ValueError('That result is larger than the 64 KiB stage limit; split it.')
+    stages = _stage_dirs(root)
+    if not stages:
+        raise ValueError('No stages in this workspace.')
+    if stage:
+        matches = [s for s in stages if s.name == stage or s.name.endswith('_' + str(stage))]
+        if not matches:
+            raise ValueError('Unknown stage.')
+        chosen = matches[0]
+    else:
+        chosen = active_stage(root, stages)
+    if chosen.name.endswith('_check'):
+        raise ValueError('The check stage records a verdict, not a result; use check().')
+    name = re.sub(r'[^a-z0-9._-]+', '-', str(filename).casefold()).strip('-.')[:60]
+    if not name.endswith('.md'):
+        name += '.md'
+    if name in ('.md', 'check.md'):
+        name = 'output.md'
+    rel = f'stages/{chosen.name}/output/{name}'
+    ws = Workspace(root)
+    result = ws.write_file(rel, text if text.endswith('\n') else text + '\n')
+    if result.startswith('Error:'):
+        raise ValueError(result[7:])
+    return {'stage': chosen.name, 'path': rel, 'chars': len(text), 'status': status(root)}
+
+
+def system_map(root, *, limit=300, generated=None, budget_chars=6000):
+    """Readable, read-only system map of a folder: icm-architect's fifth form.
+
+    Composes the restructure inventory into something a person can read: entry
+    points, stage order, role counts, files nothing points at, the largest
+    files and the checks that fail. It moves nothing.
+    """
+    root = Path(root)
+    if not root.is_dir():
+        raise ValueError('Folder does not exist.')
+    plan = plan_restructure(root, limit=limit)
+    rows = plan['proposal']
+    date = generated or datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    entries = [row for row in rows if row['role'] == 'catalog']
+    orphans = [row for row in rows if not row['referrers'] and row['role'] in ('factory', 'contract', 'review')]
+    largest = sorted(rows, key=lambda row: -row['bytes'])[:8]
+    lines = [f'# System map: {root.name or "."}', '',
+             f'Read-only inventory generated {date}. Nothing was moved or renamed.', '',
+             '## Entry points', '']
+    if entries:
+        for row in entries[:8]:
+            lines.append(f'- `{row["from"]}` ({row["bytes"]} bytes, {len(row["referrers"])} referrer(s))')
+    else:
+        lines.append('- none: add a root `AGENTS.md` that routes to the shelves')
+    state = status(root)
+    if state['stages']:
+        lines += ['', '## Stages', '', '| Stage | Outputs | Verdict |', '|---|---|---|']
+        for row in state['stages']:
+            lines.append(f'| `{row["stage"]}` | {len(row["outputs"])} | {row["verdict"] or "-"} |')
+        lines.append('')
+        lines.append(f'Current stage: `{state["current"] or "not started"}`; '
+                     f'last verdict: {state["verdict"] or "none"}.')
+    lines += ['', '## Roles', '', '| Role | Files | Meaning |', '|---|---|---|']
+    meaning = {'catalog': 'routing only, no facts', 'contract': 'one stage, Inputs/Process/Outputs/Check',
+               'factory': 'stable rules and references', 'product': "this run's artifacts",
+               'review': 'not classified yet'}
+    for role in ('catalog', 'contract', 'factory', 'product', 'review'):
+        lines.append(f'| {role} | {plan["roles"][role]} | {meaning[role]} |')
+    if orphans:
+        lines += ['', '## Nothing points at these', '']
+        for row in orphans[:10]:
+            lines.append(f'- `{row["from"]}` ({row["role"]})')
+        if len(orphans) > 10:
+            lines.append(f'- ... and {len(orphans) - 10} more')
+    if largest:
+        lines += ['', '## Largest files', '']
+        for row in largest:
+            lines.append(f'- `{row["from"]}` - {row["bytes"]} bytes ({row["role"]})')
+    problems = []
+    if plan['collisions']:
+        problems.append('case-folded name collisions: ' + '; '.join(' / '.join(pair) for pair in plan['collisions'][:5]))
+    broken = icm_core.links(root)
+    if broken:
+        problems.append(f'{len(broken)} broken path(s); first: {broken[0]["from"]} -> {broken[0]["target"]}')
+    lines += ['', '## Checks', '']
+    lines += [f'- {item}' for item in problems] if problems else ['- links resolve and no name collisions']
+    text = '\n'.join(lines)
+    if len(text) > budget_chars:
+        text = text[:budget_chars] + '\n[system map truncated]'
+    return {'root': str(root), 'text': text, 'files': plan['files'], 'roles': plan['roles'],
+            'entry_points': [row['from'] for row in entries], 'orphans': [row['from'] for row in orphans],
+            'problems': problems, 'moved': False}
 
 
 def build(base, name, *, stages=None, description='', rules=None, done=None):
@@ -388,8 +567,8 @@ def plan_restructure(root, *, limit=300):
             'product': 'stages/<NN>/output/ or _archive/',
             'review': 'inspect before classifying',
         }[row['role']]
-        proposal.append({'from': row['path'], 'role': row['role'], 'proposed': dest,
-                         'referrers': referrers[row['path']]})
+        proposal.append({'from': row['path'], 'role': row['role'], 'bytes': row['bytes'],
+                         'proposed': dest, 'referrers': referrers[row['path']]})
     return {'root': str(root), 'files': len(rows), 'roles': {
         role: sum(1 for r in rows if r['role'] == role)
         for role in ('catalog', 'contract', 'factory', 'product', 'review')},

@@ -1,7 +1,7 @@
 {
   "models": {},
   "internet": {"enabled": true},
-  "icm": {"enabled": true, "budget_chars": 1200},
+  "icm": {"enabled": true, "budget_chars": 1200, "keep_days": 90},
   "profiles": {
     "Default": "",
     "Evidence reader": "",

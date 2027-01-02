@@ -137,11 +137,35 @@ class Assistant:
         budget = icm.get('budget_chars', 1200)
         if type(budget) is not int or not 300 <= budget <= 16000:
             budget = 1200
-        return icm.get('enabled', True) is not False, budget
+        keep_days = icm.get('keep_days', 90)
+        if type(keep_days) is not int or not 7 <= keep_days <= 3650:
+            keep_days = 90
+        return icm.get('enabled', True) is not False, budget, keep_days
+
+    def _icm_last_answer(self, session):
+        """Most recent saved answer, so `/icm save <workspace>` can file it.
+
+        Command turns (`/icm ...`, `/coach ...`) are skipped: the owner wants the
+        model's stage result, not an earlier command reply.
+        """
+        try:
+            from memory import history_page
+            page = history_page(self.db, session, limit=4)
+            for pair in reversed(page.get('turns') or []):
+                if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+                    continue
+                question, answer = pair[0], pair[1]
+                if isinstance(question, str) and question.lstrip().startswith('/'):
+                    continue
+                if isinstance(answer, str) and answer.strip():
+                    return answer
+        except Exception:
+            pass
+        return None
 
     def _icm_context(self, session, text):
         """Layered read of the session's ICM memory; never raises or breaks chat."""
-        enabled, budget = self._icm_settings()
+        enabled, budget, _keep = self._icm_settings()
         if not enabled:
             return ''
         try:
@@ -157,7 +181,7 @@ class Assistant:
 
     def _icm_file_turn(self, session, text, answer):
         """Best-effort deterministic filing of one completed turn."""
-        enabled, _budget = self._icm_settings()
+        enabled, _budget, _keep = self._icm_settings()
         if not enabled:
             return
         try:
@@ -175,6 +199,30 @@ class Assistant:
                                  turn_id=row[0] if row else None)
         except Exception:
             pass
+
+    def _icm_run(self, name, session, model, profile):
+        """Run one ICM stage in a fresh context: brief in, stage output out.
+
+        This is the method's core loop with no transcript in the way: the model
+        sees only the entry catalog, the stage contract, the shared rules, the
+        done definition and this run's material - never the chat history.
+        """
+        import icm_memory
+        import icm_workspace
+        folder = icm_memory.workspace_base(self.icm_root())
+        path = icm_workspace.workspace_path(folder, name)
+        if not path.is_dir():
+            return 'ICM workspace', f'No stage workspace named {name!r}. `/icm workspaces` lists them.'
+        brief = icm_workspace.brief(path, budget_chars=6000)
+        route, answer = self._model_answer(model, brief['text'], brief['text'], [], profile, None)
+        saved = icm_workspace.save_output(path, answer)
+        shown = answer if len(answer) <= 2000 else answer[:2000].rsplit(' ', 1)[0] + '...'
+        reply = (f'*** {brief["stage"]} result ***\n{shown}\n\n'
+                 f'Ran with {route} on a {brief["chars"]}-character brief (about '
+                 f'{brief["est_tokens"]} tokens, no chat history). Saved to `{saved["path"]}`. '
+                 f'Read it, then `/icm check {name} pass` or `/icm check {name} fail: <why>`.')
+        history(self.db, session, append=(f'/icm run {name}', reply))
+        return 'ICM workspace', reply
 
     def routing_snapshot(self):
         from chat_routing import snapshot
@@ -474,7 +522,13 @@ class Assistant:
             return 'Reliability tools · explicit request', answer
         if text.partition(' ')[0] == '/icm':
             import icm_memory
-            route, answer = icm_memory.command(self.icm_root(), session, text)
+            parts = text.split(None, 2)
+            if len(parts) > 2 and parts[1].casefold() == 'run':
+                return self._icm_run(parts[2].strip(), session, model, profile)
+            _enabled, _budget, keep_days = self._icm_settings()
+            route, answer = icm_memory.command(self.icm_root(), session, text,
+                                               answer=self._icm_last_answer(session),
+                                               keep_days=keep_days)
             history(self.db, session, append=(text, answer))
             return route, answer
         if not text.startswith('/'):

@@ -422,13 +422,17 @@ def links(root):
                 continue
             if in_inputs and line.lstrip().startswith(('-', '*', '|')):
                 for tick in _TICK.findall(line):
-                    candidates.append((tick, True))
+                    # Prose in backticks ("see `above`") is not a path.
+                    if '/' in tick or '.' in tick:
+                        candidates.append((tick, True))
         for target, working in candidates:
             if not target or target.startswith(('http://', 'https://', '#', 'mailto:')):
                 continue
             target = target.split('#', 1)[0].split('?', 1)[0].strip()
             if not target or '{' in target or '[[' in target:
                 continue
+            if '/' not in target and '.' not in target:
+                continue  # prose link ("see above"), not a path
             # Contracts legitimately use ../ relative paths; containment is
             # enforced by realpath rather than by rejecting '..' outright.
             candidate = '/'.join(p for p in target.split('/') if p not in ('', '.'))
@@ -446,6 +450,13 @@ def links(root):
                 continue
             if working and os.path.isdir(os.path.dirname(probe)):
                 continue
+            # A nested workspace's contract names paths relative to its own folder,
+            # so a slash-containing target may resolve there rather than at the root
+            # of the tree being checked.
+            sibling = os.path.realpath(os.path.join(os.path.dirname(full), candidate))
+            if sibling == root or sibling.startswith(root + os.sep):
+                if os.path.exists(sibling) or (working and os.path.isdir(os.path.dirname(sibling))):
+                    continue
             root_probe = os.path.realpath(os.path.join(root, candidate))
             if root_probe != root and root_probe.startswith(root + os.sep):
                 if os.path.exists(root_probe) or (working and os.path.isdir(os.path.dirname(root_probe))):

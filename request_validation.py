@@ -73,6 +73,7 @@ _REQUIRED = {
     'icmRead': ('path',), 'icmEdit': ('path', 'content'),
     'icmWorkspaceBuild': ('name',), 'icmWorkspaceStatus': ('name',),
     'icmWorkspaceCheck': ('name', 'verdict'), 'icmWorkspaceArchive': ('name',),
+    'icmWorkspaceBrief': ('name',), 'icmWorkspaceSave': ('name', 'content'),
 }
 _STRINGS = frozenset({'url','research','current_revision','application','kind','description','revision','text', 'model', 'profile', 'instruction', 'notes', 'excerpt',
     'model_size', 'lamq_model', 'version', 'name', 'content', 'path', 'request', 'question',

@@ -7,11 +7,12 @@ with icm_core's realpath checks; no shell is ever invoked.
 from pathlib import Path
 
 ICM_ACTIONS = frozenset({
-    'icmStatus', 'icmRead', 'icmEdit', 'icmWorkspaceList', 'icmWorkspaceBuild',
-    'icmWorkspaceStatus', 'icmWorkspaceCheck', 'icmWorkspaceArchive', 'icmRestructurePlan',
+    'icmStatus', 'icmRead', 'icmEdit', 'icmTidy', 'icmWorkspaceList', 'icmWorkspaceBuild',
+    'icmWorkspaceStatus', 'icmWorkspaceCheck', 'icmWorkspaceArchive', 'icmWorkspaceSave',
+    'icmWorkspaceBrief', 'icmRestructurePlan', 'icmSystemMap',
 })
-ICM_MUTATIONS = frozenset({'icmEdit', 'icmWorkspaceBuild', 'icmWorkspaceCheck',
-                           'icmWorkspaceArchive', 'icmRestructurePlan'})
+ICM_MUTATIONS = frozenset({'icmEdit', 'icmTidy', 'icmWorkspaceBuild', 'icmWorkspaceCheck',
+                           'icmWorkspaceSave', 'icmWorkspaceArchive', 'icmRestructurePlan'})
 
 MAX_WORKSPACES = 60
 MAX_PLAN_ROWS = 120
@@ -19,11 +20,14 @@ MAX_PLAN_ROWS = 120
 
 def _settings(cfg):
     icm = cfg.get('icm') if isinstance(cfg.get('icm'), dict) else {}
-    enabled = icm.get('enabled', True) is not False
     budget = icm.get('budget_chars', 1200)
     if type(budget) is not int or not 300 <= budget <= 16000:
         budget = 1200
-    return enabled, budget
+    keep_days = icm.get('keep_days', 90)
+    if type(keep_days) is not int or not 7 <= keep_days <= 3650:
+        keep_days = 90
+    return {'enabled': icm.get('enabled', True) is not False,
+            'budget_chars': budget, 'keep_days': keep_days}
 
 
 def _workspace_base(cfg):
@@ -31,13 +35,18 @@ def _workspace_base(cfg):
     return icm_memory.root(cfg)
 
 
+def _workspace_folder(cfg):
+    import icm_memory
+    return icm_memory.workspace_base(icm_memory.root(cfg))
+
+
 def _named_workspace(cfg, name):
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
         raise ValueError('Give the workspace a name of 1-80 characters.')
-    base = Path(_workspace_base(cfg)).parent / 'icm-workspaces'
-    base.mkdir(parents=True, exist_ok=True)
+    folder = _workspace_folder(cfg)
+    folder.mkdir(parents=True, exist_ok=True)
     import icm_workspace
-    return base, base / icm_workspace._slug(name)
+    return folder, icm_workspace.workspace_path(folder, name)
 
 
 def handle_icm(req, cfg, session, preview=False):
@@ -50,14 +59,21 @@ def handle_icm(req, cfg, session, preview=False):
     import icm_memory
     import icm_workspace
 
-    enabled, budget = _settings(cfg)
+    settings = _settings(cfg)
     base = _workspace_base(cfg)
 
     if action == 'icmStatus':
-        summary = icm_memory.stats(base, session, budget_chars=budget)
-        summary['enabled'] = enabled
-        summary['budget_chars'] = budget
+        summary = icm_memory.stats(base, session, budget_chars=settings['budget_chars'])
+        summary['enabled'] = settings['enabled']
+        summary['budget_chars'] = settings['budget_chars']
+        summary['keep_days'] = settings['keep_days']
         return summary
+
+    if action == 'icmTidy':
+        result = icm_memory.consolidate(base, session, keep_days=settings['keep_days'])
+        if not result.get('tidied'):
+            raise ValueError('No context memory yet for this workspace.')
+        return result
 
     if action == 'icmRead':
         path = icm_core.safe_relative(req.get('path', ''), allow_root=False)
@@ -74,7 +90,7 @@ def handle_icm(req, cfg, session, preview=False):
         return {'saved': True, **result}
 
     if action == 'icmWorkspaceList':
-        folder = Path(_workspace_base(cfg)).parent / 'icm-workspaces'
+        folder = _workspace_folder(cfg)
         items = []
         if folder.is_dir():
             for entry in sorted(p for p in folder.iterdir() if p.is_dir())[:MAX_WORKSPACES]:
@@ -99,6 +115,28 @@ def handle_icm(req, cfg, session, preview=False):
         if not path.is_dir():
             raise ValueError('No workspace with that name.')
         return {'name': path.name, 'status': icm_core.status(path), 'walk': icm_core.walk_test(path)}
+
+    if action == 'icmWorkspaceBrief':
+        _, path = _named_workspace(cfg, req.get('name'))
+        if not path.is_dir():
+            raise ValueError('No workspace with that name.')
+        return icm_workspace.brief(path, budget_chars=6000)
+
+    if action == 'icmWorkspaceSave':
+        _, path = _named_workspace(cfg, req.get('name'))
+        if not path.is_dir():
+            raise ValueError('No workspace with that name.')
+        return icm_workspace.save_output(path, req.get('content'))
+
+    if action == 'icmSystemMap':
+        raw = req.get('path') or '.'
+        root = Path(__file__).resolve().parent
+        target = (root / icm_core.safe_relative(raw)).resolve()
+        if target != root and not str(target).startswith(str(root) + '/'):
+            raise ValueError('Only folders inside the Grove installation can be mapped.')
+        if not target.is_dir():
+            raise ValueError('Folder does not exist.')
+        return icm_workspace.system_map(target)
 
     if action == 'icmWorkspaceCheck':
         _, path = _named_workspace(cfg, req.get('name'))

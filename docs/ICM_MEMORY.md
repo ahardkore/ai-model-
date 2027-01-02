@@ -68,6 +68,46 @@ character budget, matching the `cost-of-remembering` harness. Grove's default
 path is the deterministic `retrieve` function; `walk` is available to callers
 with a tool-capable completion callback.
 
+## Using the whole method
+
+Every ICM primitive that survived the audit is reachable, not just loading:
+
+| ICM primitive | Grove surface |
+|---|---|
+| L0 entry catalog, L1 routing | `AGENTS.md`, `CONTEXT.md` per workspace, generated `_index.md` |
+| Layered loading under a budget | `icm_memory.retrieve` (chat injection), `icm_core.context_bundle` |
+| Catalog routes, not just keyword luck | `_route_boosts`: a preference question opens `topics/`, a dated one `events/`, a named person `people/<name>.md` |
+| "Most recent wins" | newest dated digest and leaf sort first; `/icm tidy` collapses duplicate notes |
+| One job per stage | `icm_workspace.build` specialist/team shapes with `Inputs/Process/Outputs/Check` |
+| Fresh context per stage | `/icm brief <workspace>` prints the cold brief; `/icm run <workspace>` sends exactly that brief to the selected model and files its answer |
+| Fresh-context check | `/icm check <workspace> pass` or `fail: <why>` writes `check.md`; nothing advances on a fail |
+| Factory vs product | `_shared/rules.md` and `done.md` survive runs; `_archive/<date>/` holds closed runs |
+| Walk test | `icm_core.walk_test` in status, dashboard and `/icm status` |
+| Restructure | read-only inventory, referrer map and collision checks in the dashboard |
+| System map (5th form) | `/icm map [folder]` or **System map** in the dashboard: entry points, stage order, role counts, orphans, largest files |
+| Memory lifecycle | `/icm tidy` dedupes notes, archives daily digests older than `icm.keep_days` and rebuilds indexes |
+| Tool walk (research harness) | `icm_memory.walk` exposes `list_dir` / `read_file` / `grep` / `answer` for tool-capable callers with a hard read budget |
+
+### Chat commands
+
+| Command | What it does |
+|---|---|
+| `/icm` or `/icm status` | turns filed, file count, walk test, leaf list |
+| `/icm files` | every note file with its size and note count |
+| `/icm tidy` | collapse duplicates, archive old digests, rebuild indexes |
+| `/icm <question>` | grounded note lines with their file and date |
+| `/icm workspaces` | stage workspaces with current stage, verdict and walk test |
+| `/icm brief <name>` | the fresh-context brief for the stage you are on |
+| `/icm run <name>` | run that stage on the selected model with **no chat history** and file the result (shows the result in chat) |
+| `/icm save <name>` | file the last model answer as the stage result (`:: <text>` for explicit text) |
+| `/icm check <name> pass` / `fail: <why>` | record the fresh-context verdict |
+| `/icm archive <name>` | close the run into `_archive/<date>/` |
+| `/icm map [folder]` | read-only system map of a folder inside the Grove install |
+
+`/icm run` is the honest version of "let the agent walk the folder": the model
+gets the stage contract, the rules, the done definition and this run's material,
+never the transcript. A small local model can therefore do one bounded stage.
+
 ## Dashboard panel
 
 **Create & organize → Context memory** opens the panel:
@@ -79,9 +119,14 @@ with a tool-capable completion callback.
   team shape) with contracts, `_shared/rules.md`, `_shared/done.md`, a
   fresh-context check stage and a standalone `_tools/check.py`; record `pass`
   or `fail` verdicts, inspect disk status and walk test, and archive a run;
-- **Restructure plan**: read-only inventory of a folder inside Grove that
-  classifies files as catalog / contract / factory / product / review, finds
-  referrers and flags case-folded collisions. It never moves or deletes files.
+- **Tidy memory**: collapse duplicate notes and archive daily digests older
+  than `icm.keep_days`, then rebuild the generated indexes;
+- **Stage brief** / **Save editor text to stage**: read the current stage's cold
+  brief and file the result back into `stages/<NN>/output/`;
+- **Restructure plan** and **System map**: read-only inventory of a folder
+  inside Grove that classifies files as catalog / contract / factory / product /
+  review, finds referrers, flags case-folded collisions and renders a readable
+  map. Neither ever moves or deletes files.
 
 Mutating actions are disabled in shared `--preview` mode.
 
@@ -90,12 +135,14 @@ Mutating actions are disabled in shared `--preview` mode.
 `settings.json`:
 
 ```json
-"icm": {"enabled": true, "budget_chars": 1200}
+"icm": {"enabled": true, "budget_chars": 1200, "keep_days": 90}
 ```
 
 `enabled: false` stops both retrieval and filing. `budget_chars` accepts 300 to
-16000. Both are editable in **Conversation settings → JSON config files** and
-take effect without restarting the dashboard.
+16000. `keep_days` (7 to 3650) is the age at which `/icm tidy` moves a daily
+digest into `_archive/sessions/`, where retrieval never looks. All three are
+editable in **Conversation settings → JSON config files** and take effect
+without restarting the dashboard.
 
 ## Honest limits
 
@@ -105,6 +152,13 @@ take effect without restarting the dashboard.
   "I do not like X". Edit the leaf to correct it.
 - The catalog costs a fixed ~150 tokens per query on small budgets. The budget
   cap prevents context blow-up rather than compressing history losslessly.
+- Routing boosts are keyword rules, not semantics. They can open the wrong
+  shelf for an unusual phrasing; the trace in `icm_memory.retrieve` shows what
+  was read so a wrong turn is visible rather than silent.
+- `/icm run` spends one model call per stage. On a Pi Zero W that is the
+  slowest path in Grove; the stage brief caps the prompt so it stays bounded.
+- Tidy archives digests, not leaves: a fact stays in `people/`, `topics/` or
+  `events/` until the owner edits or deletes it.
 - Workspaces are isolated by Grove workspace name. There is no cross-workspace
   memory sharing and no multi-user writer protocol; the upstream research did
   not evaluate either.

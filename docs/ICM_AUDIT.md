@@ -220,12 +220,12 @@ Checked on this branch (Python 3.11, `OPENBLAS_NUM_THREADS=1`):
 
 | Check | Result |
 |---|---|
-| `python -m unittest discover -s tests -p 'test_icm_*.py'` | 64 ICM unit/integration tests, OK |
-| `python run_tests.py` | 1886 tests, OK (4 skipped: platform/optional) |
+| `python -m unittest discover -s tests -p 'test_icm_*.py'` | 89 ICM unit/integration tests, OK |
+| `python run_tests.py` | 1911 tests, OK (4 skipped: platform/optional) |
 | `python reasoning_eval.py`, `python growth_benchmark.py --no-save` | both exit 0 |
-| Live dashboard smoke (real `dashboard.Handler`, no mocks) | all 17 ICM actions return HTTP 200, including all five forms, quote checks, the offline map and measurement; missing fields, unknown forms and `../` escapes are rejected with 400 |
+| Live dashboard smoke (real `dashboard.Handler`, no mocks) | all 20 ICM actions return HTTP 200, including all five forms, quote checks, the offline map, measurement, a fact-gated note, verify and a database import into memory, a library and a bundle; missing fields, unknown forms and sources, bad flag types, unsupported import targets and `../` escapes are rejected with 400 |
 | `node --check web/icm.js web/shared.js web/editor_loader.js` | clean |
-| `tests/payload_golden.txt` | regenerated for the seven new payload files |
+| `tests/payload_golden.txt` | regenerated for the nine new payload files (552 entries) |
 
 Browser `playwright` specs (`npm run test:browser`) were not run here because the
 sandbox cannot download Chromium; the CI `browser` job covers them. The three

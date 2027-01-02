@@ -561,7 +561,13 @@ as the fallback.
 
 ### Build provenance for release artifacts
 
-Idea: sign build provenance for the installers with
+Status: built on `arena/14e31a63-ai-model`. The build job attests the installer
+files with `actions/attest@v4`, and the publish job verifies them with
+`gh attestation verify` before any release asset is uploaded. The owner chose
+this on 2027-01-01. See `docs/ARCHITECTURE.md`, "Build provenance for installers".
+The trusted identity is this repository's `build-installers.yml` workflow.
+
+Original idea: sign build provenance for the installers with
 [actions/attest](https://github.com/actions/attest) (MIT; v4 is the
 current recommendation). Grove's repository is public, so artifact
 attestations are available on every GitHub plan. The build job
@@ -575,15 +581,9 @@ The release workflow already writes SHA-256 files, but nothing in the
 repository signs or attests them. Those checksums show that the file
 was not corrupted in transit. They do not show where it was built.
 
-Why it is not built yet: it needs the owner's decision on which
-identity to trust in verification, and a test run on a throwaway tag.
-
-Revisit when: the installers are distributed to people other than the
-owner, or a release is found to differ from what CI built.
-
-If adopted: attest only the installer files, keep the permissions at
-job level, and document the `gh attestation verify` command in the
-release notes.
+Decision: built. The owner chose the identity (this repository's build
+workflow). The check runs on a dispatched build from the branch, not on a
+tag, because publish runs only from `main`.
 
 ### Prometheus-style metrics endpoint
 

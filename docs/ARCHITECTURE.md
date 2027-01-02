@@ -257,6 +257,43 @@ the ask counter through the real dispatcher, and the worker count). The referenc
 parser cross-check runs on demand with `GROVE_CROSSCHECK_PROMETHEUS=1` and
 `prometheus_client` installed. It is not a Grove dependency.
 
+## Build provenance for installers
+
+`build-installers.yml` attests the files it tests and `publish-installers.yml`
+verifies them before it uploads any release asset. The attestations are
+GitHub artifact attestations made with `actions/attest@v4`.
+
+- Windows leg: `GroveSetup-<version>.exe`.
+- Raspberry Pi leg: `grove-<version>.tar.gz` and
+  `zero-w/grove-zero-w-<version>.tar.gz`.
+
+The attest steps come after every build and smoke step and before the upload.
+Only files that passed are attested, and the attested files are the uploaded
+ones.
+
+Permissions are scoped. The workflow default stays `contents: read`. Only the
+build job adds `id-token: write` and `attestations: write`. Publish adds
+`attestations: read` and keeps `contents: write` and `actions: read`.
+
+Verification: publish runs `gh attestation verify <file> --repo <repo>
+--signer-workflow <repo>/.github/workflows/build-installers.yml` for each file.
+A failure stops the run before the release is written. Release notes give the
+same command to people who download a file.
+
+```
+gh attestation verify GroveSetup-<version>.exe --repo ahardkore/ai-model-
+```
+
+What this proves: a file was produced by a run of this repository's build
+workflow, from the commit it names. It does not prove the source is safe. The
+SHA-256 sidecars still show only that the file was not corrupted in transit.
+
+Tests: `tests/test_build_attestation.py` checks the permissions, the order of
+attest before upload and verify before publish, the attested paths, and the
+`@v4` major. The YAML was parsed with PyYAML outside the suite, since the suite
+is stdlib only. The signature check itself needs a GitHub run. Run a build with
+`gh workflow run build-installers.yml --ref <branch>` and verify the result.
+
 ## Optional hands-free wake word
 
 `wake_word.py` is the only module that imports openWakeWord. It is off unless

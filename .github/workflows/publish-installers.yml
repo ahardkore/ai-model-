@@ -18,6 +18,7 @@ on:
 permissions:
   contents: write
   actions: read
+  attestations: read
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -108,6 +109,22 @@ jobs:
           sh -n artifacts/pi/install-pi.sh
           sh -n artifacts/pi/install-zero-w.sh
           sh -n artifacts/pi/zero-w/install-zero-w.sh
+      - name: Verify build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Each file must carry a GitHub build attestation signed by the
+          # build-installers workflow of this repository.
+          for file in \
+            "artifacts/windows/GroveSetup-$VERSION.exe" \
+            "artifacts/pi/grove-$VERSION.tar.gz" \
+            "artifacts/pi/zero-w/grove-zero-w-$VERSION.tar.gz"; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-installers.yml"
+          done
       - name: Publish release assets after verification
         env:
           GH_TOKEN: ${{ github.token }}
@@ -137,6 +154,7 @@ jobs:
             printf '%s\n' "Installer workflow: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}" >> release-notes.md
             printf '%s\n' "Source: ${SOURCE_SHA}. The installer bundles all the models this project ships; nothing is downloaded at install time." >> release-notes.md
             printf '%s\n' "CI tests Windows and Linux ARM64; physical Raspberry Pi hardware and live model inference are not covered." >> release-notes.md
+            printf '%s\n' "Verify a download with: gh attestation verify <file> --repo ${GITHUB_REPOSITORY}" >> release-notes.md
             printf '%s\n' "install-zero-w.sh is the 32-bit Raspberry Pi Zero W edition: run it from an extracted archive. Its decoder is cross-built for ARMv6 in CI and checked as an ELF, not executed on a board." >> release-notes.md
             gh release create "$tag" --draft --target "$SOURCE_SHA" --title "Grove $VERSION — installers" --notes-file release-notes.md
           fi

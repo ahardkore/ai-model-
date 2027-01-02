@@ -21,6 +21,12 @@ jobs:
             platform: pi
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # Build provenance (actions/attest). Only this job may request the OIDC
+    # token and write attestations; the workflow default stays read-only.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
       - name: Resolve version
@@ -281,6 +287,18 @@ jobs:
         run: |
           mkdir -p installer-build
           cp "$RUNNER_TEMP/grove-test/install-logs/"*.log installer-build/ 2>/dev/null || true
+      - name: Attest Windows installer
+        if: matrix.platform == 'windows'
+        uses: actions/attest@v4
+        with:
+          subject-path: installer-build/GroveSetup-${{ steps.ver.outputs.version }}.exe
+      - name: Attest Raspberry Pi archives
+        if: matrix.platform == 'pi'
+        uses: actions/attest@v4
+        with:
+          subject-path: |-
+            installer-build/grove-${{ steps.ver.outputs.version }}.tar.gz
+            installer-build/zero-w/grove-zero-w-${{ steps.ver.outputs.version }}.tar.gz
       - name: Preserve tested installers
         if: always()
         uses: actions/upload-artifact@v7

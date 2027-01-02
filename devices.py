@@ -52,6 +52,8 @@ CHUNK_MS = 100
 SPEECH_PEAK = 1000
 SILENCE_SECONDS = 2.0
 MAX_QUESTION_SECONDS = 5.0  # the existing fixed window is kept as the hard cap
+MAX_WAIT_SECONDS = 8.0  # how long to wait for speech to start before giving up
+ONSET_CHUNKS = 2  # consecutive loud chunks that start a question; one click is not speech
 
 
 def _peak(chunk):
@@ -62,32 +64,47 @@ def _peak(chunk):
 
 
 def capture_until_silence(stream, *, max_seconds=MAX_QUESTION_SECONDS,
-                          silence_seconds=SILENCE_SECONDS,
-                          threshold=SPEECH_PEAK, chunk_ms=CHUNK_MS, sample_rate=SAMPLE_RATE):
+                          wait_seconds=MAX_WAIT_SECONDS, silence_seconds=SILENCE_SECONDS,
+                          threshold=SPEECH_PEAK, chunk_ms=CHUNK_MS, sample_rate=SAMPLE_RATE,
+                          onset_chunks=ONSET_CHUNKS):
     """Read raw signed 16-bit mono PCM until the question has ended.
 
-    Capture begins at the first chunk at or above ``threshold``. It ends after
-    ``silence_seconds`` of quiet that follows speech, or at ``max_seconds`` in
-    all (the existing fixed window, kept as the hard cap). Returns the bytes
-    read; an empty result means no speech was heard before the cap.
+    Two separate limits apply. Waiting for speech is bounded by ``wait_seconds``.
+    Once speech has started (``onset_chunks`` consecutive chunks at or above
+    ``threshold``), the question ends after ``silence_seconds`` of quiet or
+    ``max_seconds`` from the onset, whichever comes first. Silence before speech
+    does not use up the question's time. Returns all bytes read, from the start
+    of the wait, or b'' when no speech started.
     """
     chunk_bytes = sample_rate * 2 * chunk_ms // 1000
-    max_chunks = max(1, int(max_seconds * 1000 / chunk_ms))
+    wait_chunks = max(1, int(wait_seconds * 1000 / chunk_ms))
+    speech_chunks = max(1, int(max_seconds * 1000 / chunk_ms))
     silent_limit = max(1, int(silence_seconds * 1000 / chunk_ms))
     audio = bytearray()
-    spoke, quiet = False, 0
-    for _ in range(max_chunks):
+    loud_run = 0
+    for _ in range(wait_chunks):
+        chunk = stream.read(chunk_bytes)
+        if not chunk:
+            return b''
+        audio += chunk
+        loud_run = loud_run + 1 if _peak(chunk) >= threshold else 0
+        if loud_run >= onset_chunks:
+            break
+    else:
+        return b''
+    quiet = 0
+    for _ in range(max(0, speech_chunks - onset_chunks)):
         chunk = stream.read(chunk_bytes)
         if not chunk:
             break
         audio += chunk
         if _peak(chunk) >= threshold:
-            spoke, quiet = True, 0
-        elif spoke:
+            quiet = 0
+        else:
             quiet += 1
             if quiet >= silent_limit:
                 break
-    return bytes(audio) if spoke else b''
+    return bytes(audio)
 
 
 def _recognizer(model):

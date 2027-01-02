@@ -33,10 +33,20 @@ class Endpointing(unittest.TestCase):
         self.assertEqual(len(audio), (5 + 10 + 20) * CHUNK)
         self.assertEqual(stream.tell(), (5 + 10 + 20) * CHUNK)
 
-    def test_silence_only_returns_nothing_at_the_cap(self):
+    def test_silence_only_returns_nothing_at_the_wait_limit(self):
         stream = io.BytesIO(_seconds(10.0, False))
         self.assertEqual(devices.capture_until_silence(stream), b'')
-        self.assertEqual(stream.tell(), 50 * CHUNK)  # the five-second cap
+        self.assertEqual(stream.tell(), int(devices.MAX_WAIT_SECONDS * 10) * CHUNK)
+
+    def test_silence_before_speech_does_not_use_up_the_question(self):
+        stream = io.BytesIO(_seconds(4.0, False) + _seconds(2.5, True) + _seconds(3.0, False))
+        audio = devices.capture_until_silence(stream)
+        speech = sum(1 for i in range(0, len(audio), CHUNK) if devices._peak(audio[i:i + CHUNK]) >= devices.SPEECH_PEAK)
+        self.assertEqual(speech, 25)  # all 2.5 s of speech, not 1.0 s
+
+    def test_one_loud_chunk_is_not_speech(self):
+        stream = io.BytesIO(_seconds(1.0, False) + _seconds(0.1, True) + _seconds(9.0, False))
+        self.assertEqual(devices.capture_until_silence(stream), b'')
 
     def test_continuous_speech_is_capped_at_the_existing_five_seconds(self):
         stream = io.BytesIO(_seconds(20.0, True))
